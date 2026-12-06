@@ -34,7 +34,7 @@ export const SECTIONS: readonly Section[] = [
         '**The map\'s corner**, on a computer, holds Layouts, Go to, Select (a range), Draw and Recenter. On a phone or tablet Layouts and Range are in Settings, Recenter sits beside the timeframes, Draw is a button at the map\'s top right, and Go to is not offered.',
         '**The toolbar** at the top chooses what to show and how. It is a row of boxes, called decks here: Market, Time, Heatmap, Panels, Chart, Alerts, and the page\'s own (Plus, Guide, Author, Install, Screenshot).',
         'Most buttons of the Chart and Alerts decks are **split buttons**: the button switches the feature on or off, its lamp says which, and the small key joined to its right opens its settings.',
-        '**The status bar** along the bottom of a computer\'s window shows the connection, how many exchanges are live, the price, since when the page records, and the **Keys**, clock (Local or UTC), **Language** and **Theme** buttons. On a phone they are in Settings.',
+        '**The status bar** along the bottom of a computer\'s window shows the connection, how many exchanges are live, the price, since when the page records, and the **Keys**, clock (Local or UTC), **Language** and **Theme** buttons. On a phone the clock, the language and the theme are in Settings.',
       ] },
       { t: 'note', kind: 'tip', text: 'Short on time? The **Tour** takes a minute: its button is at the top of this window (and under Settings on a phone). Or read “Reading the map”, “Where the map\'s history comes from” and “Moving around”. Looking for one thing? Type it in the search box at the top of this window.' },
     ],
@@ -178,11 +178,11 @@ export const SECTIONS: readonly Section[] = [
   {
     id: 'flow', title: 'The flow column', part: 'What traders did',
     blocks: [
-      { t: 'p', text: 'The heatmap and the book show what traders **placed**. The column left of the map shows what they **did**, exchange by exchange.' },
+      { t: 'p', text: 'The heatmap and the book show what traders **placed**. The column left of the map shows what they **did**: in its first tab, **By venue**, exchange by exchange.' },
       { t: 'p', text: 'Each row has two lines of cumulative volume delta (market buys minus market sells): **spot and perpetual, each in a colour of its own** (the dots by S and P on the row show which; a line\'s colour names its market, never its direction). A rising line means buyers are lifting offers faster than sellers hit bids. The top row adds every exchange; the strip under it is the price, a point a second, from the same trades.' },
       { t: 'fig', id: 'flow', caption: 'The lines grow as trades arrive. Pointing at the column marks the same moment on the map, and the other way round.' },
       { t: 'list', items: [
-        'Rows are ranked by volume. Labels sit on the **left**: rank, exchange, net flow, share, and `!5m` when quiet. Every line has its own scale, so compare shapes, not heights.',
+        'Rows are ranked by volume over the last hour (the gear sets the window). Labels sit on the **left**: rank, exchange, each line\'s net over the span drawn, the share of volume over that window (`1h share 41%`), and `!5m` when quiet. The top row names the span (`Last 7 days`) and, set apart under it, gives the last hour\'s nets too. Every line has its own scale, so compare shapes, not heights.',
         '**Map, 5m ... 24h** sets the span. Map follows the chart, and starts where recording did when that was later (it says so). The gear sets the rows, their heights, **Keep listed** (pin any exchanges you follow) and the sound.',
         '**Spot / Perp** filters the column too, and the top row says how many exchanges the filter leaves out.',
         '**Dot rows** above the exchanges show, on rows of small lamps, whether buyers or sellers were ahead over the last 1, 5, 15 and 60 minutes, and by the size of the orders. The side that is ahead is lit. They are on at first, and not on a phone.',
@@ -195,7 +195,7 @@ export const SECTIONS: readonly Section[] = [
   {
     id: 'flow-trades', title: 'Tape in the flow column',
     blocks: [
-      { t: 'p', text: '**Tape**, the second tab in the flow column\'s title, shows what was bought and sold at market, newest on top. At first each row is one order, or a burst of them (one exchange\'s orders on one side within a tenth of a second, added up: ×5 says how many), coming down from the top as they arrive. When the market sends hundreds of orders a second, **Group by** a second makes each row one second of every exchange on the map, which a person can read as it happens.' },
+      { t: 'p', text: '**Tape**, the third tab in the flow column\'s title, shows what was bought and sold at market, newest on top. At first each row is one order, or a burst of them (one exchange\'s orders on one side within a tenth of a second, added up: ×5 says how many), coming down from the top as they arrive. When the market sends hundreds of orders a second, **Group by** a second makes each row one second of every exchange on the map, which a person can read as it happens.' },
       { t: 'list', items: [
         'Each block has its time and, under it, how far the price moved: the reference market\'s volume-weighted price in the block\'s last second against the second before (Binance\'s perpetual for BTC, else the most traded market the coin has).',
         'Then the dollars bought (▲) over the dollars sold (▼), each with a bar split by exchange, and the largest buy and the largest sell. A bar grows with the square root of its dollars: ten times more draws about three times longer.',
@@ -204,16 +204,16 @@ export const SECTIONS: readonly Section[] = [
         'Older blocks come from what the page already holds, and nothing is fetched: any size from its per-second record of every exchange, from $25,000 from its recording of large orders, smaller sizes only from when the page began listening.',
         'Point at the list to hold it still. Beside a wide list, the details of the newest second (or the block you click) show each market\'s dollars and price move, the largest orders, and notes such as large orders on several exchanges within 5 ms.',
       ] },
-      { t: 'note', text: 'With the column closed, the strip along the window\'s edge has a tab for each view: Flow, Tape and Sizes. On a phone the Flow tab has two keys, Flow and Sizes, and the Tape tab shows the list, where a tap on a block opens its details.' },
+      { t: 'note', text: 'With the column closed, the strip along the window\'s edge has a tab for each view: Flow by venue, Flow by size and Tape. On a phone the Flow tab has two keys, By venue and By size, and the Tape tab shows the list, where a tap on a block opens its details.' },
     ],
   },
   {
-    id: 'flow-sizes', title: 'Sizes in the flow column',
+    id: 'flow-sizes', title: 'Flow by size',
     blocks: [
-      { t: 'p', text: '**Sizes**, the third tab in the flow column\'s title, keeps the top row and the price strip and puts a row for each size of market order under them: under $25K, $25K–100K, $100K–500K, $500K–1M, $1M–5M and $5M and over (smaller sizes for smaller coins), the six of the Flow history. Each row has its spot and its perpetual line: the running delta of the orders of that size from the left edge. Added together, the six rows make the top row.' },
+      { t: 'p', text: '**By size**, the second tab in the flow column\'s title, keeps the top row and the price strip and puts a row for each size of market order under them: under $25K, $25K–100K, $100K–500K, $500K–1M, $1M–5M and $5M and over (smaller sizes for smaller coins), the six of the Flow history. Each row has its spot and its perpetual line: the running delta of the orders of that size from the left edge. Added together, the six rows make the top row.' },
       { t: 'list', items: [
         'Read the rows against each other: small orders buying while large ones sell, or the reverse, is what the top row alone hides. Every line has its own scale, so compare shapes, not heights.',
-        'Beside each row: each kind\'s net over the window set in the gear, and the size\'s share of the volume of all six.',
+        'Beside each row: each kind\'s net over the span drawn (≈ where bars without order sizes fall in it) and the size\'s share of the volume of all six over the window set in the gear.',
         'The sizes are kept only as each minute\'s order statistics, so the lines move a minute at a time (over a long span, five minutes or more). A stretch recorded before order sizes were kept breaks the lines.',
       ] },
     ],
@@ -428,7 +428,7 @@ export const SECTIONS: readonly Section[] = [
   {
     id: 'delta', title: 'Delta, CVD and who opened',
     blocks: [
-      { t: 'p', text: '**Delta** is each candle\'s market buys minus market sells, in dollars, over the exchanges the flow column adds up. As **bars** it is each candle on its own; as **CVD candles** it adds up from the left edge of the chart, or starts again each day or week. A CVD candle opens and closes exactly where the running delta stood; its high and low are sampled sixteen times through the candle, so a wick can be a little short.' },
+      { t: 'p', text: '**Delta** is each candle\'s market buys minus market sells, in dollars or the coin as the whole page counts (see “Dollars or coins”), over the exchanges the flow column adds up. As **bars** it is each candle on its own; as **CVD candles** it adds up from the left edge of the chart, or starts again each day or week. A CVD candle opens and closes exactly where the running delta stood; its high and low are sampled sixteen times through the candle, so a wick can be a little short.' },
       { t: 'p', text: '**Divergences** (on at first) join two swing highs where price made the higher high and the CVD the lower one (in the sell colour), or two swing lows where price made the lower low and the CVD the higher one (in the buy colour), on the CVD candles and on the map. They show where buying or selling faded against the price.' },
       { t: 'p', text: '**NL/NS** (the third choice of *Show*) estimates who opened and closed positions. Each candle\'s change of open interest is given to the side that traded at market: up with buyers means new longs, up with sellers new shorts, down with sellers longs closed, down with buyers shorts closed. In *As* **Four parts** each candle\'s bar holds all four, buyers above the line and sellers below, solid where positions were opened and lighter where they were closed; the running net is in the pane\'s header. **Longs and shorts** draws the running sums of the longs and of the shorts as two lines instead. A bar much larger than the rest is cut at the edge with a gap across it, and its popup gives the numbers.' },
       { t: 'p', text: 'Its **table** lists each exchange for the candle under the pointer, or the newest: what it bought and sold at market, their difference and its share of the candle\'s volume, so you can see who made the delta. The most traded over the candles in view come first. It is not drawn with NL/NS, whose exchanges are the Open Interest table\'s.' },
@@ -618,6 +618,7 @@ export const SECTIONS: readonly Section[] = [
       ] },
     ],
   },
+  // Ryuu Capital: the Run locally section is left out (its button is hidden; members use the hosted terminal).
   {
     // Plus is free for now (`PLUS_FREE`, 2026-11-24): this section says so. Its text for Plus as it was sold (locks, the checkout, the key) is
     // in the history at 5c4952a1; bring it back, with its translations, when Plus is sold again.

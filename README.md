@@ -20,7 +20,7 @@ panel carries it. Before publishing, read its terms, or run your own recorder an
 
 ## Run
 
-You need Node.js 22.5 or later.
+You need Node.js 22.13 or later on the 22 line, or 23.4 or later (the current LTS is best).
 
 ```powershell
 git clone https://github.com/RitizSapkota/LiquidityMapperFast-Ryuu.git
@@ -28,6 +28,7 @@ cd LiquidityMapperFast-Ryuu
 npm install
 npm run dev:client   # the page alone, reading the exchanges from your browser: http://localhost:5173
 npm run dev          # builds, then starts the local server (it keeps a week of history once it runs): http://127.0.0.1:8787
+npm run live         # starts the built server again, without building
 ```
 
 `npm test` runs the tests and `npm run build:site` builds the static site into `dist/`.

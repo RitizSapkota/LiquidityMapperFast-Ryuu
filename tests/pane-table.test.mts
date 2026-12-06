@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PLATE_REST_PLOT, PLATE_REST_SHARE, PaneTable, REST_HOLD_MS, REST_STAND_MS, restLift, headed, paintTable, placeTable, ratioCell, ratioFigure, sideRatio, tableInk, tableLines, type TableCell, type TableRoom, type TableSpec } from '../src/app/panes/pane-table.ts';
+import { PLATE_REST_PLOT, PLATE_REST_SHARE, PaneTable, REST_HOLD_MS, measureOn, REST_STAND_MS, restLift, headed, paintTable, placeTable, ratioCell, ratioFigure, sideRatio, tableInk, tableLines, type TableCell, type TableRoom, type TableSpec } from '../src/app/panes/pane-table.ts';
 import { fundingAt, type FundingNow, type FundingRow } from '../src/app/funding.ts';
 import { fundingAllCardLines, fundingAllNow, fundingCardLines, fundingTableRows } from '../src/app/panes/funding-pane.ts';
 import { lsCardLines, lsRatioCell, lsTableRows } from '../src/app/panes/ls-pane.ts';
-import { bookNames, depthTableRows, ltHeads, ltRank, ltRowsAt, ltTableRows, oiTableRows } from '../src/app/panes/lower-panes.ts';
+import { bookNames, depthTableRows, ltHeads, ltRank, ltRowsAt, ltTableRows, oiTableBrief, oiTableRows } from '../src/app/panes/lower-panes.ts';
 import type { LtParts } from '../src/app/lt.ts';
 import { deltaCardLines, deltaRow, deltaTableRows } from '../src/app/panes/delta-pane.ts';
 import { depthCardLines, liqCardLines, ltCardLines, oiCardLines } from '../src/app/panes/pane-cards.ts';
@@ -18,6 +18,7 @@ import { oiVenuesAt, sumOi, type OiPart } from '../src/app/oi-change.ts';
 import type { OiBar } from '../src/app/store.ts';
 import type { LsSeries } from '../src/shared/long-short.ts';
 import { readSettings } from '../src/app/store.ts';
+import { readFileSync } from 'node:fs';
 
 /** Every character five pixels wide. */
 const measure = (text: string): number => text.length * 5;
@@ -115,6 +116,61 @@ test('the pointer over a table: a row lit and chosen by a click or a tap, the cl
   assert.equal(listeners.size, 0);
   assert.equal(plain.owns(inside, { y: 100 + y }), true);
   assert.equal(plain.tap({ x: inside, y }), false);
+});
+
+test('the cell under the pointer: its row and column (0 the name), none beside the rows or once it leaves; a finger\'s tap holds a row so only where the pane asks, until a tap beside the rows or on that row again', () => {
+  const listeners = new Map<string, (e: unknown) => void>();
+  const canvas = { addEventListener: (type: string, fn: (e: unknown) => void) => listeners.set(type, fn), getBoundingClientRect: () => ({ left: 10, top: 100 }), style: { cursor: '' } };
+  let redraws = 0; const chosen: number[] = [];
+  const host = { canvas: canvas as unknown as HTMLCanvasElement, left: () => 20, rangeGesture: () => false, invalidate: () => { redraws++; } };
+  const ctx = { measureText: (s: string) => ({ width: measure(s) }), fillText: () => undefined, fillRect: () => undefined, strokeRect: () => undefined } as unknown as CanvasRenderingContext2D;
+  const palette = { panel: 'P', line: 'L', text: 'T', muted: 'M' }, full: TableSpec = { ...spec(), foot: 'then', focus: -1 };
+  const table = new PaneTable(host, row => chosen.push(row));
+  const at = table.draw(ctx, palette, room({ w: 590 }), full)!;
+  assert.equal(at.cols, 4);
+  const y = at.first + 2 * at.rowH + 1, over = (x: number, yy = y) => table.owns(x, { y: 100 + yy });
+  // The names from the table's left edge, each figure's column to half the gap (7 px) past its right edge, the last to the table's right edge.
+  for (const [x, col] of [[at.left + 1, 0], [at.rights[0]! + 3, 0], [at.rights[0]! + 4, 1], [at.rights[1]! + 3, 1], [at.rights[1]! + 4, 2], [at.rights[2]! + 4, 3], [at.left + at.width, 3]] as const) {
+    assert.equal(over(x), true);
+    assert.deepEqual(table.pointed, { row: 2, col }, `x ${x}`);
+  }
+  const before = redraws;
+  over(at.rights[0]! + 4);
+  assert.equal(redraws, before + 1, 'another cell of the same row draws the pane again');
+  assert.equal(over(at.rights[0]! + 4, at.first - 2), true, 'the titles are the table\'s');
+  assert.equal(table.pointed, null, 'but no row');
+  assert.equal(over(at.left - 5), false);
+  assert.equal(table.pointed, null, 'beside the table, none');
+  over(at.left + 1);
+  listeners.get('pointerleave')!({ pointerType: 'mouse' });
+  assert.equal(table.pointed, null, 'the pointer gone, none');
+  // A table whose pane does not ask: a tap chooses its row and holds nothing.
+  table.tap({ x: at.rights[1]! - 2, y });
+  assert.deepEqual([chosen, table.pointed], [[2], null]);
+  // The Depth pane's (`holdTap`): the row tapped stays lit, its cell known, through the finger leaving the canvas as it lifts.
+  listeners.clear();
+  const held = new PaneTable({ ...host, holdTap: true }, row => chosen.push(row));
+  held.draw(ctx, palette, room({ w: 590 }), full);
+  const rowY = (row: number) => at.first + row * at.rowH + 1;
+  assert.equal(held.tap({ x: at.rights[1]! - 2, y: rowY(1) }), true);
+  assert.deepEqual(held.pointed, { row: 1, col: 1 });
+  listeners.get('pointerleave')!({ pointerType: 'touch' });
+  assert.deepEqual(held.pointed, { row: 1, col: 1 }, 'held through the lift');
+  held.tap({ x: at.rights[2]! - 2, y: rowY(1) });
+  assert.equal(held.pointed, null, 'the same row again lets go of it, as that tap puts the band back');
+  held.tap({ x: at.rights[2]! - 2, y: rowY(3) });
+  assert.deepEqual(held.pointed, { row: 3, col: 2 });
+  assert.equal(held.tap({ x: at.left - 5, y: rowY(3) }), false, 'a tap beside the rows is not the table\'s');
+  assert.equal(held.pointed, null, 'and lets go of the row');
+  held.tap({ x: at.left + 1, y: rowY(0) });
+  held.release();
+  assert.equal(held.pointed, null, 'the pane no longer drawn');
+  held.tap({ x: at.left + 1, y: rowY(0) });
+  held.owns(at.rights[1]! - 2, { y: 100 + rowY(4) });
+  assert.deepEqual(held.pointed, { row: 4, col: 1 }, 'a mouse takes over from the finger');
+  listeners.get('pointerleave')!({ pointerType: 'mouse' });
+  assert.equal(held.pointed, null);
+  assert.deepEqual(chosen, [2, 1, 1, 3, 0, 0], 'every tap on a row still chooses it');
 });
 
 test('the tables are on by default, for a save or a layout from before them, and stay off once switched off', () => {
@@ -966,4 +1022,44 @@ test('plateTopX pushes a plate down only when it reaches a top-left control, and
   assert.equal(table.owns(at.left + 3, { y: at.first + 2 }), true, 'hit testing ready synchronously');
   deferred!();
   assert.ok(painted > 0, 'painted when deferred callback runs');
+});
+
+test('a table measures each text once a font: a bold one without changing the font again, the font left as it was (2026-12-04)', () => {
+  const asked: string[] = [];
+  const ctx = { font: '11px ui-sans-serif, system-ui, sans-serif', measureText(text: string) { asked.push(`${this.font}|${text}`); return { width: text.length * (this.font.startsWith('600') ? 7 : 6) }; } };
+  const measure = measureOn(ctx as unknown as CanvasRenderingContext2D);
+  assert.equal(measure('Bids'), 24); assert.equal(measure('Bids', true), 28);
+  assert.equal(measure('Bids'), 24); assert.equal(measure('Bids', true), 28);
+  assert.equal(ctx.font, '11px ui-sans-serif, system-ui, sans-serif', 'the font as it was');
+  assert.deepEqual(asked, ['11px ui-sans-serif, system-ui, sans-serif|Bids', '600 11px ui-sans-serif, system-ui, sans-serif|Bids'], 'each measured once');
+  // Another canvas in the same font reads what was measured; another font measures afresh.
+  const other = measureOn(ctx as unknown as CanvasRenderingContext2D);
+  assert.equal(other('Bids'), 24); assert.equal(asked.length, 2);
+  ctx.font = '10px ui-monospace, monospace';
+  assert.equal(measureOn(ctx as unknown as CanvasRenderingContext2D)('Bids'), 24); assert.equal(asked.length, 3);
+});
+
+test('the OI pane shows no card beside its table (Karl, 2026-12-05): a candle whose notes do not fit says its figures without them, and the rows stay', () => {
+  // The newest candle at rest: its figures. A candle the pointer reads: the same figures and two notes of how it was read, a few rows each.
+  const figures: InfoLine[] = [{ label: 'Open interest', text: '266,525', bold: true }, { label: 'Δ', text: '+644', color: 'buy', bold: true }, { label: 'New longs', text: '3.2K BTC', color: 'buy', rule: true }, { label: 'Longs closed', text: '2.7K BTC', color: 'sell' }];
+  const notes: InfoLine[] = [{ text: 'Minute by minute for 5 of 6 venues: each minute\'s change given to that minute\'s takers.', color: 'muted', wrap: true }, { text: 'Where a market\'s flow is not recorded, the way the price went decides.', color: 'muted', wrap: true }];
+  const read = [...figures, ...notes];
+  assert.deepEqual(oiTableBrief(read), figures, 'the brief is the figures, the notes left out');
+  assert.deepEqual(oiTableBrief(figures), figures);
+  const canvas = { addEventListener: () => undefined, getBoundingClientRect: () => ({ left: 0, top: 0 }), style: { cursor: '' } };
+  const host = { canvas: canvas as unknown as HTMLCanvasElement, left: () => 0, rangeGesture: () => false, invalidate: () => undefined };
+  const ctx = { font: '11px sans', measureText: (t: string) => ({ width: measure(t) }), fillText: () => undefined, fillRect: () => undefined, strokeRect: () => undefined, beginPath: () => undefined, moveTo: () => undefined, lineTo: () => undefined, stroke: () => undefined } as unknown as CanvasRenderingContext2D;
+  const r = room({ w: 400 + 60 + 230, h: 240 });
+  const table = new PaneTable(host, null, () => 0);
+  const draw = (over: Partial<TableRoom>, lines: InfoLine[]) => table.draw(ctx, { panel: 'P', line: 'L', text: 'T', muted: 'M' }, { ...r, ...over }, { ...spec(), foot: 'then', focus: -1, lines, brief: oiTableBrief(lines) });
+  const still = draw({ rest: true }, figures)!;
+  assert.deepEqual([still.complete, still.summary.map(x => x.label)], [true, ['Open interest', 'Δ', 'New longs', 'Longs closed']]);
+  // The candle read: every line does not fit (the table is not complete), its figures do, and the rows are where they stood at rest.
+  const moved = draw({ pointing: true }, read)!;
+  assert.deepEqual([moved.complete, moved.summary.map(x => x.label), moved.y0], [false, ['Open interest', 'Δ', 'New longs', 'Longs closed'], still.y0]);
+  // The pane hides its card wherever its table is drawn, complete or not (the Depth pane's rule): never only beside a complete one.
+  const pane = readFileSync('src/app/panes/lower-panes.ts', 'utf8').replace(/\r\n/g, '\n');
+  const call = pane.match(/rows: oiTableRows\(venuesThen, p\), lines, brief: oiTableBrief\(lines\), restKey: [^\n]*\n/)?.[0] ?? '';
+  assert.match(call, /\}\)\) this\.#lines = null;\n$/, 'the OI table call clears the card whenever it places a table');
+  assert.doesNotMatch(call, /\?\.complete/, 'not only beside a complete table');
 });

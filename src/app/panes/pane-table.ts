@@ -16,8 +16,9 @@ import { layoutInfo, type InfoColor, type InfoLine, type InfoRow } from '../info
  * reads the newest) shifts nothing a row can be clicked on (review 2026-11-21); the columns and the place across are what they are without any lines. A
  * pane hides its hover card only beside a table that is complete (`TablePlace.complete`: its titles, its foot, the columns the card needs and every line),
  * since that table says all the card would (Karl, 2026-11-21: the card had gone wherever a table was drawn, and with it what only the card said); beside a
- * partial table, with Table off, or with no table, the card is there. The Depth pane alone hides its card wherever its table is drawn (Karl, 2026-11-22:
- * with Table on, no pop-up; the pop-up only with Table off), a short pane saying in one row the one thing only the lines said there (`TableSpec.brief`).
+ * partial table, with Table off, or with no table, the card is there. The Depth and Open Interest panes hide their card wherever their table is drawn
+ * (Karl, 2026-11-22: with Table on, no pop-up; the pop-up only with Table off; 2026-12-05, the OI pane's card came and went from candle to candle),
+ * where the lines do not fit saying them in brief (`TableSpec.brief`): Depth the one thing only its lines said there, Open Interest its figures.
  */
 
 /** One cell: its words and, where it has one, its colour (else the text colour). */
@@ -297,12 +298,32 @@ function rowsIn(measure: Measure, room: TableRoom, spec: PlaceSpec) {
 
 /** The heavier face of a canvas font ("11px sans" -> "600 11px sans"), for the card's bold lines. */
 const boldFont = (font: string): string => /^(?:bold|[1-9]00)\s/.test(font) ? font : `600 ${font}`;
-/** A text's width in the canvas's font (`bold`: in its heavier face), the font left as it was. */
-const measureOn = (ctx: CanvasRenderingContext2D): Measure => {
-  const base = ctx.font, heavy = boldFont(String(base));
+/**
+ * Widths already measured, by font and then text. A table is laid out more than once a frame (at rest, under a pointer, with its lines), and the
+ * `measureText` of every cell, a bold one between two changes of the font, cost more than all the rest of its layout (2026-12-04, nine panes on the
+ * 8787 page: 0.43 s in 30 s, a tenth of the time inside the late frames). A font's widths stay what they are while the page lives, unless a font
+ * finishes loading: then all are measured again. A font holds at most `WIDTHS_HELD` texts (figures change all the time) and starts afresh past it.
+ */
+const widthsHeld = new Map<string, Map<string, number>>();
+const WIDTHS_HELD = 4096;
+let fontsWatched = false;
+const heldWidths = (font: string): Map<string, number> => {
+  if (!fontsWatched && typeof document !== 'undefined' && document.fonts) { fontsWatched = true; document.fonts.addEventListener('loadingdone', () => widthsHeld.clear()); }
+  let held = widthsHeld.get(font);
+  if (!held) { held = new Map(); widthsHeld.set(font, held); }
+  return held;
+};
+/** A text's width in the canvas's font (`bold`: in its heavier face), the font left as it was; measured once a font and text (`widthsHeld`). */
+export const measureOn = (ctx: CanvasRenderingContext2D): Measure => {
+  const base = String(ctx.font), heavy = boldFont(base), plain = heldWidths(base), strong = heldWidths(heavy);
   return (text, bold = false) => {
-    if (!bold) return ctx.measureText(text).width;
-    ctx.font = heavy; const width = ctx.measureText(text).width; ctx.font = base;
+    const held = bold ? strong : plain, known = held.get(text);
+    if (known !== undefined) return known;
+    if (bold) ctx.font = heavy;
+    const width = ctx.measureText(text).width;
+    if (bold) ctx.font = base;
+    if (held.size >= WIDTHS_HELD) held.clear();
+    held.set(text, width);
     return width;
   };
 };
@@ -368,17 +389,33 @@ export function paintTable(ctx: CanvasRenderingContext2D, p: TablePalette, at: T
   }
 }
 
-/** What a table needs of its pane. `defer`, when given, paints the table after the pane's replay mask and range band so a plate over the plot is never masked out. */
-export interface TableHost { canvas: HTMLCanvasElement; left: () => number; rangeGesture: () => boolean; invalidate: () => void; defer?: (paint: () => void) => void }
+/**
+ * What a table needs of its pane. `defer`, when given, paints the table after the pane's replay mask and range band so a plate over the plot is never masked out.
+ * `holdTap`: a finger's tap on a row keeps that row lit, as the pointer over it lights it, until a tap beside the rows or on that row again, or the pane
+ * lets go of it (`release`). The Depth pane's: its row lights its band on the chart and the map as a tap on the chart lights the band under the finger,
+ * and goes when a finger pins, scrubs or lets go of a reading there, or another Depth pane takes the reading. Such tables light one row on the page at a time
+ * (`litTable`).
+ */
+export interface TableHost { canvas: HTMLCanvasElement; left: () => number; rangeGesture: () => boolean; invalidate: () => void; defer?: (paint: () => void) => void; holdTap?: boolean }
+
+/**
+ * The table (`TableHost.holdTap`) whose row is lit, under the pointer or held by a finger's tap: one on the page, so one Depth band is lit at a time. A
+ * row lit in another such table darkens it and lets go of its hold (review of 74680393: a row held in one Depth pane stayed lit beside another pane's
+ * band, and the map showed whichever pane drew last).
+ */
+let litTable: PaneTable | null = null;
 
 /**
  * A pane's table and the pointer over it. It owns the pointer over it (the time is not read there, so that it can be read); with `onRow`, a row under
- * the pointer is lit and takes a click or a tap.
+ * the pointer is lit and takes a click or a tap, and the cell under the pointer is known (`pointed`).
  */
 export class PaneTable {
   #at: TablePlace | null = null;
   #rows = 0;
   #hover = -1;
+  /** The column of the row lit under the pointer (0 its name), and whether a finger's tap holds that row lit (`TableHost.holdTap`). */
+  #hoverCol = -1;
+  #held = false;
   /** When a finger last chose a row: the click the browser sends after that tap is the same choice, not a second one. */
   #tappedAt = -Infinity;
   /**
@@ -405,11 +442,21 @@ export class PaneTable {
       const r = host.canvas.getBoundingClientRect(), row = this.#rowAt(e.clientX - r.left - host.left(), e.clientY - r.top);
       if (row >= 0) onRow(row);
     });
-    host.canvas.addEventListener('pointerleave', () => this.#light(-1));
+    // A finger leaves the canvas as it lifts: a row its tap holds lit stays so.
+    host.canvas.addEventListener('pointerleave', e => { if (this.#held && (e as PointerEvent).pointerType === 'touch') return; this.#held = false; this.#light(-1); });
   }
 
   /** No table this frame (a pane calls it before it draws, so that one it does not draw takes no pointer). */
   clear(): void { this.#at = null; }
+
+  /**
+   * The cell lit under the pointer, or held by a finger's tap: its row and its column (0 the row's name, then the columns in the heads' order), or
+   * null. As the last move or tap left it, so a pane reads it while it draws, before the table is placed again.
+   */
+  get pointed(): { row: number; col: number } | null { return this.#hover >= 0 ? { row: this.#hover, col: this.#hoverCol } : null; }
+
+  /** Let go of the row lit here, held by a finger's tap or under the pointer (the pane no longer drawn, or the reading taken elsewhere). */
+  release(): void { this.#held = false; this.#light(-1); }
 
   /**
    * Draw it where it fits; where it went, or null where it does not. The card's bold lines are measured in the font's heavier face. At rest its lines
@@ -434,9 +481,10 @@ export class PaneTable {
    */
   owns(x: number, pointer: { y: number } | null): boolean {
     const at = this.#at;
+    this.#held = false;
     if (!at || !pointer) { this.#light(-1); return false; }
     const y = pointer.y - this.host.canvas.getBoundingClientRect().top;
-    if (this.onRow) { const row = this.#rowAt(x, y); this.#light(row); if (row >= 0) this.host.canvas.style.cursor = 'pointer'; }
+    if (this.onRow) { const row = this.#rowAt(x, y); this.#light(row, row >= 0 ? this.#colAt(x) : -1); if (row >= 0) this.host.canvas.style.cursor = 'pointer'; }
     return x >= at.left && x <= at.left + at.width && y >= at.first - at.rowH && y <= at.first + (this.#rows + 1) * at.rowH;
   }
 
@@ -451,11 +499,15 @@ export class PaneTable {
   /** Whether a press at `x` is the table's: over a table whose rows take a click; one only read lets a drag move the time axis as over the plot. */
   takesPress(x: number, pointer: { y: number } | null): boolean { return !!this.onRow && this.owns(x, pointer); }
 
-  /** Whether a finger's tap at `p` (plot coordinates) chose a row. */
+  /**
+   * Whether a finger's tap at `p` (plot coordinates) chose a row. With `TableHost.holdTap` the row tapped stays lit as under a pointer (its cell
+   * known, `pointed`) until a tap beside the rows, or on that row again, lets go of it.
+   */
   tap(p: Pt): boolean {
     if (!this.onRow) return false;
     const row = this.#rowAt(p.x, p.y);
-    if (row < 0) return false;
+    if (row < 0) { this.release(); return false; }
+    if (this.host.holdTap) { const again = this.#held && this.#hover === row; this.#held = !again; this.#light(again ? -1 : row, again ? -1 : this.#colAt(p.x)); }
     this.#tappedAt = performance.now(); this.onRow(row);
     return true;
   }
@@ -496,11 +548,25 @@ export class PaneTable {
     stood.push({ lift, at });
   }
 
-  #light(row: number): void { if (row !== this.#hover) { this.#hover = row; this.host.invalidate(); } }
+  #light(row: number, col = -1): void {
+    // One `holdTap` table lit on the page: lighting a row here darkens the one lit before (`litTable`), taken first so its going dark leaves this one.
+    if (this.host.holdTap) {
+      if (row >= 0 && litTable !== this) { const before = litTable; litTable = this; before?.release(); }
+      else if (row < 0 && litTable === this) litTable = null;
+    }
+    if (row !== this.#hover || col !== this.#hoverCol) { this.#hover = row; this.#hoverCol = col; this.host.invalidate(); }
+  }
   #rowAt(x: number, y: number): number {
     const at = this.#at;
     if (!at || x < at.left || x > at.left + at.width) return -1;
     const row = Math.floor((y - at.first) / at.rowH);
     return row >= 0 && row < this.#rows ? row : -1;
+  }
+  /** The column at `x` (plot coordinates) across a row: 0 the names, then each figure's column to half the gap past its right edge, the last to the table's. */
+  #colAt(x: number): number {
+    const at = this.#at; if (!at) return -1;
+    let c = 0;
+    while (c < at.cols - 1 && x > at.rights[c]! + GAP / 2) c++;
+    return c;
   }
 }
