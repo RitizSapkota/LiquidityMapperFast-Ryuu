@@ -39,7 +39,9 @@ img, svg, canvas { display: block; max-width: 100%; }
   content: ''; position: absolute; inset: -20% -10% auto; height: 70vh;
   background: radial-gradient(ellipse at 30% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 60%),
               radial-gradient(ellipse at 80% 10%, color-mix(in srgb, var(--ui) 14%, transparent), transparent 55%);
-  filter: blur(10px);
+  background-repeat: no-repeat;
+  /* Fade out before the edge: a blurred box cut at its edge showed a hard line on iPhone Safari. */
+  -webkit-mask-image: linear-gradient(#000 45%, transparent 95%); mask-image: linear-gradient(#000 45%, transparent 95%);
 }
 html[data-frame="textmode"] body::after {
   content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 50;
@@ -328,3 +330,6 @@ canvas.sim-lesson { height: 160px; margin: 0 0 18px; }
 .ryuu-flow .rf-foot { margin: 0; padding: 8px 12px; font-size: 11px; color: #9AA3A9; border-top: 1px solid #252b30; font-family: var(--font-body); }
 .rf-page { padding: 40px 0 30px; } .rf-page h1 { font: 700 clamp(28px, 4vw, 40px)/1.1 var(--font-display); margin: 8px 0 8px; } .rf-page > .muted { margin: 0 0 20px; max-width: 46em; }
 .flow-card { margin: 0 0 28px; }
+/* Phones: the signed-in bar in the header keeps to the screen (role badge and Sign out move to the Account page; short labels). */
+@media (max-width: 560px) { .member-bar.inline { gap: 6px; margin-left: 0; } .member-bar.inline .mb-role, .member-bar.inline .mb-out { display: none; } .member-bar.inline .mb-btn { padding: 5px 9px; } .member-bar.inline .mb-btn[data-short] { font-size: 0; } .member-bar.inline .mb-btn[data-short]::after { content: attr(data-short); font-size: 12.5px; } }
+@media (max-width: 420px) { .nav:has(.member-bar.inline) .brand-text { display: none; } }

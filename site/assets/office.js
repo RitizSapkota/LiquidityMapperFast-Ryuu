@@ -64,6 +64,7 @@
     else if (o.setup.stripe) {
       tiles.push(kpi('Active members', num(m.active), m.trialing ? `${m.trialing} on trial` : 'paying', 'good', delta(m.active, m.activeMonthAgo, 'vs 30 days ago')));
       tiles.push(kpi('Monthly revenue', usd(m.mrr || 0, m.currency), 'recurring, before fees', '', delta(m.mrr, m.mrrMonthAgo, 'vs 30 days ago')));
+      tiles.push(kpi('Annual run rate', usd((m.mrr || 0) * 12, m.currency), 'monthly revenue × 12'));
       tiles.push(kpi('Signups 7 days', num(m.signups7), `${num(m.signups30)} in 30 days`, '', delta(m.signups7, m.signupsPrev7, 'vs the 7 before')));
       tiles.push(kpi('Signups 30 days', num(m.signups30), `${num(m.signupsPrev30)} the 30 before`, '', delta(m.signups30, m.signupsPrev30, 'vs the 30 before')));
       tiles.push(kpi('Churn 30 days', `${m.churn30 || 0}%`, `${num(m.ended30)} ended · ${num(m.cancelling)} cancelling`, m.churn30 > 8 ? 'bad' : m.churn30 > 4 ? 'warn' : ''));
@@ -73,6 +74,7 @@
     api('engagement').then((e) => {
       const at = $('#kpis .bo-kpi');
       const live = [kpi('Active now', num(e.activeNow.people), `${num(e.activeNow.members)} members · last 15 min`, e.activeNow.people ? 'good' : ''), kpi('Active today', num(e.dauToday), `${num(e.membersToday)} members`, '', delta(e.dauToday, e.dauYesterday, 'vs yesterday'))];
+      if (o.setup.stripe && !m.error && e.visitors30) live.push(kpi('Conversion 30 days', `${((m.signups30 || 0) / e.visitors30 * 100).toFixed(1)}%`, `${num(m.signups30)} joined of ${num(e.visitors30)} visitors`));
       if (at) at.before(...live); else $('#kpis').append(...live);
     }).catch(() => {});
     if (o.setup.database && !a.error) {
@@ -98,10 +100,25 @@
     $('#setup-help').textContent = items.every((i) => i[0]) ? 'Everything is connected.' : 'Add the missing ones in Cloudflare → Workers & Pages → ryuu-capital → Settings (Variables and Secrets; Bindings for the database), then publish again.';
 
     health(o);
+    atRisk();
     const n = o.news || {};
     $('#news').replaceChildren(h('p', { className: 'bo-fine', textContent: `${n.health || 'DOWN'}${n.updatedAt ? ` · updated ${when(Date.parse(n.updatedAt))}` : ''}` }),
       h('ul', { className: 'bo-news' }, ...(n.sources || []).map((src) => h('li', {}, h('span', { textContent: src.name }), h('span', { className: `bo-pill ${src.ok ? 'good' : 'bad'}`, textContent: src.ok ? `${src.count} items` : 'down' })))));
   };
+
+  // ---- at-risk members: paying, but not seen for 7+ days (or never) ----
+  async function atRisk() {
+    const box = $('#at-risk'); if (!box) return;
+    try {
+      const { members: list } = await api('members');
+      const cut = Date.now() - 7 * 86400_000, paying = (r) => ['active', 'past_due'].includes(r.status);
+      const risky = list.filter((r) => paying(r) && !(r.lastSeen > cut)).sort((a, b) => (a.lastSeen || 0) - (b.lastSeen || 0));
+      $('#at-risk-n').textContent = risky.length ? `${risky.length} of ${list.filter(paying).length} paying` : '';
+      box.replaceChildren(...(risky.length ? risky.slice(0, 25).map((r) => h('li', {}, h('span', {}, h('b', { textContent: r.email }), ' ', h('small', { textContent: r.cancelling ? 'cancelling' : r.status === 'past_due' ? 'payment failing' : `renews ${r.renews ? when(r.renews * 1000) : '?'}` })),
+        h('span', { className: `bo-pill ${r.lastSeen ? 'warn' : 'bad'}`, textContent: r.lastSeen ? `seen ${when(r.lastSeen)}` : 'never seen' })))
+        : [h('li', {}, h('span', { textContent: 'No paying member has been away for 7 days.' }), h('span', { className: 'bo-pill good', textContent: 'all active' }))]));
+    } catch (e) { box.replaceChildren(h('li', {}, h('span', { textContent: e.message }))); }
+  }
 
   // ---- system health: the exchange feeds, checked from this browser ----
   const FEEDS = [
@@ -245,8 +262,8 @@
     const btn = $('.bo-btn', form); btn.disabled = true;
     try { const j = await api('settings', body); current = j.settings; toast('Saved. Live within a minute.'); } catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
   }
-  async function loadSettings() { current = (await api('settings')).settings; $$('#ai-form, #paywall-form, #announce-form').forEach(fill); preview(); }
-  ['#ai-form', '#paywall-form', '#announce-form'].forEach((s) => { $(s).onsubmit = (e) => { e.preventDefault(); saveForm(e.target); }; });
+  async function loadSettings() { current = (await api('settings')).settings; $$('#ai-form, #paywall-form, #announce-form, #flags-form').forEach(fill); preview(); }
+  ['#ai-form', '#paywall-form', '#announce-form', '#flags-form'].forEach((s) => { $(s).onsubmit = (e) => { e.preventDefault(); saveForm(e.target); }; });
 
   load.astraeus = async () => {
     const [, u, o] = await Promise.all([loadSettings(), api('usage').catch((e) => ({ error: e.message, days: [], top: [] })), api('overview')]);

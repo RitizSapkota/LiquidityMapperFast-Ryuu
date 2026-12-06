@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Integrations · Ryuu Capital</title>
+  <meta name="description" content="Every exchange and data feed the Ryuu Terminal reads live: order books, trades, liquidations, open interest and funding, with live status from your browser.">
+  <meta name="theme-color" content="#07090e">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="alternate icon" href="/favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600;700&family=Space+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/integrations.css">
+</head>
+<body data-member-bar>
+  <div class="backdrop" aria-hidden="true"></div>
+  <header class="nav"><div class="wrap">
+    <a class="brand" href="index.html" aria-label="Ryuu Capital, home"><img src="assets/logo-mark.svg" alt=""><span class="brand-text"><span class="brand-name">RYUU</span><span class="brand-sub">CAPITAL</span></span></a>
+    <div class="nav-cta"><a class="btn btn-ghost btn-sm" href="index.html">← Home</a> <a class="btn btn-primary btn-sm" href="join.html"><span class="long">Join · $75.99/mo</span><span class="short">Join</span></a></div>
+  </div></header>
+
+  <main class="wrap ig-page">
+    <span class="eyebrow">Ryuu Terminal</span>
+    <h1>Integrations</h1>
+    <p class="muted ig-lead">Every venue and feed the terminal reads, straight from the exchanges' public market data. Status is checked live from your browser, so it shows what <em>you</em> can reach right now.</p>
+
+    <div class="ig-summary" aria-live="polite">
+      <span class="ig-dot checking"></span><span id="ig-count">Checking venues…</span>
+    </div>
+
+    <h2 class="ig-h">Live venues</h2>
+    <div class="ig-grid" id="ig-live"></div>
+
+    <h2 class="ig-h">Live data</h2>
+    <div class="ig-grid" id="ig-data"></div>
+
+    <h2 class="ig-h">Coming soon <span class="ig-tag soon">ROADMAP</span></h2>
+    <p class="fine ig-note">Not live yet. Each one is listed here until it is built and checked, and never shown as live before then.</p>
+    <div class="ig-grid" id="ig-soon"></div>
+
+    <p class="fine ig-foot">Ryuu reads public market data and is not affiliated with, endorsed by or a partner of these venues. Names are their owners' trademarks. Market data, not financial advice.</p>
+  </main>
+
+  <script src="assets/integrations.js" defer></script>
+  <script src="assets/site.js" defer></script>
+</body>
+</html>

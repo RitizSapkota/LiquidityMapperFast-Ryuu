@@ -26,6 +26,16 @@
     .perk:hover .perk-more, .perk:focus .perk-more, .perk:focus-within .perk-more { opacity: 1; visibility: visible; transform: none; }
     .perk:hover, .perk:focus { border-color: var(--accent, #2bffb0); }
     .soon b { display: block; color: var(--text); font: 600 20px var(--font-display); margin: 14px 0 8px; }
+    .soon b span { display: block; white-space: nowrap; color: var(--accent); margin-top: 4px; }
+    .join-quick { display: none; }
+    @media (max-width: 900px) {
+      .join { padding-top: 28px; gap: 20px; }
+      .join-quick { display: flex; margin: 18px 0 4px; }
+      .join-quick .btn { width: 100%; justify-content: center; }
+      .checkout-box, .soon { min-height: 0 !important; }
+      .soon { padding: 28px 20px; }
+      .perk-more { display: none; }
+    }
   </style>
 </head>
 <body>
@@ -46,7 +56,8 @@
       <h1>Join Ryuu Capital</h1>
       <div class="price" style="margin:6px 0 4px"><b>$75.99</b><span>/ month</span></div>
       <p class="muted">Billed monthly. Cancel any time; access runs to the end of the month you paid for.</p>
-      <ul class="plan" style="all:unset;display:grid;gap:12px;margin:26px 0;list-style:none">
+      <div class="join-quick"><a class="btn btn-primary" href="https://buy.stripe.com/8x28wO93D3dd49H6YFbjW00" rel="noopener">Join now</a></div>
+      <ul class="perks" style="all:unset;display:grid;gap:12px;margin:26px 0;list-style:none">
         <li class="lesson perk" tabindex="0"><span class="n">01</span><div><h4>Ryuu Terminal</h4><p>Every feature, coin and timeframe</p></div>
           <div class="perk-more" role="tooltip"><b>What you get in the terminal</b><ul>
             <li>Live heatmap of resting orders: 11 markets on 7 exchanges (6 perpetual, 5 spot)</li>
@@ -71,8 +82,8 @@
       <p class="fine">Payments are processed securely. Nothing on this site is financial advice. By joining you accept the <a href="terms.html">terms</a>.</p>
     </div>
     <div class="checkout-box">
-      <div class="soon" style="min-height:400px"><div><img src="assets/logo-mark.svg" alt="" width="72" height="72" style="margin:0 auto">
-        <b>Ryuu Membership · $75.99 / month</b><p style="margin:0 0 18px">Terminal, private Discord and Academy. Cancel any time.</p>
+      <div class="soon" style="min-height:400px"><div><img src="assets/logo-mark.svg" alt="" width="64" height="64" style="margin:0 auto">
+        <b>Ryuu Membership<span>$75.99 / month</span></b><p style="margin:0 0 18px">Terminal, private Discord and Academy. Cancel any time.</p>
         <a class="btn btn-primary" href="https://buy.stripe.com/8x28wO93D3dd49H6YFbjW00" rel="noopener">Join now</a>
         <p class="fine" style="margin-top:14px">Already a member? <a href="signin.html">Sign in</a></p></div></div>
     </div>

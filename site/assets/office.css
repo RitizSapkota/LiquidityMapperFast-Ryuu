@@ -97,3 +97,7 @@
 .bo-rank li i { height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--accent) 65%, transparent); }
 .bo-rank li b { font: 600 12px var(--font-mono); text-align: right; }
 .bo-rank li.bo-empty { display: block; }
+/* Feature switches */
+.bo-flag { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line, #1c2230); }
+.bo-flag span { display: grid; gap: 2px; } .bo-flag small { color: var(--muted, #8f99ad); font-size: 12px; } .bo-flag select { width: auto; min-width: 170px; }
+#flags-form { margin-top: 16px; } #flags-form .bo-btn { margin-top: 12px; }

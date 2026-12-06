@@ -273,12 +273,24 @@
   function announce() {
     if (document.documentElement.dataset.noAnnounce) return;
     fetch('/api/site').then(r => r.ok ? r.json() : null).then(site => {
+      flags(site && site.flags);
       const a = site && site.announce; if (!a) return;
       const bar = document.createElement('div'); bar.className = `site-announce ${a.level}`; bar.setAttribute('role', 'status');
       const t = document.createElement('span'); t.textContent = a.text; bar.append(t);
       if (/^(https:\/\/|\/)/.test(a.link || '')) { const l = document.createElement('a'); l.href = a.link; l.textContent = 'More →'; if (a.link.startsWith('https://')) { l.target = '_blank'; l.rel = 'noopener noreferrer'; } bar.append(l); }
       document.body.prepend(bar);
     }).catch(() => {});
+  }
+  // The back office's feature switches (V5 §6): a page part marked data-flag="<module>" is hidden from people the switch leaves out.
+  function flags(f) {
+    if (!f) return;
+    const parts = [...document.querySelectorAll('[data-flag]')];
+    if (!parts.length) return;
+    fetch('/api/account', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).catch(() => null).then(acc => {
+      const role = acc && acc.owner ? 'owner' : acc && acc.signedIn ? 'member' : 'visitor';
+      const ok = (v) => v === 'off' ? false : v === 'owner' ? role === 'owner' : v === 'members' ? role !== 'visitor' : true;
+      parts.forEach(el => { if (!ok(f[el.dataset.flag])) { el.hidden = true; el.style.setProperty('display', 'none', 'important'); } });
+    });
   }
   // Ryuu Capital (2026-12-06): on the member pages (body[data-member-bar]), a bar at the top right: who is signed in (MEMBER or OWNER),
   // Back Office for the owner, Open Terminal (same tab) and Sign out. The side panel's name card says the same.
@@ -312,8 +324,9 @@
       const link = (text, href, cls) => { const a = document.createElement('a'); a.textContent = text; a.href = href; a.className = cls; return a; };
       const badge = document.createElement('span'); badge.className = `mb-role ${s.owner ? 'owner' : ''}`; badge.textContent = s.owner ? 'OWNER' : 'MEMBER';
       bar.append(badge);
-      if (s.owner) bar.append(link('Back Office', '/office', 'mb-btn mb-office'));
-      bar.append(link('Open Terminal', '/terminal/', 'mb-btn'), link('Sign out', '/api/signout', 'mb-btn mb-out'));
+      if (s.owner) { const bo = link('Back Office', '/office', 'mb-btn mb-office'); bo.dataset.short = 'Office'; bar.append(bo); }
+      const term = link('Open Terminal', '/terminal/', 'mb-btn'); term.dataset.short = 'Terminal';
+      bar.append(term, link('Sign out', '/api/signout', 'mb-btn mb-out'));
       // A page with its own top navigation (the Academy) takes the bar there, beside its "← Member area".
       const host = document.querySelector('.nav-cta');
       if (host) { host.querySelectorAll('a[href="/terminal/"]').forEach(x => x.remove()); bar.classList.add('inline'); host.append(bar); } else document.body.append(bar);

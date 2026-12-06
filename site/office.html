@@ -38,6 +38,8 @@
         <div class="bo-card"><h2>Setup</h2><ul class="bo-setup" id="setup"></ul><p class="bo-fine" id="setup-help"></p></div>
         <div class="bo-card"><h2>News wire</h2><div id="news"></div></div>
       </div>
+      <div class="bo-card"><div class="bo-head bo-head-sm"><h2>At-risk members</h2><span class="bo-fine" id="at-risk-n"></span></div>
+        <ul class="bo-news bo-health" id="at-risk"><li><span>Loading…</span></li></ul><p class="bo-fine">Paying members not seen in the terminal, member area or Academy for 7 days or more. A nudge now beats a cancellation later.</p></div>
       <div class="bo-card"><div class="bo-head bo-head-sm"><h2>System health</h2><button class="bo-ghost" id="health-run" type="button">Check again</button></div>
         <ul class="bo-news bo-health" id="health"></ul><p class="bo-fine">The 11 exchange feeds the terminal reads, checked from this browser the way a member's terminal reaches them, plus the site's own news wire and database.</p></div>
     </section>
@@ -105,10 +107,20 @@
           <label class="bo-label">Link (optional) <input class="bo-input" name="announce_link" maxlength="300" placeholder="/join.html or https://…"></label>
           <label class="bo-label">Style <select class="bo-input" name="announce_level"><option value="info">Jade (news)</option><option value="warn">Amber (heads-up)</option><option value="live">Red (urgent / live)</option></select></label>
           <div class="site-announce" id="preview"><span></span></div>
-          <p class="bo-fine">Shown at the top of the website and over the terminal. Members can close it; a new message shows again.</p>
+          <p class="bo-fine">Shown at the top of the website and over the terminal. Members can close it; a new message shows again. A member with the terminal open gets a new message within a minute.</p>
           <button class="bo-btn" type="submit">Save</button>
         </form>
       </div>
+      <form class="bo-card" id="flags-form">
+          <h2>Feature switches</h2>
+          <p class="bo-fine">Who sees each module, with no redeploy. Owner only lets you test a module live before members see it. New modules (cohorts, options, Desk AI) appear here as they ship.</p>
+          <label class="bo-flag"><span><b>News wire</b><small>Live headlines panel in the terminal</small></span><select class="bo-input" name="flag_news"><option value="everyone">Everyone</option><option value="members">Members</option><option value="owner">Owner only (testing)</option><option value="off">Off</option></select></label>
+          <label class="bo-flag"><span><b>Money flow</b><small>The live flow page and its card on the member page</small></span><select class="bo-input" name="flag_flows"><option value="everyone">Everyone</option><option value="members">Members</option><option value="owner">Owner only (testing)</option><option value="off">Off</option></select></label>
+          <label class="bo-flag"><span><b>RYUU DESK</b><small>Function keys, tape and screens</small></span><select class="bo-input" name="flag_desk"><option value="everyone">Everyone</option><option value="members">Members</option><option value="owner">Owner only (testing)</option><option value="off">Off</option></select></label>
+          <label class="bo-flag"><span><b>Liquidation outlook</b><small>The Outlook panel</small></span><select class="bo-input" name="flag_outlook"><option value="everyone">Everyone</option><option value="members">Members</option><option value="owner">Owner only (testing)</option><option value="off">Off</option></select></label>
+          <label class="bo-flag"><span><b>Second chart</b><small>Chart 2 in its own window</small></span><select class="bo-input" name="flag_chart2"><option value="everyone">Everyone</option><option value="members">Members</option><option value="owner">Owner only (testing)</option><option value="off">Off</option></select></label>
+          <button class="bo-btn" type="submit">Save</button>
+      </form>
     </section>
 
     <section data-pane="activity" hidden>

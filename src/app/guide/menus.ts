@@ -52,6 +52,9 @@ export function setAccountLinks(links: { text: string; href: string; cls: string
 const soon = (name: string, what: string): HTMLElement => el('button', { type: 'button', class: 'rm-item rm-soon rm-keep', disabled: true }, el('b', { textContent: name }), el('span', { textContent: what }), el('i', { textContent: 'SOON' }));
 const app = (name: string, what: string, go: () => void): HTMLElement => el('button', { type: 'button', class: 'rm-item', role: 'menuitem', onclick: go }, el('b', { textContent: name }), el('span', { textContent: what }));
 
+/** A menu item the back office's feature switch hides (announce.ts sets `data-ryuu-off`; styles.css hides `.rm-flag-<id>`). */
+const flag = (item: HTMLElement, id: string): HTMLElement => { item.classList.add(`rm-flag-${id}`); return item; };
+
 /** Apps ▾: the intelligence suite. What is built opens; the rest says SOON. */
 export function appsMenu(_store: Store): HTMLElement {
   const desk = (w: 'MON' | 'MOV' | 'CAL') => () => { void import('./desk.ts').then(m => m.openScreen(w)); };
@@ -60,7 +63,7 @@ export function appsMenu(_store: Store): HTMLElement {
       app('Screener', 'Every perp: price, change, volume, OI, funding', desk('MON')),
       app('Movers', 'Gainers, losers, most traded, funding extremes', desk('MOV')),
       app('Calendar', 'Funding, expiries, CME gap, US open', desk('CAL')),
-      app('Money Flow', 'Live taker flow between stablecoins and coins', () => { location.href = '/flows'; }),
+      flag(app('Money Flow', 'Live taker flow between stablecoins and coins', () => { location.href = '/flows'; }), 'flows'),
       soon('Whales', 'Large prints and whale liquidations'),
       soon('Market Heatmap', 'Markets sized by volume, coloured by change'),
       soon('Intelligence', 'Positioning and liquidation pressure'),

@@ -37,6 +37,8 @@ export const DEFAULTS = {
   terminal_paywall: 'off',    // 'on' makes the terminal members-only
   alerts_access: 'members',   // Astraeus Alerts in the terminal: 'members' or 'everyone'
   announce_on: 'off', announce_text: '', announce_level: 'info', announce_link: '',
+  // Feature switches (V5 §6): who sees each module: 'everyone' | 'members' | 'owner' (testing) | 'off'. No VIP tier: membership has it all.
+  flag_news: 'everyone', flag_flows: 'everyone', flag_desk: 'everyone', flag_outlook: 'everyone', flag_chart2: 'everyone',
 };
 let cached = null, cachedAt = 0;
 /** All settings (defaults filled in), cached for 30 seconds per worker. */

@@ -1,2 +1,4 @@
 /chart /terminal/?chart=2 302
 /chart/ /terminal/?chart=2 302
+/backoffice /office 301
+/backoffice/ /office 301

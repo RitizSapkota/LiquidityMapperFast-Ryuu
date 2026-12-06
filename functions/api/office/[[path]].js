@@ -208,6 +208,7 @@ async function saveSettingsRoute(env, request) {
   pick('announce_level', (v) => ['info', 'warn', 'live'].includes(v));
   pick('announce_text', (v) => v.length <= 240);
   pick('announce_link', (v) => v === '' || (/^(https:\/\/|\/)[^\s"'<>]*$/.test(v) && v.length <= 300));
+  for (const k of Object.keys(DEFAULTS).filter((x) => x.startsWith('flag_'))) pick(k, (v) => ['everyone', 'members', 'owner', 'off'].includes(v));
   if (!Object.keys(patch).length) return json({ error: 'Nothing to save.' }, 400);
   await saveSettings(env, patch);
   await audit(env, 'settings changed', '', Object.entries(patch).map(([k, v]) => `${k}=${k === 'announce_text' ? JSON.stringify(v.slice(0, 60)) : v}`).join(', '));
@@ -226,7 +227,7 @@ async function engagement(env) {
   const d = await db(env).catch(() => null);
   if (!d) return json(NO_DB, 503);
   const now = Date.now(), day = (n) => new Date(now - n * 86400_000).toISOString().slice(0, 10), today = day(0);
-  const [dau, live, coins, panels, pages, lessons, devices] = await Promise.all([
+  const [dau, live, coins, panels, pages, lessons, devices, uniq] = await Promise.all([
     d.prepare('SELECT day, COUNT(*) people, SUM(member) members FROM pings WHERE day >= ? GROUP BY day ORDER BY day').bind(day(29)).all(),
     d.prepare('SELECT COUNT(*) people, COALESCE(SUM(member),0) members FROM pings WHERE day >= ? AND last > ?').bind(day(1), now - 15 * 60_000).first(),
     d.prepare("SELECT key, SUM(n) n FROM tally WHERE kind = 'coin' AND day >= ? GROUP BY key ORDER BY n DESC LIMIT 12").bind(day(6)).all(),
@@ -234,9 +235,10 @@ async function engagement(env) {
     d.prepare("SELECT key, SUM(n) n FROM tally WHERE kind = 'page' AND day >= ? GROUP BY key ORDER BY n DESC").bind(day(6)).all(),
     d.prepare("SELECT kind, key, SUM(n) n FROM tally WHERE kind IN ('lesson', 'done') AND day >= ? GROUP BY kind, key").bind(day(29)).all(),
     d.prepare('SELECT device, COUNT(*) n FROM pings WHERE day >= ? GROUP BY device').bind(day(6)).all(),
+    d.prepare('SELECT COUNT(DISTINCT who) visitors FROM pings WHERE day >= ? AND member = 0').bind(day(29)).first(),
   ]);
   const rows = dau.results ?? [], t = rows.find((r) => r.day === today), y = rows.find((r) => r.day === day(1));
-  return json({ activeNow: live ?? { people: 0, members: 0 }, dauToday: t?.people ?? 0, dauYesterday: y?.people ?? 0, membersToday: t?.members ?? 0, days: rows,
+  return json({ visitors30: uniq?.visitors ?? 0, activeNow: live ?? { people: 0, members: 0 }, dauToday: t?.people ?? 0, dauYesterday: y?.people ?? 0, membersToday: t?.members ?? 0, days: rows,
     coins: coins.results ?? [], panels: panels.results ?? [], pages: pages.results ?? [], lessons: lessons.results ?? [], devices: devices.results ?? [] });
 }
 
