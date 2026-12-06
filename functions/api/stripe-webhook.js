@@ -1,0 +1,55 @@
+// POST /api/stripe-webhook: Stripe's events, signature checked.
+// - checkout.session.completed: record the member (customer_id, subscription_id) and send the Ryuu welcome email once per session.
+// - customer.subscription.updated / deleted: keep the member's status current.
+// Needs: STRIPE_WEBHOOK_SECRET (Stripe Dashboard → Developers → Webhooks → this endpoint → Signing secret), STRIPE_SECRET_KEY.
+// Optional: a KV namespace bound as MEMBERS (where members are kept), RESEND_API_KEY + EMAIL_FROM (+ SUPPORT_EMAIL, DISCORD_URL) for the email.
+import { json, verifyWebhook } from '../_lib/stripe.js';
+import { renderWelcome } from '../../services/welcome-email/email.mjs';
+
+async function saveMember(env, customerId, patch) {
+  if (!env.MEMBERS || !customerId) return;
+  const key = `customer:${customerId}`;
+  const before = JSON.parse((await env.MEMBERS.get(key)) ?? '{}');
+  await env.MEMBERS.put(key, JSON.stringify({ ...before, ...patch, customer_id: customerId, updated_at: new Date().toISOString() }));
+  if (patch.email) await env.MEMBERS.put(`email:${patch.email.toLowerCase()}`, customerId);
+}
+
+async function sendWelcome(env, origin, to, sessionId) {
+  if (!env.RESEND_API_KEY || !to) return 'skipped';
+  const site = (env.SITE_URL || origin).replace(/\/+$/, '');
+  const mail = renderWelcome({
+    siteUrl: `${site}/`, logoUrl: `${site}/assets/logo-email.png`, discordUrl: env.DISCORD_URL || `${site}/discord.html`,
+    terminalUrl: `${site}/members.html#terminal`, academyUrl: `${site}/academy.html`, supportEmail: env.SUPPORT_EMAIL || 'support@ryuucapital.example',
+  });
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json', 'Idempotency-Key': `welcome-${sessionId}` },
+    body: JSON.stringify({ from: env.EMAIL_FROM || 'Ryuu Capital <onboarding@resend.dev>', to: [to], subject: mail.subject, html: mail.html, text: mail.text }),
+  });
+  if (!res.ok) throw new Error(`email service answered ${res.status}`);
+  return 'sent';
+}
+
+export async function onRequestPost({ request, env }) {
+  const payload = await request.text();
+  let event;
+  try { event = await verifyWebhook(payload, request.headers.get('Stripe-Signature'), env.STRIPE_WEBHOOK_SECRET); }
+  catch (err) { return json({ error: `Webhook rejected: ${err.message}` }, 400); }
+
+  const obj = event.data?.object ?? {};
+  try {
+    if (event.type === 'checkout.session.completed') {
+      const email = obj.customer_details?.email ?? obj.customer_email ?? '';
+      await saveMember(env, obj.customer, { email, subscription_id: obj.subscription, status: 'active', checkout_session_id: obj.id });
+      const mailed = await sendWelcome(env, new URL(request.url).origin, email, obj.id);
+      console.log('checkout completed', obj.id, obj.customer, mailed);
+    } else if (event.type === 'customer.subscription.updated' || event.type === 'customer.subscription.deleted') {
+      await saveMember(env, obj.customer, { subscription_id: obj.id, status: event.type.endsWith('deleted') ? 'canceled' : obj.status, current_period_end: obj.current_period_end ?? null });
+    }
+  } catch (err) {
+    // Stripe retries a failed delivery, and the email's idempotency key keeps a retry from sending twice.
+    console.error('stripe-webhook', event.type, err);
+    return json({ error: 'handler failed' }, 500);
+  }
+  return json({ received: true });
+}

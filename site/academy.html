@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en" data-frame="editor">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ryuu Academy · Ryuu Capital</title>
+  <meta name="theme-color" content="#07090e">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="alternate icon" href="/favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600;700&family=Space+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/site.css">
+  <style>
+    .ac { display: grid; grid-template-columns: 280px 1fr; gap: 28px; padding: 28px 0 60px; align-items: start; }
+    @media (max-width: 900px) { .ac { grid-template-columns: 1fr; } .ac-side { position: static !important; } }
+    .ac-side { position: sticky; top: 16px; display: grid; gap: 14px; }
+    .ac-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .ac-tabs button { padding: 7px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer; font: inherit; font-size: 13px; }
+    .ac-tabs button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+    .ac-list { display: grid; gap: 2px; max-height: 70vh; overflow: auto; }
+    .ac-list h5 { margin: 12px 0 4px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+    .ac-list a { display: flex; gap: 8px; align-items: baseline; padding: 6px 8px; border-radius: 8px; color: var(--text); text-decoration: none; font-size: 14px; }
+    .ac-list a[aria-current="page"] { background: var(--panel); outline: 1px solid var(--line); }
+    .ac-list a .tick { width: 14px; color: var(--accent); flex: none; }
+    .ac-progress { height: 6px; border-radius: 6px; background: var(--line); overflow: hidden; }
+    .ac-progress i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .3s; }
+    .ac-main { min-width: 0; }
+    .ac-main article { max-width: 760px; line-height: 1.65; }
+    .ac-main h1 { font: 700 clamp(26px, 3.4vw, 38px)/1.1 var(--font-display); margin: 8px 0 10px; }
+    .ac-main h3 { margin: 26px 0 8px; font-size: 18px; }
+    .ac-main .lead { font-size: 18px; color: var(--muted); margin: 0 0 8px; }
+    .ac-main code { font-family: var(--font-mono, monospace); background: var(--panel); padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line); }
+    .ac-main .note { border-left: 3px solid var(--accent); padding: 8px 14px; background: var(--panel); border-radius: 0 8px 8px 0; }
+    .ac-main .practise { border: 1px dashed var(--line); border-radius: 10px; padding: 10px 14px; margin: 22px 0; }
+    .quiz details { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; margin: 8px 0; background: var(--panel); }
+    .quiz summary { cursor: pointer; font-weight: 600; }
+    .quiz details p { margin: 8px 0 0; color: var(--muted); }
+    .ac-nav { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 26px; align-items: center; }
+    .tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+    .tool { border: 1px solid var(--line); border-radius: 12px; padding: 16px; background: var(--panel); }
+    .tool h3 { margin: 0 0 4px; font-size: 17px; }
+    .tool label { display: grid; gap: 3px; font-size: 13px; color: var(--muted); margin: 8px 0; }
+    .tool input, .tool select { font: inherit; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--text); }
+    .tool .out { margin-top: 10px; font-family: var(--font-mono, monospace); font-size: 14px; white-space: pre-line; }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    table.j { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 12px; }
+    table.j th, table.j td { border-bottom: 1px solid var(--line); padding: 6px; text-align: left; }
+    dl.gl dt { font-weight: 700; margin-top: 12px; } dl.gl dd { margin: 2px 0 0; color: var(--muted); }
+  </style>
+</head>
+<body data-member-bar>
+  <div class="backdrop" aria-hidden="true"></div>
+  <header class="nav">
+    <div class="wrap">
+      <a class="brand" href="index.html" aria-label="Ryuu Capital, home">
+        <img src="assets/logo-mark.svg" alt="">
+        <span class="brand-text"><span class="brand-name">RYUU</span><span class="brand-sub">CAPITAL</span></span>
+      </a>
+      <div class="nav-cta"><a class="btn btn-ghost btn-sm" href="members.html">← Member area</a> <a class="btn btn-primary btn-sm" href="/terminal/">Open terminal</a></div>
+    </div>
+  </header>
+
+  <main class="wrap ac">
+    <aside class="ac-side">
+      <div><span class="eyebrow">Ryuu Academy</span><p class="muted" style="margin:6px 0 10px">From how a market works to a tested plan. Do the lessons in order the first time; each ends with questions and something to practise in the terminal.</p>
+        <div class="ac-progress" aria-hidden="true"><i id="bar"></i></div><p class="fine" id="progress-text" style="margin-top:6px"></p></div>
+      <div class="ac-tabs" role="tablist">
+        <button type="button" data-view="learn">Lessons</button>
+        <button type="button" data-view="tools">Tools</button>
+        <button type="button" data-view="journal">Journal</button>
+        <button type="button" data-view="glossary">Glossary</button>
+      </div>
+      <nav class="ac-list" id="list" aria-label="Lessons"></nav>
+    </aside>
+    <section class="ac-main" id="main" aria-live="polite"></section>
+  </main>
+  <p class="wrap fine" style="padding-bottom:30px">© Ryuu Capital. Education only, not financial advice. Trading leveraged products can lose more than you expect. · <a href="licenses.html">Licences</a></p>
+
+  <script src="assets/academy-lessons.js"></script>
+  <script src="assets/sims.js"></script>
+  <script src="assets/academy.js"></script>
+  <script src="assets/site.js" defer></script>
+</body>
+</html>

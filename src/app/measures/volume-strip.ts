@@ -241,6 +241,8 @@ export interface StripDraw {
   hovered: number;
   /** What the strip's names keep clear of (the note under the map's legend where it reaches the strip), or none. */
   clear?: { x0: number; x1: number; y0: number; y1: number } | null;
+  /** How strong the bars are drawn (1, or less on a plain candle chart, where the strip stays in the background). */
+  soft?: number;
 }
 
 /** Where the strip's names stand: the top of their plates (14 px tall), on a plot `ph` tall with the strip `height` tall. */
@@ -270,7 +272,7 @@ export function paintVolumeStrip(ctx: CanvasRenderingContext2D, bars: readonly S
       return;
     }
     if (hot) { ctx.globalAlpha = 0.07; ctx.fillStyle = b.buy >= b.sell ? p.candleUp : p.candleDown; ctx.fillRect(x0, 0, b.w, top); }
-    const base = hl ? (hot ? 1 : 0.45) : 0.75, fade = b.source === 'partial' ? 0.55 : 1;
+    const base = (hl ? (hot ? 1 : 0.45) : 0.75) * (d.soft ?? 1), fade = b.source === 'partial' ? 0.55 : 1;
     if (!b.split) { ctx.globalAlpha = base * fade; ctx.fillStyle = p.muted; ctx.fillRect(x0, floor - h, b.w, h); }
     else if (d.bars === 'delta') {
       const net = b.buy - b.sell, nh = max > 0 ? Math.abs(net) / max * H : 0;

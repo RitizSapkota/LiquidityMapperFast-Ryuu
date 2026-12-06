@@ -77,6 +77,9 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .toolbar .deck-time .seg button { margin-left: -1px; margin-top: -1px; border-radius: 0; }
 .toolbar .deck-time .seg button:nth-child(4n + 1) { margin-left: 0; }
 .toolbar .deck-time .seg button:nth-child(-n + 4) { margin-top: 0; }
+/* The Theme deck's design buttons (Ryuu Capital): a chip of the design's background and accent beside its name. */
+.toolbar .design-btn { display: inline-flex; align-items: center; gap: 5px; }
+.toolbar .design-chip { width: 11px; height: 11px; flex: none; border-radius: 3px; border: 1px solid color-mix(in srgb, var(--text) 35%, transparent); }
 .toolbar .deck-heat select { max-width: 104px; }
 /* The source's choices grow as the venues connect: a held width, so the selects beside it never move. The Heatmap deck is a grid of its menus
    over the colour scale and its key, and the grid's rule gives every control the width of what it holds: with the scale spanning the menus,
@@ -1540,3 +1543,300 @@ html:is([data-layout^="phone"], [data-bar="compact"]) .pane.heat .map-draw-phone
   100% { filter: drop-shadow(0 0 1.5px color-mix(in srgb, var(--bid) 85%, transparent)) drop-shadow(0 0 4px color-mix(in srgb, var(--bid) 50%, transparent)); }
 }
 @media (prefers-reduced-motion: reduce) { .pane .lens-btn[data-state="on"] svg { animation: none; } }
+
+/* Ryuu Capital: the brand on the tools deck's edge, in view on every theme (the mark drawn for the page's light or dark ground). */
+.toolbar .deck > legend.ryuu-legend { display: inline-flex; align-items: center; gap: 5px; color: var(--accent); font-weight: 800; letter-spacing: .14em; }
+.ryuu-legend .ryuu-mark { width: 14px; height: 14px; flex: none; }
+:root[data-theme="dark"] .ryuu-legend .on-light, :root[data-theme="light"] .ryuu-legend .on-dark { display: none; }
+:where([data-frame="bevel"]) .toolbar .deck > legend.ryuu-legend { color: var(--text); letter-spacing: .08em; }
+.toolbar .questions-btn { font-weight: 700; }
+
+/* Ryuu Capital: the Five questions panel (guide/questions.ts). */
+.questions-body { display: grid; gap: 10px; max-height: min(70vh, 640px); overflow: auto; }
+.questions-body .q-item { display: grid; grid-template-columns: 26px 1fr; gap: 8px; align-items: start; }
+.questions-body .q-num { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; color: var(--panel); background: var(--accent); }
+.questions-body .q-text p { margin: 3px 0 6px; color: var(--muted); line-height: 1.4; }
+.questions-body .q-act { display: flex; align-items: center; gap: 8px; }
+.questions-body .q-done { color: var(--bid); font-weight: 700; }
+.questions-body .q-plus { font-size: 11px; font-weight: 700; color: var(--accent); border: 1px dashed var(--accent); border-radius: var(--radius); padding: 2px 6px; }
+.questions-body .q-head { margin: 6px 0 0; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.questions-body .q-extra { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.questions-body .q-extra span { display: block; color: var(--muted); font-size: 11px; line-height: 1.35; }
+.questions-body .q-extra button { flex: none; }
+
+/* Ryuu Capital (2026-12-05): heatmap off leaves a plain candle chart; Simple view hides the advanced decks; the second chart says so. */
+:root.heat-off .pane.heat > canvas:first-of-type { visibility: hidden; }
+:root.ryuu-simple .deck-alerts, :root.ryuu-simple .heat-split { display: none !important; }
+/* Simple view keeps one panel switch: Flow history (2026-12-06). */
+:root.ryuu-simple .deck-panels button[data-pane]:not([data-pane="sizes"]) { display: none !important; }
+:root.chart-2 .ryuu-legend .ryuu-name::after { content: " · 2"; }
+.outlook-body { display: grid; gap: 10px; font-size: 12px; }
+.outlook-body .ol-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.outlook-body .ol-horizon { display: flex; gap: 4px; }
+.outlook-body .ol-horizon button[aria-pressed="true"] { outline: 2px solid var(--accent, #2bffb0); }
+.outlook-body canvas { width: 100%; height: 300px; display: block; border: 1px solid var(--line, #333); border-radius: 4px; }
+.outlook-body .ol-sum { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.outlook-body .ol-sum div { border: 1px solid var(--line, #333); border-radius: 4px; padding: 6px 8px; }
+.outlook-body .ol-sum b { display: block; font-size: 14px; }
+.outlook-body .fine { opacity: .75; margin: 0; }
+
+/* Ryuu Capital (2026-12-06): the clean chart (/chart). A slim bar over the map; the terminal's toolbar folded away under it (kept in its grid
+   row, at no height, so the rows below keep their places) until All tools brings it back. */
+:root.chart-2 #app { grid-template-rows: auto auto minmax(0, 1fr) auto auto; }
+:root.chart-2 #app > .cc-bar { grid-row: 1; }
+:root.chart-2 #app > .toolbar { grid-row: 2; }
+:root.clean-chart #app > .toolbar { height: 0; min-height: 0; padding: 0; border: 0; overflow: hidden; visibility: hidden; }
+.cc-bar { display: flex; align-items: center; gap: 4px; height: 38px; padding: 0 8px; border-bottom: 1px solid var(--line); background: var(--panel); font-size: 12px; overflow-x: auto; scrollbar-width: none; }
+.cc-bar button, .cc-bar a { font: inherit; color: var(--text); background: transparent; border: 1px solid transparent; border-radius: 4px; height: 28px; padding: 0 8px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; text-decoration: none; flex: none; }
+.cc-bar button:hover, .cc-bar a:hover, .cc-bar button[aria-expanded="true"] { background: color-mix(in srgb, var(--text) 8%, transparent); }
+.cc-bar .cc-symbol b { font-size: 13px; letter-spacing: .02em; }
+.cc-bar .cc-venue { color: var(--muted); }
+.cc-badge { font-size: 9.5px; font-weight: 700; letter-spacing: .06em; padding: 1px 5px; border-radius: 3px; border: 1px solid currentColor; }
+.cc-badge.perp { color: #F5A623; } .cc-badge.spot { color: #3B9EFF; }
+/* Ryuu Capital: on light themes (Frost, Jade) the badges, and the text on accent-coloured buttons, are darkened so they keep their contrast. */
+:root[data-theme="light"] .cc-badge.perp { color: #9a5a00; } :root[data-theme="light"] .cc-badge.spot { color: #1f5fbf; }
+:root[data-theme="light"] :is(.ask-send, .cc-menu .cc-primary) { color: #fff; }
+.cc-tfs { display: inline-flex; gap: 1px; flex: none; }
+.cc-tfs button { padding: 0 7px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.cc-tfs button[aria-pressed="true"] { color: var(--text); background: color-mix(in srgb, var(--accent, #2bffb0) 16%, transparent); border-color: color-mix(in srgb, var(--accent, #2bffb0) 45%, transparent); }
+.cc-sep { width: 1px; height: 18px; background: var(--line); margin: 0 4px; flex: none; }
+.cc-fill { flex: 1; min-width: 8px; }
+.cc-count { font-style: normal; font-size: 10px; font-weight: 700; min-width: 0; color: var(--accent, #2bffb0); }
+.cc-count:empty { display: none; }
+.cc-bar .cc-icon { padding: 0 6px; color: var(--muted); }
+.cc-bar .cc-icon[aria-pressed="true"] { color: var(--accent, #2bffb0); }
+.cc-bar .cc-back { color: var(--muted); border-color: var(--line); margin-left: 4px; }
+.cc-menu { position: fixed; z-index: 60; min-width: 200px; max-height: 70vh; overflow: auto; padding: 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--text); box-shadow: 0 8px 28px rgba(0,0,0,.35); font-size: 12px; display: grid; gap: 2px; }
+.cc-menu.cc-wide { width: 320px; }
+.cc-menu .cc-head { font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 4px 6px; }
+.cc-menu .cc-item { font: inherit; color: inherit; background: transparent; border: 0; border-radius: 4px; padding: 7px 8px; display: flex; justify-content: space-between; align-items: center; gap: 10px; cursor: pointer; text-align: left; flex: 1; }
+.cc-menu .cc-item:hover, .cc-menu .cc-item.on { background: color-mix(in srgb, var(--text) 8%, transparent); }
+.cc-menu .cc-item small { color: var(--muted); }
+.cc-menu .cc-more { color: var(--accent, #2bffb0); }
+.cc-menu .cc-check { display: flex; gap: 10px; align-items: flex-start; padding: 7px 8px; border-radius: 4px; cursor: pointer; }
+.cc-menu .cc-check:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
+.cc-menu .cc-check input { margin-top: 2px; accent-color: var(--accent, #2bffb0); }
+.cc-menu .cc-check span { display: grid; gap: 2px; }
+.cc-menu .cc-check small { color: var(--muted); line-height: 1.35; }
+.cc-menu .cc-note { margin: 4px 8px 2px; color: var(--muted); font-size: 11px; line-height: 1.4; }
+.cc-menu .cc-row { display: flex; gap: 6px; align-items: center; }
+.cc-menu input[type="text"] { flex: 1; min-width: 0; font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px; }
+.cc-menu .cc-primary, .cc-menu .cc-x { font: inherit; border-radius: 4px; padding: 6px 10px; cursor: pointer; border: 1px solid var(--line); background: transparent; color: inherit; }
+.cc-menu .cc-primary { background: var(--accent, #2bffb0); color: #000; border-color: transparent; font-weight: 600; }
+.draw-rail .cc-clear.armed { color: var(--ask, #ff4d4d); }
+
+/* Ryuu Capital (2026-12-06): the live news panel (guide/news.ts), docked at the side of the chart. */
+.nw-panel { position: fixed; right: 0; bottom: 0; z-index: 40; display: flex; flex-direction: column; min-width: 300px; background: var(--panel); color: var(--text); border-left: 1px solid var(--line); font-size: 12px; box-shadow: -6px 0 18px rgba(0,0,0,.25); }
+.nw-panel.left { right: auto; left: 0; border-left: 0; border-right: 1px solid var(--line); box-shadow: 6px 0 18px rgba(0,0,0,.25); }
+.nw-panel[hidden] { display: none; }
+.nw-grip { position: absolute; top: 0; bottom: 0; left: -3px; width: 6px; cursor: ew-resize; z-index: 1; }
+.nw-panel.left .nw-grip { left: auto; right: -3px; }
+.nw-head { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.nw-head b { letter-spacing: .08em; font-size: 12px; }
+.nw-sp { flex: 1; }
+.nw-health { font-size: 10.5px; font-variant-numeric: tabular-nums; padding: 2px 6px; border-radius: 3px; color: var(--muted); border: 1px solid var(--line); white-space: nowrap; }
+.nw-health.live { color: var(--bid); border-color: color-mix(in srgb, var(--bid) 45%, transparent); }
+.nw-health.live::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--bid); margin-right: 5px; vertical-align: 1px; animation: nw-pulse 2s infinite; }
+.nw-health.degraded { color: #f5a623; border-color: rgba(245,166,35,.45); }
+.nw-health.down { color: var(--ask); border-color: color-mix(in srgb, var(--ask) 45%, transparent); }
+@keyframes nw-pulse { 50% { opacity: .35; } }
+.nw-btn { font: inherit; color: var(--muted); background: transparent; border: 1px solid var(--line); border-radius: 3px; height: 24px; min-width: 24px; padding: 0 6px; cursor: pointer; }
+.nw-btn:hover { color: var(--text); }
+.nw-controls { padding: 6px 8px 0; display: grid; gap: 6px; }
+.nw-search { font: inherit; width: 100%; box-sizing: border-box; height: 28px; padding: 0 8px; color: var(--text); background: color-mix(in srgb, var(--text) 5%, transparent); border: 1px solid var(--line); border-radius: 3px; }
+.nw-row { display: flex; gap: 6px; }
+.nw-toggle, .nw-cat { font: inherit; font-size: 11px; color: var(--muted); background: transparent; border: 1px solid var(--line); border-radius: 3px; height: 22px; padding: 0 8px; cursor: pointer; white-space: nowrap; }
+.nw-toggle[aria-pressed="true"], .nw-cat[aria-pressed="true"] { color: var(--text); border-color: var(--accent, #2bffb0); background: color-mix(in srgb, var(--accent, #2bffb0) 14%, transparent); }
+.nw-cats { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.nw-list { flex: 1; overflow-y: auto; overscroll-behavior: contain; }
+.nw-empty { color: var(--muted); padding: 16px 10px; margin: 0; }
+.nw-item { padding: 7px 10px 8px; border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); border-left: 2px solid transparent; cursor: pointer; }
+.nw-item:hover, .nw-item:focus-visible { background: color-mix(in srgb, var(--text) 5%, transparent); outline: none; }
+.nw-item.imp-high { border-left-color: var(--ask); }
+.nw-item.imp-medium { border-left-color: #f5a623; }
+.nw-item.fresh { animation: nw-fresh 3s ease-out; }
+@keyframes nw-fresh { from { background: color-mix(in srgb, var(--accent, #2bffb0) 22%, transparent); } }
+.nw-meta { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 10.5px; margin-bottom: 3px; }
+.nw-meta time { font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--text); }
+.nw-src { font-weight: 600; }
+.nw-cat-tag { letter-spacing: .04em; }
+.nw-imp { color: var(--ask); font-weight: 700; letter-spacing: .04em; }
+.nw-title { line-height: 1.35; font-size: 12.5px; }
+.nw-pills { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.nw-pill { font: inherit; font-size: 10.5px; font-weight: 600; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--accent, #2bffb0); background: color-mix(in srgb, var(--accent, #2bffb0) 10%, transparent); border: 1px solid color-mix(in srgb, var(--accent, #2bffb0) 35%, transparent); border-radius: 3px; height: 19px; padding: 0 6px; cursor: pointer; }
+.nw-pill:hover:not(:disabled) { background: color-mix(in srgb, var(--accent, #2bffb0) 22%, transparent); }
+.nw-pill.here { color: var(--text); border-color: var(--line); background: transparent; cursor: default; }
+.nw-pill:disabled { color: var(--muted); border-color: var(--line); background: transparent; cursor: not-allowed; }
+.nw-story { margin-top: 6px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 3px; background: color-mix(in srgb, var(--text) 3%, transparent); display: grid; gap: 6px; cursor: default; }
+.nw-story p { margin: 0; color: var(--muted); line-height: 1.45; }
+.nw-story a { color: var(--accent, #2bffb0); text-decoration: none; font-weight: 600; }
+.nw-story a:hover { text-decoration: underline; }
+.nw-ago { color: var(--muted); font-size: 10.5px; }
+.nw-foot { padding: 6px 10px; border-top: 1px solid var(--line); color: var(--muted); font-size: 10px; line-height: 1.4; }
+
+/* Ryuu Capital (2026-12-06): Astraeus, the AI analyst panel (guide/ai.ts). Shares the news panel's head, buttons and footer. */
+.ask-panel { position: fixed; right: 0; bottom: 0; z-index: 41; display: flex; flex-direction: column; width: min(420px, calc(100vw - 24px)); background: var(--panel); color: var(--text); border-left: 1px solid var(--line); font-size: 12.5px; box-shadow: -6px 0 18px rgba(0,0,0,.25); }
+.ask-panel[hidden] { display: none; }
+.ask-tag { font-size: 9.5px; letter-spacing: .1em; color: var(--bid); border: 1px solid color-mix(in srgb, var(--bid) 45%, transparent); border-radius: 3px; padding: 1px 5px; }
+.ask-left { font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ask-log { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+.ask-msg { line-height: 1.5; border-radius: 6px; padding: 8px 10px; max-width: 100%; overflow-wrap: anywhere; }
+.ask-msg.user { align-self: flex-end; max-width: 85%; background: color-mix(in srgb, var(--bid) 14%, transparent); border: 1px solid color-mix(in srgb, var(--bid) 30%, transparent); white-space: pre-wrap; }
+.ask-msg.assistant { background: color-mix(in srgb, var(--text) 4%, transparent); border: 1px solid var(--line); }
+.ask-msg p { margin: 0 0 6px; } .ask-msg p:last-child { margin-bottom: 0; }
+.ask-msg ul { margin: 2px 0 6px; padding-left: 18px; } .ask-msg li { margin: 2px 0; }
+.ask-msg.typing { color: var(--muted); font-style: italic; }
+.ask-msg.typing::after { content: ''; display: inline-block; width: 6px; height: 12px; margin-left: 4px; background: var(--bid); vertical-align: -1px; animation: nw-pulse 1s infinite; }
+.ask-note { font-size: 11.5px; color: var(--muted); border-left: 2px solid var(--line); padding: 2px 8px; }
+.ask-link { color: var(--bid); font-size: 12px; }
+.ask-hello p { color: var(--muted); line-height: 1.5; margin: 0 0 10px; }
+.ask-sugg { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+.ask-sugg .nw-toggle { text-align: left; white-space: normal; height: auto; padding: 6px 8px; }
+.ask-compose { border-top: 1px solid var(--line); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.ask-input { font: inherit; color: var(--text); background: color-mix(in srgb, var(--text) 4%, transparent); border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px; resize: vertical; min-height: 40px; max-height: 160px; }
+.ask-input:focus { outline: none; border-color: color-mix(in srgb, var(--bid) 60%, transparent); }
+.ask-row { display: flex; align-items: center; gap: 8px; }
+.ask-chart { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 11.5px; cursor: pointer; }
+.ask-send { font: inherit; font-weight: 600; letter-spacing: .04em; color: #07090E; background: var(--bid); border: 0; border-radius: 4px; height: 28px; padding: 0 16px; cursor: pointer; }
+.ask-send:hover { filter: brightness(1.08); }
+/* Ryuu Capital (2026-12-06): the session links beside the terminal's name (guide/session.ts) and the RYUU> command bar (guide/command.ts). */
+.ryuu-session { display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; font-weight: 600; letter-spacing: .02em; text-transform: none; }
+.ryuu-session a { font-size: 10.5px; color: var(--muted); text-decoration: none; border: 1px solid var(--line); border-radius: 3px; padding: 0 5px; line-height: 16px; white-space: nowrap; }
+.ryuu-session a:hover { color: var(--text); border-color: var(--text); }
+.ryuu-session .rs-owner { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
+.ryuu-session .rs-badge { color: #f5a623; border-color: #f5a623; letter-spacing: .1em; font-size: 9.5px; }
+:root[data-theme="light"] .ryuu-session .rs-badge { color: #9a5a00; border-color: #9a5a00; }
+.cc-bar .ryuu-session { margin: 0 4px 0 0; }
+.rc-wrap { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; align-items: center; padding-top: 12vh; background: rgba(0,0,0,.35); }
+.rc-wrap[hidden] { display: none; }
+.rc-bar, .rc-list, .rc-msg { width: min(560px, calc(100vw - 24px)); box-sizing: border-box; }
+.rc-bar { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--panel); border: 1px solid #f5a623; box-shadow: 0 10px 30px rgba(0,0,0,.4); font-family: "JetBrains Mono", "Cascadia Mono", Consolas, Menlo, monospace; }
+.rc-prompt { color: #f5a623; font-weight: 700; letter-spacing: .06em; }
+:root[data-theme="light"] .rc-prompt { color: #9a5a00; }
+.rc-input { flex: 1; min-width: 0; font: inherit; font-size: 14px; color: var(--text); background: transparent; border: 0; outline: 0; text-transform: uppercase; }
+.rc-input::placeholder { text-transform: none; color: var(--muted); }
+.rc-bar kbd { font: inherit; font-size: 10px; color: var(--muted); border: 1px solid var(--line); padding: 0 4px; }
+.rc-list { max-height: 50vh; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-top: 0; }
+.rc-row { width: 100%; display: flex; gap: 14px; align-items: baseline; padding: 7px 12px; font: inherit; font-size: 12px; color: var(--muted); background: transparent; border: 0; text-align: left; cursor: pointer; }
+.rc-row b { min-width: 76px; color: var(--text); font-family: "JetBrains Mono", "Cascadia Mono", Consolas, Menlo, monospace; letter-spacing: .04em; }
+.rc-row:hover, .rc-row:focus-visible { background: color-mix(in srgb, #f5a623 12%, transparent); outline: 0; }
+.rc-msg:empty { display: none; }
+.rc-msg { padding: 6px 12px; font-size: 11.5px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-top: 0; }
+/* Ryuu Capital (2026-12-06): Astraeus Alerts (guide/alerts-panel.ts) and its toolbar button's count. */
+.al-btn { position: relative; }
+.al-btn[data-count]::after { content: attr(data-count); position: absolute; top: -5px; right: -5px; min-width: 15px; height: 15px; padding: 0 3px; box-sizing: border-box; border-radius: 8px; background: var(--ask, #e5484d); color: #fff; font-size: 9.5px; line-height: 15px; text-align: center; font-weight: 700; }
+.al-top { padding: 10px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+.al-top p { margin: 0; color: var(--muted); line-height: 1.5; font-size: 11.5px; }
+.al-hint { font-size: 10.5px; color: var(--muted); text-align: right; max-width: 55%; }
+.al-live { color: var(--bid); animation: nw-pulse 2s infinite; }
+.al-log { gap: 6px; }
+.al-item { border: 1px solid var(--line); border-left: 3px solid var(--line); border-radius: 5px; padding: 6px 8px; display: flex; flex-direction: column; gap: 4px; }
+.al-item.buy { border-left-color: var(--bid); } .al-item.sell { border-left-color: var(--ask, #e5484d); }
+.al-item.state { border-color: color-mix(in srgb, var(--bid) 55%, transparent); background: color-mix(in srgb, var(--bid) 8%, transparent); }
+.al-meta { display: flex; align-items: center; gap: 6px; font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.al-meta b { color: var(--text); }
+.al-kind { letter-spacing: .08em; font-size: 9.5px; }
+.al-item.state .al-kind { color: var(--bid); font-weight: 700; }
+.al-text { line-height: 1.45; overflow-wrap: anywhere; }
+.al-ask { font-size: 10.5px; padding: 1px 6px; }
+.ask-gate { margin: auto 0; text-align: center; padding: 24px 12px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.ask-gate h3 { margin: 0; font-size: 16px; letter-spacing: .02em; }
+.ask-gate p { margin: 0; color: var(--muted); line-height: 1.55; max-width: 320px; }
+.ask-gate-mark { width: 46px; height: 46px; display: grid; place-items: center; font-size: 22px; color: var(--bid); border: 1px solid color-mix(in srgb, var(--bid) 45%, transparent); border-radius: 50%; background: color-mix(in srgb, var(--bid) 8%, transparent); }
+.ask-cta { display: inline-flex; align-items: center; text-decoration: none; }
+.ask-input:disabled, .ask-send:disabled { opacity: .45; cursor: not-allowed; }
+/* The announcement bar the owner sets in the back office (guide/announce.ts). */
+.ry-announce { position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%); max-width: min(720px, calc(100vw - 24px)); z-index: 45; display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.3); font-size: 12px; background: color-mix(in srgb, var(--bid) 12%, var(--panel)); border: 1px solid color-mix(in srgb, var(--bid) 35%, transparent); color: var(--text); }
+.ry-announce.warn { background: color-mix(in srgb, #F5A623 14%, var(--panel)); border-color: color-mix(in srgb, #F5A623 40%, transparent); }
+.ry-announce.live { background: color-mix(in srgb, #FF5C6C 14%, var(--panel)); border-color: color-mix(in srgb, #FF5C6C 40%, transparent); }
+.ry-announce a { color: inherit; font-weight: 600; }
+.ry-announce button { margin-left: 4px; font: inherit; color: var(--muted); background: none; border: 0; cursor: pointer; }
+
+/* Ryuu Capital (2026-12-06): RYUU DESK mode (guide/desk.ts): GO key, amber function keys, live tape, clock, and the MON / MOV / CAL screens. */
+.desk-strip { display: none; flex: 1 0 100%; align-items: stretch; gap: 4px; height: 24px; margin: 2px -6px -5px; padding: 2px 6px; background: #000; border-top: 1px solid #262c34; font: 600 11px/1 "JetBrains Mono", "Cascadia Mono", Consolas, Menlo, monospace; font-variant-numeric: tabular-nums; }
+:root[data-palette="desk"] .desk-strip { display: flex; }
+html[data-layout^="phone"] .desk-strip { display: none !important; }
+.desk-strip button { font: inherit; cursor: pointer; border-radius: 0 !important; }
+.dk-go { flex: none; padding: 0 12px !important; color: #001a0d !important; background: #00c076 !important; border: 1px solid #39e09b !important; letter-spacing: .08em; }
+.dk-go:hover { background: #39e09b !important; }
+.dk-keys { display: flex; gap: 3px; flex: none; }
+.dk-key { display: inline-flex; align-items: center; gap: 5px; padding: 0 8px !important; color: #0a0c0e !important; background: #f5a623 !important; border: 1px solid #ffc35c !important; box-shadow: inset 0 -2px 0 rgba(0,0,0,.25); letter-spacing: .04em; }
+.dk-key:hover { background: #ffc35c !important; }
+.dk-key i { font-style: normal; font-size: 9px; opacity: .7; }
+.dk-tape { flex: 1; min-width: 0; overflow: hidden; position: relative; mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent); }
+.dk-track { display: inline-flex; gap: 18px; white-space: nowrap; height: 100%; align-items: center; animation: dk-scroll 70s linear infinite; padding-left: 12px; }
+.dk-tape:hover .dk-track { animation-play-state: paused; }
+@keyframes dk-scroll { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .dk-track { animation: none; } }
+.dk-tick { color: #e6e9ed !important; background: none !important; border: 0 !important; padding: 0 !important; }
+.dk-tick b { color: #f5a623; }
+.dk-clock { flex: none; align-self: center; color: #f5a623; padding: 0 4px; }
+.dk-up { color: #00c076; } .dk-dn { color: #ff4d4d; }
+:root[data-theme="light"] .dk-up { color: #00804f; } :root[data-theme="light"] .dk-dn { color: #c41e1e; }
+
+.dk-screen { position: fixed; top: 84px; right: 12px; bottom: 34px; width: min(860px, calc(100vw - 24px)); z-index: 42; display: flex; flex-direction: column; background: #0a0c0e; color: #e6e9ed; border: 1px solid #f5a623; box-shadow: 0 12px 40px rgba(0,0,0,.6); font: 12px/1.35 "JetBrains Mono", "Cascadia Mono", Consolas, Menlo, monospace; font-variant-numeric: tabular-nums; }
+.dk-screen[hidden] { display: none; }
+.dk-head { display: flex; align-items: stretch; gap: 2px; background: #f5a623; color: #0a0c0e; padding: 0 0 0 8px; height: 26px; }
+.dk-brand { align-self: center; font-weight: 800; letter-spacing: .12em; margin-right: 10px; }
+.dk-tab { font: inherit; border: 0; background: transparent; color: #0a0c0e; padding: 0 10px; cursor: pointer; }
+.dk-tab.on { background: #0a0c0e; color: #f5a623; }
+.dk-tab:hover:not(.on) { background: rgba(0,0,0,.12); }
+.dk-sp { flex: 1; }
+.dk-feed { align-self: center; font-size: 10.5px; padding: 0 10px; }
+.dk-feed.bad { color: #7a0000; font-weight: 700; }
+.dk-x { font: inherit; border: 0; background: #0a0c0e; color: #f5a623; padding: 0 10px; cursor: pointer; }
+.dk-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.dk-bar { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-bottom: 1px solid #262c34; color: #f5a623; }
+.dk-filter { font: inherit; flex: 1; max-width: 240px; height: 24px; padding: 0 8px; color: #e6e9ed; background: #111418; border: 1px solid #f5a623; border-radius: 0; text-transform: uppercase; }
+.dk-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.dk-table { width: 100%; border-collapse: collapse; }
+.dk-table th { position: sticky; top: 0; background: #181c22; color: #f5a623; font-weight: 600; text-align: right; padding: 4px 8px; border-bottom: 1px solid #f5a623; cursor: pointer; white-space: nowrap; user-select: none; }
+.dk-table th:first-child, .dk-table td:first-child { text-align: left; }
+.dk-table th.on { color: #fff; }
+.dk-table td { text-align: right; padding: 3px 8px; border-bottom: 1px solid #1a1f25; white-space: nowrap; }
+.dk-table tr:nth-child(even) td { background: #0d1013; }
+.dk-table tr.go { cursor: pointer; }
+.dk-table tr.go:hover td { background: #262012; }
+.dk-coin { color: #f5a623; font-weight: 700; }
+.dk-cal td { text-align: left; }
+.dk-cal th { text-align: left; cursor: default; }
+.dk-in { color: #f5a623; }
+.dk-venue { color: #8f98a6; }
+.dk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 1px; background: #262c34; overflow: auto; flex-direction: unset; }
+.dk-box { background: #0a0c0e; min-width: 0; }
+.dk-box h4 { margin: 0; padding: 5px 8px; font-size: 11px; letter-spacing: .06em; color: #0a0c0e; background: #f5a623; }
+.dk-note { color: #8f98a6; padding: 8px 10px; margin: 0; font-size: 11px; }
+.dk-box.dk-note p { margin: 8px 0 0; line-height: 1.5; }
+.dk-foot { padding: 4px 8px; font-size: 10.5px; color: #8f98a6; border-top: 1px solid #262c34; }
+@media (max-width: 700px) { .dk-screen { top: 56px; right: 6px; left: 6px; width: auto; bottom: 6px; } }
+
+/* Ryuu Capital (Directive V4 §2): the compact right-hand header: Chart, News, Apps ▾, Ryuu ▾ (guide/menus.ts). */
+.deck-tools .deck-row { flex-wrap: nowrap; }
+.rm-wrap { display: inline-flex; }
+.rm-btn, .chart-go { white-space: nowrap; }
+.rm-pop { position: fixed; z-index: 60; min-width: 250px; max-width: min(340px, calc(100vw - 12px)); max-height: calc(100vh - 80px); overflow-y: auto; padding: 6px; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius, 6px); box-shadow: 0 12px 32px rgba(0,0,0,.45); font-size: 12px; }
+.rm-pop[hidden] { display: none; }
+.rm-sec + .rm-sec { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+.rm-sec h6 { margin: 2px 6px 4px; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.rm-items { display: grid; gap: 2px; }
+.rm-pop .rm-item { display: flex; align-items: center; gap: 8px; width: 100%; justify-content: flex-start; text-align: left; min-height: 28px; padding: 4px 8px; box-sizing: border-box; text-decoration: none; color: var(--text); background: transparent; border: 1px solid transparent; border-radius: 4px; font: inherit; cursor: pointer; }
+.rm-pop .rm-item:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 7%, transparent); }
+.rm-pop .rm-item b { font-weight: 600; white-space: nowrap; }
+.rm-pop .rm-item span { color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rm-pop .rm-item i { margin-left: auto; font-style: normal; font-size: 9px; letter-spacing: .08em; color: var(--muted); border: 1px solid var(--line); padding: 1px 4px; border-radius: 3px; }
+.rm-pop .rm-soon { opacity: .6; cursor: default; }
+.rm-pop .rm-item.rs-owner { color: #F5A623; }
+.rm-settings .rm-items { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 4px; }
+.rm-pop .led-btn.rm-item { padding-left: 22px; }
+:root[data-palette="desk"] .rm-pop { background: #0a0c0e; border-color: #FF9900; border-radius: 0; }
+:root[data-palette="desk"] .rm-sec h6 { color: #FF9900; }
+/* The clean chart's liquidation key (guide/clean-chart.ts). */
+.cc-liqkey { position: fixed; left: 58px; bottom: 44px; z-index: 20; display: grid; gap: 4px; padding: 7px 9px; max-width: 230px; font-size: 11px; color: var(--text); background: color-mix(in srgb, var(--panel) 88%, transparent); border: 1px solid var(--line); border-radius: var(--radius, 6px); backdrop-filter: blur(4px); pointer-events: none; }
+.cc-liqkey[hidden] { display: none; }
+.cc-liqkey b { font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.cc-liqkey .lk-row { display: flex; align-items: center; gap: 7px; }
+.cc-liqkey .lk-ramp { display: block; width: 46px; height: 8px; border-radius: 2px; flex: none; }
+.cc-liqkey .lk-scale { color: var(--muted); font-size: 10px; }
+.cc-liqkey small { color: var(--muted); font-size: 9.5px; }
+.rm-pop .icon-btn.rm-item::after { content: 'Screenshot'; }
+:root[data-theme="light"] .rm-pop .rm-item.rs-owner { color: #8a5200; }

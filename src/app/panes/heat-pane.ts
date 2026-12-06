@@ -116,6 +116,7 @@ import { candleCoverage, candlePriceRange, isCovered, priceBounds, priceOverview
 import { liveCanvas } from '../live-canvas.ts';
 import { pixelRatio, sharpens } from '../pixel-ratio.ts';
 import { TpoLayer, type TpoFrame } from '../tpo/layer.ts';
+import { SECOND_CHART, heatOff } from '../ryuu-extras.ts';
 import type { TpoInfo } from '../tpo/panel.ts';
 import { HEAD_ALPHA, HEAD_INSET, HEAD_PITCH, PLATE_H, TOOLS_TOP, bodyFont, firstLine, headBand, liqHeading, nameFont, plateTop, roleFont, roleInk, rowNameSize, rowNameTop, splitNamesOf, toolsRight, type HeadLine } from '../map-top.ts';
 
@@ -556,6 +557,14 @@ export class HeatPane {
    * and Live shows. A pan mostly up or down or Alt + wheel that leaves the price in the clear, a recentre, Live, Go to and a drawing's focus clear it.
    */
   #priceHeld = false;
+  /**
+   * Ryuu Capital (2026-12-06): with the heatmap and the liquidation levels off the map is a plain candle chart, and its price axis fits the
+   * candles on screen (10 % room above and below, the volume strip's height kept clear), as chart platforms do. A hand that moves or zooms
+   * the price axis takes over (`#autoOff`) until the chart is framed again (double-click, Recenter). `#autoP` is the axis it last set.
+   */
+  #autoOff = false;
+  #autoP: { p0: number; p1: number } | null = null;
+  #plain(state: AppState): boolean { return heatOff() && !state.liqLevels.on; }
   /** How far the gesture under way has panned the map, in pixels: at its end, a pan mostly up or down decides whether the price is held (`#settleFollow`). */
   #panDx = 0;
   #panDy = 0;
@@ -1109,6 +1118,20 @@ export class HeatPane {
     }
   }
 
+  /** The price axis fitted to the candles on screen (`#autoOff`). */
+  #autoFit(state: AppState): void {
+    const v = this.view, tf = TIMEFRAMES[state.timeframe] ?? 3_600_000, ph = this.plotH;
+    let lo = Infinity, hi = -Infinity;
+    for (const c of this.candlesDrawn(state)) { if (c[0] + tf < v.t0 || c[0] > v.t1) continue; if (c[3] < lo) lo = c[3]; if (c[2] > hi) hi = c[2]; }
+    const mark = state.mark.price;
+    if (mark > 0 && v.t1 >= pageNow() && !replaying()) { lo = Math.min(lo, mark); hi = Math.max(hi, mark); }
+    if (!(hi > lo) || !(ph > 0)) return;
+    const strip = state.show.volume ? volumeBand(ph) / ph : 0, use = Math.max(0.4, 1 - 0.2 - strip);
+    const span = (hi - lo) / use, p1 = hi + span * 0.1, p0 = p1 - span;
+    if (Math.abs(p0 - v.p0) > span * 1e-4 || Math.abs(p1 - v.p1) > span * 1e-4) { v.p0 = p0; v.p1 = p1; this.#rasteredKey = ''; }
+    this.#autoP = { p0: v.p0, p1: v.p1 };
+  }
+
   /** Frame the most recent candles with the current price in the middle of the price axis (`fitPrices`). */
   fit(): void {
     this.#demo = null; this.#stopFling();
@@ -1129,9 +1152,12 @@ export class HeatPane {
     const now = pageNow();
     let span = tf * Math.max(40, Math.min(110, recent.length || 80));
     // With little recorded depth, frame the recorded window so the heatmap is visible rather than a sliver.
-    const since = this.hub.recordedSince;
+    const since = this.hub.recordedSince, plain = this.#plain(this.store.state);
     if (since > 0 && now - since < span * 0.7) span = Math.max(75 * 60_000, (now - since) * 1.35);
     this.#liveMargin = span * 0.08;
+    // A plain candle chart (no heatmap, no levels) opens on about 100 candles, whatever depth is recorded.
+    if (plain) { span = tf * 100; this.#liveMargin = span * 0.05; }
+    this.#autoOff = false; this.#autoP = null;
     this.view.set({ t0: now + this.#liveMargin - span, t1: now + this.#liveMargin, p0: prices.p0, p1: prices.p1 });
     this.#priceHeld = false; this.#panDx = 0; this.#panDy = 0; this.#settlePending = false; this.#followPaused = false; this.store.set({ followLive: true });
     this.#rasteredKey = ''; this.onView(); this.invalidate();
@@ -1245,7 +1271,8 @@ export class HeatPane {
 
   #manageRaster(): void {
     const v = this.view;
-    if (!(v.t1 > v.t0)) return;
+    // Ryuu Capital (2026-12-06): the heatmap switched off loads, rasters and draws nothing.
+    if (!(v.t1 > v.t0) || heatOff()) return;
     const ids = this.#enabledIds();
     const smooth = this.store.state.heat.smooth !== 'off', coins = inCoins();
     // The units (app/units.ts) are in the raster's key, not the colour window's: a switch asks for the raster again in the new units, and the
@@ -1343,6 +1370,8 @@ export class HeatPane {
     const state = this.#displayState();
     if (this.#paneW <= 1 || this.#h <= 1) return;
     if (!(this.view.t1 > this.view.t0) && (state.candles.length || state.mark.price)) this.fit();
+    const plain = this.#plain(state);
+    if (plain && this.#autoP && (this.view.p0 !== this.#autoP.p0 || this.view.p1 !== this.#autoP.p1)) this.#autoOff = true;
     if (state.followLive && this.view.t1 > this.view.t0) {
       if (held) this.#liveMargin = this.view.t1 - pageNow();
       else {
@@ -1353,6 +1382,8 @@ export class HeatPane {
         if (price.p0 !== this.view.p0) { this.view.p0 = price.p0; this.view.p1 = price.p1; this.#rasteredKey = ''; }
       }
     }
+    if (plain && !this.#autoOff && !held && this.view.t1 > this.view.t0) this.#autoFit(state);
+    else if (!plain) { this.#autoP = null; this.#autoOff = false; }
     // Live shows while the map does not follow the live candle all the way: left where it was in time, or a hand holding the price (a look above or
     // below it, which a trend can carry the candle off).
     const away = (!state.followLive || this.#priceHeld) && !held && !replaying() && this.view.t1 > this.view.t0;
@@ -1389,7 +1420,7 @@ export class HeatPane {
     if (marked || (column && state.absorption.mode === 'auto')) { const { ids, thresholds } = this.#absorptionContext(state); this.hub.ensureAbsorption(ids, ids.map(id => thresholds.get(id) ?? null), this.view, state.absorption.sdMinutes, !marked); }
     this.#stepFootprint(state);
     // Under a dominant footprint the heatmap is gone altogether, so there is nothing to draw.
-    if (state.layer === 'liquidity' && this.#lodFrame.heatmapOpacity > 0.003) this.gl.draw(this.view, this.#style()); else this.gl.clear();
+    if (state.layer === 'liquidity' && this.#lodFrame.heatmapOpacity > 0.003 && !heatOff()) this.gl.draw(this.view, this.#style()); else this.gl.clear();
     this.#drawDust();
     this.#paintOverlay(state);
     // After the overlay: the strip's bars and the bubbles it judges the pointer against are this frame's.
@@ -2298,7 +2329,13 @@ export class HeatPane {
     const v = this.view, p = this.#palette, slot = Math.max(1, pw * tf / (v.t1 - v.t0)), body = candleBody(slot);
     const halo = p.dark ? 'rgba(0,0,0,0.55)' : 'rgba(255,255,255,0.7)';
     const filled = kind === 'filled', ink = { up: candleInk(state.candleColors, 'up', p, filled), down: candleInk(state.candleColors, 'down', p, filled) };
-    const small = body < 3, wickW = small ? 1 : 1.6;
+    // A plain candle chart (`#plain`): the candles in their own colours, edge and wick alike, no halo (as in #paintCandles).
+    const plain = filled && this.#plain(state);
+    if (plain) for (const d of ['up', 'down'] as const) {
+      const own = state.candleColors[d], b = own.body ?? (SECOND_CHART ? (d === 'up' ? '#089981' : '#F23645') : ink[d].body);
+      ink[d] = { body: b, border: own.border ?? b, wick: own.wick ?? b };
+    }
+    const small = body < 3, wickW = small || plain ? 1 : 1.6;
     const wickInk = (d: 'up' | 'down'): string => filled && small ? state.candleColors[d].wick ?? ink[d].body : ink[d].wick;
     const shade = new Path2D(), wicks = { up: new Path2D(), down: new Path2D() }, bodies = { up: new Path2D(), down: new Path2D() }, borders = { up: new Path2D(), down: new Path2D() };
     const tick = slot < 4 ? 0 : Math.min(8, slot / 2 - 1);
@@ -2329,7 +2366,7 @@ export class HeatPane {
       ctx.restore(); return;
     }
     // Outline candles chosen as the type stand on the halo as filled ones do; under the trade dust the outline stays bare.
-    if (kind !== 'dust') { ctx.fillStyle = halo; ctx.fill(shade); }
+    if (kind !== 'dust' && !plain) { ctx.fillStyle = halo; ctx.fill(shade); }
     for (const d of ['up', 'down'] as const) { ctx.fillStyle = wickInk(d); ctx.fill(wicks[d]); }
     if (filled) for (const d of ['up', 'down'] as const) { ctx.fillStyle = ink[d].body; ctx.fill(bodies[d]); }
     ctx.lineWidth = filled ? 1 : 1.5;
@@ -2863,7 +2900,7 @@ export class HeatPane {
     const hovered = hy >= top && hy <= ph ? bars.findIndex(b => Math.abs(hx - b.x) <= Math.max(b.w, slot) / 2) : -1;
     // The candles' part named ≈ while any of its bars is an estimate (its volume at its typical price), plainly where all are as reported.
     const estimated = bars.some(b => b.source === 'candle' && !b.exact);
-    this.#stripNames = paintVolumeStrip(ctx, bars, { pw, ph, height, palette: this.#tradedPalette(state), bars: state.traded.bars, emphasis: state.traded.emphasis, highlights,
+    this.#stripNames = paintVolumeStrip(ctx, bars, { pw, ph, height, palette: this.#tradedPalette(state), bars: state.traded.bars, emphasis: state.traded.emphasis, highlights, soft: this.#plain(state) ? 0.5 : 1,
       recorded: `${t('Volume')} · ${tfName}`, candles: estimated ? t('≈ {market} {tf} candles', { market, tf: tfName }) : t('{market} {tf} candles', { market, tf: tfName }), hovered,
       // The note under the legend, where a short map's one line reaches the names (`layNote`): a name under it is left out.
       clear: state.liqLevels.on && this.#liqNoteBox ? { x0: this.#liqNoteBox.x0 - 4, x1: this.#liqNoteBox.x1 + 4, y0: this.#liqNoteBox.top, y1: this.#liqNoteBox.bottom } : null });
@@ -2997,6 +3034,9 @@ export class HeatPane {
     // While the trade dust shows, a candle is its outline and a thin wick: a filled body (and its halo) would hide the orders inside it. Outline
     // candles are outlines always; OHLC bars and the line are drawn their own way (chart-type.ts).
     const type = this.#drawnType(state), hollow = type === 'outline' || (this.#dustOn(state) && !this.#dustFailed);
+    // A plain candle chart (`#plain`): solid candles with wicks and edges in their own colour, no halo, on whole pixels; on the clean chart
+    // the usual chart green and red unless one's own colours were chosen (Ryuu Capital, 2026-12-06).
+    const plain = this.#plain(state);
     // Narrower than CANDLE_LINE_PX a candle is a few overlapping marks per pixel (a 45-day view of hourly ones drew 1,100 of them, six to
     // eight drawing calls and a blurred ring each, on every pointer move: 14 frames a second, 2026-10-30): the candles drawn are then longer
     // ones made of them (`drawnTf`, `zoomedRows`; a user, 2026-11-11: "need to be able to see candles on higher zoom outs"), a few drawing
@@ -3012,7 +3052,13 @@ export class HeatPane {
       // Every candle, the one still forming too, has the same body and stands in the middle of its slot, so the spacing is the same all along.
       const xClassic = v.xOf(c[0] + tf / 2, pw), x = xClassic + (v.xOf(c[0], pw) + layout.candleCenter - xClassic) * narrowing, up = c[4] >= c[1];
       // Its own colours or the theme's (candle-colours.ts); a script's colour for the candle comes first.
-      const dir = up ? 'up' : 'down', ink = candleInk(state.candleColors, dir, p, type !== 'bars' && !hollow, this.candleColor(c[0])), color = ink.body;
+      const dir = up ? 'up' : 'down';
+      let ink = candleInk(state.candleColors, dir, p, type !== 'bars' && !hollow, this.candleColor(c[0]));
+      if (plain && type !== 'bars' && !hollow) {
+        const own = state.candleColors[dir], b = this.candleColor(c[0]) || own.body || (SECOND_CHART ? (up ? '#089981' : '#F23645') : ink.body);
+        ink = { body: b, border: own.border ?? b, wick: own.wick ?? b };
+      }
+      const color = ink.body;
       const yh = v.yOf(c[2], ph), yl = v.yOf(c[3], ph), yo = v.yOf(c[1], ph), yc = v.yOf(c[4], ph), cx = Math.round(x) + 0.5;
       const top = Math.min(yo, yc), height = Math.max(1.5, Math.abs(yc - yo));
       // A wick is a rectangle filled, not a line stroked: the same pixels (butt ends), and a canvas strokes even a straight line as a path,
@@ -3036,6 +3082,13 @@ export class HeatPane {
         ctx.globalAlpha = type === 'outline' ? 1 : 0.9; ctx.fillStyle = ink.wick;
         wick(thinWick, yh, top); wick(thinWick, top + height, yl);
         ctx.strokeStyle = ink.border; ctx.lineWidth = 1.5; ctx.strokeRect(...rect);
+      } else if (plain && narrowing < 0.01) {
+        // Whole pixels: an odd body width centred on the wick's pixel column, so neither blurs.
+        const px = Math.round(x), w = Math.max(1, Math.round(body) - (Math.round(body) % 2 === 0 ? 1 : 0)), t0 = Math.round(top), hgt = Math.max(1, Math.round(top + height) - t0);
+        ctx.globalAlpha = 1; ctx.fillStyle = ink.wick;
+        const yt = Math.round(yh), yb = Math.round(yl); if (yb > yt) ctx.fillRect(px, yt, 1, yb - yt);
+        ctx.fillStyle = color; ctx.fillRect(px - (w - 1) / 2, t0, w, hgt);
+        if (w >= 3 && ink.border !== color) { ctx.strokeStyle = ink.border; ctx.strokeRect(px - (w - 1) / 2 + 0.5, t0 + 0.5, w - 1, Math.max(0.5, hgt - 1)); }
       } else {
         ctx.globalAlpha = outline;
         ctx.fillStyle = halo; wick(3.5, yh, yl);

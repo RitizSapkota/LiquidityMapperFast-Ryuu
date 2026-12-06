@@ -40,6 +40,27 @@ export interface Palette {
  * screen and the blue sixteen-colour editor of the DOS years.
  */
 export const PALETTES: Record<string, Palette> = {
+  // Ryuu Capital's own: Phosphor is the green terminal screen (black glass, jade type, coral for the falling side); Obsidian is the house look,
+  // obsidian black with jade and cyan, the colours of the logo.
+  ryuu: { label: 'Ryuu Phosphor', dark: true, frame: 'textmode', bg: '#030805', panel: '#06100a', text: '#7dffb4', muted: '#3fbf78', line: '#12402a', accent: '#5cffa3', ui: '#2bff88',
+    bid: '#2bff88', bidSoft: '#0b4a2a', ask: '#ff6b6b', askSoft: '#5a1a1d', candleUp: '#22d97a', candleDown: '#ff7a6b', poc: '#3ee0ff', level: '#d8e6dc', vwap: '#ffe066' },
+  obsidian: { label: 'Ryuu Obsidian', dark: true, frame: 'editor', bg: '#07090e', panel: '#0b0e15', text: '#e8edf7', muted: '#8f99ad', line: '#1c2230', accent: '#2bffb0', ui: '#3ad8ff',
+    bid: '#2bffb0', bidSoft: '#0b4a3a', ask: '#ff4d6d', askSoft: '#5c1a28', candleUp: '#20e3a2', candleDown: '#ff4d6d', poc: '#b18cff', level: '#c9d1e0', vwap: '#ffd166' },
+  // Crimson is black lacquer with the dragon's red and gold; Frost is the light one, ice white with deep teal.
+  crimson: { label: 'Ryuu Crimson', dark: true, frame: 'editor', bg: '#0a0606', panel: '#100909', text: '#f3e9e4', muted: '#a8928a', line: '#2a1a18', accent: '#e8b04a', ui: '#ff5a4e',
+    bid: '#33d69f', bidSoft: '#0e4434', ask: '#ff4f4f', askSoft: '#5a1616', candleUp: '#33d69f', candleDown: '#ff4f4f', poc: '#c79bff', level: '#d9c7bf', vwap: '#ffd27a' },
+  frost: { label: 'Ryuu Frost', dark: false, frame: 'editor', bg: '#f7fafc', panel: '#ffffff', text: '#0b1220', muted: '#4a5568', line: '#d8e0ea', accent: '#0b7a75', ui: '#1f5fbf',
+    bid: '#0a8a63', bidSoft: '#cdeee2', ask: '#c2263c', askSoft: '#f6d3d8', candleUp: '#0a8a63', candleDown: '#c2263c', poc: '#6b3fd1', level: '#4a5568', vwap: '#a15c00' },
+  // Ryuu Jade (Ryuu Capital, 2026-12-05): the 1990s desktop in the house colours. Silver windows on a jade desk (the gaps between the panes,
+  // chrome.css `[data-palette="jade"]`), a deep jade title bar, white charts with the classic long green and short crimson.
+  jade: { label: 'Ryuu Jade', dark: false, frame: 'bevel', bg: '#fbfbf8', panel: '#fbfbf8', text: '#0d1b1c', muted: '#46575a', line: '#dfe3e2', accent: '#0b6b55', ui: '#0b4a3e',
+    bid: '#17794f', bidSoft: '#cfe8dc', ask: '#b0224c', askSoft: '#f1cdd8', candleUp: '#17794f', candleDown: '#b0224c', poc: '#6b3fd1', level: '#5d6b6e', vwap: '#9a5a00',
+    chrome: { edge: '#0d1b1c', edgeLit: '#ffffff', hi: '#ffffff', lo: '#7d8485', face: '#c6cacb', title: '#c6cacb', well: '#ffffff', bar: '#0b4a3e', barText: '#ffffff' } },
+  // RYUU DESK (Ryuu Capital, 2026-12-06): the institutional desk. Near-black panes on hairline borders, square corners, amber for focus and the
+  // command prompt, green and red for the two sides, tabular monospaced figures (chrome.css `[data-palette="desk"]`).
+  desk: { label: 'Ryuu Desk', dark: true, frame: 'editor', bg: '#0a0c0e', panel: '#111418', text: '#e6e9ed', muted: '#8f98a6', line: '#262c34', accent: '#f5a623', ui: '#f5a623',
+    bid: '#00c076', bidSoft: '#0a3b29', ask: '#ff4d4d', askSoft: '#4a1616', candleUp: '#00c076', candleDown: '#ff4d4d', poc: '#3b9eff', level: '#a7b0bc', vwap: '#36d6e7',
+    chrome: { face: '#181c22', title: '#181c22', bar: '#f5a623', barText: '#0a0c0e' } },
   classic: { label: 'Classic 95', dark: false, frame: 'bevel', bg: '#ffffff', panel: '#ffffff', text: '#000000', muted: '#444444', line: '#dfdfdf', accent: '#000080', ui: '#000080',
     bid: '#008000', bidSoft: '#c8e6c8', ask: '#800000', askSoft: '#ecc8c8', candleUp: '#008000', candleDown: '#800000', poc: '#800080', level: '#808080', vwap: '#008080',
     chrome: { edge: '#0a0a0a', edgeLit: '#ffffff', hi: '#dfdfdf', lo: '#808080', face: '#c0c0c0', title: '#c0c0c0', well: '#ffffff', bar: '#000080', barText: '#ffffff' } },
@@ -89,7 +110,9 @@ export const PALETTES: Record<string, Palette> = {
     bid: '#55ff55', bidSoft: '#1a4d90', ask: '#ff5555', askSoft: '#4d1a90', candleUp: '#55ff55', candleDown: '#ff5555', poc: '#ff55ff', level: '#aaaaaa', vwap: '#55ffff' },
 };
 /** Order of the theme menu: light themes first, then dark ones from neutral to themed. */
-export const THEME_ORDER = ['light', 'classic', 'latte', 'parchment', 'newsprint', 'blush', 'daylight', 'maxlight', 'dark', 'darker', 'midnight', 'mocha', 'slate', 'velvet',
+/** The designs the toolbar's Theme deck offers as one-click buttons (Ryuu Capital): the house four first, then two classics. */
+export const DESIGNS = ['obsidian', 'desk', 'ryuu', 'crimson', 'frost', 'jade', 'midnight', 'amber'] as const;
+export const THEME_ORDER = ['obsidian', 'desk', 'ryuu', 'crimson', 'frost', 'jade', 'light', 'classic', 'latte', 'parchment', 'newsprint', 'blush', 'daylight', 'maxlight', 'dark', 'darker', 'midnight', 'mocha', 'slate', 'velvet',
   'ember', 'heather', 'deepteal', 'charcoal', 'colorblind', 'maxcontrast', 'terminal', 'amber', 'bluemode'] as const;
 
 /**
@@ -97,13 +120,16 @@ export const THEME_ORDER = ['light', 'classic', 'latte', 'parchment', 'newsprint
  * "currently it's the light theme, and I want it to be the colorblind safe light version"). It was Light from 2026-10-17 to 2026-11-21. The app
  * (store.ts `autoTheme`) and the Plus page both read it here.
  */
-export const DEFAULT_THEME = 'daylight';
+// Ryuu Capital: the light one the light-or-dark key brings first is Ryuu Frost (the original's was Colour-blind safe, light).
+export const DEFAULT_THEME = 'frost';
 /**
  * The theme a phone set to dark opens in, and the dark one the light-or-dark key brings first: Dark (Karl, 2026-11-30: "the mobile view should
  * use the dark mode by default instead of the terminal theme"; Terminal from 2026-11-01). A phone's save from before reads Terminal as it once
- * (store.ts, revision 9).
+ * (store.ts, revision 9). Ryuu Capital: Ryuu Obsidian.
  */
-export const PHONE_DARK_THEME = 'dark';
+export const PHONE_DARK_THEME = 'obsidian';
+/** Ryuu Capital: the theme every visitor opens in until they pick one, on a desktop and on a phone alike (store.ts `autoTheme`). */
+export const FIRST_THEME = 'obsidian';
 
 /** Ids written by earlier builds, mapped to the current ones so a saved choice survives the rename. */
 const THEME_ALIASES: Readonly<Record<string, string>> = { legacyLight: 'light', darkSurf: 'dark', darkTerminal: 'terminal', darkerDark: 'darker' };
@@ -250,6 +276,7 @@ export function applyTheme(name: string): Palette {
   for (const [key, value] of Object.entries(themeVars(palette))) root.style.setProperty(`--${key.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`)}`, value);
   root.dataset.theme = palette.dark ? 'dark' : 'light';
   root.dataset.frame = palette.frame;
+  root.dataset.palette = name;
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', themeColorOf(palette));
   return palette;
 }

@@ -45,7 +45,7 @@ function saveFile(name: string, text: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 /** A file name from a theme's name: letters, digits and dashes. */
-const fileName = (name: string): string => `liquiditymapperfast-theme-${name.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'theme'}.json`;
+const fileName = (name: string): string => `ryuu-theme-${name.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'theme'}.json`;
 
 /**
  * The page drawn again in the theme it shows, after that theme's colours changed (the store tells every themed part, as for a new theme). A
@@ -77,7 +77,7 @@ export function buildThemeEditor(store: Store, body: HTMLElement, redraw: () => 
     }, () => say(t('This is not a themes file.'), true));
   };
   const importButton = button(t('Import'), () => fileInput.click(), t('Read themes from a file written by Export (a name already here is replaced)'));
-  const exportAll = button(t('Export all'), () => saveFile('liquiditymapperfast-themes.json', exportThemes(loadCustomThemes())), t('Write all your themes to one file'));
+  const exportAll = button(t('Export all'), () => saveFile('ryuu-themes.json', exportThemes(loadCustomThemes())), t('Write all your themes to one file'));
   exportAll.disabled = !list.length;
   const message = (): HTMLElement[] => ui.message ? [el('p', { class: ui.message.error ? 'panel-note layout-message error' : 'panel-note layout-message', textContent: ui.message.text })] : [];
 

@@ -1,0 +1,13 @@
+// Ryuu Capital (2026-12-06): GET /api/site: what the public pages and the terminal need from the back office's settings:
+// the announcement bar, whether Astraeus is live and who may switch on Astraeus Alerts. Cached for a minute.
+import { settings } from '../_lib/db.js';
+
+export async function onRequestGet({ env }) {
+  const s = await settings(env);
+  const body = {
+    announce: s.announce_on === 'on' && s.announce_text ? { text: s.announce_text, level: s.announce_level, link: s.announce_link } : null,
+    astraeus: env.ANTHROPIC_API_KEY && (s.astraeus === 'on' || !s._db) ? 'on' : 'soon',
+    alerts: s.alerts_access === 'everyone' ? 'everyone' : 'members',
+  };
+  return new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=60' } });
+}

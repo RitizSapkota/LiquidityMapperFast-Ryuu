@@ -1,13 +1,13 @@
 {
   "id": "./",
-  "name": "LiquidityMapperFast",
-  "short_name": "LiquidityMapper",
-  "description": "A live liquidity heatmap, order-book ladder and footprint for BTC and about 150 other coins across the largest exchanges. Free, no sign-up, open source.",
+  "name": "Ryuu Terminal",
+  "short_name": "Ryuu Terminal",
+  "description": "Ryuu Capital's Ryuu Terminal: a live liquidity heatmap, liquidation levels, order flow and footprint for BTC and about 150 other coins.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#ffffff",
+  "background_color": "#07090e",
+  "theme_color": "#07090e",
   "icons": [
     { "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

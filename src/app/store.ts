@@ -4,7 +4,7 @@ import type { TimeZone } from './format.ts';
 import { HEAT_STYLES, type HeatStyleId } from './heatmap/lut.ts';
 import { clampContrast } from './heatmap/window.ts';
 import { LT_DEFAULTS, LT_REV4_HALF_LIFE_BP, type LtParams } from './lt.ts';
-import { DEFAULT_THEME, PHONE_DARK_THEME, resolveThemeId, paletteOf } from './theme.ts';
+import { DEFAULT_THEME, FIRST_THEME, PHONE_DARK_THEME, resolveThemeId, paletteOf } from './theme.ts';
 import { readStatOptions, type StatOptions } from './stat-options.ts';
 import { readHighlight, type HighlightOptions } from './anomaly.ts';
 import { DEFAULT_SOUNDS, readSounds, type SoundSettings } from './sound/rules.ts';
@@ -464,7 +464,8 @@ const DEFAULTS_BEFORE_THE_FLAG: ReadonlySet<string> = new Set(['light', 'termina
  * dark being Dark (Karl, 2026-11-30: "the dark mode by default instead of the terminal theme"; Terminal from 2026-11-01). Followed live while
  * nothing is picked (main.ts).
  */
-export function autoTheme(phone: boolean, dark: boolean): string { return phone && dark ? PHONE_DARK_THEME : DEFAULT_THEME; }
+// Ryuu Capital: every visitor opens in Ryuu Obsidian (`FIRST_THEME`) until they pick a theme, whatever the device or its setting.
+export function autoTheme(_phone: boolean, _dark: boolean): string { return FIRST_THEME; }
 /** Whether the device asks pages to be dark. */
 export const prefersDark = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches;
 /** The change that shows theme `id`, picked or not; it is remembered as the theme of its kind, for the light-or-dark key. */

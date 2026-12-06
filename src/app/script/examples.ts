@@ -3,7 +3,7 @@ import type { ScriptRecord } from './records.ts';
 import { CVD_ID, CVD_SOURCE, HEATMAP_ID, HEATMAP_SOURCE, STARTER_ID, SWING_ID, SWING_SOURCE, VWAP_SOURCE } from './starter.ts';
 
 /** Each example's key, the same in every language: the starters' ids, and the start of the id of a script added from an example (about.ts). */
-export type ExampleKey = typeof STARTER_ID | typeof HEATMAP_ID | typeof CVD_ID | typeof SWING_ID | 'depth-bands' | 'bar-patterns' | 'buyer-and-seller-vwaps' | 'liquidations' | 'volume-anomalies' | 'cumulative-delta' | 'delta-histogram' | 'buy-share';
+export type ExampleKey = typeof STARTER_ID | typeof HEATMAP_ID | typeof CVD_ID | typeof SWING_ID | 'depth-bands' | 'bar-patterns' | 'buyer-and-seller-vwaps' | 'liquidations' | 'volume-anomalies' | 'cumulative-delta' | 'delta-histogram' | 'buy-share' | 'rsi-divergences' | 'exhaustion-levels';
 
 /** Scripts to start from, written for this page: the four a page starts with first, then the others. */
 export function examples(): { key: ExampleKey; name: string; source: string; place?: ScriptRecord['place'] }[] {
@@ -333,6 +333,94 @@ if (colorCandles && unusual) $price.color = bought ? upBright : downBright
     { key: 'cumulative-delta', name: t('Cumulative delta'), source: '// What was bought at market less what was sold, added up candle after candle.\nline(cum(vbuy - vsell), title=CVD)\n' },
     { key: 'delta-histogram', name: t('Delta histogram'), source: '// Each candle\'s delta, in green where buyers led and red where sellers did.\nup = option(type=color, default=rgb(38,166,154), label=Buys)\ndown = option(type=color, default=rgb(239,83,80), label=Sells)\nvar delta = vbuy - vsell\nhistogram({ time: time, value: delta, color: delta > 0 ? up : down }, title=Delta)\n' },
     { key: 'buy-share', name: t('Buy share'), source: '// The share of the volume bought at market over the last candles, in percent.\nlength = option(default=20, min=1, label=Candles)\nline(100 * sum(vbuy, length) / sum(vbuy + vsell, length), title="Buy share %")\nline(50, color=rgba(128,128,128,0.6), title=Even)\n' },
+    // Ryuu Capital (2026-12-05): RSI with its divergences, and exhaustion levels.
+    { key: 'rsi-divergences', name: t('RSI with divergences'), source: `// RSI with divergences: the relative strength index of the closes, with each divergence marked as soon as the swing that
+// makes it is confirmed. Bullish: price makes a lower low while the RSI makes a higher low. Bearish: price makes a higher high
+// while the RSI makes a lower high. A swing needs Swing candles on each side, so its mark comes that many candles after it.
+len = option(type=number, default=14, min=2, step=1, label="RSI length")
+piv = option(type=number, default=5, min=1, step=1, label="Swing candles each side")
+maxGap = option(type=number, default=60, min=5, step=1, label="Most candles between two swings")
+ob = option(type=number, default=70, min=50, max=100, step=1, label="Overbought")
+os = option(type=number, default=30, min=0, max=50, step=1, label="Oversold")
+colorCandles = option(type=checkbox, default=true, label="Colour the candle that confirms a divergence")
+
+c = $price.close
+hi = $price.high
+lo = $price.low
+n = renderer.length
+var change = n > 1 ? c - c[1] : 0
+var gain = rma(Math.max(change, 0), len)
+var loss = rma(Math.max(-change, 0), len)
+r = loss == 0 ? (gain == 0 ? 50 : 100) : 100 - 100 / (1 + gain / loss)
+
+line(r, title="RSI", color=theme.text, lineWidth=2)
+line(ob, title="Overbought", color="rgba(128,128,128,0.6)", lineStyle=2)
+line(os, title="Oversold", color="rgba(128,128,128,0.6)", lineStyle=2)
+
+// The swings of the RSI, and the price's low or high at the same candle, compared with the swing before.
+var pl = pivot_low(r, piv, piv)
+var ph = pivot_high(r, piv, piv)
+var bull = NaN
+var bear = NaN
+if (!na(pl)) {
+  var pLow = lo[piv]
+  if (plBar > 0 && n - plBar <= maxGap && pLow < plPrice && pl > plRsi) bull = pl
+  plBar = n
+  plPrice = pLow
+  plRsi = pl
+}
+if (!na(ph)) {
+  var pHigh = hi[piv]
+  if (phBar > 0 && n - phBar <= maxGap && pHigh > phPrice && ph < phRsi) bear = ph
+  phBar = n
+  phPrice = pHigh
+  phRsi = ph
+}
+mark(bull, "Bull div", "Bullish divergence: price made a lower low while the RSI made a higher low (the low was " + piv + " candles before this mark).", theme.up, shape=triangleUp, position=below)
+mark(bear, "Bear div", "Bearish divergence: price made a higher high while the RSI made a lower high (the high was " + piv + " candles before this mark).", theme.down, shape=triangleDown, position=above)
+if (colorCandles && !na(bull)) $price.color = theme.up
+if (colorCandles && !na(bear)) $price.color = theme.down
+` },
+    { key: 'exhaustion-levels', name: t('Exhaustion levels'), place: 'map', source: `// Exhaustion levels: where a long run of closes ended at a fresh extreme, and the level it left behind.
+// A run counts closes in a row above (below) the close Lookback candles before. When a run reaches Length closes at the
+// highest high (lowest low) of the run, that extreme is drawn as a level, until a later close goes through it.
+len = option(type=number, default=9, min=3, step=1, label="Run length (closes)")
+back = option(type=number, default=4, min=1, step=1, label="Lookback (candles)")
+showMarks = option(type=checkbox, default=true, label="Mark where a run ended")
+
+c = $price.close
+hi = $price.high
+lo = $price.low
+start = time
+upRun = renderer.length > back && c > c[back] ? upRun + 1 : 0
+dnRun = renderer.length > back && c < c[back] ? dnRun + 1 : 0
+var top = highest(hi, len)
+var bottom = lowest(lo, len)
+var ups = []
+var downs = []
+
+// A level ends where a close goes through it; a new run's extreme ends the one before it on the same side.
+if (upFrom > 0 && c > upVal) { ups.push({ value: upVal, from: upFrom, to: start }); upFrom = 0 }
+if (dnFrom > 0 && c < dnVal) { downs.push({ value: dnVal, from: dnFrom, to: start }); dnFrom = 0 }
+var upEnd = upRun == len && hi >= top
+var dnEnd = dnRun == len && lo <= bottom
+if (upEnd) {
+  if (upFrom > 0) ups.push({ value: upVal, from: upFrom, to: start })
+  upFrom = start
+  upVal = top
+  ups.push({ value: upVal, from: upFrom })
+}
+if (dnEnd) {
+  if (dnFrom > 0) downs.push({ value: dnVal, from: dnFrom, to: start })
+  dnFrom = start
+  dnVal = bottom
+  downs.push({ value: dnVal, from: dnFrom })
+}
+for (var i = 0; i < ups.length; i++) { var u = ups[i]; u.text = "Exhaustion high"; u.color = theme.down; level(u, title="Exhaustion highs", lineWidth=2, lineStyle=2, endShape=cross) }
+for (var j = 0; j < downs.length; j++) { var d = downs[j]; d.text = "Exhaustion low"; d.color = theme.up; level(d, title="Exhaustion lows", lineWidth=2, lineStyle=2, endShape=cross) }
+mark(showMarks && upEnd ? hi : NaN, "Ex", "A run of " + len + " higher closes ended at a fresh high.", theme.down, shape=triangleDown, position=above)
+mark(showMarks && dnEnd ? lo : NaN, "Ex", "A run of " + len + " lower closes ended at a fresh low.", theme.up, shape=triangleUp, position=below)
+` },
   ];
 }
 

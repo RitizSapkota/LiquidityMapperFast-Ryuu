@@ -1,0 +1,16 @@
+{
+  "name": "ryuu-welcome-email",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Ryuu Capital: sends the branded welcome email when a Whop membership is first paid.",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.mjs",
+    "test": "node --test test.mjs",
+    "preview": "node preview.mjs"
+  },
+  "dependencies": {
+    "@whop/sdk": "2.8.1"
+  }
+}

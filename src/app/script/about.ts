@@ -76,6 +76,14 @@ const about = (): Readonly<Record<ExampleKey, { tip: string; body: readonly stri
       t('Set it against what the price did in the same candle: a large buying delta with little rise means the buying met plenty of sellers waiting in the book; a large delta with a big move means it went through them.'),
       t('It needs the trades the page has recorded, so older candles have no bars. It is in dollars, so the bars grow with the price and with activity.')],
   },
+  'rsi-divergences': {
+    tip: t('The relative strength index of the closes, with each divergence between it and the price marked as soon as it is confirmed.'),
+    body: [t('The RSI compares recent up closes with recent down closes on a scale from 0 to 100, smoothed over the length you choose; lines at 70 and 30 mark overbought and oversold.'), t('A bullish divergence is a lower low in price with a higher low in the RSI; a bearish one, a higher high in price with a lower high in the RSI. Each is marked when its swing is confirmed, a few candles after the low or high, and the confirming candle can be coloured.'), t('It shows momentum fading, not where price goes next.')],
+  },
+  'exhaustion-levels': {
+    tip: t('Where a long run of closes ended at a fresh extreme, and the level it left behind, until a later close goes through it.'),
+    body: [t('Long runs of closes in one direction are how a move looks when one side keeps pushing; this script marks where such a run gave out.'), t('A run counts closes in a row above (or below) the close a few candles before. When it reaches its length at the highest high (or lowest low) of the run, that price is drawn as a level and kept until a close goes through it.'), t('A level says where a move ran out before, not that it will hold.')],
+  },
   'buy-share': {
     tip: t('The share of the volume bought at market over the last 20 candles, in percent, with a line at 50 where both sides are even.'),
     body: [t('Above 50, market orders (the ones that trade at once) bought more than they sold over the window; below 50, they sold more. Because it is a share, it reads the same on a quiet day as on a busy one, and on any coin.'),

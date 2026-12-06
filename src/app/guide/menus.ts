@@ -1,0 +1,86 @@
+import { el } from '../dom.ts';
+import type { Store } from '../store.ts';
+
+/**
+ * Ryuu Capital (2026-12-06, Directive V4 §2): the terminal's right-hand header in four controls: Chart, News, Apps ▾ and Ryuu ▾.
+ * Apps ▾ launches the market-intelligence tools. Ryuu ▾ holds everything else in groups (Workspace, Resources, Settings, Account). The
+ * toolbar's own buttons are moved into the menu as they are, so their lights, counts and handlers keep working.
+ */
+
+export interface MenuSection { title: string; items: HTMLElement[]; cls?: string }
+
+let openPop: HTMLElement | null = null;
+function closeAll(): void { if (openPop) { openPop.hidden = true; openPop.previousElementSibling?.setAttribute('aria-expanded', 'false'); openPop = null; } }
+addEventListener('mousedown', e => { if (openPop && !openPop.contains(e.target as Node) && !(e.target as HTMLElement).closest?.('.rm-btn')) closeAll(); });
+addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); });
+addEventListener('resize', closeAll);
+
+/** A header button with a drop-down of grouped items. */
+export function dropMenu(label: string, sections: MenuSection[], cls: string, tip: string): HTMLElement {
+  const wrap = el('span', { class: `rm-wrap ${cls}` });
+  const btn = el('button', { type: 'button', class: 'rm-btn', textContent: `${label} ▾`, tip, ariaHasPopup: 'menu' } as Partial<HTMLButtonElement> & { tip: string });
+  btn.setAttribute('aria-expanded', 'false');
+  const pop = el('div', { class: 'rm-pop', role: 'menu', hidden: true });
+  const fill = (): void => {
+    pop.replaceChildren(...sections.filter(s => s.items.length).map(s => el('div', { class: `rm-sec ${s.cls ?? ''}` }, el('h6', { textContent: s.title }), el('div', { class: 'rm-items' }, ...s.items))));
+  };
+  fill();
+  pop.addEventListener('click', e => {
+    const hit = (e.target as HTMLElement).closest('button, a');
+    if (hit && !hit.closest('select') && !hit.classList.contains('rm-keep')) setTimeout(closeAll, 0);
+  });
+  btn.onclick = () => {
+    if (openPop === pop) { closeAll(); return; }
+    closeAll();
+    fill();
+    pop.hidden = false; openPop = pop; btn.setAttribute('aria-expanded', 'true');
+    const r = btn.getBoundingClientRect();
+    pop.style.top = `${Math.round(r.bottom + 4)}px`;
+    pop.style.left = `${Math.round(Math.max(6, Math.min(innerWidth - pop.offsetWidth - 6, r.right - pop.offsetWidth)))}px`;
+  };
+  wrap.append(btn, pop);
+  return wrap;
+}
+
+// ---- Account links (session.ts fills them once /api/account answers) ----
+const account: HTMLElement[] = [];
+const accountSection: MenuSection = { title: 'Account', items: account, cls: 'rm-account' };
+export function setAccountLinks(links: { text: string; href: string; cls: string }[]): void {
+  account.splice(0, account.length, ...links.filter(l => l.cls !== 'rs-badge').map(l => el('a', { class: `rm-item ${l.cls}`, href: l.href, textContent: l.text, role: 'menuitem' })));
+}
+
+const soon = (name: string, what: string): HTMLElement => el('button', { type: 'button', class: 'rm-item rm-soon rm-keep', disabled: true }, el('b', { textContent: name }), el('span', { textContent: what }), el('i', { textContent: 'SOON' }));
+const app = (name: string, what: string, go: () => void): HTMLElement => el('button', { type: 'button', class: 'rm-item', role: 'menuitem', onclick: go }, el('b', { textContent: name }), el('span', { textContent: what }));
+
+/** Apps ▾: the intelligence suite. What is built opens; the rest says SOON. */
+export function appsMenu(_store: Store): HTMLElement {
+  const desk = (w: 'MON' | 'MOV' | 'CAL') => () => { void import('./desk.ts').then(m => m.openScreen(w)); };
+  return dropMenu('Apps', [
+    { title: 'Intelligence', items: [
+      app('Screener', 'Every perp: price, change, volume, OI, funding', desk('MON')),
+      app('Movers', 'Gainers, losers, most traded, funding extremes', desk('MOV')),
+      app('Calendar', 'Funding, expiries, CME gap, US open', desk('CAL')),
+      app('Money Flow', 'Live taker flow between stablecoins and coins', () => { location.href = '/flows'; }),
+      soon('Whales', 'Large prints and whale liquidations'),
+      soon('Market Heatmap', 'Markets sized by volume, coloured by change'),
+      soon('Intelligence', 'Positioning and liquidation pressure'),
+      soon('Compare', 'Overlay 2–5 coins'),
+      soon('Returns', 'Monthly and weekly returns matrix'),
+    ] },
+  ], 'rm-apps', 'Market intelligence tools');
+}
+
+/** Ryuu ▾: workspace toggles, resources, settings and the account. */
+export function ryuuMenu(workspace: HTMLElement[], resources: HTMLElement[], settings: HTMLElement[]): HTMLElement {
+  for (const b of [...workspace, ...resources]) b.classList.add('rm-item');
+  return dropMenu('Ryuu', [
+    { title: 'Workspace', items: workspace },
+    { title: 'Resources', items: resources },
+    { title: 'Settings', items: settings, cls: 'rm-settings' },
+    accountSection,
+  ], 'rm-ryuu', 'Workspace, resources and your account');
+}
+
+export function chartButton(): HTMLElement {
+  return el('button', { type: 'button', class: 'chart-go', textContent: 'Chart', tip: 'Open the clean chart', onclick: () => { location.href = '/chart'; } } as Partial<HTMLButtonElement> & { tip: string });
+}

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Discord access · Ryuu Capital</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="alternate icon" href="/favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+  <div class="backdrop" aria-hidden="true"></div>
+  <main class="wrap" style="text-align:center;padding:clamp(60px,10vw,140px) 0">
+    <img src="assets/logo-mark.svg" alt="" width="96" height="96" style="margin:0 auto 20px">
+    <span class="eyebrow">Discord access</span>
+    <h1 style="font:700 32px/1.1 var(--font-display);margin:12px 0" id="title">Taking you to your Discord access…</h1>
+    <p class="muted" id="note">Link your Discord account once and claim access to the Ryuu Capital server.</p>
+    <p style="margin-top:22px"><a class="btn btn-primary" id="go" href="index.html">Continue</a></p>
+  </main>
+  <script src="assets/config.js"></script>
+  <script>
+    // One address for Discord access in every email and page (this site's), forwarding to where a member claims it.
+    (function () {
+      var url = (window.RYUU || {}).discordClaimUrl;
+      if (url) { document.getElementById('go').href = url; location.replace(url); return; }
+      document.getElementById('title').textContent = 'Discord access opens soon';
+      document.getElementById('note').textContent = 'The members-only server is being set up. Your welcome email will have the link.';
+    })();
+  </script>
+</body>
+</html>

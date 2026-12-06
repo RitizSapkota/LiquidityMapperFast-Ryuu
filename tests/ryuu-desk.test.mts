@@ -1,0 +1,84 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { parseCommand } from '../src/app/guide/command.ts';
+import { sessionLinks } from '../src/app/guide/session.ts';
+import { PALETTES, DESIGNS } from '../src/app/theme.ts';
+
+const COINS = ['BTC', 'ETH', 'SOL', 'HYPE'];
+
+test('RYUU> command bar: coins, timeframes and commands, case and prompt ignored', () => {
+  assert.deepEqual(parseCommand('btc', COINS), { kind: 'coin', coin: 'BTC' });
+  assert.deepEqual(parseCommand('RYUU> ETHUSDT', COINS), { kind: 'coin', coin: 'ETH' });
+  assert.deepEqual(parseCommand('sol-perp', COINS), { kind: 'coin', coin: 'SOL' });
+  assert.deepEqual(parseCommand('4H', COINS), { kind: 'timeframe', tf: '4h' });
+  assert.deepEqual(parseCommand('chart', COINS), { kind: 'command', word: 'CHART' });
+  assert.deepEqual(parseCommand('news', COINS), { kind: 'command', word: 'NEWS' });
+  assert.deepEqual(parseCommand('Flow', COINS), { kind: 'command', word: 'FLOW' });
+  assert.deepEqual(parseCommand('member', COINS), { kind: 'command', word: 'MEMBER' });
+  assert.deepEqual(parseCommand('dashboard', COINS), { kind: 'command', word: 'MEMBER' });
+  assert.deepEqual(parseCommand('ask', COINS), { kind: 'command', word: 'AI' });
+  assert.deepEqual(parseCommand('help', COINS), { kind: 'command', word: 'HELP' });
+  assert.equal(parseCommand('DOGE', COINS), null);
+  assert.equal(parseCommand('   ', COINS), null);
+});
+
+test('terminal session links: preview for visitors, member area and sign out for members, back office for the owner', () => {
+  assert.deepEqual(sessionLinks({ signedIn: false, owner: false }, '/terminal/').map(l => l.text), ['PREVIEW', 'Sign in']);
+  assert.equal(sessionLinks({ signedIn: false, owner: false }, '/terminal/?coin=ETH')[1]!.href, '/signin?next=%2Fterminal%2F%3Fcoin%3DETH');
+  assert.deepEqual(sessionLinks({ signedIn: true, owner: false }, '/terminal/').map(l => l.text), ['← Member', 'Sign out']);
+  assert.deepEqual(sessionLinks({ signedIn: true, owner: true }, '/terminal/').map(l => [l.text, l.href]), [['← Member', '/members'], ['Back Office', '/office'], ['Sign out', '/api/signout']]);
+});
+
+test('RYUU DESK: in the theme deck, amber focus, the desk greens and reds', () => {
+  assert.ok((DESIGNS as readonly string[]).includes('desk'));
+  const d = PALETTES.desk!;
+  assert.equal(d.dark, true);
+  assert.deepEqual([d.bg, d.panel, d.line, d.accent, d.bid, d.ask], ['#0a0c0e', '#111418', '#262c34', '#f5a623', '#00c076', '#ff4d4d']);
+});
+
+import { rowsFrom, movers, calendar } from '../src/app/guide/desk.ts';
+
+test('RYUU DESK monitor: rows from Hyperliquid metaAndAssetCtxs, delisted and priceless markets left out', () => {
+  const answer = [{ universe: [{ name: 'BTC' }, { name: 'OLD', isDelisted: true }, { name: 'ETH' }, { name: 'ZERO' }] },
+    [{ markPx: '100000', prevDayPx: '95000', dayNtlVlm: '2000000000', openInterest: '10000', funding: '0.0000125' }, { markPx: '1', prevDayPx: '1' },
+     { markPx: '3000', prevDayPx: '3100', dayNtlVlm: '900000000', openInterest: '200000', funding: '-0.00002' }, { markPx: '0' }]];
+  const rows = rowsFrom(answer);
+  assert.deepEqual(rows.map(r => r.coin), ['BTC', 'ETH']);
+  assert.ok(Math.abs(rows[0]!.chg - 5.263) < 0.01);
+  assert.equal(rows[0]!.oi, 1e9);
+  assert.ok(Math.abs(rows[0]!.apr - 10.95) < 0.01, 'hourly funding times 24 × 365');
+  assert.ok(rows[1]!.chg < 0 && rows[1]!.apr < 0);
+  assert.deepEqual(rowsFrom(null), []);
+  const m = movers([...rows, { coin: 'TINY', last: 1, chg: 90, vol: 5e5, oi: 0, funding: 0.01, apr: 8760 }]);
+  assert.equal(m.up[0]!.coin, 'BTC', 'markets under $1M traded are left out');
+  assert.equal(m.down[0]!.coin, 'ETH');
+  assert.equal(m.payShort[0]!.coin, 'ETH');
+});
+
+test('RYUU DESK calendar: venue rules only, Deribit Friday 08:00 UTC, monthly on the last Friday, CME weekend gap', () => {
+  const now = Date.UTC(2026, 11, 6, 12, 0); // Sunday 6 Dec 2026, 12:00 UTC
+  const ev = calendar(now, 30);
+  assert.ok(ev.every((e, i) => i === 0 || e.at >= ev[i - 1]!.at), 'soonest first');
+  assert.equal(ev[0]!.what, 'Funding (hourly)');
+  assert.equal(ev[0]!.at, Date.UTC(2026, 11, 6, 13));
+  const reopen = ev.find(e => e.what.startsWith('Crypto futures reopen'))!;
+  assert.equal(reopen.at, Date.UTC(2026, 11, 6, 23), 'Sunday 17:00 Chicago is 23:00 UTC in winter');
+  const opts = ev.filter(e => e.venue === 'Deribit');
+  assert.equal(opts[0]!.at, Date.UTC(2026, 11, 11, 8));
+  assert.match(opts[0]!.what, /weekly/);
+  const dec25 = opts.find(e => e.at === Date.UTC(2026, 11, 25, 8))!;
+  assert.match(dec25.what, /quarterly/, 'last Friday of December is the quarterly');
+  assert.ok(ev.some(e => e.venue === 'CME' && e.what.includes('monthly expiry') && e.at === Date.UTC(2026, 11, 25, 16)), '16:00 London is 16:00 UTC in winter');
+  assert.ok(ev.some(e => e.what === 'US cash equities open' && e.at === Date.UTC(2026, 11, 7, 14, 30)));
+});
+
+test('RYUU DESK commands: MON, MOV, CAL and their aliases', () => {
+  assert.deepEqual(parseCommand('mon', COINS), { kind: 'command', word: 'MON' });
+  assert.deepEqual(parseCommand('movers', COINS), { kind: 'command', word: 'MOV' });
+  assert.deepEqual(parseCommand('ECO', COINS), { kind: 'command', word: 'CAL' });
+});
+
+test('RYUU DESK calendar: the 8-hour funding shows its next three times only', () => {
+  const ev = calendar(Date.UTC(2026, 11, 6, 12, 0), 14).filter(e => e.what.startsWith('Funding (8h'));
+  assert.deepEqual(ev.map(e => new Date(e.at).toISOString().slice(5, 16)), ['12-06T16:00', '12-07T00:00', '12-07T08:00']);
+});

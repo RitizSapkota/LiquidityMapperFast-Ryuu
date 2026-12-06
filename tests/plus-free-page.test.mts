@@ -11,15 +11,13 @@ import { SECTIONS } from '../src/app/guide/content.ts';
 const read = (file: string): string => fs.readFileSync(path.join(process.cwd(), file), 'utf8');
 /** A page's words as a visitor gets them: without its HTML comments (notes for whoever edits the file). */
 const visible = (html: string): string => html.replace(/<!--[\s\S]*?-->/g, '');
-const LEGAL = ['src/app/public/terms/index.html', 'src/app/public/privacy/index.html', 'src/app/public/refunds/index.html'];
-
+// Ryuu Capital fork: terms, privacy and refunds are Ryuu Capital's own pages (the membership's), so only the Plus page is held to Plus's rules.
 test('while Plus is free, the pages a visitor reads name no seller and say Plus is free for now', { skip: !PLUS_FREE }, () => {
-  for (const file of [...LEGAL, 'src/app/plus/index.html']) {
+  for (const file of ['src/app/plus/index.html']) {
     const html = visible(read(file));
     assert.ok(!/Paddle|Merchant of Record|seller of record/i.test(html), `${file} names a seller`);
     assert.match(html, /free for now/i, `${file} says Plus is free for now`);
   }
-  assert.ok(!/\$10|a month|renews|subscription/i.test(read('src/app/public/refunds/index.html')), 'the refund policy describes no payment');
   const plus = SECTIONS.find(s => s.id === 'plus');
   assert.ok(plus, 'the guide keeps its Plus section (links point to its id)');
   const words = `${plus.title} ${plus.blocks.map(b => (b as { text?: string }).text ?? '').join(' ')}`;

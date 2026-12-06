@@ -1,3 +1,4 @@
+import { SECOND_CHART, cleanSecondChart } from './ryuu-extras.ts';
 import { Hub, TIMEFRAMES } from './hub.ts';
 import { ServerSource } from './server-source.ts';
 import { BrowserSource } from './browser-source.ts';
@@ -12,13 +13,14 @@ import { withProfileAnchor } from './traded/settings.ts';
 import { ANCHOR_BAR_MS, PROFILE_ANCHOR_REACH_MS, anchorAt } from './traded/anchor.ts';
 import type { DataSource } from './source.ts';
 import { loadKernels } from './kernels.ts';
-import { Store, autoTheme, initialState, slotsFor, themeChange, type AppState } from './store.ts';
+import { DEFAULT_SHOW, Store, autoTheme, initialState, slotsFor, themeChange, type AppState } from './store.ts';
 import { applyTheme, paletteOf, resolveThemeId } from './theme.ts';
 import { CUSTOM_THEMES_KEY, loadCustomThemes, registerCustomThemes } from './custom-themes.ts';
 import { RESTORED_KEY, restoreResult } from './backup.ts';
 import { UiGlass } from './glass/ui-glass.ts';
 import { Sounds } from './sound/sounds.ts';
 import { Alerts } from './sound/alerts.ts';
+import { AstraeusWatch } from './astraeus/watch.ts';
 import { Toolbar } from './toolbar.ts';
 import { StatusBar } from './statusbar.ts';
 import { el } from './dom.ts';
@@ -502,6 +504,11 @@ async function main(): Promise<void> {
   // Notify (notify/): the alerts as a pop-up on this computer and as messages to a phone, sent by this tab while it holds the coin's role.
   const notify = new Notify(currentCoin().coin, () => store.state.mark.price);
   alerts.out = notify;
+  // Ryuu Capital: Astraeus Alerts (astraeus/watch.ts): the rules watched quietly, liquidation cascades, and the rare market-state alert.
+  const astraeus = new AstraeusWatch(store);
+  alerts.watcher = astraeus; astraeus.fire = (now, text) => alerts.astraeus(now, text);
+  toolbar.attachAstraeus(astraeus);
+  if (astraeus.wanted) void astraeus.check();
   // A script's alerts sound through the same Sounds switch, cap and list as the panels'.
   script.onAlert = a => alerts.script(Date.now(), a.text, a.sound, a.key);
   alerts.onChange = () => cvd.invalidate(); cvd.events = alerts.bursts;
@@ -579,13 +586,21 @@ async function main(): Promise<void> {
   applyMaterial();
   // Trades recovered from a venue's history (the browser engine): no flow burst is sounded over them.
   hub.onRecovered = (id, _from, to) => { alerts.recovered.set(id, Math.max(alerts.recovered.get(id) ?? 0, to)); };
-  hub.onLiveLiquidations = fresh => { if (replaying()) return; sounds.feedLiquidations(fresh); };
+  hub.onLiveLiquidations = fresh => { if (replaying()) return; sounds.feedLiquidations(fresh); astraeus.liquidations(fresh); };
   hub.onLiquidationsChanged = () => { heat.invalidate(); range.refreshHeld(); cvd.trades.liquidationsChanged(); };
   // Candles that came after the first frame (an exchange blocked here, the reference market read once known) are framed, unless the map was moved.
   // A refill frames the map only while nobody has moved it since it was last framed: not under a hand, a drawing being placed or a zoom of one's own.
   hub.onSeriesRefilled = () => { if (store.state.followLive && heat.untouched) heat.fit(); lower(); };
   toolbar.keyHistory = hub.keyHistory;
   toolbar.liqSource = hub.liqLevels;
+  cleanSecondChart(store, DEFAULT_SHOW);
+  // Ryuu Capital (2026-12-06): the second chart is the clean chart (/chart): a slim bar of its own, the drawing rail out from the start.
+  if (SECOND_CHART) void import('./guide/clean-chart.ts').then(m => m.mountCleanChart(app, {
+    store, scripts: script, rail: drawBar.rail, openDraw: () => drawBar.toggle(true), disarmDraw: () => draw.disarm(), clearDrawings: () => draw.removeAll(),
+    measure: () => range.toggle(), redraw: () => heat.invalidate(), fit: () => heat.fit(),
+  }));
+  addEventListener('ryuu-heat', () => heat.invalidate());
+  toolbar.onOutlook = anchor => { void import('./guide/outlook.ts').then(m => m.toggleOutlook(anchor, store, hub.liqLevels)); };
   toolbar.profileHistory = barMs => hub.profileHistory(barMs);
   toolbar.whaleInfo = () => ({ since: hub.whale?.since ?? null, state: hub.whaleState, browser: source.kind === 'browser' });
   toolbar.rollingReach = days => heat.rollingReach(days);

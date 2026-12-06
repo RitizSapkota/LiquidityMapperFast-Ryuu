@@ -23,7 +23,12 @@ import { replaying } from '../replay/clock.ts';
 import { DepthWatch, depthMinutes } from './depth-watch.ts';
 import type { ColumnsFrame } from '../wire.ts';
 
-export type AlertPanel = 'flow' | 'bars' | 'book' | 'depth' | 'depthPane' | 'oi' | 'script' | 'drawing';
+export type AlertPanel = 'flow' | 'bars' | 'book' | 'depth' | 'depthPane' | 'oi' | 'script' | 'drawing' | 'astraeus';
+/**
+ * Ryuu Capital (2026-12-06): Astraeus Alerts (astraeus/watch.ts). While `on()`, the rules below run whether or not their own switches are on,
+ * and each finding goes to `seen`; it is only heard or sent when its panel's own switch is on, as before.
+ */
+export interface AlertWatcher { on(): boolean; seen(at: number, panel: AlertPanel, side: 'buy' | 'sell' | null, text: string): void }
 /**
  * The size an alert's words name, kept as numbers so the Recent list writes it in the page's units when it shows (units.ts, issue 9): its
  * dollars and its coins, both taken when it fired, in either units (a wall's: its dollars over its price; a flow's: `windowCoinDelta` over the
@@ -133,7 +138,7 @@ export class Alerts {
    * when it started (ten seconds of only watching, as the walls'), the last look (one more than ten seconds later starts it over) and how many
    * times it has started.
    */
-  #own: { context: string; start: number; last: number } | null = null;
+  #ownBook: { context: string; start: number; last: number } | null = null;
   #ownStarts = 0;
   #lastBook = 0; #lastBar = 0; #lastOi = 0;
   /** Which market and timeframe the candles (and the open-interest bars) being watched belong to: another one starts from scratch. */
@@ -166,15 +171,34 @@ export class Alerts {
 
   /** Where alerts are sent besides a sound (Notify; main.ts sets it). Without it, or with Notify off, every alert is a sound as before. */
   out: AlertOut | null = null;
+  /** Astraeus Alerts (main.ts sets it). */
+  watcher: AlertWatcher | null = null;
+  get #astro(): boolean { return this.watcher?.on() === true; }
+  /** Whether a panel's own switch is on (scripts, bells and Astraeus' own alert always are). */
+  #own(panel: AlertPanel): boolean {
+    const p = this.#s.sounds.panels;
+    switch (panel) {
+      case 'flow': return p.flow.burst;
+      case 'book': return p.book.wall;
+      case 'bars': return p.bars.delta;
+      case 'depth': return p.depth.imbalance;
+      case 'depthPane': return p.depthPane.extreme;
+      case 'oi': return p.oi.jump;
+      default: return true;
+    }
+  }
   /** Whether this tab sends an alert of this panel through Notify: then it is looked for even while Sounds is off. */
   #sends(panel: AlertPanel): boolean { return this.out?.sends(panel) === true; }
 
   /** `size`: what the words name (`AlertSize`), worked out only for an alert that is listed or handed to Notify (its coins can take a pass over a candle's seconds). */
   #fire(now: number, panel: AlertPanel, kind: AlertKind, side: 'buy' | 'sell' | null, text: string, key: string, cooldownMs: number, notes = alertNotes(kind, side, this.#s.sounds.volume), size?: () => AlertSize): Fired {
     const none: Fired = { heard: false, sent: null };
-    const hear = this.#s.sounds.on, send = this.#sends(panel);
-    if (!hear && !send) return none;
+    const own = this.#own(panel), watch = this.#astro && panel !== 'script' && panel !== 'drawing' && panel !== 'astraeus';
+    const hear = own && this.#s.sounds.on, send = own && this.#sends(panel);
+    if (!hear && !send && !watch) return none;
     if (!this.#cool.take(key, now, cooldownMs)) return none;
+    if (watch) this.watcher!.seen(now, panel, side, text);
+    if (!hear && !send) return none;
     // The cap is the ear's: four sounds in ten seconds at most. A message has limits of its own (notify/delivery.ts), so a burst of sounds never
     // keeps a bell's message from going out. An alert with no sound (a script's `sound=none`) is only listed: there was nothing to hear.
     const heard = hear && this.#cap.allow(now) ? (notes.length ? this.player.play(notes) : true) : null;
@@ -200,7 +224,7 @@ export class Alerts {
   #flow(now: number): void {
     const s = this.#s, rule = s.sounds.panels.flow;
     // Bursts are marked on the column whether or not they sound, so they are looked for while the column shows its marks or the rule is on.
-    if (!(s.show.cvd && s.cvd.bursts) && !rule.burst) return;
+    if (!(s.show.cvd && s.cvd.bursts) && !rule.burst && !this.#astro) return;
     const nowSec = Math.floor(now / 1000);
     for (const id of flowIds(s, this.flow.ids)) {
       const series = this.flow.get(id); if (!series || (this.recovered.get(id) ?? 0) > now - 12_000) continue;
@@ -210,7 +234,7 @@ export class Alerts {
       const kind = kindOf(s.markets, id) === 'spot' ? 'spot' : 'perp', family = familyKey(venueOfInstrument(id));
       this.bursts.push({ ...found, t: now, id, family, kind });
       if (this.bursts.length > MAX_BURSTS) this.bursts.splice(0, this.bursts.length - MAX_BURSTS);
-      if (rule.burst) {
+      if (rule.burst || this.#astro) {
         // The sentence as it fires (in dollars), and what it names for the Recent list: the burst's delta, in coins too (units.ts).
         const words = (delta: string): string => t('{venue} {kind}: {delta} of taker flow in 10 s', { venue: venueLabel(id), kind: kind === 'spot' ? t('spot') : t('perp'), delta });
         this.#fire(now, 'flow', 'flow-burst', found.delta > 0 ? 'buy' : 'sell', words(signedUsd(found.delta)), `flow:${id}`, FLOW_COOLDOWN_MS, undefined,
@@ -226,7 +250,7 @@ export class Alerts {
     if (now - this.#lastBook < BOOK_EVERY_MS) return;
     this.#lastBook = now;
     const s = this.#s, panels = s.sounds.panels, mark = s.mark.price;
-    if (!panels.book.wall && !panels.depth.imbalance) { this.#walls.reset(); this.#own = null; return; }
+    if (!panels.book.wall && !panels.depth.imbalance && !this.#astro) { this.#walls.reset(); this.#ownBook = null; return; }
     if (!s.levels || !(mark > 0) || now - s.levels.asOf > FRESH_MS) return;
     const active = new Set(activeIds(s)), bins = bookBins(s.levels, active, mark, 0.01);
     // The balance counts the books the Depth pane and the Liquidity Tracker add up (their Venues): the walls' (the venues switched on), or under
@@ -238,7 +262,7 @@ export class Alerts {
     // watches until they have warmed up again.
     const context = `${s.levels.books.filter(book => active.has(book.id)).map(book => book.epoch ? `${book.id}#${book.epoch}` : book.id).sort().join(',')}|${s.marketId}|${s.seriesInstrument}`;
     for (const signal of this.#walls.update(now, bins, mark, scaledUsd(panels.book.usd), context)) {
-      if (!panels.book.wall) continue;
+      if (!panels.book.wall && !this.#astro) continue;
       const words = (size: string): string => `${signal.side === 'buy' ? t('Bid') : t('Ask')} ${signal.kind === 'appeared' ? t('wall appeared') : t('wall pulled')}: ${size}`;
       // In coins, its dollars over its price (the middle of its bin) as it fired.
       this.#fire(now, 'book', signal.kind === 'appeared' ? 'wall-appeared' : 'wall-pulled', signal.side, words(`$${usd(signal.usd)}`), `wall:${signal.side}:${signal.kind}`, WALL_COOLDOWN_MS, undefined,
@@ -247,13 +271,13 @@ export class Alerts {
     // The balance starts over with the walls (another set of books or market, a gap), so a book found lopsided before says nothing now. Over
     // other books it has a warm-up of its own, by the walls' rules: another set of them or market, or a look more than ten seconds after the last.
     let key: string, warm: boolean, judged = bins;
-    if (same) { this.#own = null; key = `walls:${this.#walls.starts}`; warm = !this.#walls.warming(now); }
+    if (same) { this.#ownBook = null; key = `walls:${this.#walls.starts}`; warm = !this.#walls.warming(now); }
     else {
-      const own = new Set(counted), held = this.#own;
+      const own = new Set(counted), held = this.#ownBook;
       const context = `${s.levels.books.filter(book => own.has(book.id)).map(book => book.epoch ? `${book.id}#${book.epoch}` : book.id).sort().join(',')}|${s.marketId}|${s.seriesInstrument}`;
-      if (!held || held.context !== context || now - held.last > 10_000) { this.#own = { context, start: now, last: now }; this.#ownStarts++; }
+      if (!held || held.context !== context || now - held.last > 10_000) { this.#ownBook = { context, start: now, last: now }; this.#ownStarts++; }
       else held.last = now;
-      key = `own:${this.#ownStarts}`; warm = now - this.#own!.start >= 10_000; judged = bookBins(s.levels, own, mark, 0.01);
+      key = `own:${this.#ownStarts}`; warm = now - this.#ownBook!.start >= 10_000; judged = bookBins(s.levels, own, mark, 0.01);
     }
     // Any start over (another set of books: a Venues choice back to the walls' books too, whose warm-up may be long past) only watches for ten
     // seconds: a book found past the line then is the book as it was found, not news.
@@ -272,10 +296,10 @@ export class Alerts {
     const tf = TIMEFRAMES[s.timeframe] ?? 3_600_000, newest = candles[candles.length - 1]![0];
     const ids = flowIds(s, this.flow.ids);
     // The flow of the candle that is open is asked for now, so that when it closes the whole of it is here (with the flow column hidden nothing else asks).
-    if (rule.delta && tf <= BAR_HISTORY_MAX_MS) this.ensure?.(ids, newest - BAR_LOOKBACK_MS);
+    if ((rule.delta || this.#astro) && tf <= BAR_HISTORY_MAX_MS) this.ensure?.(ids, newest - BAR_LOOKBACK_MS);
     if (newest === this.#lastBar) return;
     const previous = this.#lastBar; this.#lastBar = newest;
-    if (previous === 0 || !rule.delta) return;              // the first load is history
+    if (previous === 0 || !(rule.delta || this.#astro)) return;              // the first load is history
     const start = candles[candles.length - 2]![0], end = start + tf;
     // A fresh, continuous close: the bar that was the newest has just closed (not a candle that was loaded, not one that closed while the tab slept, not a gap in what is loaded).
     if (start !== previous || now - end > BAR_FRESH_MS || tf > BAR_HISTORY_MAX_MS) return;
@@ -373,7 +397,7 @@ export class Alerts {
     const newest = bars[bars.length - 1]![0];
     if (newest === this.#lastOi) return;
     const previous = this.#lastOi; this.#lastOi = newest;
-    if (previous === 0 || !s.sounds.panels.oi.jump || !s.highlight.on) return;
+    if (previous === 0 || !(s.sounds.panels.oi.jump || this.#astro) || !s.highlight.on) return;
     const tf = TIMEFRAMES[s.timeframe] ?? 3_600_000, closed = bars.length - 2;
     if (bars[closed]![0] !== previous || now - (previous + tf) > BAR_FRESH_MS) return;           // a fresh, continuous close, as for the flow
     // The change as the OI pane counts it (venues added together: each its own), so the alert sounds for what the pane flags.
@@ -406,6 +430,12 @@ export class Alerts {
     if (!fired.sent) return Promise.resolve(false);
     // Every channel failed and nothing was heard: the cool-down is given back, so the next crossing tries again.
     return fired.sent.done.then(ok => { if (!ok) this.#cool.release(`drawing:${key}`, now); return ok; });
+  }
+
+  /** Astraeus' market-state alert (astraeus/watch.ts): a rising chime under the Sounds switch, and Notify like a bell's. */
+  astraeus(now: number, text: string): void {
+    if (replaying()) return;
+    this.#fire(now, 'astraeus', 'script', null, text, 'astraeus:state', 60_000, scriptNotes('rise', this.#s.sounds.volume));
   }
 
   /** An alert's words as the Recent list writes them now (`alertText`: the sizes it kept when it fired, in the page's units). */

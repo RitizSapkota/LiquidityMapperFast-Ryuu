@@ -229,7 +229,7 @@ try {
     runningApp.startProviderPolling(mockRefreshMs, 'liquidation', { initialDelayMs: Number(process.env.HYPERTRACKER_INITIAL_REFRESH_MS ?? mockRefreshMs) });
   }
   if (providerMode === 'live') runningApp.startProviderPolling(undefined, 'liquidation', { initialDelayMs: Number(process.env.HYPERTRACKER_INITIAL_REFRESH_MS ?? 0) });
-  console.log(`LiquidityMapperFast local server listening at http://${address.address}:${address.port}${live ? ' (live feeds enabled)' : ' (fixture feeds)'}`);
+  console.log(`Ryuu Terminal local server listening at http://${address.address}:${address.port}${live ? ' (live feeds enabled)' : ' (fixture feeds)'}`);
   const shutdown = async () => {
     // Stop answering first: a request on a connection that outlived the close would reach the stores closed below.
     void app?.stopServing();
@@ -246,7 +246,7 @@ try {
   if (failureFields(error).code === 'EADDRINUSE') {
     const port = Number(process.env.PORT ?? 8787);
     console.error(`
-Port ${port} is already in use, most likely by an earlier LiquidityMapperFast server.
+Port ${port} is already in use, most likely by an earlier Ryuu Terminal server.
 `
       + `  Find it:  netstat -ano | findstr :${port}   (the last column is the PID; Get-CimInstance Win32_Process -Filter "ProcessId=<PID>" shows its command line)
 `

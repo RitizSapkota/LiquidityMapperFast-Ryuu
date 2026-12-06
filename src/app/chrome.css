@@ -700,3 +700,36 @@ html[data-material="glass"] main .splitter:not(:hover):not(.active) { background
 html[data-material="glass"] :is(.panel, .menu):not(.glass-over) { background: transparent; }
 html[data-material="glass"] :is(.toolbar, .statusbar, .dock, .panel, .menu) :is(button:not(.on):not(.help):not(.menu-item):not(.chip):not(.dock-tab):not(.tour-btn):not(.tour-invite-go):not(.key-go):not(.install:hover):not(:active), select) { background-color: color-mix(in srgb, var(--face) 82%, transparent); }
 html[data-material="glass"] .panel-tools { background: color-mix(in srgb, var(--face) 70%, transparent); }
+
+/* Ryuu Jade: its silver windows stand on a jade desk, seen in the gutters between the panes and around the bars. */
+:root[data-palette="jade"] body, :root[data-palette="jade"] #app, :root[data-palette="jade"] main { background: #0b5a4c; }
+/* RYUU DESK (Ryuu Capital, 2026-12-06): square corners, and every figure in a monospaced face with tabular digits, as on a trading desk. */
+:root[data-palette="desk"] { --radius: 0px; font-family: "JetBrains Mono", "Cascadia Mono", Consolas, "SFMono-Regular", Menlo, monospace; font-variant-numeric: tabular-nums; }
+:root[data-palette="desk"] :is(button, select, input, .deck, .panel, .menu, dialog, .ask-panel, .nw-panel, .cc-menu, .toast) { border-radius: 0 !important; }
+:root[data-palette="desk"] .toolbar .deck > legend { color: #f5a623; letter-spacing: .1em; text-transform: uppercase; }
+/* RYUU DESK: the desk look across the terminal: amber headings and uppercase keys, active keys lit amber, panel heads on black. */
+:root[data-palette="desk"] .toolbar :is(button, select) { text-transform: uppercase; letter-spacing: .03em; }
+:root[data-palette="desk"] .toolbar button.on { background: #f5a623; color: #0a0c0e; border-color: #ffc35c; }
+:root[data-palette="desk"] .pane-head { background: #000; }
+:root[data-palette="desk"] .pane-head strong { color: #f5a623; text-transform: uppercase; letter-spacing: .06em; }
+:root[data-palette="desk"] :is(.nw-head, .al-top) { background: #f5a623; color: #0a0c0e; }
+:root[data-palette="desk"] :is(.nw-head, .al-top) :is(b, strong, h3, .nw-btn, button) { color: #0a0c0e; }
+:root[data-palette="desk"] .statusbar { background: #000; color: #a7b0bc; border-top-color: #f5a623; }
+/* Ryuu Jade, finished (Directive V4 §1.1): the jade shows in the chrome, not only behind it. Deck titles, the active keys, the panes' heads,
+   the side panels' title bars and the status bar carry the jade; every pairing below holds WCAG AA (white on #0b4a3e is 10:1; #0b4a3e on
+   #e4efeb is 8.6:1). */
+:root[data-palette="jade"] .toolbar .deck > legend, :root[data-palette="jade"] .ryuu-legend .ryuu-name { color: #0b4a3e; font-weight: 700; }
+:root[data-palette="jade"] .toolbar button.on, :root[data-palette="jade"] .cc-tfs button.on, :root[data-palette="jade"] .rm-btn[aria-expanded="true"] { color: #0b4a3e; background: #d3e8e1; }
+:root[data-palette="jade"] .pane-head { background: #e4efeb; border-bottom-color: #b9d3cb; }
+:root[data-palette="jade"] .pane-head strong { color: #0b4a3e; }
+:root[data-palette="jade"] :is(.nw-head, .al-top) { background: #0b4a3e; color: #fff; }
+:root[data-palette="jade"] :is(.nw-head, .al-top) :is(b, strong, h3) { color: #fff; }
+:root[data-palette="jade"] :is(.nw-head, .al-top) :is(.nw-btn, button) { color: #fff; border-color: rgba(255,255,255,.45); background: transparent; }
+:root[data-palette="jade"] :is(.nw-head, .al-top) .ask-tag { color: #cfe8dc; }
+:root[data-palette="jade"] .statusbar { background: #0b4a3e; color: #e4efeb; border-top-color: #0b4a3e; }
+:root[data-palette="jade"] .statusbar .status-item b { color: #fff; }
+:root[data-palette="jade"] .cc-bar { border-bottom: 2px solid #0b6b55; }
+:root[data-palette="jade"] .rm-pop { border-color: #0b6b55; }
+:root[data-palette="jade"] .rm-sec h6 { color: #0b6b55; }
+:root[data-palette="jade"] .cc-liqkey { border-color: #b9d3cb; }
+:root[data-palette="jade"] .statusbar .status-conn[data-state="live"]::before { background: #3ddc97; }

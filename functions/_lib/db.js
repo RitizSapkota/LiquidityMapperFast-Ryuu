@@ -1,0 +1,121 @@
+// Ryuu Capital (2026-12-06): the site's own records, in a Cloudflare D1 database bound as RYUU_DB: accounts (email + password), access the
+// owner grants or pauses in the back office, site settings, Astraeus usage and the back office's activity log. The tables are made on first
+// use, so binding an empty database is the whole setup. Without the binding, password sign-in and the back office's records are off and
+// everything else works as before (Stripe alone decides membership). access: 'stripe' (Stripe decides) or 'granted' (free access to `until`,
+// or for good when it is empty); paused = 1: no access at all, whatever the rest says (the owner paused the account).
+
+const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL UNIQUE, pass TEXT, customer TEXT, subscription TEXT,
+    access TEXT NOT NULL DEFAULT 'stripe', until INTEGER, paused INTEGER NOT NULL DEFAULT 0, note TEXT, created INTEGER NOT NULL, last_login INTEGER)`,
+  'CREATE INDEX IF NOT EXISTS users_customer ON users (customer)',
+  'CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
+  `CREATE TABLE IF NOT EXISTS ai_usage (day TEXT NOT NULL, who TEXT NOT NULL, questions INTEGER NOT NULL DEFAULT 0, tin INTEGER NOT NULL DEFAULT 0,
+    tout INTEGER NOT NULL DEFAULT 0, tcache INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, who))`,
+  'CREATE TABLE IF NOT EXISTS audit (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, action TEXT NOT NULL, target TEXT, detail TEXT)',
+  // Usage (2026-12-06, /api/ping): one row per person per day (pings, last seen, the device kind), counts per day of markets opened, panels
+  // used, pages and Academy lessons, and the time before which a person's sign-ins were revoked from the back office. No IPs, no page contents.
+  `CREATE TABLE IF NOT EXISTS pings (day TEXT NOT NULL, who TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, last INTEGER NOT NULL, device TEXT, member INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (day, who))`,
+  'CREATE TABLE IF NOT EXISTS tally (day TEXT NOT NULL, kind TEXT NOT NULL, key TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, kind, key))',
+  'CREATE TABLE IF NOT EXISTS revoked (who TEXT PRIMARY KEY, before INTEGER NOT NULL)',
+];
+
+let ready = null;
+/** The database with its tables made, or null when RYUU_DB is not bound. */
+export async function db(env) {
+  if (!env.RYUU_DB) return null;
+  ready ??= env.RYUU_DB.batch(SCHEMA.map((s) => env.RYUU_DB.prepare(s))).catch((e) => { ready = null; throw e; });
+  await ready;
+  return env.RYUU_DB;
+}
+
+// ---- settings ----
+export const DEFAULTS = {
+  astraeus: 'soon',           // 'on' | 'soon': with 'soon' members see "coming soon"; the owner can always use it (to try it before launch)
+  ai_daily_limit: '30',
+  ai_effort: 'medium',        // 'medium' | 'high'
+  terminal_paywall: 'off',    // 'on' makes the terminal members-only
+  alerts_access: 'members',   // Astraeus Alerts in the terminal: 'members' or 'everyone'
+  announce_on: 'off', announce_text: '', announce_level: 'info', announce_link: '',
+};
+let cached = null, cachedAt = 0;
+/** All settings (defaults filled in), cached for 30 seconds per worker. */
+export async function settings(env) {
+  if (cached && Date.now() - cachedAt < 30_000) return cached;
+  const out = { ...DEFAULTS, _db: false };
+  try {
+    const d = await db(env);
+    if (d) {
+      out._db = true;
+      for (const r of (await d.prepare('SELECT key, value FROM settings').all()).results ?? []) if (r.key in DEFAULTS) out[r.key] = r.value;
+    }
+  } catch (e) { console.error('settings', e); }
+  cached = out; cachedAt = Date.now();
+  return out;
+}
+export async function saveSettings(env, patch) {
+  const d = await db(env); if (!d) throw new Error('no database');
+  const rows = Object.entries(patch).filter(([k]) => k in DEFAULTS);
+  if (rows.length) await d.batch(rows.map(([k, v]) => d.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(k, String(v))));
+  cached = null;
+}
+
+export async function audit(env, action, target = '', detail = '') {
+  try { const d = await db(env); if (d) await d.prepare('INSERT INTO audit (at, action, target, detail) VALUES (?, ?, ?, ?)').bind(Date.now(), action, target, String(detail).slice(0, 500)).run(); }
+  catch (e) { console.error('audit', e); }
+}
+
+// ---- passwords (PBKDF2-SHA256, 100,000 rounds: the most Cloudflare Workers allow) ----
+const ROUNDS = 100_000;
+const b64 = (u8) => btoa(String.fromCharCode(...u8));
+const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+async function derive(password, salt, rounds) {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: rounds }, k, 256));
+}
+export async function hashPassword(password) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  return `pbkdf2$${ROUNDS}$${b64(salt)}$${b64(await derive(password, salt, ROUNDS))}`;
+}
+/** Whether `password` matches `stored`; with nothing stored it still does the work, so a wrong email takes as long as a wrong password. */
+export async function verifyPassword(password, stored) {
+  const [kind, rounds, salt, hash] = String(stored || 'pbkdf2$100000$AAAAAAAAAAAAAAAAAAAAAA==$').split('$');
+  if (kind !== 'pbkdf2') return false;
+  const got = await derive(password, unb64(salt), Number(rounds) || ROUNDS);
+  const want = hash ? unb64(hash) : new Uint8Array(32);
+  let diff = got.length ^ want.length;
+  for (let i = 0; i < got.length; i++) diff |= got[i] ^ (want[i] ?? 0);
+  return diff === 0 && !!hash;
+}
+/** What is wrong with a new password, or '' when it is fine. */
+export function passwordProblem(p) {
+  if (typeof p !== 'string' || p.length < 10) return 'Use at least 10 characters.';
+  if (p.length > 200) return 'That password is too long.';
+  if (!/[A-Za-z]/.test(p) || !/[^A-Za-z]/.test(p)) return 'Mix letters with numbers or symbols.';
+  return '';
+}
+
+// ---- the owner ----
+// The owner's email is kept here only as a fingerprint (the repository is public); OWNER_EMAIL in Cloudflare overrides it.
+const OWNER_EMAIL_SHA256 = '340e93285eeddfe5ae8962fa9edae70b771b8109e48931d56b13775d92e8346c';
+export async function isOwnerEmail(env, email) {
+  const e = String(email || '').trim().toLowerCase();
+  if (env.OWNER_EMAIL) return e === String(env.OWNER_EMAIL).trim().toLowerCase();
+  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`ryuu-owner-email:${e}`)));
+  return [...d].map((b) => b.toString(16).padStart(2, '0')).join('') === OWNER_EMAIL_SHA256;
+}
+
+/** Constant-time comparison of two strings (through their SHA-256). */
+export async function sameText(a, b) {
+  const h = async (s) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(s))));
+  const [x, y] = await Promise.all([h(a), h(b)]);
+  let diff = 0;
+  for (let i = 0; i < x.length; i++) diff |= x[i] ^ y[i];
+  return diff === 0;
+}
+
+export const normEmail = (e) => String(e || '').trim().toLowerCase();
+export const validEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && e.length <= 254;
+
+/** Whether a granted user's free access is current. */
+export const grantCurrent = (u, now = Date.now()) => !!u && !u.paused && u.access === 'granted' && (!u.until || u.until > now);

@@ -118,6 +118,8 @@ export class Notify {
     if (!this.active) return false;
     const send = this.#s.send;
     if (panel === 'drawing') return send.bells;
+    // Ryuu Capital: Astraeus' market-state alert is rare (an hour apart at most), so it goes wherever bells or panel alerts go.
+    if (panel === 'astraeus') return send.bells || send.panels;
     if (panel === 'script') return send.scripts;
     if (panel === 'oi') return false;
     return send.panels;
@@ -143,7 +145,7 @@ export class Notify {
     this.#tested.set(id, now);
     const sender = this.#senders([id])[0];
     if (!sender) return { ok: false, problem: 'refused' };
-    const m = messageOf(t('Test: alerts from LiquidityMapper will arrive here.'), this.coin, this.price(), now, `test:${id}`, false);
+    const m = messageOf(t('Test: alerts from Ryuu Terminal will arrive here.'), this.coin, this.price(), now, `test:${id}`, false);
     return sender.send(m);
   }
 

@@ -1,0 +1,37 @@
+// Ryuu Capital (2026-12-05): the terminal, the member area and the Academy are for paying members only. Everyone else is sent to sign in
+// (pages) or refused (files the pages load). The landing page, join, sign-in, welcome, terms and licences stay public.
+import { readMember, clearCookie } from './_lib/member.js';
+import { settings } from './_lib/db.js';
+
+const TERMINAL = /^\/terminal(\/|$)/;
+const PROTECTED = [/^\/members(\.html)?\/?$/, /^\/academy(\.html)?\/?$/, /^\/account(\.html)?\/?$/, /^\/assets\/academy(-lessons)?\.js$/];
+// The back office: the owner only.
+const OFFICE = [/^\/office(\.html)?\/?$/, /^\/assets\/office\.js$/];
+// The terminal is free for now (owner's choice, 2026-12-06). To make it members-only: the back office's Site tab ("Terminal: members only"),
+// or a Cloudflare variable TERMINAL_PAYWALL = on.
+
+export async function onRequest(context) {
+  const { request, env, next } = context;
+  const url = new URL(request.url);
+  const office = OFFICE.some((r) => r.test(url.pathname));
+  const terminal = TERMINAL.test(url.pathname) && (env.TERMINAL_PAYWALL === 'on' || (await settings(env)).terminal_paywall === 'on');
+  const locked = office || terminal || PROTECTED.some((r) => r.test(url.pathname));
+  if (!locked) return next();
+
+  const member = await readMember(request, env);
+  if (member.ok && (!office || member.owner)) {
+    const served = await next();
+    const res = new Response(served.body, served);
+    res.headers.set('Cache-Control', 'private, no-store');
+    if (member.refresh) res.headers.append('Set-Cookie', member.refresh);
+    return res;
+  }
+  const page = request.method === 'GET' && (request.headers.get('Accept') || '').includes('text/html');
+  const headers = { 'Cache-Control': 'no-store' };
+  if (member.ended) headers['Set-Cookie'] = clearCookie;
+  if (!page) return new Response('Members only.', { status: 401, headers });
+  const to = new URL('/signin', url.origin);
+  to.searchParams.set('next', url.pathname + url.search + url.hash);
+  if (member.ended) to.searchParams.set('ended', '1');
+  return new Response(null, { status: 302, headers: { ...headers, Location: to.toString() } });
+}

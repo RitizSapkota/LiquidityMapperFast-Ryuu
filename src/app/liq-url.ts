@@ -18,6 +18,8 @@ export type LiqPart = 'liq' | 'stops' | 'takes';
  * (a 304 while unchanged) instead of when HyperTracker's next snapshot can be there (`liq-schedule.ts`).
  */
 export const LIVE_ATTRIBUTION = 'Powered by MarketLens and HyperTracker';
+/** The credit liquiditymapper.com's terms ask for wherever its levels appear, on or beside the chart (Ryuu Capital fork). */
+export const DATA_CREDIT = 'Data: liquiditymapper.com';
 export const LIVE_ASK_MS = 60_000;
 export const isLive = (l: { asOf: number; createdAt: number }): boolean => l.asOf === l.createdAt;
 /**

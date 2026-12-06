@@ -89,7 +89,7 @@ const heroBox = hero('plus-title', onPill, cta, top);
 const pricePill = heroBox.querySelector<HTMLElement>('.px-avail > .px-pill:not(.on)');
 heroBox.querySelector('.px-avail')?.after(topFine);
 root.replaceChildren(el('main', { class: 'plus-page' },
-  el('header', { class: 'plus-head' }, el('b', { textContent: PLUS_NAME }), el('a', { class: 'home', href: '../', textContent: 'LiquidityMapperFast' })),
+  el('header', { class: 'plus-head' }, el('b', { textContent: PLUS_NAME }), el('a', { class: 'home', href: '../', textContent: 'Ryuu Terminal' })),
   heroBox, stage, ...feats.root, rest, foot));
 mountDemo(stage, { control: demoControl });
 mountVisuals(feats.hosts);

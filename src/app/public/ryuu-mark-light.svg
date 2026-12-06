@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Ryuu Capital">
+  <rect x="4" y="4" width="112" height="112" fill="none" stroke="#0B1220" stroke-width="5"/>
+  <path d="M34 92 V28 H63 a17 17 0 0 1 0 34 H34 M57 62 L74 92" fill="none" stroke="#0B1220" stroke-width="9.5" stroke-linejoin="miter" stroke-miterlimit="10"/>
+  <rect x="81" y="73" width="13" height="19" fill="#0A9E72"/>
+</svg>

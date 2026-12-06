@@ -1,0 +1,127 @@
+// Ryuu Capital (2026-12-05): membership access. A paying member carries a signed cookie naming their Stripe customer and subscription; it is
+// re-checked against Stripe once a day, so a cancelled membership loses access within a day of ending. The signing key is SESSION_SECRET when
+// set, else derived from STRIPE_SECRET_KEY, so nothing extra has to be configured. No key at all: nobody gets in (fail closed).
+import { stripe } from './stripe.js';
+import { db, grantCurrent } from './db.js';
+
+export const COOKIE = 'ryuu_member';
+const DAY = 86_400_000, COOKIE_DAYS = 30, RECHECK_MS = DAY;
+const ACTIVE = new Set(['active', 'trialing', 'past_due']);
+
+const b64u = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+
+async function key(env) {
+  const secret = env.SESSION_SECRET || (env.STRIPE_SECRET_KEY ? `ryuu-member-v1:${env.STRIPE_SECRET_KEY}` : '');
+  if (!secret) return null;
+  return crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+}
+
+/** A signed token: base64url(JSON).base64url(HMAC). */
+export async function sign(env, data) {
+  const k = await key(env); if (!k) throw new Error('no signing key');
+  const body = b64u(new TextEncoder().encode(JSON.stringify(data)));
+  return `${body}.${b64u(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(body)))}`;
+}
+export async function unsign(env, token) {
+  const k = await key(env); if (!k || !token) return null;
+  const [body, mac] = String(token).split('.');
+  if (!body || !mac) return null;
+  try {
+    if (!(await crypto.subtle.verify('HMAC', k, unb64u(mac), new TextEncoder().encode(body)))) return null;
+    return JSON.parse(new TextDecoder().decode(unb64u(body)));
+  } catch { return null; }
+}
+
+export function readCookie(request, name = COOKIE) {
+  const m = (request.headers.get('Cookie') || '').match(new RegExp(`(?:^|;\\s*)${name}=([^;]+)`));
+  return m ? decodeURIComponent(m[1]) : '';
+}
+
+export async function memberCookie(env, customer, subscription, login) {
+  const now = Date.now();
+  const token = await sign(env, { c: customer, s: subscription, v: now, l: login || now, e: now + COOKIE_DAYS * DAY });
+  return `${COOKIE}=${token}; Path=/; Max-Age=${COOKIE_DAYS * 86400}; HttpOnly; Secure; SameSite=Lax`;
+}
+export const clearCookie = `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`;
+
+/** Whether a subscription is one that gives access. */
+export async function subscriptionActive(env, subscriptionId) {
+  if (!subscriptionId) return false;
+  const sub = await stripe(env, 'GET', `/subscriptions/${encodeURIComponent(subscriptionId)}`, null, { version: '' });
+  return ACTIVE.has(sub.status);
+}
+
+/** The member behind this request: { ok, customer, refresh? } where refresh is a new cookie after the daily re-check. */
+export async function readMember(request, env) {
+  const data = await unsign(env, readCookie(request));
+  const now = Date.now();
+  if (!data || !(data.e > now)) return { ok: false };
+  // The owner: no subscription, valid while OWNER_PASSCODE is unchanged (changing it signs every owner cookie out).
+  const login = data.l || data.v || 0;
+  if (data.o) return { ok: !!env.OWNER_PASSCODE && data.p === (await passcodeTag(env.OWNER_PASSCODE)), owner: true, who: 'owner', login };
+  // Free access the owner granted in the back office (an account in RYUU_DB): checked on every request, so taking it away is immediate.
+  if (data.g) {
+    try {
+      const d = await db(env), u = d && await d.prepare('SELECT id, email, access, until, paused, (SELECT before FROM revoked WHERE who = ?2) cut FROM users WHERE id = ?1').bind(data.g, `user:${data.g}`).first();
+      if (u && u.cut && login < u.cut) return { ok: false, ended: true, revoked: true };
+      return grantCurrent(u, now) ? { ok: true, customer: `user:${u.id}`, user: u.id, email: u.email, granted: true, who: `user:${u.id}`, login } : { ok: false, ended: true };
+    } catch { return { ok: false }; }
+  }
+  if (!data.c) return { ok: false };
+  // An account the owner paused in the back office loses access at once, whatever Stripe says; so do sign-ins made before a revoke.
+  try {
+    const d = await db(env), u = d && await d.prepare('SELECT (SELECT 1 FROM users WHERE customer = ?1 AND paused = 1 LIMIT 1) paused, (SELECT before FROM revoked WHERE who = ?1) cut').bind(data.c).first();
+    if (u?.paused) return { ok: false, ended: true, blocked: true };
+    if (u?.cut && login < u.cut) return { ok: false, ended: true, revoked: true };
+  } catch { /* the database is unreachable: Stripe decides */ }
+  const me = { ok: true, customer: data.c, who: data.c, login };
+  if (now - (data.v || 0) < RECHECK_MS) return me;
+  try {
+    if (!(await subscriptionActive(env, data.s))) return { ok: false, ended: true };
+    return { ...me, refresh: await memberCookie(env, data.c, data.s, login) };
+  } catch {
+    // Stripe unreachable: keep the member in for now and try again on the next request.
+    return me;
+  }
+}
+
+/** The active subscription of a Checkout Session (Payment Link), or null. */
+export async function subscriptionOfSession(env, sessionId) {
+  const session = await stripe(env, 'GET', `/checkout/sessions/${encodeURIComponent(sessionId)}`, null, { version: '' });
+  const paid = session.status === 'complete' && (session.payment_status === 'paid' || session.payment_status === 'no_payment_required');
+  if (!paid || !session.customer || !session.subscription) return null;
+  const subscription = typeof session.subscription === 'string' ? session.subscription : session.subscription.id;
+  const customer = typeof session.customer === 'string' ? session.customer : session.customer.id;
+  return (await subscriptionActive(env, subscription)) ? { customer, subscription, email: session.customer_details?.email ?? '' } : null;
+}
+
+/** A short fingerprint of the owner passcode, kept in the owner's cookie so a new passcode revokes old cookies. */
+export async function passcodeTag(passcode) {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`ryuu-owner:${passcode}`));
+  return [...new Uint8Array(d)].slice(0, 12).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export async function ownerCookie(env) {
+  const now = Date.now();
+  const token = await sign(env, { o: 1, p: await passcodeTag(env.OWNER_PASSCODE), v: now, l: now, e: now + COOKIE_DAYS * DAY });
+  return `${COOKIE}=${token}; Path=/; Max-Age=${COOKIE_DAYS * 86400}; HttpOnly; Secure; SameSite=Lax`;
+}
+
+/** The cookie for an account with free access granted in the back office. */
+export async function grantCookie(env, userId) {
+  const now = Date.now();
+  const token = await sign(env, { g: userId, v: now, l: now, e: now + COOKIE_DAYS * DAY });
+  return `${COOKIE}=${token}; Path=/; Max-Age=${COOKIE_DAYS * 86400}; HttpOnly; Secure; SameSite=Lax`;
+}
+
+/** The active subscription of a Stripe customer found by email: { customer, subscription } or null. */
+export async function activeByEmail(env, email) {
+  const customers = await stripe(env, 'GET', '/customers', { email, limit: 10 }, { version: '' });
+  for (const c of customers.data ?? []) {
+    const subs = await stripe(env, 'GET', '/subscriptions', { customer: c.id, status: 'all', limit: 10 }, { version: '' });
+    const sub = (subs.data ?? []).find((x) => ACTIVE.has(x.status));
+    if (sub) return { customer: c.id, subscription: sub.id };
+  }
+  return null;
+}

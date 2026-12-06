@@ -16,3 +16,8 @@ example_images/
 Research_Files/
 Research_Results/
 Research_Findings.md
+out/
+
+# Local Cloudflare dev state (Ryuu)
+.wrangler/
+node_modules/

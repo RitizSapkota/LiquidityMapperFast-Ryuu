@@ -22,7 +22,7 @@ export const SECTIONS: readonly Section[] = [
   {
     id: 'start', title: 'Start here', part: 'The basics',
     blocks: [
-      { t: 'p', text: 'LiquidityMapperFast shows you where the orders are. An exchange keeps a list of everyone waiting to buy below the price and everyone waiting to sell above it: the **order book**. This page reads that list from the largest exchanges, adds them together and draws it as a map that moves with the price. Where a lot of size is waiting, the map lights up: those are the **walls** price tends to react to.' },
+      { t: 'p', text: 'Ryuu Terminal shows you where the orders are. An exchange keeps a list of everyone waiting to buy below the price and everyone waiting to sell above it: the **order book**. This page reads that list from the largest exchanges, adds them together and draws it as a map that moves with the price. Where a lot of size is waiting, the map lights up: those are the **walls** price tends to react to.' },
       { t: 'p', text: 'It is free to use: no account, nothing to sign up for, and open source. Your browser connects to the exchanges itself. It also asks this site\'s history and levels services for files (the recorded days before you came, and where Hyperliquid\'s positions would be liquidated), and it only asks: nothing you do here is sent anywhere, except that with Plus your browser sends its key to this site\'s Plus server to renew its pass. **Plus**, an optional paid part, opens the older history those services store; it has a section of its own near the end.' },
       { t: 'fig', id: 'anatomy', caption: 'The page at a glance, with two of the panes under the map switched on. Point at a part (hover with a mouse, tap on a touch screen) to see what it is.' },
       { t: 'list', items: [

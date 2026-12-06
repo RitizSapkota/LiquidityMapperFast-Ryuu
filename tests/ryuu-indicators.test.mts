@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { analyze, runScript } from '../src/app/script/lang/engine.ts';
+import { INDICATORS, withIndicator, indicatorId } from '../src/app/guide/indicators.ts';
+import type { BarInputs } from '../src/app/script/inputs.ts';
+
+const N = 400, HOUR = 3_600_000;
+function inputs(): BarInputs {
+  let seed = 11; const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const close: number[] = []; let p = 80_000;
+  for (let i = 0; i < N; i++) { p *= 1 + (rnd() - 0.5) * 0.01; close.push(p); }
+  const time = Float64Array.from({ length: N }, (_, i) => i * HOUR);
+  return {
+    tf: HOUR, time, forming: true, sources: {},
+    open: Float64Array.from(close, (c, i) => i ? close[i - 1]! : c), high: Float64Array.from(close, c => c * 1.003), low: Float64Array.from(close, c => c * 0.997),
+    close: Float64Array.from(close), volume: Float64Array.from(close, () => 1 + rnd() * 10),
+  } as unknown as BarInputs;
+}
+const last = (r: { plots: { title: string; fields: Record<string, number[]> }[] }, title: string): number => {
+  const p = r.plots.find(x => x.title === title)!; const f = Object.values(p.fields).find(v => v.some(Number.isFinite))!; return f.filter(Number.isFinite).at(-1)!;
+};
+
+test('Ryuu indicators: each reads, runs without a warning and draws sensible values', () => {
+  const inp = inputs(), close = inp.close.at(-1)!;
+  for (const ind of INDICATORS) {
+    assert.deepEqual([...analyze(ind.source).read], [], `${ind.name}: options declared`);
+    const r = runScript('x', ind.source, {}, inp);
+    assert.ok(r.ok, `${ind.name}: ${r.ok ? '' : JSON.stringify(r.error)}`);
+    assert.deepEqual(r.warnings, [], ind.name);
+    if (!r.ok) continue;
+    if (ind.key === 'ema' || ind.key === 'sma' || ind.key === 'vwap') { const v = last(r as never, ind.key.toUpperCase()); assert.ok(Math.abs(v / close - 1) < 0.1, `${ind.name} near price: ${v}`); }
+    if (ind.key === 'bb') assert.ok(last(r as never, 'Upper') > last(r as never, 'Basis') && last(r as never, 'Basis') > last(r as never, 'Lower'));
+    if (ind.key === 'rsi') { const v = last(r as never, 'RSI'); assert.ok(v > 0 && v < 100, `RSI ${v}`); }
+    if (ind.key === 'macd') assert.ok(Number.isFinite(last(r as never, 'MACD')) && Number.isFinite(last(r as never, 'Signal')));
+  }
+});
+
+test('Ryuu indicators: switched on once, off again', () => {
+  const on = withIndicator(withIndicator([], 'ema', true), 'ema', true);
+  assert.equal(on.length, 1); assert.equal(on[0]!.id, indicatorId('ema'));
+  assert.equal(withIndicator(on, 'ema', false).length, 0);
+});

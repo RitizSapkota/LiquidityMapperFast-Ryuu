@@ -154,7 +154,7 @@ export function buildScriptsPanel(host: ScriptsHost, body: HTMLElement, redraw: 
   };
   const exportAll = button(t('Export'), () => {
     const url = URL.createObjectURL(new Blob([exportFile(list)], { type: 'application/json' }));
-    el('a', { href: url, download: 'liquiditymapperfast-scripts.json' }).click();
+    el('a', { href: url, download: 'ryuu-scripts.json' }).click();
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   }, t('Write the scripts to a file, to keep them or use them in another browser'));
   exportAll.disabled = !list.length;

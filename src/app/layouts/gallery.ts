@@ -154,7 +154,7 @@ export function buildGallery(actions: LayoutActions, body: HTMLElement, redraw: 
   };
   const exportAll = (): void => {
     const url = URL.createObjectURL(new Blob([exportFile(loadLayouts())], { type: 'application/json' }));
-    el('a', { href: url, download: 'liquiditymapperfast-layouts.json' }).click();
+    el('a', { href: url, download: 'ryuu-layouts.json' }).click();
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   };
   const exportButton = button(t('Export'), exportAll, t('Write the saved layouts to a file, to keep them or use them in another browser'));

@@ -1,0 +1,145 @@
+// Ryuu Academy page: lessons with progress, tools (calculators) and a trade journal kept in this browser. Ryuu Capital, 2026-12-05.
+(function () {
+  var L = window.RYUU_LESSONS || [], G = window.RYUU_GLOSSARY || [];
+  var DONE = 'ryuu-academy-done', JOURNAL = 'ryuu-academy-journal';
+  var main = document.getElementById('main'), list = document.getElementById('list');
+  var load = function (k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
+  var save = function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode */ } };
+  var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var done = load(DONE, {});
+  // Ryuu Capital (2026-12-06): the animated illustration at the top of each lesson (sims.js), and a usage ping per lesson opened or studied.
+  var SIM = { market: 'book', perps: 'book', liquidations: 'risk', heatmap: 'heatmap', orderflow: 'heatmap', profile: 'profile', auction: 'profile', vwap: 'rsi', sessions: 'profile', indicators: 'rsi', sizing: 'risk', expectancy: 'replay', playbook: 'replay' };
+  var ping = function (lessonId, studied) {
+    var send = function () { if (window.ryuuPing) window.ryuuPing({ page: 'academy', lesson: lessonId, done: !!studied }); };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', send); else send();   // site.js (deferred) defines ryuuPing
+  };
+
+  function progress() {
+    var n = L.filter(function (l) { return done[l.id]; }).length;
+    document.getElementById('bar').style.width = (L.length ? n / L.length * 100 : 0) + '%';
+    document.getElementById('progress-text').textContent = n + ' of ' + L.length + ' lessons studied';
+  }
+
+  function renderList(current) {
+    var html = '', mod = '';
+    L.forEach(function (l, i) {
+      if (l.module !== mod) { mod = l.module; html += '<h5>' + esc(mod) + '</h5>'; }
+      html += '<a href="#learn/' + l.id + '"' + (l.id === current ? ' aria-current="page"' : '') + '><span class="tick">' + (done[l.id] ? '✓' : '') + '</span><span>' + (i + 1) + '. ' + esc(l.title) + '</span></a>';
+    });
+    list.innerHTML = html; list.hidden = false;
+  }
+
+  function lesson(id) {
+    var i = Math.max(0, L.findIndex(function (l) { return l.id === id; })), l = L[i];
+    if (!l) { main.innerHTML = '<p>No lessons yet.</p>'; return; }
+    renderList(l.id);
+    main.innerHTML = '<article><canvas class="sim sim-lesson" data-sim="' + (SIM[l.id] || 'replay') + '" aria-hidden="true"></canvas><span class="eyebrow">' + esc(l.module) + ' · ' + l.minutes + ' min</span><h1>' + esc(l.title) + '</h1><p class="lead">' + esc(l.lead) + '</p>' + l.body +
+      '<div class="practise"><b>Practise in the terminal.</b> ' + esc(l.terminal) + '</div>' +
+      '<h3>Check yourself</h3><div class="quiz">' + l.quiz.map(function (q) { return '<details><summary>' + esc(q.q) + '</summary><p>' + esc(q.a) + '</p></details>'; }).join('') + '</div>' +
+      '<div class="ac-nav"><label><input type="checkbox" id="done"' + (done[l.id] ? ' checked' : '') + '> Studied</label><span>' +
+      (i > 0 ? '<a class="btn btn-ghost btn-sm" href="#learn/' + L[i - 1].id + '">← Previous</a> ' : '') +
+      (i < L.length - 1 ? '<a class="btn btn-primary btn-sm" href="#learn/' + L[i + 1].id + '">Next →</a>' : '<a class="btn btn-primary btn-sm" href="#tools">Open the tools →</a>') + '</span></div></article>';
+    document.getElementById('done').onchange = function (e) { done[l.id] = e.target.checked; save(DONE, done); progress(); renderList(l.id); if (e.target.checked) ping(l.id, true); };
+    if (window.RyuuSim) window.RyuuSim.scan(main);
+    ping(l.id, false);
+    window.scrollTo({ top: 0 });
+  }
+
+  var num = function (id) { return parseFloat(document.getElementById(id).value); };
+  var money = function (x) { return '$' + x.toLocaleString('en-US', { maximumFractionDigits: 2 }); };
+
+  function tools() {
+    list.hidden = true;
+    main.innerHTML = '<h1>Tools</h1><p class="lead">Do the maths before the trade. Nothing here is sent anywhere.</p><div class="tools">' +
+      '<div class="tool"><h3>Position size</h3><p class="fine">How big a position risks exactly what you choose.</p>' +
+        '<div class="row2"><label>Account ($)<input id="ps-acct" type="number" value="10000"></label><label>Risk per trade (%)<input id="ps-risk" type="number" value="1" step="0.1"></label></div>' +
+        '<div class="row2"><label>Entry<input id="ps-entry" type="number" value="60000"></label><label>Stop<input id="ps-stop" type="number" value="59400"></label></div>' +
+        '<label>Leverage (×)<input id="ps-lev" type="number" value="10"></label><div class="out" id="ps-out"></div></div>' +
+      '<div class="tool"><h3>Liquidation price</h3><p class="fine">Isolated, USDT-margined, fees ignored: an approximation; your exchange shows the exact figure.</p>' +
+        '<div class="row2"><label>Side<select id="lq-side"><option value="long">Long</option><option value="short">Short</option></select></label><label>Entry<input id="lq-entry" type="number" value="60000"></label></div>' +
+        '<div class="row2"><label>Leverage (×)<input id="lq-lev" type="number" value="10"></label><label>Maintenance margin (%)<input id="lq-mmr" type="number" value="0.5" step="0.05"></label></div><div class="out" id="lq-out"></div></div>' +
+      '<div class="tool"><h3>Expectancy</h3><p class="fine">What a set of results is worth per trade, in R.</p>' +
+        '<div class="row2"><label>Win rate (%)<input id="ex-win" type="number" value="40"></label><label>Average win (R)<input id="ex-aw" type="number" value="2.5" step="0.1"></label></div>' +
+        '<div class="row2"><label>Average loss (R)<input id="ex-al" type="number" value="1" step="0.1"></label><label>Trades<input id="ex-n" type="number" value="100"></label></div><div class="out" id="ex-out"></div></div>' +
+      '<div class="tool"><h3>Drawdown recovery</h3><p class="fine">The gain needed to get back after a loss.</p><label>Loss (%)<input id="dd-loss" type="number" value="25"></label><div class="out" id="dd-out"></div></div>' +
+      '<div class="tool"><h3>Funding cost</h3><p class="fine">What holding a perp position costs (or earns) in funding.</p>' +
+        '<div class="row2"><label>Position ($)<input id="fd-pos" type="number" value="10000"></label><label>Rate per period (%)<input id="fd-rate" type="number" value="0.01" step="0.005"></label></div>' +
+        '<div class="row2"><label>Periods per day<select id="fd-per"><option value="3">3 (every 8h)</option><option value="6">6 (every 4h)</option><option value="24">24 (hourly)</option></select></label><label>Days held<input id="fd-days" type="number" value="7"></label></div><div class="out" id="fd-out"></div></div>' +
+      '</div>';
+    var calc = function () {
+      var acct = num('ps-acct'), risk = num('ps-risk') / 100, e = num('ps-entry'), s = num('ps-stop'), lev = num('ps-lev'), d = Math.abs(e - s);
+      if (d > 0 && acct > 0) {
+        var size = acct * risk / d, notional = size * e, margin = notional / lev, long = s < e, liq = long ? e * (1 - 1 / lev + 0.005) : e * (1 + 1 / lev - 0.005);
+        var safe = long ? liq < s : liq > s;
+        document.getElementById('ps-out').textContent = 'Risk: ' + money(acct * risk) + '\nSize: ' + size.toFixed(4) + ' coins (' + money(notional) + ')\nMargin at ' + lev + '×: ' + money(margin) + (margin > acct ? '  (more than the account!)' : '') +
+          '\nApprox. liquidation: ' + money(liq) + (safe ? '  (beyond the stop: ok)' : '  (inside the stop: lower the leverage)');
+      }
+      var side = document.getElementById('lq-side').value, le = num('lq-entry'), ll = num('lq-lev'), mmr = num('lq-mmr') / 100;
+      if (le > 0 && ll > 0) {
+        var lp = side === 'long' ? le * (1 - 1 / ll + mmr) : le * (1 + 1 / ll - mmr);
+        document.getElementById('lq-out').textContent = 'Liquidation ≈ ' + money(lp) + '\nDistance: ' + (Math.abs(lp - le) / le * 100).toFixed(2) + '% from entry';
+      }
+      var w = num('ex-win') / 100, aw = num('ex-aw'), al = num('ex-al'), n = num('ex-n'), ex = w * aw - (1 - w) * al;
+      document.getElementById('ex-out').textContent = 'Expectancy: ' + ex.toFixed(3) + 'R per trade\nOver ' + n + ' trades: ' + (ex * n).toFixed(1) + 'R before costs\nBreak-even win rate at this payoff: ' + (al / (aw + al) * 100).toFixed(1) + '%';
+      var loss = num('dd-loss') / 100;
+      document.getElementById('dd-out').textContent = loss > 0 && loss < 1 ? 'Gain needed: ' + (loss / (1 - loss) * 100).toFixed(1) + '%' : 'Enter a loss between 0 and 100%.';
+      var pos = num('fd-pos'), rate = num('fd-rate') / 100, per = num('fd-per'), days = num('fd-days'), cost = pos * rate * per * days;
+      document.getElementById('fd-out').textContent = 'Total funding: ' + money(Math.abs(cost)) + ' (' + (cost >= 0 ? 'a long pays, a short receives' : 'a short pays, a long receives') + ')\nAnnualised rate: ' + (rate * per * 365 * 100).toFixed(1) + '%';
+    };
+    main.querySelectorAll('input, select').forEach(function (x) { x.oninput = calc; });
+    calc();
+  }
+
+  function journal() {
+    list.hidden = true;
+    var trades = load(JOURNAL, []);
+    var stats = function () {
+      var n = trades.length; if (!n) return 'No trades yet.';
+      var wins = trades.filter(function (t) { return t.r > 0; }), losses = trades.filter(function (t) { return t.r <= 0; });
+      var avg = function (a) { return a.length ? a.reduce(function (s, t) { return s + t.r; }, 0) / a.length : 0; };
+      var total = trades.reduce(function (s, t) { return s + t.r; }, 0), kept = trades.filter(function (t) { return t.plan === 'yes'; }).length;
+      return n + ' trades · win rate ' + (wins.length / n * 100).toFixed(0) + '% · avg win ' + avg(wins).toFixed(2) + 'R · avg loss ' + avg(losses).toFixed(2) + 'R · expectancy ' + (total / n).toFixed(2) + 'R · total ' + total.toFixed(1) + 'R · followed the plan ' + (kept / n * 100).toFixed(0) + '%';
+    };
+    main.innerHTML = '<h1>Journal</h1><p class="lead">Every trade, in R. Kept in this browser only; export it to keep a copy.</p>' +
+      '<div class="tool"><div class="row2"><label>Date<input id="j-date" type="date"></label><label>Market<input id="j-mkt" value="BTC perp"></label></div>' +
+      '<div class="row2"><label>Setup<input id="j-setup" placeholder="e.g. Value edge fade"></label><label>Side<select id="j-side"><option>Long</option><option>Short</option></select></label></div>' +
+      '<div class="row2"><label>Result (R)<input id="j-r" type="number" step="0.1" placeholder="e.g. 2 or -1"></label><label>Followed the plan?<select id="j-plan"><option value="yes">Yes</option><option value="no">No</option></select></label></div>' +
+      '<label>Notes<input id="j-note" placeholder="What did you see? What would you repeat or change?"></label>' +
+      '<button class="btn btn-primary btn-sm" id="j-add" type="button">Add trade</button> <button class="btn btn-ghost btn-sm" id="j-export" type="button">Export CSV</button><p class="fine" id="j-stats" style="margin-top:12px"></p>' +
+      '<table class="j"><thead><tr><th>Date</th><th>Market</th><th>Setup</th><th>Side</th><th>R</th><th>Plan</th><th>Notes</th><th></th></tr></thead><tbody id="j-rows"></tbody></table></div>';
+    document.getElementById('j-date').valueAsDate = new Date();
+    var draw = function () {
+      document.getElementById('j-stats').textContent = stats();
+      document.getElementById('j-rows').innerHTML = trades.map(function (t, i) {
+        return '<tr><td>' + esc(t.date) + '</td><td>' + esc(t.mkt) + '</td><td>' + esc(t.setup) + '</td><td>' + esc(t.side) + '</td><td>' + t.r + '</td><td>' + esc(t.plan) + '</td><td>' + esc(t.note) + '</td><td><button type="button" data-del="' + i + '" class="btn btn-ghost btn-sm">×</button></td></tr>';
+      }).reverse().join('');
+      main.querySelectorAll('[data-del]').forEach(function (b) { b.onclick = function () { trades.splice(+b.dataset.del, 1); save(JOURNAL, trades); draw(); }; });
+    };
+    document.getElementById('j-add').onclick = function () {
+      var r = parseFloat(document.getElementById('j-r').value); if (isNaN(r)) { document.getElementById('j-r').focus(); return; }
+      trades.push({ date: document.getElementById('j-date').value, mkt: document.getElementById('j-mkt').value, setup: document.getElementById('j-setup').value, side: document.getElementById('j-side').value, r: r, plan: document.getElementById('j-plan').value, note: document.getElementById('j-note').value });
+      save(JOURNAL, trades); document.getElementById('j-r').value = ''; document.getElementById('j-note').value = ''; draw();
+    };
+    document.getElementById('j-export').onclick = function () {
+      var csv = 'date,market,setup,side,R,followed_plan,notes\n' + trades.map(function (t) { return [t.date, t.mkt, t.setup, t.side, t.r, t.plan, t.note].map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(','); }).join('\n');
+      var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'ryuu-journal.csv'; a.click();
+    };
+    draw();
+  }
+
+  function glossary() {
+    list.hidden = true;
+    main.innerHTML = '<h1>Glossary</h1><dl class="gl">' + G.map(function (g) { return '<dt>' + esc(g[0]) + '</dt><dd>' + esc(g[1]) + '</dd>'; }).join('') + '</dl>';
+  }
+
+  function route() {
+    var h = location.hash.replace(/^#/, ''), parts = h.split('/'), view = parts[0] || 'learn';
+    document.querySelectorAll('[data-view]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.view === view)); });
+    if (view === 'tools') tools(); else if (view === 'journal') journal(); else if (view === 'glossary') glossary();
+    else lesson(parts[1] || (L.find(function (l) { return !done[l.id]; }) || L[0] || {}).id);
+    progress();
+  }
+  document.querySelectorAll('[data-view]').forEach(function (b) { b.onclick = function () { location.hash = b.dataset.view; }; });
+  window.addEventListener('hashchange', route);
+  route();
+})();

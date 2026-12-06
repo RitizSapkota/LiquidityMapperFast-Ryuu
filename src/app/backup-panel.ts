@@ -75,7 +75,7 @@ export function buildBackup(body: HTMLElement, redraw: () => void, ui: BackupSta
     try { items = collectItems(window.localStorage); } catch { say(t('This browser did not let the page keep it.'), true); return; }
     const now = Date.now();
     const url = URL.createObjectURL(new Blob([backupFile(items, now)], { type: 'application/json' }));
-    el('a', { href: url, download: `liquiditymapperfast-backup-${new Date(now).toISOString().slice(0, 10)}.json` }).click();
+    el('a', { href: url, download: `ryuu-backup-${new Date(now).toISOString().slice(0, 10)}.json` }).click();
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
     say(t('Saved a backup with {what}.', { what: describeItems(items) }));
   };

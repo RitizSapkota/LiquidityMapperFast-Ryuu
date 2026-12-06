@@ -1,5 +1,5 @@
 import { TIMEFRAMES } from './hub.ts';
-import { PALETTES, THEME_ORDER, paletteOf, themeKey } from './theme.ts';
+import { DESIGNS, PALETTES, THEME_ORDER, paletteOf, themeKey } from './theme.ts';
 import { loadCustomThemes, registerCustomThemes } from './custom-themes.ts';
 import { buildThemeEditor, newThemeEditorState } from './theme-editor.ts';
 import { buildBackup, newBackupState } from './backup-panel.ts';
@@ -9,6 +9,7 @@ import type { VenueEntry } from './source.ts';
 import { clock, usd, zoneName } from './format.ts';
 import { coinText } from './units.ts';
 import { venueLabel } from './panes/ladder-pane.ts';
+import { SECOND_CHART, heatOff, openOtherChart, setHeatOff, setSimpleView, simpleView } from './ryuu-extras.ts';
 import { el } from './dom.ts';
 import { BAR_ZOOM_FLOOR, arrangeBar, type BarFit } from './bar-fit.ts';
 import { lazy } from './lazy.ts';
@@ -73,8 +74,10 @@ import { venueMark } from './venue-marks.ts';
 import { readWaveStrength } from './glass/waves.ts';
 import type { Notify } from './notify/notify.ts';
 import { buildNotifyPanel } from './notify/panel.ts';
+import type { AstraeusWatch } from './astraeus/watch.ts';
 import type { DrawController } from './draw/controller.ts';
 import { gridStepFor } from '../shared/grid.ts';
+import { appsMenu, chartButton, ryuuMenu } from './guide/menus.ts';
 
 /** How a timeframe is said in a tooltip. */
 const TIMEFRAME_NAMES: Readonly<Record<string, string>> = { '1m': t('1-minute'), '5m': t('5-minute'), '15m': t('15-minute'), '30m': t('30-minute'), '1h': t('1-hour'), '4h': t('4-hour'), '1d': t('Daily') };
@@ -146,11 +149,19 @@ function settingsKey(name: string): HTMLButtonElement {
  *  more would widen the deck, and the bar would zoom or break sooner. */
 const ALIGNED_DECKS = new Set(['market', 'heat', 'chart', 'alerts']), ALIGN_SLACK_PX = 0.5;
 
-function deck(id: string, title: string, ...rows: HTMLElement[][]): HTMLElement {
-  const box = el('fieldset', { class: `deck deck-${id}` }, el('legend', { textContent: title }),
+function deck(id: string, title: string | HTMLElement, ...rows: HTMLElement[][]): HTMLElement {
+  const box = el('fieldset', { class: `deck deck-${id}` }, typeof title === 'string' ? el('legend', { textContent: title }) : title,
     ...rows.filter(r => r.length).map(r => el('div', { class: 'deck-row' }, ...r)));
   box.dataset.deck = id;
   return box;
+}
+
+/** The tools deck's title: the Ryuu Capital mark (the light-page drawing on light themes) and the terminal's name, always in view. */
+function ryuuLegend(): HTMLElement {
+  return el('legend', { class: 'ryuu-legend' },
+    el('img', { class: 'ryuu-mark on-dark', src: 'ryuu-mark.svg', alt: '', width: 14, height: 14 }),
+    el('img', { class: 'ryuu-mark on-light', src: 'ryuu-mark-light.svg', alt: '', width: 14, height: 14 }),
+    el('span', { class: 'ryuu-name', textContent: 'Ryuu Terminal' }));
 }
 
 /** Top bar: market, timeframe, layer, pane toggles, heatmap colour, venues, theme. */
@@ -186,7 +197,34 @@ export class Toolbar {
   /** Says when the site serves a newer build than this tab runs (update-notice.ts): in the status bar on a computer, under the bar otherwise. */
   readonly #update = new UpdateNotice();
   #shot = el('button', { type: 'button', class: 'icon-btn', ariaLabel: t('Screenshot'), tip: t('Take a picture of the chart (keyboard: S): select an area or click a pane, draw on it, hide anything private with pixelate or blur, then copy or save it.'), onclick: () => { void lazy(() => import('./screenshot/editor.ts')).then(m => m?.startScreenshot()); } });
-  #author = el('button', { type: 'button', textContent: t('Author'), tip: t('Who made this, and where to find the code. Free to use, no account, open source.') });
+  #author = el('button', { type: 'button', textContent: t('About'), tip: t('About') });
+  /** Ryuu Capital: the five questions the terminal answers, each with the switch that shows its answer (guide/questions.ts). */
+  #questions = el('button', { type: 'button', class: 'questions-btn', textContent: t('5 Questions'), tip: t('Five questions this terminal answers, each one click from its answer on the chart.') });
+  // Ryuu Capital (2026-12-05): a second, independent chart; the liquidation outlook; Simple or Pro bar; the heatmap on or off (ryuu-extras.ts).
+  #chart2 = el('button', { type: 'button', class: 'chart2-btn', textContent: SECOND_CHART ? t('Chart 1') : t('Chart 2'), tip: SECOND_CHART ? t('Bring the first chart forward.') : t('A second chart in a window of its own: its own coin, timeframe, drawings and layers, starting as a clean candle chart.'), onclick: () => openOtherChart() });
+  #outlook = el('button', { type: 'button', class: 'outlook-btn', textContent: t('Outlook'), tip: t('Liquidation outlook: where forced selling and forced buying are most likely in the next hour, from the liquidation levels and how far price usually moves.') });
+  #simple = el('button', { type: 'button', class: 'led-btn simple-btn', textContent: t('Simple'), tip: t('Simple view keeps the controls a beginner needs; switch it off for alerts, panels and the heatmap settings.') });
+  #heatShow = el('button', { type: 'button', class: 'led-btn heat-show-btn', textContent: t('Show'), tip: t('Show the heatmap, or hide it for a plain candle chart to draw on.') });
+  /** Ryuu Capital (2026-12-06): the live news panel (guide/news.ts), loaded when first opened. */
+  #news = el('button', { type: 'button', class: 'led-btn news-btn', textContent: t('News'), tip: t('Live crypto and macro headlines from the publishers and exchanges, with ticker links that open the chart on that coin.'), onclick: () => { void import('./guide/news.ts').then(m => m.toggleNews()); } });
+  #alertsBtn = el('button', { type: 'button', class: 'led-btn al-btn', textContent: t('Alerts'), tip: t('Astraeus Alerts (members): watches walls, taker flow, candle delta, open interest and liquidation cascades on this coin, and flags an abnormal market state when several pile up. Describes the market; not a trade call.'), onclick: () => { if (this.#astraeus) { const w = this.#astraeus; void import('./guide/alerts-panel.ts').then(m => m.toggleAlerts(w, this.store)); } } });
+  #astraeus: AstraeusWatch | null = null;
+  #ask = el('button', { type: 'button', class: 'led-btn ask-btn', textContent: t('Astraeus'), tip: t('Astraeus, the AI analyst (members): reads the chart you have open, explains every tool and indicator, and answers your questions about crypto and the markets. Educational, not financial advice.'), onclick: () => { void import('./guide/ai.ts').then(m => m.toggleAsk(this.store)); } });
+  onOutlook: (anchor: HTMLElement) => void = () => {};
+  /**
+   * One-click designs (Ryuu Capital): each button sets its theme and is lit while it is the one shown; hovering one draws the page in it
+   * without keeping it, as the theme menu's rows do. The names are the designs' own, in no language's words.
+   */
+  #designs = DESIGNS.map(id => {
+    const p = PALETTES[id]!, chip = el('i', { class: 'design-chip', ariaHidden: 'true' });
+    chip.style.background = `linear-gradient(135deg, ${p.bg} 0 48%, ${p.accent} 52% 100%)`;
+    const b = el('button', { type: 'button', class: 'design-btn', tip: p.label }, chip, el('span', { textContent: p.label.replace(/^Ryuu /, '') }));
+    b.dataset.design = id;
+    b.onclick = () => { this.store.set(themeChange(this.store.state, id, true)); };
+    b.onpointerenter = () => { this.onPreviewTheme(id); };
+    b.onpointerleave = () => { this.onPreviewTheme(null); };
+    return b;
+  });
   #scope = el('div', { class: 'seg scope', tip: t('Which markets the liquidity views draw. A filter on the enabled venues: it never switches a venue on or off.') });
   #soundButton = el('button', { class: 'led-btn sound-btn', textContent: t('Sounds'), tip: t('Sound notifications') });
   #soundPanel: Panel | null = null;
@@ -367,7 +405,7 @@ export class Toolbar {
   #open: { panel: Panel; redraw: () => void } | null = null;
   #language = el('button', { class: 'language-btn', ariaLabel: t('Language'), tip: t('Language: the page uses the language of your browser unless you choose another here') }, el('span', { textContent: language().toUpperCase() }));
   #status = el('span', { class: 'status', tip: t('Connection to the data source: live when frames are arriving.') });
-  #brand = el('span', { class: 'brand', textContent: 'LiquidityMapperFast' });
+  #brand = el('span', { class: 'brand', textContent: 'Ryuu Terminal' });
   #venuesButton: HTMLElement | null = null;
   /** The Venues button's word, and on the full bar how many of the venues with a book are switched on. */
   #venuesLabel = el('span', { textContent: t('Venues') });
@@ -628,6 +666,20 @@ export class Toolbar {
     this.#range.onclick = () => { this.#sheet?.close(); this.onRange(); };
     this.#rangeCorner.onclick = () => this.onRange();
     this.#author.onclick = () => { toggleAuthor(this.#author); };
+    this.#outlook.onclick = () => this.onOutlook(this.#outlook);
+    lamp(this.#news, false);
+    void import('./guide/news.ts').then(m => { m.watchNews(on => lamp(this.#news, on)); m.restoreNews(); });
+    lamp(this.#ask, false);
+    void import('./guide/ai.ts').then(m => m.watchAsk(on => lamp(this.#ask, on)));
+    void import('./guide/announce.ts').then(m => m.showAnnouncement());
+    // Ryuu Capital: who is signed in (← Member, Back Office, Sign out, or PREVIEW), and the RYUU> command bar on "/" or Ctrl/Cmd+K.
+    void import('./guide/session.ts').then(m => m.showSession(this.store));
+    void import('./guide/command.ts').then(m => m.listenForCommand(this.store));
+    void import('./guide/desk.ts').then(m => m.mountDesk(this.store, this.root));
+    this.#simple.onclick = () => { setSimpleView(!simpleView()); lamp(this.#simple, simpleView()); };
+    this.#heatShow.onclick = () => { setHeatOff(!heatOff()); lamp(this.#heatShow, !heatOff()); };
+    lamp(this.#simple, simpleView()); lamp(this.#heatShow, !heatOff());
+    this.#questions.onclick = () => { void lazy(() => import('./guide/questions.ts')).then(m => m?.toggleQuestions(this.#questions, this.store, () => this.onOpenScripts(this.#scriptsKey))); };
     this.#shot.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5h3l1.6-2.5h6.8L17 8.5h3V19H4z"/><circle cx="12" cy="13.4" r="3.3"/></svg>';
     this.venueControl.watch?.(entries => { this.#entries = entries; this.#notice.update(entries); this.#showIdle(this.#drawn); });
     this.#openFeeds = () => void openVenueDialog(this.venueControl, () => this.#selectionProduct(), () => this.onVenuesApplied());
@@ -910,22 +962,24 @@ export class Toolbar {
       // row, otherwise the screenshot takes it whole (Karl, 2026-11-30: with the Plus button hidden the Guide stood alone, a gap beside it). While
       // Plus is sold its button stands beside the Guide and Author leads the marks, as before (`.deck-tools-plus`, styles.css).
       const unhosted = host ? [] : [this.#tab, this.#zone, this.#units, this.#language, this.#theme, this.#status];
+      // Ryuu Capital (Directive V4 §2): four controls instead of fourteen; the rest live in the Apps ▾ and Ryuu ▾ menus (guide/menus.ts).
       const tools = PLUS_FREE
-        ? deck('tools', 'LiquidityMapperFast', [this.#guide, this.#author], [this.#install.root, this.#shot, ...unhosted])
-        : deck('tools', 'LiquidityMapperFast', [this.#plus, this.#guide], [this.#author, this.#install.root, this.#shot, ...unhosted]);
+        ? deck('tools', ryuuLegend(), [chartButton(), this.#news, appsMenu(this.store), ryuuMenu([this.#simple, this.#outlook, this.#ask, this.#alertsBtn, this.#chart2, this.#install.root, this.#shot], [this.#questions, this.#guide, this.#author], unhosted)])
+        : deck('tools', ryuuLegend(), [this.#plus, this.#questions, this.#guide], [this.#author, this.#simple, this.#chart2, this.#outlook, this.#news, this.#ask, this.#alertsBtn, this.#install.root, this.#shot, ...unhosted]);
       tools.classList.toggle('deck-tools-plus', !PLUS_FREE);
       tools.append(this.#collapse);
       this.#deckBreaks = []; this.#fitted = null; this.#fittedOrder = '';
       this.#decks = [
         deck('market', t('Market'), [this.#coin, this.#market], [this.#scope, this.#venuesButton!]),
         deck('time', t('Time'), [this.#timeframes], inCorner ? [] : [this.#recenter]),
-        deck('heat', t('Heatmap'), [this.#source, ...(LAYER_CHOICE ? [this.#layer] : []), this.#heat.style], [this.#heatSplit]),
+        deck('heat', t('Heatmap'), [this.#heatShow, this.#source, ...(LAYER_CHOICE ? [this.#layer] : []), this.#heat.style], [this.#heatSplit]),
         deck('panels', t('Panels'), [this.#toggles]),
         // The Range tool is the map corner's Select when the map holds its tools (Karl, 2026-10-27: the deck's Range was the same button twice).
         deck('chart', t('Chart'), [sp.footprint, sp.trades, sp.liquidations, ...(liqLevelsUrl() ? [sp.liqLevels] : []), sp.absorption], [sp.traded, sp.tpo, sp.keyLevels, sp.vwap, this.#scriptsSplit, ...(inCorner ? [] : [this.#range])]),
         // Waves beside Sounds (Karl, 2026-10-30, from the status bar's corner): with Highlights, the three ways the page says that something large
         // happened, marked, heard and seen across the screen.
         deck('alerts', t('Alerts'), [this.#alertSplits!.highlights, this.#notifyBell], [this.#alertSplits!.sound, this.#alertSplits!.waves]),
+        deck('design', t('Theme'), this.#designs.slice(0, 3), this.#designs.slice(3)),
         tools];
       // The update notice is a line of the status bar, where it covers nothing (under the bar it would lie over the map's own buttons);
       // without a status bar it waits under the bar with the others.
@@ -1063,7 +1117,7 @@ export class Toolbar {
     this.#sheet = openSheet(t('Settings'), body => {
       this.#heatctl.replaceChildren();
       body.append(
-        section(t('Tools'), [el('div', { class: 'sheet-tiles' }, ...(PLUS_FREE ? [] : [this.#plus]), this.#tour, this.#range, this.#guide, this.#shot, this.#author, this.#install.root, ...(isPhone() ? [backup] : []))]),
+        section(t('Tools'), [el('div', { class: 'sheet-tiles' }, ...(PLUS_FREE ? [] : [this.#plus]), this.#tour, this.#news, this.#ask, this.#alertsBtn, this.#questions, this.#outlook, this.#range, this.#guide, this.#shot, this.#author, this.#install.root, ...(isPhone() ? [backup] : []))]),
         section(t('Panels'), [this.#toggles, el('p', { class: 'sheet-note', textContent: t('Depth, OI, Delta, L/S and Stats each add a tab to the bar under the map.') })]),
         // A phone arranges its panes by tab; a touch tablet that keeps the desktop's arrangement has the layouts here, its map's corner being clear of buttons.
         ...(isPhone() ? [] : [section(t('Layouts'), [el('div', { class: 'sheet-tiles' }, button(t('Layouts'), () => { this.#sheet?.close(); this.#openLayouts(this.#more); }, t('Layouts: choose a ready-made arrangement of the panels, or save your own')), backup)])]),
@@ -1234,6 +1288,12 @@ export class Toolbar {
   /** The sound engine the Sounds panel controls. */
   attachSounds(sounds: Sounds): void { this.#sounds = sounds; }
   attachAlerts(alerts: Alerts): void { this.#alerts = alerts; }
+  /** Ryuu Capital: Astraeus Alerts. The button is lit while it watches and shows how many alerts came since the panel was last open. */
+  attachAstraeus(w: AstraeusWatch): void {
+    this.#astraeus = w;
+    const paint = (): void => { lamp(this.#alertsBtn, w.on()); if (w.unread && w.on()) this.#alertsBtn.dataset.count = w.unread > 99 ? '99+' : String(w.unread); else delete this.#alertsBtn.dataset.count; };
+    w.listen(paint); paint();
+  }
   /** Notify and the drawings whose bells its panel lists: its lamp follows it, and its open panel is redrawn when it changes. */
   attachNotify(notify: Notify, draw: DrawController): void {
     this.#notify = notify; this.#draw = draw;
@@ -1270,6 +1330,7 @@ export class Toolbar {
     this.#heat.legend.style.background = legendBackground(this.store.state.heat.style, paletteOf(id));
   }
   #showTheme(id: string): void {
+    for (const b of this.#designs) { const on = b.dataset.design === id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
     const p = paletteOf(id), key = themeKey(id);
     if (this.#theme.dataset.theme === key) return;
     this.#theme.dataset.theme = key;

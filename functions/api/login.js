@@ -1,0 +1,60 @@
+// Ryuu Capital (2026-12-06): POST /api/login { email, password }: sign in with email and password.
+// - The owner's email with the owner password (the OWNER_PASSCODE secret in Cloudflare) opens the owner account and the back office.
+// - A member's account (RYUU_DB): the password is checked, then access: free access granted in the back office, or an active Stripe membership.
+// Wrong tries are slowed and, after 8 in 15 minutes for one email or 30 from one address, refused for a while. The answer never says whether
+// an email has an account.
+import { json } from '../_lib/stripe.js';
+import { activeByEmail, grantCookie, memberCookie, ownerCookie, subscriptionActive } from '../_lib/member.js';
+import { db, grantCurrent, isOwnerEmail, normEmail, sameText, validEmail, verifyPassword } from '../_lib/db.js';
+
+const WINDOW_S = 900;
+const bucket = (k) => new Request(`https://ryuu-login.internal/${encodeURIComponent(k)}`);
+async function fails(k) { const r = await caches.default.match(bucket(k)).catch(() => null); return r ? Number(await r.text()) || 0 : 0; }
+async function addFail(k) { const n = (await fails(k)) + 1; await caches.default.put(bucket(k), new Response(String(n), { headers: { 'Cache-Control': `max-age=${WINDOW_S}` } })).catch(() => {}); }
+const nap = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const WRONG = 'That email and password do not match.';
+
+/** A same-site path to go to after signing in, or ''. */
+export function safeNext(next) {
+  const n = String(next || '');
+  return /^\/(?!\/)[\w\-./?=&%#]*$/.test(n) && !n.startsWith('/api/') ? n : '';
+}
+
+export async function onRequestPost({ request, env }) {
+  let body = {};
+  try { body = await request.json(); } catch { /* empty */ }
+  const email = normEmail(body.email), password = String(body.password || ''), next = safeNext(body.next);
+  if (!validEmail(email) || !password) return json({ error: 'Enter your email and password.' }, 400);
+  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+  if ((await fails(`e:${email}`)) >= 8 || (await fails(`i:${ip}`)) >= 30) return json({ error: 'Too many tries. Wait 15 minutes, or use "Email me a sign-in link".' }, 429);
+  const wrong = async () => { await Promise.all([addFail(`e:${email}`), addFail(`i:${ip}`)]); await nap(800); return json({ error: WRONG }, 401); };
+  const ok = (cookie, to) => new Response(JSON.stringify({ ok: true, next: to }), { status: 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Set-Cookie': cookie } });
+
+  // The owner.
+  if (await isOwnerEmail(env, email)) {
+    if (!env.OWNER_PASSCODE || env.OWNER_PASSCODE.length < 12) return json({ error: 'The owner password is not set yet (OWNER_PASSCODE in Cloudflare).' }, 503);
+    if (!(await sameText(password, env.OWNER_PASSCODE))) return wrong();
+    return ok(await ownerCookie(env), next || '/office');
+  }
+
+  const d = await db(env).catch(() => null);
+  if (!d) return json({ error: 'Password sign-in is being set up. Use "Email me a sign-in link" for now.' }, 503);
+  const u = await d.prepare('SELECT * FROM users WHERE email = ?').bind(email).first();
+  if (!(await verifyPassword(password, u?.pass))) return wrong();
+
+  if (u.paused) return json({ error: 'This account is paused. Contact support.' }, 403);
+  const touch = (patch = {}) => d.prepare('UPDATE users SET last_login = ?, customer = COALESCE(?, customer), subscription = COALESCE(?, subscription) WHERE id = ?')
+    .bind(Date.now(), patch.customer ?? null, patch.subscription ?? null, u.id).run();
+  if (grantCurrent(u)) { await touch(); return ok(await grantCookie(env, u.id), next || '/members'); }
+  try {
+    let m = u.subscription && await subscriptionActive(env, u.subscription) ? { customer: u.customer, subscription: u.subscription } : null;
+    m ??= await activeByEmail(env, email);
+    if (!m) return json({ error: 'Your membership is not active. Join again to get back in.', code: 'ended' }, 403);
+    await touch(m);
+    return ok(await memberCookie(env, m.customer, m.subscription), next || '/members');
+  } catch (err) {
+    console.error('login', err);
+    return json({ error: 'We could not reach the payment service. Please try again in a minute.' }, 502);
+  }
+}

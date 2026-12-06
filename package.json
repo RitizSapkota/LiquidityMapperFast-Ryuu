@@ -3,9 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "license": "MIT",
-  "author": "Karl",
-  "homepage": "https://liquiditymapper.com/",
-  "repository": { "type": "git", "url": "git+https://github.com/Karlheinzniebuhr/LiquidityMapperFast.git" },
+  "author": "Ryuu Capital",
+  "homepage": "https://github.com/RitizSapkota/LiquidityMapperFast-Ryuu",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RitizSapkota/LiquidityMapperFast-Ryuu.git"
+  },
   "type": "module",
   "engines": {
     "node": ">=22.5"
@@ -37,6 +40,7 @@
     "i18n:guide": "npm run build:tools && node build/tools/scripts/i18n-guide.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
     "vite": "^6.4.5",
     "ws": "^8.22.1"
   },

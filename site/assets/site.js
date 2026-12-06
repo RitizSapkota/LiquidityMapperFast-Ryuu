@@ -1,0 +1,326 @@
+// Ryuu Capital — site behaviour: themes (the same palettes as the terminal's), a theme builder, the live order-book map in the hero,
+// and reveal-on-scroll. No framework, no build step.
+(() => {
+  'use strict';
+
+  /* ---------- Themes: tokens mirror the terminal's palettes (src/app/theme.ts) ---------- */
+  const THEMES = {
+    obsidian: { label: 'Ryuu Obsidian', note: 'House theme', frame: 'editor', bg: '#07090e', panel: '#0b0e15', panel2: '#10141d', text: '#e8edf7', muted: '#8f99ad', line: '#1c2230', accent: '#2bffb0', ui: '#3ad8ff', up: '#20e3a2', down: '#ff4d6d', gold: '#ffd166' },
+    ryuu:     { label: 'Ryuu Phosphor', note: 'Green terminal', frame: 'textmode', bg: '#030805', panel: '#06100a', panel2: '#0a170f', text: '#7dffb4', muted: '#3fbf78', line: '#12402a', accent: '#5cffa3', ui: '#2bff88', up: '#22d97a', down: '#ff7a6b', gold: '#ffe066' },
+    midnight: { label: 'Midnight', note: 'Tokyo night', frame: 'editor', bg: '#1a1b26', panel: '#16161e', panel2: '#1f2030', text: '#c0caf5', muted: '#8089b3', line: '#292e42', accent: '#7aa2f7', ui: '#73daca', up: '#9ece6a', down: '#f7768e', gold: '#e6d36a' },
+    velvet:   { label: 'Velvet', note: 'Violet night', frame: 'editor', bg: '#282a36', panel: '#21222c', panel2: '#2c2e3b', text: '#f8f8f2', muted: '#8491b6', line: '#44475a', accent: '#bd93f9', ui: '#8be9fd', up: '#50fa7b', down: '#ff5555', gold: '#f1fa8c' },
+    amber:    { label: 'Amber', note: 'Amber phosphor', frame: 'textmode', bg: '#000000', panel: '#0a0700', panel2: '#120c00', text: '#ffa800', muted: '#b27600', line: '#5c3c00', accent: '#ffa800', ui: '#ffd080', up: '#ffd080', down: '#c25e00', gold: '#ffe9b8' },
+    daylight: { label: 'Daylight', note: 'Light, colour-blind safe', frame: 'editor', light: true, bg: '#ffffff', panel: '#f6f8fa', panel2: '#eef1f5', text: '#1f2328', muted: '#59636e', line: '#d1d9e0', accent: '#0969da', ui: '#1b7c83', up: '#0969da', down: '#bc4c00', gold: '#9a6700' },
+  };
+  const KEY = 'ryuu-site-theme', CUSTOM_KEY = 'ryuu-site-custom';
+  const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
+
+  let current = THEMES.obsidian;
+  function applyTheme(t) {
+    current = t;
+    const r = document.documentElement.style;
+    const map = { bg: '--bg', panel: '--panel', panel2: '--panel-2', text: '--text', muted: '--muted', line: '--line', accent: '--accent', ui: '--ui', up: '--up', down: '--down', gold: '--gold' };
+    for (const [k, v] of Object.entries(map)) if (t[k]) r.setProperty(v, t[k]);
+    r.setProperty('--bid', t.up); r.setProperty('--ask', t.down);
+    document.documentElement.dataset.frame = t.frame || 'editor';
+    document.documentElement.dataset.light = t.light ? '1' : '0';
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t.bg);
+    document.querySelectorAll('[data-theme-id]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themeId === t.id)));
+    window.dispatchEvent(new CustomEvent('ryuu-theme'));
+  }
+  const withId = (id) => ({ ...THEMES[id], id });
+
+  function loadCustom() { try { const c = JSON.parse(store.get(CUSTOM_KEY) || 'null'); return c && typeof c === 'object' ? c : null; } catch { return null; } }
+  function initialTheme() {
+    const saved = store.get(KEY);
+    if (saved === 'custom') { const c = loadCustom(); if (c) return { ...THEMES.obsidian, ...c, id: 'custom', label: 'Your theme' }; }
+    return THEMES[saved] ? withId(saved) : withId('obsidian');
+  }
+
+  function buildSwatches() {
+    const host = document.querySelector('[data-swatches]');
+    if (host) {
+      for (const [id, t] of Object.entries(THEMES)) {
+        const b = document.createElement('button');
+        b.className = 'swatch'; b.type = 'button'; b.dataset.themeId = id;
+        b.innerHTML = `<div class="strip">${[t.bg, t.panel2, t.accent, t.ui, t.up, t.down].map(c => `<i style="background:${c}"></i>`).join('')}</div>${t.label}<small>${t.note}</small>`;
+        b.addEventListener('click', () => { applyTheme(withId(id)); store.set(KEY, id); syncPickers(); });
+        host.append(b);
+      }
+    }
+    const dock = document.querySelector('[data-dock]');
+    if (dock) {
+      for (const id of ['obsidian', 'ryuu', 'midnight', 'amber', 'daylight']) {
+        const t = THEMES[id], b = document.createElement('button');
+        b.type = 'button'; b.dataset.themeId = id; b.title = t.label; b.setAttribute('aria-label', `Theme: ${t.label}`);
+        b.style.background = `linear-gradient(135deg, ${t.bg} 45%, ${t.accent} 46%)`;
+        b.addEventListener('click', () => { applyTheme(withId(id)); store.set(KEY, id); syncPickers(); });
+        dock.append(b);
+      }
+    }
+  }
+
+  /* ---------- Theme builder ---------- */
+  const PICKS = [['bg', 'Background'], ['panel', 'Panels'], ['text', 'Text'], ['accent', 'Accent'], ['up', 'Buy / rising'], ['down', 'Sell / falling']];
+  function syncPickers() { document.querySelectorAll('[data-pick]').forEach(i => { i.value = current[i.dataset.pick] || '#000000'; }); }
+  function buildBuilder() {
+    const host = document.querySelector('[data-pickers]');
+    if (!host) return;
+    for (const [k, label] of PICKS) {
+      const l = document.createElement('label'); l.className = 'picker';
+      l.innerHTML = `<input type="color" data-pick="${k}" aria-label="${label}"><span>${label}</span>`;
+      host.append(l);
+    }
+    host.addEventListener('input', (e) => {
+      const i = e.target; if (!(i instanceof HTMLInputElement)) return;
+      const t = { ...current, id: 'custom', label: 'Your theme', [i.dataset.pick]: i.value };
+      if (i.dataset.pick === 'panel') t.panel2 = i.value;
+      if (i.dataset.pick === 'accent') t.ui = t.ui || i.value;
+      applyTheme(t);
+    });
+    document.querySelector('[data-save-theme]')?.addEventListener('click', () => {
+      const keep = Object.fromEntries(Object.entries(current).filter(([k]) => !['id', 'label', 'note'].includes(k)));
+      store.set(CUSTOM_KEY, JSON.stringify(keep)); store.set(KEY, 'custom');
+      flash('[data-save-theme]', 'Saved in this browser');
+    });
+    document.querySelector('[data-reset-theme]')?.addEventListener('click', () => { applyTheme(withId('obsidian')); store.set(KEY, 'obsidian'); syncPickers(); });
+    syncPickers();
+  }
+  function flash(sel, text) { const b = document.querySelector(sel); if (!b) return; const was = b.textContent; b.textContent = text; setTimeout(() => { b.textContent = was; }, 1600); }
+
+  /* ---------- Live order-book map (Binance spot BTCUSDT, public REST; sampled by this page) ---------- */
+  function liveMap() {
+    const canvas = document.querySelector('[data-livemap]');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const ui = { price: document.querySelector('[data-price]'), chg: document.querySelector('[data-chg]'), bids: document.querySelector('[data-bids]'), asks: document.querySelector('[data-asks]'),
+      state: document.querySelector('[data-state]'), dot: document.querySelector('[data-dot]'), src: document.querySelector('[data-src]'), heroPrice: document.querySelector('[data-hero-price]') };
+    // 1,000 levels weigh 50 of Binance's 6,000 a minute per IP: one read every 2 s is 1,500, well inside (5,000 levels would be 7,500).
+    const ROWS = 140, SPAN = 0.0035, COL_MS = 2000, MAX_COLS = 400;
+    let center = 0, cols = [], prices = [], demo = false, last = 0, first = 0, timer = 0, failures = 0;
+
+    function ramp() {
+      const s = getComputedStyle(document.documentElement);
+      const v = (n) => s.getPropertyValue(n).trim();
+      return [v('--panel'), v('--ui'), v('--accent'), v('--gold'), '#ffffff'].map(hexToRgb);
+    }
+    let stops = ramp();
+    window.addEventListener('ryuu-theme', () => { stops = ramp(); draw(); });
+
+    function rowOf(p) { return Math.floor((p - center * (1 - SPAN)) / (center * 2 * SPAN) * ROWS); }
+    function ingest(bids, asks, mid) {
+      if (!center || Math.abs(mid - center) / center > SPAN * 0.6) { center = mid; cols = []; prices = []; }
+      const col = new Float32Array(ROWS);
+      for (const [p, q] of bids) { const r = rowOf(+p); if (r >= 0 && r < ROWS) col[r] += +p * +q; }
+      for (const [p, q] of asks) { const r = rowOf(+p); if (r >= 0 && r < ROWS) col[r] += +p * +q; }
+      cols.push(col); prices.push(mid);
+      if (cols.length > MAX_COLS) { cols.shift(); prices.shift(); }
+      let b = 0, a = 0; for (const [p, q] of bids) b += +p * +q; for (const [p, q] of asks) a += +p * +q;
+      if (!first) first = mid; last = mid;
+      const pct = (mid / first - 1) * 100, fmt = (n) => n.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+      if (ui.price) ui.price.textContent = fmt(mid);
+      if (ui.heroPrice) ui.heroPrice.textContent = fmt(mid);
+      if (ui.chg) { ui.chg.textContent = `${pct >= 0 ? '+' : ''}${pct.toFixed(3)}% since you opened`; ui.chg.className = pct >= 0 ? 'up' : 'down'; }
+      if (ui.bids) ui.bids.textContent = money(b); if (ui.asks) ui.asks.textContent = money(a);
+      draw();
+    }
+
+    async function tick() {
+      if (demo) { demoTick(); return; }
+      try {
+        const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 4000);
+        const r = await fetch('https://api.binance.com/api/v3/depth?symbol=BTCUSDT&limit=1000', { signal: ctl.signal, cache: 'no-store' });
+        clearTimeout(to);
+        if (!r.ok) throw new Error(String(r.status));
+        const d = await r.json();
+        const mid = (+d.bids[0][0] + +d.asks[0][0]) / 2;
+        failures = 0; setState(false); ingest(d.bids, d.asks, mid);
+      } catch {
+        if (++failures >= 2) { demo = true; setState(true); demoTick(); }
+      }
+    }
+    function setState(isDemo) {
+      if (ui.state) ui.state.textContent = isDemo ? 'DEMO' : 'LIVE';
+      ui.dot?.classList.toggle('demo', isDemo);
+      if (ui.src) ui.src.textContent = isDemo ? 'Demo data: the live feed is not reachable from here' : 'Live BTC order book, sampled every 2 s by this page';
+    }
+
+    // Demo: a random walk with walls that build and fade, so the page still shows what the map looks like.
+    let dp = 0, walls = [];
+    function demoTick() {
+      if (!dp) dp = 52000;
+      dp *= 1 + (Math.random() - 0.5) * 0.0012;
+      if (walls.length < 9 || Math.random() < 0.08) walls.push({ off: (Math.random() - 0.5) * SPAN * 1.8, size: 2e5 * Math.exp(Math.random() * 3.2), life: 40 + Math.random() * 160 });
+      walls = walls.filter(w => --w.life > 0);
+      const bids = [], asks = [];
+      for (let i = 0; i < 260; i++) {
+        const off = (Math.random() ** 1.6) * SPAN * 1.05, q = (2000 + Math.random() * 9000) / dp * (1 + 3 * Math.exp(-off * 900));
+        bids.push([dp * (1 - off), q]); asks.push([dp * (1 + off), q]);
+      }
+      for (const w of walls) { const p = dp * (1 + w.off); (p < dp ? bids : asks).push([p, w.size / p]); }
+      ingest(bids, asks, dp);
+    }
+
+    function fit() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2), w = canvas.clientWidth, h = canvas.clientHeight;
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); draw();
+    }
+
+    function draw() {
+      const W = canvas.clientWidth, H = canvas.clientHeight; if (!W || !H) return;
+      const s = getComputedStyle(document.documentElement), bg = s.getPropertyValue('--panel').trim(), text = s.getPropertyValue('--muted').trim(),
+        up = s.getPropertyValue('--up').trim(), down = s.getPropertyValue('--down').trim(), line = s.getPropertyValue('--line').trim();
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+      const PROFILE = Math.min(110, W * 0.16), AXIS = 62, plotW = W - PROFILE - AXIS, cw = 5;
+      const n = Math.min(cols.length, Math.floor(plotW / cw));
+      if (!n) { ctx.fillStyle = text; ctx.font = '12px JetBrains Mono, monospace'; ctx.fillText('Reading the order book…', 16, 24); return; }
+      // Colour window: 15th and 97th percentiles of non-empty cells in view, on a log scale.
+      const vals = [];
+      for (let c = cols.length - n; c < cols.length; c++) for (const v of cols[c]) if (v > 0) vals.push(Math.log10(v));
+      vals.sort((a, b) => a - b);
+      const lo = vals[Math.floor(vals.length * 0.15)] ?? 0, hi = vals[Math.floor(vals.length * 0.97)] ?? 1, span = Math.max(hi - lo, 0.001);
+      const rh = H / ROWS, x0 = plotW - n * cw;
+      for (let i = 0; i < n; i++) {
+        const col = cols[cols.length - n + i], x = x0 + i * cw;
+        for (let r = 0; r < ROWS; r++) {
+          const v = col[r]; if (!(v > 0)) continue;
+          const tv = Math.min(1, Math.max(0, (Math.log10(v) - lo) / span)); if (tv < 0.04) continue;
+          ctx.fillStyle = color(tv); ctx.fillRect(x, H - (r + 1) * rh, cw + 0.5, rh + 0.5);
+        }
+      }
+      // Price path
+      ctx.lineWidth = 1.6; ctx.lineJoin = 'round'; ctx.beginPath();
+      for (let i = 0; i < n; i++) { const p = prices[prices.length - n + i], y = H - (rowOf(p) + 0.5) * rh, x = x0 + i * cw + cw / 2; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+      ctx.strokeStyle = '#ffffff'; ctx.shadowColor = 'rgba(255,255,255,.6)'; ctx.shadowBlur = 6; ctx.stroke(); ctx.shadowBlur = 0;
+      // Profile of the newest column
+      const col = cols[cols.length - 1], mx = Math.max(...col) || 1, px = plotW + 6, ly = H - (rowOf(last) + 0.5) * rh;
+      for (let r = 0; r < ROWS; r++) {
+        const v = col[r]; if (!(v > 0)) continue;
+        const y = H - (r + 1) * rh, w = Math.sqrt(v / mx) * (PROFILE - 10);
+        ctx.fillStyle = y + rh / 2 < ly ? down : up; ctx.globalAlpha = 0.75; ctx.fillRect(px, y, w, Math.max(rh - 0.4, 0.6)); ctx.globalAlpha = 1;
+      }
+      // Axis and last price
+      ctx.strokeStyle = line; ctx.beginPath(); ctx.moveTo(plotW + PROFILE, 0); ctx.lineTo(plotW + PROFILE, H); ctx.stroke();
+      ctx.fillStyle = text; ctx.font = '10.5px JetBrains Mono, monospace'; ctx.textBaseline = 'middle';
+      for (let k = 1; k < 6; k++) { const y = H * k / 6, p = center * (1 - SPAN) + (1 - k / 6) * center * 2 * SPAN; ctx.fillText(Math.round(p).toLocaleString('en-US'), plotW + PROFILE + 8, y); }
+      ctx.setLineDash([3, 3]); ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.beginPath(); ctx.moveTo(0, ly); ctx.lineTo(plotW + PROFILE, ly); ctx.stroke(); ctx.setLineDash([]);
+      const tag = last.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+      ctx.fillStyle = s.getPropertyValue('--accent').trim(); ctx.fillRect(plotW + PROFILE + 2, ly - 9, AXIS - 4, 18);
+      ctx.fillStyle = '#04110c'; ctx.font = '600 10.5px JetBrains Mono, monospace'; ctx.fillText(tag, plotW + PROFILE + 6, ly);
+    }
+
+    function color(t) {
+      const seg = Math.min(stops.length - 2, Math.floor(t * (stops.length - 1))), f = t * (stops.length - 1) - seg, a = stops[seg], b = stops[seg + 1];
+      return `rgb(${a[0] + (b[0] - a[0]) * f | 0},${a[1] + (b[1] - a[1]) * f | 0},${a[2] + (b[2] - a[2]) * f | 0})`;
+    }
+
+    new ResizeObserver(fit).observe(canvas);
+    const start = () => { if (!timer) { tick(); timer = setInterval(tick, COL_MS); } };
+    const stop = () => { clearInterval(timer); timer = 0; };
+    document.addEventListener('visibilitychange', () => document.hidden ? stop() : start());
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { tick(); } else start();
+  }
+
+  // The desk's side panes: the day's numbers from Binance and the latest headlines from the Ryuu news wire (/api/news). Real data only:
+  // what cannot be read says so instead of showing anything made up.
+  function deskSide() {
+    const q = sel => document.querySelector(sel), list = q('[data-news]'), state = q('[data-news-state]');
+    if (!list) return;
+    const num = v => Number(v).toLocaleString('en-US', { maximumFractionDigits: 1 });
+    async function stats() {
+      try {
+        const r = await fetch('https://api.binance.com/api/v3/ticker/24hr?symbol=BTCUSDT', { cache: 'no-store' }), t = await r.json();
+        const chg = Number(t.priceChangePercent), c = q('[data-s-chg]');
+        c.textContent = `${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%`; c.className = chg >= 0 ? 'up' : 'down';
+        q('[data-s-hi]').textContent = num(t.highPrice); q('[data-s-lo]').textContent = num(t.lowPrice);
+        q('[data-s-vol]').textContent = money(Number(t.quoteVolume));
+      } catch { /* the dashes stay */ }
+    }
+    async function news() {
+      try {
+        const r = await fetch('/api/news', { cache: 'no-store' }), j = await r.json();
+        if (!Array.isArray(j.items) || !j.items.length) throw new Error('empty');
+        list.replaceChildren(...j.items.slice(0, 5).map(i => {
+          const li = document.createElement('li'), meta = document.createElement('small'), a = document.createElement('a');
+          const d = new Date(i.publishedAt);
+          meta.textContent = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} · ${i.source}${i.symbols.length ? ' · $' + i.symbols[0] : ''} `;
+          if (i.impact === 'HIGH') { const b = document.createElement('span'); b.className = 'hi'; b.textContent = 'HIGH'; meta.append(b); }
+          a.href = i.url; a.target = '_blank'; a.rel = 'noopener noreferrer nofollow'; a.textContent = i.title;
+          li.append(meta, a); return li;
+        }));
+        if (state) state.textContent = j.health === 'LIVE' ? '● LIVE' : j.health;
+      } catch {
+        const li = document.createElement('li'); li.className = 'muted'; li.textContent = 'The news wire cannot be reached right now.';
+        list.replaceChildren(li); if (state) state.textContent = '';
+      }
+    }
+    stats(); news(); setInterval(stats, 30000); setInterval(news, 60000);
+  }
+
+  function hexToRgb(h) { const m = /^#?([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(h) || ['', '00', '00', '00']; return [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)]; }
+  function money(v) { return v >= 1e9 ? `$${(v / 1e9).toFixed(2)}B` : v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : `$${(v / 1e3).toFixed(0)}K`; }
+
+  /* ---------- Reveal on scroll ---------- */
+  function reveal() {
+    const els = document.querySelectorAll('.reveal');
+    if (!('IntersectionObserver' in window)) { els.forEach(e => e.classList.add('in')); return; }
+    const io = new IntersectionObserver((es) => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
+    els.forEach(e => io.observe(e));
+  }
+
+  document.querySelectorAll('[data-year]').forEach(e => { e.textContent = String(new Date().getFullYear()); });
+  // The announcement the owner sets in the back office (Site tab), above the page.
+  function announce() {
+    if (document.documentElement.dataset.noAnnounce) return;
+    fetch('/api/site').then(r => r.ok ? r.json() : null).then(site => {
+      const a = site && site.announce; if (!a) return;
+      const bar = document.createElement('div'); bar.className = `site-announce ${a.level}`; bar.setAttribute('role', 'status');
+      const t = document.createElement('span'); t.textContent = a.text; bar.append(t);
+      if (/^(https:\/\/|\/)/.test(a.link || '')) { const l = document.createElement('a'); l.href = a.link; l.textContent = 'More →'; if (a.link.startsWith('https://')) { l.target = '_blank'; l.rel = 'noopener noreferrer'; } bar.append(l); }
+      document.body.prepend(bar);
+    }).catch(() => {});
+  }
+  // Ryuu Capital (2026-12-06): on the member pages (body[data-member-bar]), a bar at the top right: who is signed in (MEMBER or OWNER),
+  // Back Office for the owner, Open Terminal (same tab) and Sign out. The side panel's name card says the same.
+  // Ryuu Capital (2026-12-06): usage pings for the back office (functions/api/ping.js). A visitor counts by a random id kept in this
+  // browser; nothing else about them is sent.
+  window.ryuuPing = function (extra) {
+    try {
+      let id = localStorage.getItem('ryuu-vid');
+      if (!id) { id = Math.random().toString(36).slice(2, 12) + Date.now().toString(36); localStorage.setItem('ryuu-vid', id); }
+      const device = matchMedia('(max-width: 640px)').matches ? 'phone' : matchMedia('(max-width: 1024px)').matches ? 'tablet' : 'desktop';
+      fetch('/api/ping', { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ id, device }, extra)) }).catch(() => {});
+    } catch (e) { /* private mode */ }
+  };
+  function welcome(s) {
+    const go = () => window.ryuuWelcome && window.ryuuWelcome(s);
+    if (window.ryuuWelcome) return go();
+    const tag = document.createElement('script'); tag.src = '/assets/welcome-wave.js'; tag.onload = go; document.head.append(tag);
+  }
+
+  function memberBar() {
+    if (!document.body.hasAttribute('data-member-bar')) return;
+    const page = /academy/.test(location.pathname) ? 'academy' : /account/.test(location.pathname) ? 'account' : 'members';
+    if (page !== 'academy') window.ryuuPing({ page });   // the Academy pings per lesson (academy.js)
+    fetch('/api/account', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(s => {
+      if (!s || !s.signedIn) return;
+      if (page === 'members') welcome(s);
+      if (s.owner) document.querySelectorAll('.owner-only').forEach(x => { x.hidden = false; });
+      const off = document.getElementById('welcome-off');
+      if (off) { const load = () => { off.checked = !window.ryuuWelcomeIsOff(); off.onchange = () => window.ryuuWelcomeOff(!off.checked); }; if (window.ryuuWelcomeIsOff) load(); else { const t = document.createElement('script'); t.src = '/assets/welcome-wave.js'; t.onload = load; document.head.append(t); } }
+      const bar = document.createElement('div'); bar.className = 'member-bar';
+      const link = (text, href, cls) => { const a = document.createElement('a'); a.textContent = text; a.href = href; a.className = cls; return a; };
+      const badge = document.createElement('span'); badge.className = `mb-role ${s.owner ? 'owner' : ''}`; badge.textContent = s.owner ? 'OWNER' : 'MEMBER';
+      bar.append(badge);
+      if (s.owner) bar.append(link('Back Office', '/office', 'mb-btn mb-office'));
+      bar.append(link('Open Terminal', '/terminal/', 'mb-btn'), link('Sign out', '/api/signout', 'mb-btn mb-out'));
+      // A page with its own top navigation (the Academy) takes the bar there, beside its "← Member area".
+      const host = document.querySelector('.nav-cta');
+      if (host) { host.querySelectorAll('a[href="/terminal/"]').forEach(x => x.remove()); bar.classList.add('inline'); host.append(bar); } else document.body.append(bar);
+      const me = document.querySelector('.me b'), sub = document.querySelector('.me .muted');
+      if (me) me.textContent = s.owner ? 'Owner' : 'Member';
+      if (sub && (s.email || s.owner)) sub.textContent = s.owner ? 'Ryuu Capital' : s.email;
+    }).catch(() => {});
+  }
+  buildSwatches(); applyTheme(initialTheme()); buildBuilder(); liveMap(); deskSide(); reveal(); announce(); memberBar();
+})();

@@ -449,7 +449,7 @@ export class DrawBar {
       });
       file.value = '';
     };
-    const save = button(t('Save to a file'), () => { const url = URL.createObjectURL(new Blob([d.exportText()], { type: 'application/json' })); el('a', { href: url, download: 'liquiditymapperfast-drawings.json' }).click(); window.setTimeout(() => URL.revokeObjectURL(url), 10_000); }, t('Every coin\'s drawings, in a file to keep or to read on another computer'));
+    const save = button(t('Save to a file'), () => { const url = URL.createObjectURL(new Blob([d.exportText()], { type: 'application/json' })); el('a', { href: url, download: 'ryuu-drawings.json' }).click(); window.setTimeout(() => URL.revokeObjectURL(url), 10_000); }, t('Every coin\'s drawings, in a file to keep or to read on another computer'));
     const open = button(t('Read a file'), () => file.click(), t('Add the drawings of a file saved here before; nothing held is replaced'));
     const all = button(this.#armedDelete ? t('Press again to delete them') : t('Delete all'), () => { if (this.#armedDelete) { this.#armedDelete = false; d.removeAll(); } else { this.#armedDelete = true; this.sync(); } }, t('Delete this coin\'s drawings that are not locked (Undo takes it back)'), 'danger');
     body.append(el('div', { class: 'draw-files' }, save, open, all, file));

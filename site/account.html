@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en" data-frame="editor">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Account · Ryuu Capital</title>
+  <meta name="theme-color" content="#07090e">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="alternate icon" href="/favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600;700&family=Space+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/site.css">
+  <style>
+    .si { max-width: 460px; margin: clamp(40px, 8vw, 90px) auto; padding: 28px; border-radius: calc(var(--radius) + 4px); border: 1px solid var(--line); background: var(--panel); }
+    .si h1 { font: 700 30px/1.1 var(--font-display); margin: 12px 0 10px; }
+    .si input { width: 100%; box-sizing: border-box; font: inherit; padding: 11px 13px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--text); margin: 12px 0; }
+    .si .msg { min-height: 1.4em; }
+  </style>
+</head>
+<body data-member-bar>
+  <div class="backdrop" aria-hidden="true"></div>
+  <header class="nav">
+    <div class="wrap">
+      <a class="brand" href="index.html" aria-label="Ryuu Capital, home">
+        <img src="assets/logo-mark.svg" alt="">
+        <span class="brand-text"><span class="brand-name">RYUU</span><span class="brand-sub">CAPITAL</span></span>
+      </a>
+      <div class="nav-cta"><a class="btn btn-ghost btn-sm" href="members.html">Member area</a></div>
+    </div>
+  </header>
+  <main class="wrap">
+    <form class="si" id="form" novalidate>
+      <span class="eyebrow">Account</span>
+      <h1 id="title">Your password</h1>
+      <p class="muted" id="intro">Loading your account…</p>
+      <input type="email" id="email" autocomplete="username" readonly hidden>
+      <label class="lbl" for="pass">New password</label>
+      <div class="pw"><input type="password" id="pass" autocomplete="new-password" placeholder="At least 10 characters" minlength="10"><button class="eye" type="button" aria-pressed="false" aria-controls="pass">Show</button></div>
+      <div class="meter" aria-hidden="true"><i></i></div>
+      <label class="lbl" for="pass2">Type it again</label>
+      <div class="pw"><input type="password" id="pass2" autocomplete="new-password" placeholder="The same password"><button class="eye" type="button" aria-pressed="false" aria-controls="pass2">Show</button></div>
+      <p class="fine">Use 10 or more characters, mixing letters with numbers or symbols. A password manager can make one for you.</p>
+      <button class="btn btn-primary" type="submit" id="go">Save password</button>
+      <p class="fine msg" id="msg" role="status"></p>
+      <p class="fine"><a href="members.html">Back to the member area</a> · <a href="/api/signout">Sign out</a></p>
+    </form>
+    <p class="fine" style="margin-top:18px"><label><input type="checkbox" id="welcome-off" checked> Show the welcome greeting after I sign in (this browser)</label></p>
+  </main>
+  <script>
+    (function () {
+      var q = new URLSearchParams(location.search), msg = document.getElementById('msg'), p1 = document.getElementById('pass'), p2 = document.getElementById('pass2'), go = document.getElementById('go');
+      var say = function (text, kind) { msg.textContent = text; msg.className = 'fine msg' + (kind ? ' ' + kind : ''); };
+      document.querySelectorAll('.eye').forEach(function (b) {
+        b.onclick = function () { var f = document.getElementById(b.getAttribute('aria-controls')), show = f.type === 'password'; f.type = show ? 'text' : 'password'; b.textContent = show ? 'Hide' : 'Show'; b.setAttribute('aria-pressed', String(show)); };
+      });
+      p1.oninput = function () {
+        var v = p1.value, score = (v.length >= 10) + (v.length >= 14) + (/[A-Za-z]/.test(v) && /[^A-Za-z]/.test(v)) + (/[^A-Za-z0-9]/.test(v));
+        var bar = document.querySelector('.meter i'); bar.style.width = (score * 25) + '%'; bar.style.background = score >= 3 ? 'var(--accent)' : score === 2 ? 'var(--gold)' : 'var(--ask)';
+      };
+      fetch('/api/account', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (a) {
+        var intro = document.getElementById('intro');
+        if (!a.signedIn) { location.href = '/signin?next=/account'; return; }
+        if (a.owner) { intro.textContent = 'You are signed in as the owner. The owner password is the OWNER_PASSCODE secret in Cloudflare Pages: change it there.'; go.disabled = true; p1.disabled = p2.disabled = true; return; }
+        if (!a.passwords) { intro.textContent = 'Passwords are being switched on. Until then, sign in with an emailed link.'; go.disabled = true; return; }
+        document.getElementById('email').value = a.email || '';
+        document.getElementById('title').textContent = q.get('reset') ? 'Choose a new password' : a.hasPassword ? 'Change your password' : 'Set your password';
+        if (q.get('reset')) { intro.textContent = 'Signed in as ' + (a.email || 'you') + '. Choose a new password below; your old one stops working once you save.'; return; }
+        intro.textContent = (q.get('first') || !a.hasPassword ? 'Welcome in. Set a password so next time you can sign in with ' : 'Signed in as ') + (a.email || 'your email') + (a.hasPassword ? '.' : ' and this password.');
+      }).catch(function () { document.getElementById('intro').textContent = 'Could not load your account. Refresh to try again.'; });
+      document.getElementById('form').onsubmit = function (e) {
+        e.preventDefault();
+        if (p1.value !== p2.value) { say('The two passwords are not the same.', 'err'); return; }
+        go.disabled = true; say('Saving…');
+        fetch('/api/account', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: p1.value }) })
+          .then(function (r) { return r.json(); })
+          .then(function (j) { say(j.message || j.error || 'Please try again.', j.ok ? 'ok' : 'err'); go.disabled = false; if (j.ok) { p1.value = p2.value = ''; p1.oninput(); } })
+          .catch(function () { say('Could not reach the server. Check your connection.', 'err'); go.disabled = false; });
+      };
+    })();
+  </script>
+  <script src="assets/site.js" defer></script>
+</body>
+</html>

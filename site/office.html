@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en" data-frame="editor" data-no-announce="1">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Back office · Ryuu Capital</title>
+  <meta name="theme-color" content="#07090e">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="alternate icon" href="/favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600;700&family=Space+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/office.css">
+</head>
+<body class="bo">
+  <header class="bo-top">
+    <a class="brand" href="index.html" aria-label="Ryuu Capital, home"><img src="assets/logo-mark.svg" alt=""><span class="brand-text"><span class="brand-name">RYUU</span><span class="brand-sub">BACK OFFICE</span></span></a>
+    <nav class="bo-tabs" role="tablist" aria-label="Back office sections">
+      <button role="tab" data-tab="overview" aria-selected="true">Overview</button>
+      <button role="tab" data-tab="members">Members</button>
+      <button role="tab" data-tab="engagement">Engagement</button>
+      <button role="tab" data-tab="astraeus">Astraeus</button>
+      <button role="tab" data-tab="site">Site</button>
+      <button role="tab" data-tab="activity">Activity</button>
+    </nav>
+    <div class="bo-right"><a class="bo-ghost" href="/members">Member page</a><a class="bo-ghost" href="/terminal/">Terminal</a><a class="bo-ghost" href="/api/signout">Sign out</a></div>
+  </header>
+  <div class="bo-toast" id="toast" role="status" hidden></div>
+  <main class="bo-main">
+    <section data-pane="overview">
+      <div class="bo-head"><h1>Overview</h1><button class="bo-ghost" data-refresh="overview">Refresh</button></div>
+      <div class="bo-kpis" id="kpis"><div class="bo-empty">Loading…</div></div>
+      <div class="bo-grid2">
+        <div class="bo-card"><h2>Setup</h2><ul class="bo-setup" id="setup"></ul><p class="bo-fine" id="setup-help"></p></div>
+        <div class="bo-card"><h2>News wire</h2><div id="news"></div></div>
+      </div>
+      <div class="bo-card"><div class="bo-head bo-head-sm"><h2>System health</h2><button class="bo-ghost" id="health-run" type="button">Check again</button></div>
+        <ul class="bo-news bo-health" id="health"></ul><p class="bo-fine">The 11 exchange feeds the terminal reads, checked from this browser the way a member's terminal reaches them, plus the site's own news wire and database.</p></div>
+    </section>
+
+    <section data-pane="engagement" hidden>
+      <div class="bo-head"><h1>Engagement</h1><button class="bo-ghost" data-refresh="engagement">Refresh</button></div>
+      <div class="bo-kpis" id="eng-kpis"><div class="bo-empty">Loading…</div></div>
+      <div class="bo-card"><h2>Daily active people, 30 days</h2><div class="bo-bars bo-bars-wide" id="eng-dau"></div><p class="bo-fine">Anyone who opened the terminal, member area or Academy that day; members in the darker part. Counted from usage pings: no IPs, no tracking cookies.</p></div>
+      <div class="bo-grid2">
+        <div class="bo-card"><h2>Most viewed markets (7 days)</h2><ol class="bo-rank" id="eng-coins"></ol></div>
+        <div class="bo-card"><h2>Most used panels (7 days)</h2><ol class="bo-rank" id="eng-panels"></ol></div>
+      </div>
+      <div class="bo-grid2">
+        <div class="bo-card"><h2>Academy funnel (30 days)</h2><table class="bo-table" id="eng-academy"><thead><tr><th>Lesson</th><th>Opened</th><th>Studied</th><th>Completion</th></tr></thead><tbody></tbody></table></div>
+        <div class="bo-card"><h2>Pages and devices (7 days)</h2><ol class="bo-rank" id="eng-pages"></ol><ol class="bo-rank" id="eng-devices"></ol></div>
+      </div>
+    </section>
+
+    <section data-pane="members" hidden>
+      <div class="bo-head"><h1>Members</h1><input class="bo-input" id="q" type="search" placeholder="Search email, name or cus_…" autocomplete="off"><button class="bo-ghost" data-refresh="members">Refresh</button></div>
+      <form class="bo-card bo-inline" id="grant">
+        <h2>Give free access</h2>
+        <input class="bo-input" name="email" type="email" placeholder="email@example.com" required>
+        <label class="bo-fine">Until <input class="bo-input" name="until" type="date"></label>
+        <input class="bo-input" name="note" placeholder="Note (e.g. partner, giveaway)" maxlength="300">
+        <button class="bo-btn" type="submit">Give access</button>
+        <p class="bo-fine">No end date = until you take it away. They then sign in with an emailed link (or a first password you set) and choose their own password.</p>
+      </form>
+      <div class="bo-card bo-flush"><div class="bo-tablewrap"><table class="bo-table" id="members"><thead><tr><th>Member</th><th>Role</th><th>Access</th><th>Since</th><th>Renews</th><th>Per month</th><th>LTV</th><th>Devices</th><th>Last seen</th><th>Astraeus today</th><th></th></tr></thead><tbody></tbody></table></div><p class="bo-fine bo-pad" id="members-note"></p></div>
+    </section>
+
+    <section data-pane="astraeus" hidden>
+      <div class="bo-head"><h1>Astraeus <span class="bo-tag">AI ANALYST</span></h1><button class="bo-ghost" data-refresh="astraeus">Refresh</button></div>
+      <div class="bo-grid2">
+        <form class="bo-card" id="ai-form">
+          <h2>Launch</h2>
+          <div class="bo-switch"><label><input type="radio" name="astraeus" value="soon"> Coming soon</label><label><input type="radio" name="astraeus" value="on"> Live for members</label></div>
+          <p class="bo-fine">You can always use it yourself (signed in as owner) to try it before launch. It needs the ANTHROPIC_API_KEY secret in Cloudflare: <b id="ai-key"></b></p>
+          <label class="bo-label">Questions per member per day <input class="bo-input" name="ai_daily_limit" type="number" min="1" max="9999"></label>
+          <label class="bo-label">Depth of thinking
+            <select class="bo-input" name="ai_effort"><option value="medium">Standard (faster, cheaper)</option><option value="high">Deep (slower, about 2× the cost)</option></select></label>
+          <button class="bo-btn" type="submit">Save</button>
+        </form>
+        <div class="bo-card"><h2>Last 14 days</h2><div class="bo-bars" id="ai-bars"></div><p class="bo-fine" id="ai-cost"></p></div>
+      </div>
+      <div class="bo-card bo-flush"><h2 class="bo-pad">Top members today</h2><div class="bo-tablewrap"><table class="bo-table" id="ai-top"><thead><tr><th>Member</th><th>Questions</th><th>Tokens in</th><th>Tokens out</th><th>Est. cost</th></tr></thead><tbody></tbody></table></div></div>
+    </section>
+
+    <section data-pane="site" hidden>
+      <div class="bo-head"><h1>Site</h1></div>
+      <div class="bo-grid2">
+        <form class="bo-card" id="paywall-form">
+          <h2>Terminal access</h2>
+          <div class="bo-switch"><label><input type="radio" name="terminal_paywall" value="off"> Free for everyone</label><label><input type="radio" name="terminal_paywall" value="on"> Members only</label></div>
+          <p class="bo-fine">The member area, Academy and Astraeus are always members only. Changes apply within a minute.</p>
+          <h2 style="margin-top:14px">Astraeus Alerts</h2>
+          <div class="bo-switch"><label><input type="radio" name="alerts_access" value="members"> Members only</label><label><input type="radio" name="alerts_access" value="everyone"> Everyone</label></div>
+          <p class="bo-fine">Live alerts in the terminal (walls, flow, open interest, liquidation cascades, abnormal market state). They run in each visitor's browser, so they cost nothing to serve.</p>
+          <button class="bo-btn" type="submit">Save</button>
+        </form>
+        <form class="bo-card" id="announce-form">
+          <h2>Announcement bar</h2>
+          <div class="bo-switch"><label><input type="radio" name="announce_on" value="off"> Off</label><label><input type="radio" name="announce_on" value="on"> On</label></div>
+          <label class="bo-label">Message <input class="bo-input" name="announce_text" maxlength="240" placeholder="e.g. Astraeus, our AI analyst, is now live for members."></label>
+          <label class="bo-label">Link (optional) <input class="bo-input" name="announce_link" maxlength="300" placeholder="/join.html or https://…"></label>
+          <label class="bo-label">Style <select class="bo-input" name="announce_level"><option value="info">Jade (news)</option><option value="warn">Amber (heads-up)</option><option value="live">Red (urgent / live)</option></select></label>
+          <div class="site-announce" id="preview"><span></span></div>
+          <p class="bo-fine">Shown at the top of the website and over the terminal. Members can close it; a new message shows again.</p>
+          <button class="bo-btn" type="submit">Save</button>
+        </form>
+      </div>
+    </section>
+
+    <section data-pane="activity" hidden>
+      <div class="bo-head"><h1>Activity</h1><button class="bo-ghost" data-refresh="activity">Refresh</button></div>
+      <div class="bo-card bo-flush"><div class="bo-tablewrap"><table class="bo-table" id="activity"><thead><tr><th>When</th><th>What</th><th>Who</th><th>Details</th></tr></thead><tbody></tbody></table></div></div>
+    </section>
+  </main>
+  <dialog class="bo-dialog" id="dialog"><form method="dialog" id="dialog-form"><h2 id="dialog-title"></h2><p class="bo-fine" id="dialog-text"></p><div id="dialog-fields"></div><menu><button class="bo-ghost" value="cancel" formnovalidate>Cancel</button><button class="bo-btn" value="ok" id="dialog-ok">OK</button></menu></form></dialog>
+  <script src="assets/office.js" defer></script>
+  <script src="assets/welcome-wave.js" defer></script>
+  <script>addEventListener('load', function () { fetch('/api/account').then(function (r) { return r.json(); }).then(function (a) { if (window.ryuuWelcome) window.ryuuWelcome(a); }).catch(function () {}); });</script>
+</body>
+</html>

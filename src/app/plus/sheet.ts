@@ -61,7 +61,7 @@ export function openSheet(opener: HTMLElement, member: Pick<Plus, 'state' | 'unt
   access.setAttribute('aria-labelledby', accessTitle.id);
   const body = el('div', { class: 'px-body' }, hero(titleId, onPill, cta), stage, ...feats.root, access, trust(), legal());
   const sheet = el('dialog', { class: 'px-sheet', tabIndex: -1 },
-    el('div', { class: 'px-head' }, el('span', { class: 'px-brand' }, el('b', { textContent: PLUS_NAME }), el('span', { textContent: 'LiquidityMapperFast' })), close), body);
+    el('div', { class: 'px-head' }, el('span', { class: 'px-brand' }, el('b', { textContent: PLUS_NAME }), el('span', { textContent: 'Ryuu Terminal' })), close), body);
   sheet.setAttribute('aria-modal', 'true'); sheet.setAttribute('aria-labelledby', titleId);
   const scrim = el('div', { class: 'px-scrim' }), layer = el('div', { class: 'px-layer' }, scrim, sheet);
 

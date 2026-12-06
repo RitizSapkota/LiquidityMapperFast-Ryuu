@@ -3,6 +3,7 @@ import { togglePanel, type Panel } from '../ui.ts';
 import { lazy } from '../lazy.ts';
 import { t } from '../i18n.ts';
 import { PLUS_NAME } from './name.ts';
+import { ryuuPlusData } from '../ryuu.ts';
 import { plus, type Plus, type PlusState } from './pass.ts';
 import { cannotHere, keyEntry, maskKey, offlineText, onText, plusDate, type KeyEntry } from './key.ts';
 
@@ -92,6 +93,8 @@ export async function copyKey(key: string, clipboard: Pick<Clipboard, 'writeText
  * focus goes back to `opener` when it closes. A file that cannot be fetched (a deploy since the tab opened) is said by `lazy`.
  */
 export function seePlus(opener: HTMLElement): void {
+  // Ryuu Capital's owner switch (ryuu.ts) off: a lock says the layer is coming, and nothing of the original Plus offer is shown.
+  if (!ryuuPlusData()) { togglePanel(opener, { title: t('Unavailable'), width: 300 }, (_tools, body) => { body.append(el('p', { textContent: t('Coming soon to Ryuu members.') })); }); return; }
   void lazy(() => import('./sheet-entry.ts')).then(sheet => { sheet?.openSheet(opener); });
 }
 

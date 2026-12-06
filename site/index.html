@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en" data-frame="editor">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ryuu Capital · Institutional-grade crypto analytics</title>
+  <meta name="description" content="Institutional-grade crypto analytics for individual traders: order books from 11 markets on 7 exchanges on one live heatmap, liquidation levels, order flow and a live news wire. Plus a private Discord and an academy.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Ryuu Capital · Institutional-grade crypto analytics for individual traders">
+  <meta property="og:description" content="Order flow, liquidity, liquidations and live news from 11 markets on 7 exchanges, in one terminal in your browser.">
+  <meta property="og:image" content="https://ryuu-capital.pages.dev/assets/og-image.jpg">
+  <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://ryuu-capital.pages.dev/assets/og-image.jpg">
+  <meta name="theme-color" content="#07090e">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="alternate icon" href="/favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600;700&family=Space+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+  <div class="backdrop" aria-hidden="true"></div>
+
+  <header class="nav">
+    <div class="wrap">
+      <a class="brand" href="#top" aria-label="Ryuu Capital, home">
+        <img src="assets/logo-mark.svg" alt="">
+        <span class="brand-text"><span class="brand-name">RYUU</span><span class="brand-sub">CAPITAL</span></span>
+      </a>
+      <nav class="nav-links" aria-label="Sections">
+        <a href="#terminal">Terminal</a>
+        <a href="#membership">Membership</a>
+        <a href="#themes">Themes</a>
+        <a href="#pricing">Pricing</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+      <div class="nav-cta">
+        <a class="btn btn-ghost btn-sm" href="signin.html"><span class="long">Member sign in</span><span class="short">Members</span></a>
+        <a class="btn btn-primary btn-sm" href="join.html"><span class="long">Join · $75.99/mo</span><span class="short">Join</span></a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div class="reveal">
+          <span class="eyebrow">Institutional-grade crypto analytics</span>
+          <h1>The institutional view, <span class="glow">for every trader.</span></h1>
+          <p class="lead">The order books of 11 markets on 7 exchanges (6 perpetual, 5 spot) on one live heatmap, with liquidation levels, order flow, open interest and a live news wire, in one terminal in your browser. Plus a private Discord and an academy that teaches you to read it.</p>
+          <div class="hero-cta">
+            <a class="btn btn-primary" href="#pricing">Become a member</a>
+            <a class="btn btn-ghost" href="terminal/">Open the terminal</a>
+          </div>
+          <p class="hero-note">BTC <span class="price-chip"><b data-hero-price>—</b> USDT</span> &nbsp;Runs in your browser. Nothing to install.</p>
+        </div>
+
+        <div class="term reveal" role="figure" aria-label="The Ryuu desk: a live Bitcoin order-book heatmap, the day's market stats and the news wire">
+          <div class="term-bar">
+            <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="term-title"><span class="term-prompt">RYUU&gt;</span> BTCUSDT</span>
+            <span class="term-tabs" aria-hidden="true"><b>BOOK</b><i>FLOW</i><i>LIQ</i><i>NEWS</i></span>
+            <span class="term-live"><span class="live-dot" data-dot></span><span data-state>LIVE</span></span>
+          </div>
+          <div class="desk">
+            <canvas data-livemap></canvas>
+            <aside class="desk-side">
+              <div class="desk-pane">
+                <h4>24H · BINANCE</h4>
+                <dl class="desk-stats">
+                  <div><dt>Change</dt><dd data-s-chg>—</dd></div>
+                  <div><dt>High</dt><dd data-s-hi>—</dd></div>
+                  <div><dt>Low</dt><dd data-s-lo>—</dd></div>
+                  <div><dt>Volume</dt><dd data-s-vol>—</dd></div>
+                </dl>
+              </div>
+              <div class="desk-pane desk-news">
+                <h4>NEWS WIRE <span data-news-state></span></h4>
+                <ol data-news><li class="muted">Loading the wire…</li></ol>
+              </div>
+            </aside>
+          </div>
+          <div class="term-foot">
+            <span>Last <b data-price>—</b></span>
+            <span data-chg>—</span>
+            <span>Bids in view <b class="up" data-bids>—</b></span>
+            <span>Asks in view <b class="down" data-asks>—</b></span>
+            <span data-src style="flex-basis:100%">Live BTC order book, sampled every 2 s by this page</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="wrap" style="margin-top:56px">
+        <div class="stats reveal">
+          <div><b>11</b><span>MARKETS ON ONE MAP</span></div>
+          <div><b>~150</b><span>COINS</span></div>
+          <div><b>1m–1d</b><span>TIMEFRAMES</span></div>
+          <div><b>10</b><span>LIVE NEWS SOURCES</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Terminal features -->
+    <section class="block" id="terminal">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <span class="eyebrow">The terminal</span>
+          <h2>Everything behind the price, on one screen.</h2>
+          <p>Resting orders, forced orders, executed orders and open positions, read live from the exchanges' public feeds. Every panel can be switched on, moved and recoloured.</p>
+        </div>
+        <div class="features">
+          <article class="card reveal">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 5h18M3 9h12M3 13h16M3 17h8M3 21h14"/></svg></div>
+            <h3>Liquidity heatmap</h3>
+            <p>The order books of seven of the largest exchanges, spot and perpetual, added together and drawn through time. Walls light up; pulled orders vanish.</p>
+          </article>
+          <article class="card reveal">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3v18M5 8h4M5 12h6M5 16h3M15 7h4M13 11h6M16 15h3"/></svg></div>
+            <h3>Liquidation levels</h3>
+            <p>Where leveraged BTC positions would be force-closed: longs below, shorts above, with the dollars at each price and how much a move would take out.</p>
+          </article>
+          <article class="card reveal">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 17l5-6 4 3 4-7 5 5"/><path d="M3 21h18"/></svg></div>
+            <h3>Order flow and CVD</h3>
+            <p>Cumulative volume delta for every exchange, spot against perpetual, and split by order size, so you see who is buying while price falls.</p>
+          </article>
+          <article class="card reveal">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="3" width="6" height="18" rx="1"/><rect x="14" y="6" width="6" height="12" rx="1"/><path d="M7 7h0M7 11h0M17 9h0M17 13h0" stroke-linecap="round" stroke-width="2.4"/></svg></div>
+            <h3>Footprint and absorption</h3>
+            <p>Bid and ask volume at every price inside a candle, imbalances, stacked zones, and the squares where resting orders swallowed market orders.</p>
+          </article>
+          <article class="card reveal">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 18c3-8 6-11 9-11s5 3 7 1"/><path d="M4 14c3-5 6-7 9-7"/></svg></div>
+            <h3>VWAP, profiles and TPO</h3>
+            <p>Session, rolling and anchored VWAPs with bands, volume profiles with value areas, Market Profile, and the key levels traders watch.</p>
+          </article>
+          <article class="card reveal">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21a2 2 0 004 0"/></svg></div>
+            <h3>Alerts to your phone</h3>
+            <p>Bells on levels, zones and trend lines, sent to your phone or your Discord straight from your browser. Sounds for large sweeps.</p>
+          </article>
+          <article class="card reveal">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg></div>
+            <h3>Your own indicators</h3>
+            <p>A sandboxed script language that reads candles, flow, liquidations and the book. Write one, paste one, or start from the examples.</p>
+          </article>
+          <article class="card reveal">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M10 8l6 4-6 4z"/></svg></div>
+            <h3>Replay and range</h3>
+            <p>Jump to a moment and replay what was recorded at up to 300×, or drag over any stretch for a full summary of what traded there.</p>
+          </article>
+          <article class="card reveal">
+            <span class="tag tag-dev">In development</span>
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M14 20c0-2.5 1.5-4.5 4-4.5s3 1.5 3 3"/></svg></div>
+            <h3>Cohort smart alerts</h3>
+            <p>A message in Discord when a group of wallets, whales or the most profitable traders, buys or sells far more than it usually does.</p>
+          </article>
+          <article class="card reveal">
+            <span class="tag tag-dev">In development</span>
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3l9 4v5c0 5-4 8-9 9-5-1-9-4-9-9V7z"/><path d="M9 12l2 2 4-4"/></svg></div>
+            <h3>Who gets liquidated</h3>
+            <p>Each liquidation level broken down by whose positions sit there: by account size and by how those traders have done.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Membership -->
+    <section class="block" id="membership">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <span class="eyebrow">Membership</span>
+          <h2>A terminal, a desk and a classroom.</h2>
+          <p>One membership opens all three.</p>
+        </div>
+        <div class="trio">
+          <div class="pillar reveal">
+            <span class="num">01 / TERMINAL</span>
+            <h3>Ryuu Terminal</h3>
+            <p class="muted">The full tool in your browser, with every panel, coin and timeframe.</p>
+            <ul><li>Heatmap of 11 markets, 7 exchanges</li><li>Liquidation levels</li><li>Footprint, CVD and flow</li><li>Scripts, alerts and layouts</li></ul>
+          </div>
+          <div class="pillar reveal">
+            <span class="num">02 / DISCORD</span>
+            <h3>The private desk</h3>
+            <p class="muted">A members-only Discord where the levels, the setups and the questions live.</p>
+            <ul><li>Market notes and levels</li><li>Chart reviews</li><li>Alert channels</li><li>Direct questions</li></ul>
+          </div>
+          <div class="pillar reveal">
+            <span class="num">03 / ACADEMY</span>
+            <h3>Ryuu Academy</h3>
+            <p class="muted">Lessons that take you from reading a heatmap to building your own plan.</p>
+            <ul><li>Reading the heatmap</li><li>Liquidations and positioning</li><li>Order flow and footprint</li><li>Risk and execution</li></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Themes -->
+    <section class="block" id="themes">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <span class="eyebrow">Themes</span>
+          <h2>Make the screen yours.</h2>
+          <p>Pick one of the terminal's themes, or build your own. This page changes as you choose, and inside the terminal a full editor sets every one of its sixteen colours.</p>
+        </div>
+        <div class="themes">
+          <div class="swatches reveal" data-swatches></div>
+          <div class="builder reveal">
+            <h3>Build your own</h3>
+            <p>Six colours set the look. Your theme is kept in this browser.</p>
+            <div class="pickers" data-pickers></div>
+            <div class="row">
+              <button class="btn btn-primary btn-sm" type="button" data-save-theme>Save my theme</button>
+              <button class="btn btn-ghost btn-sm" type="button" data-reset-theme>Back to Obsidian</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pricing -->
+    <section class="block" id="pricing">
+      <div class="wrap pricing">
+        <div class="section-head reveal" style="margin:0">
+          <span class="eyebrow">Pricing</span>
+          <h2>One plan. Everything in it.</h2>
+          <p>The terminal, the Discord and the academy, billed monthly. Cancel whenever you like and access runs to the end of the month you paid for.</p>
+        </div>
+        <div class="plan reveal">
+          <h3>Ryuu Membership</h3>
+          <div class="price"><b>$75.99</b><span>/ month</span></div>
+          <p class="muted" style="margin:0">Billed monthly. Cancel any time.</p>
+          <ul>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12l5 5L20 7"/></svg>Ryuu Terminal: every feature, coin and timeframe</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12l5 5L20 7"/></svg>Private Discord: notes, levels and chart reviews</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12l5 5L20 7"/></svg>Ryuu Academy: lessons from basics to execution</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12l5 5L20 7"/></svg>New features as they ship</li>
+          </ul>
+          <a class="btn btn-primary" href="join.html">Join Ryuu Capital</a>
+          <p class="fine">Secure checkout. Nothing on this site is financial advice.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="block" id="faq">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <span class="eyebrow">Questions</span>
+          <h2>Before you join.</h2>
+        </div>
+        <div class="faq reveal">
+          <details><summary>What do I need?</summary><p>A browser and a Discord account. The terminal is made for a desktop screen and also works on a phone and a tablet. There is nothing to install.</p></details>
+          <details><summary>Which coins and exchanges?</summary><p>BTC and about 150 other coins, across seven of the largest spot and perpetual exchanges. The liquidation levels cover BTC.</p></details>
+          <details><summary>Where does the data come from?</summary><p>Your browser reads the exchanges' public feeds itself, live. Liquidation levels and recorded history come from position and market-data providers, named on the chart where their data appears.</p></details>
+          <details><summary>How do I get into the Discord?</summary><p>Right after you join, we email you a link to claim your Discord access. It is tied to your own Discord account, and it closes when your membership ends.</p></details>
+          <details><summary>How do I cancel?</summary><p>Cancel from your account page. Your access runs to the end of the month you paid for, and then the terminal and the Discord close.</p></details>
+          <details><summary>Is this trading advice?</summary><p>No. The terminal shows data and estimates, and some of them can be wrong or late. Trading can lose all the money you put in. What you do is your own decision.</p></details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <div class="foot-grid">
+        <div>
+          <a class="brand" href="#top" aria-label="Ryuu Capital">
+            <img src="assets/logo-mark.svg" alt="">
+            <span class="brand-text"><span class="brand-name">RYUU</span><span class="brand-sub">CAPITAL</span></span>
+          </a>
+          <p style="margin-top:16px;max-width:34em">The Ryuu Terminal, a private desk and an academy for traders who want to see what moves the price.</p>
+        </div>
+        <div><h4>Product</h4><ul><li><a href="#terminal">Terminal</a></li><li><a href="#membership">Membership</a></li><li><a href="#themes">Themes</a></li><li><a href="#pricing">Pricing</a></li></ul></div>
+        <div><h4>Members</h4><ul><li><a href="signin.html">Sign in</a></li><li><a href="members.html#academy">Academy</a></li><li><a href="members.html#discord">Discord</a></li><li><a href="#faq">Questions</a></li></ul></div>
+      </div>
+      <div class="credits">
+        © <span data-year>2026</span> Ryuu Capital. Not financial advice. · <a href="licenses.html">Licences</a>
+      </div>
+    </div>
+  </footer>
+
+  <div class="dock" data-dock aria-label="Quick themes"></div>
+  <script src="assets/site.js" defer></script>
+</body>
+</html>

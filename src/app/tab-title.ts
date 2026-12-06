@@ -15,8 +15,8 @@ import { currentCoin } from './coin.ts';
 /** How often the title and the icon are written at most. */
 const TITLE_MS = 1_000, ICON_MS = 3_000;
 const ICON_PX = 32;
-/** The site's short name after the price (Karl, 2026-11-07: "use the abbreviation LMF"); without a price the page's own title, the whole name, stays. */
-const SHORT_NAME = 'LMF';
+/** The site's short name after the price (RYUU); without a price the page's own title, the whole name, stays. */
+const SHORT_NAME = 'RYUU';
 
 /** What the tab says: the price, which way the candle under way goes (null: no candle of this market under way), and the coin. */
 export interface TabQuote { price: number; up: boolean | null; coin: string; step: number; candle: { open: number; high: number; low: number; close: number } | null }

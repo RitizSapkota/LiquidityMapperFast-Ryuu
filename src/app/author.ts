@@ -2,34 +2,31 @@ import { el } from './dom.ts';
 import { togglePanel, type Panel } from './ui.ts';
 import { t } from './i18n.ts';
 
-/** Where the author and the code can be found. */
+/** Who publishes this page. */
 export const AUTHOR = Object.freeze({
-  name: 'Karl',
-  line: t('I love building things.'),
-  x: 'https://x.com/karlbooklover',
-  xHandle: '@karlbooklover',
-  github: 'https://github.com/Karlheinzniebuhr/LiquidityMapperFast',
-  /** Where the page is published: what a screenshot carries in its corner. */
-  site: 'https://liquiditymapper.com/',
+  name: 'Ryuu Capital',
+  line: 'Ryuu Terminal',
+  /** Where the page is published: what a screenshot and an alert's chart link carry. The address it is served from, wherever that is. */
+  site: typeof location === 'undefined' || !/^https?:$/.test(location.protocol) ? 'https://ryuucapital.example/' : new URL('./', location.href).href,
+  /** The licence notices and credits the code and its data owe (public/licenses/): kept, out of the way. */
+  licenses: 'licenses/',
 });
 
-function link(href: string, label: string, detail: string): HTMLAnchorElement {
-  return el('a', { class: 'author-link', href, target: '_blank', rel: 'noopener noreferrer' }, el('b', { textContent: label }), el('span', { textContent: detail }));
+function link(href: string, label: string): HTMLAnchorElement {
+  return el('a', { class: 'author-link', href, target: '_blank', rel: 'noopener noreferrer' }, el('b', { textContent: label }));
 }
 
-/** The author box: what this project is, who made it, and where to find them. Opens under `anchor`. */
+/** The about box: what this page is and who publishes it, with the licences one link away. Opens under `anchor`. */
 export function toggleAuthor(anchor: HTMLElement): Panel | null {
   return togglePanel(anchor, { title: t('About'), width: 340, align: 'right' }, (_tools, body) => {
     body.classList.add('author-body');
     body.append(
       el('div', { class: 'author-card' },
-        el('div', { class: 'avatar', textContent: AUTHOR.name[0] ?? 'K', ariaHidden: 'true' }),
+        el('div', { class: 'avatar', textContent: 'R', ariaHidden: 'true' }),
         el('div', {}, el('strong', { textContent: AUTHOR.name }), el('p', { textContent: AUTHOR.line }))),
-      el('p', { class: 'lead', textContent: t('LiquidityMapperFast is free to use: no account, nothing to sign up for, and the code is open source.') }),
-      el('p', { class: 'fine', textContent: t('It reads public exchange data straight from your browser, and nothing you do here is sent anywhere. Plus, an optional paid part, pays for the servers behind the page and opens the history they store; its checkout is on a page of its own.') }),
+      el('p', { class: 'fine', textContent: t('It reads public exchange data straight from your browser, and nothing you do here is sent anywhere.') }),
       el('p', { class: 'fine', textContent: t('Notify, once you set it up, sends your alerts from your browser to the Telegram bot, ntfy topic or Discord webhook you chose, never through this site.') }),
-      el('p', { class: 'fine', textContent: t('It is built in free time, so things can occasionally break; tell me when they do.') }),
-      el('div', { class: 'author-links' }, link(AUTHOR.x, 'X', AUTHOR.xHandle), link(AUTHOR.github, `★ ${t('Star on GitHub')}`, t('source code and issues'))),
+      el('div', { class: 'author-links' }, link(AUTHOR.licenses, t('Licences'))),
     );
   });
 }

@@ -32,6 +32,7 @@ import { depthName } from '../depth-copies.ts';
 import { depthUnderSplit, ordersAbsent, readFailed } from '../liq-words.ts';
 import { wrapText } from '../text-fit.ts';
 import { FREE_DAYS, FREE_PASS, freeFrom, plusFree, plusOnSale } from '../plus/config.ts';
+import { ryuuPlusData } from '../ryuu.ts';
 import { plus } from '../plus/pass.ts';
 import { togglePlus } from '../plus/panel.ts';
 import type { StatOptions } from '../stat-options.ts';
@@ -497,7 +498,10 @@ function lensIcon(): SVGSVGElement {
 /** The liquidation levels' history every Depth pane reads (made at the first one's start), and the panes told when an answer lands. */
 let sharedDepthHistory: LiqHistory | null = null;
 const depthHistoryListeners = new Set<() => void>();
-const depthHistory = (): LiqHistory => sharedDepthHistory ??= new LiqHistory(undefined, { freeFrom, onSale: plusOnSale, pass: now => plusFree() ? FREE_PASS : plus().pass(now), refused: pass => { if (!plusFree()) plus().refused(pass); } });
+// Ryuu Capital's owner switch (ryuu.ts) off: the days before the free week are closed and never asked for, as for a visitor without a pass.
+const depthHistory = (): LiqHistory => sharedDepthHistory ??= new LiqHistory(undefined, ryuuPlusData()
+  ? { freeFrom, onSale: plusOnSale, pass: now => plusFree() ? FREE_PASS : plus().pass(now), refused: pass => { if (!plusFree()) plus().refused(pass); } }
+  : { freeFrom, onSale: () => true, pass: () => null, refused: () => {} });
 const depthHistoryChanged = (): void => { for (const listener of depthHistoryListeners) listener(); };
 
 export class DepthPane extends TimePane {
