@@ -3,25 +3,35 @@
 // the last file stays. Free: the page then reads positions, open stops/take-profits and live trades straight from Hyperliquid's public
 // API in the member's own browser, so no server or paid plan is needed.
 //
-// Groups (Ryuu's own): by size, Elder dragons ($10M+), Dragons ($1M-10M), Drakes ($100k-1M); by all-time profit, Big winners (+$1M),
-// Winners (+$100k-1M), Losers (-$100k-1M), Big losers (-$1M or worse). Market makers and vaults (a month's volume over 500x their equity)
-// are left out: their books are hedged and would drown out directional traders.
+// Tiers (directive 12 §1.3): by all-time perp profit, Money Printer (+$1M or more) down to Giga-Rekt (-$1M or worse); by account equity,
+// Leviathan ($5M or more) down to Shrimp (under $1k). Market makers and vaults (a month's volume over 500x their equity) are left out: their
+// books are hedged and would drown out directional traders. Accounts under $100 are left out (most are empty).
 import { writeFileSync, mkdirSync } from 'node:fs';
 
 const URL_ = 'https://stats-data.hyperliquid.xyz/Mainnet/leaderboard';
-const POS_PER_GROUP = 60;   // largest accounts per group whose positions and liquidation prices are read every refresh
-const ORD_PER_GROUP = 8;    // largest accounts per group whose open stops / take-profits are read (heavier requests)
-const FLOW_PER_GROUP = 900; // accounts per group matched against live trades for net flow
-const MIN_EQUITY = 10_000;
+const POS_PER_GROUP = 30;   // largest accounts per tier whose positions and liquidation prices are read every refresh
+const ORD_PER_GROUP = 4;    // largest accounts per tier whose open stops / take-profits are read (heavier requests)
+const FLOW_PER_GROUP = 400; // accounts per tier matched against live trades for net flow
+const MIN_EQUITY = 100;
 
+const M = 1e6, K = 1e3;
 const GROUPS = [
-  { id: 'elder', name: 'Elder dragons', kind: 'size', rule: 'Accounts of $10M or more', test: (w) => w.eq >= 10e6 },
-  { id: 'dragon', name: 'Dragons', kind: 'size', rule: 'Accounts of $1M to $10M', test: (w) => w.eq >= 1e6 && w.eq < 10e6 },
-  { id: 'drake', name: 'Drakes', kind: 'size', rule: 'Accounts of $100k to $1M', test: (w) => w.eq >= 1e5 && w.eq < 1e6 },
-  { id: 'bigwin', name: 'Big winners', kind: 'profit', rule: 'All-time profit of $1M or more', test: (w) => w.pnl >= 1e6 },
-  { id: 'win', name: 'Winners', kind: 'profit', rule: 'All-time profit of $100k to $1M', test: (w) => w.pnl >= 1e5 && w.pnl < 1e6 },
-  { id: 'lose', name: 'Losers', kind: 'profit', rule: 'All-time loss of $100k to $1M', test: (w) => w.pnl <= -1e5 && w.pnl > -1e6 },
-  { id: 'bigloss', name: 'Big losers', kind: 'profit', rule: 'All-time loss of $1M or more', test: (w) => w.pnl <= -1e6 },
+  { id: 'printer', name: 'Money Printer', kind: 'profit', rule: 'All-time profit $1M or more', test: (w) => w.pnl >= M },
+  { id: 'smart', name: 'Smart Money', kind: 'profit', rule: 'All-time profit $100k to $1M', test: (w) => w.pnl >= 100 * K && w.pnl < M },
+  { id: 'grinder', name: 'Grinder', kind: 'profit', rule: 'All-time profit $10k to $100k', test: (w) => w.pnl >= 10 * K && w.pnl < 100 * K },
+  { id: 'humble', name: 'Humble Earner', kind: 'profit', rule: 'All-time profit $0 to $10k', test: (w) => w.pnl >= 0 && w.pnl < 10 * K },
+  { id: 'exit', name: 'Exit Liquidity', kind: 'profit', rule: 'All-time loss up to $10k', test: (w) => w.pnl < 0 && w.pnl > -10 * K },
+  { id: 'semi', name: 'Semi-Rekt', kind: 'profit', rule: 'All-time loss $10k to $100k', test: (w) => w.pnl <= -10 * K && w.pnl > -100 * K },
+  { id: 'full', name: 'Full Rekt', kind: 'profit', rule: 'All-time loss $100k to $1M', test: (w) => w.pnl <= -100 * K && w.pnl > -M },
+  { id: 'giga', name: 'Giga-Rekt', kind: 'profit', rule: 'All-time loss $1M or more', test: (w) => w.pnl <= -M },
+  { id: 'leviathan', name: 'Leviathan', kind: 'size', rule: 'Equity $5M or more', test: (w) => w.eq >= 5 * M },
+  { id: 'tidal', name: 'Tidal Whale', kind: 'size', rule: 'Equity $1M to $5M', test: (w) => w.eq >= M && w.eq < 5 * M },
+  { id: 'whale', name: 'Whale', kind: 'size', rule: 'Equity $500k to $1M', test: (w) => w.eq >= 500 * K && w.eq < M },
+  { id: 'smallwhale', name: 'Small Whale', kind: 'size', rule: 'Equity $100k to $500k', test: (w) => w.eq >= 100 * K && w.eq < 500 * K },
+  { id: 'apex', name: 'Apex Predator', kind: 'size', rule: 'Equity $50k to $100k', test: (w) => w.eq >= 50 * K && w.eq < 100 * K },
+  { id: 'dolphin', name: 'Dolphin', kind: 'size', rule: 'Equity $10k to $50k', test: (w) => w.eq >= 10 * K && w.eq < 50 * K },
+  { id: 'fish', name: 'Fish', kind: 'size', rule: 'Equity $1k to $10k', test: (w) => w.eq >= K && w.eq < 10 * K },
+  { id: 'shrimp', name: 'Shrimp', kind: 'size', rule: 'Equity $100 to $1k', test: (w) => w.eq < K },
 ];
 
 const res = await fetch(URL_, { headers: { 'accept': 'application/json' } }).catch((e) => ({ ok: false, statusText: e.message }));

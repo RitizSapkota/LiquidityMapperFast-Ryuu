@@ -108,6 +108,28 @@
       </div>
     </section>
 
+    <!-- Market pulse (directive 12 §1.4): free live widgets and the free public tools -->
+    <section class="block" id="pulse">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <span class="eyebrow">Market pulse · free</span>
+          <h2>The market right now.</h2>
+          <p>Liquidations, open interest and funding, the biggest order in the BTC book and the latest whale orders, all live from the exchanges' public data. Free, no account needed.</p>
+        </div>
+        <div class="hp-strip" id="hp-stress" aria-live="polite"><div class="hp-tile"><span>Market stress</span><b>…</b><small>Loading</small></div></div>
+        <div class="hp-two">
+          <div class="hp-card"><div class="hp-head"><h3>Biggest wall in the BTC book</h3><a href="/terminal/">See every wall live →</a></div><div id="hp-wall-body"><p class="hp-empty">Reading the order book…</p></div><p class="fine" id="hp-wall-note"></p></div>
+          <div class="hp-card"><div class="hp-head"><h3>Latest whale orders</h3><a href="/whales">Whale tracker →</a></div><div id="hp-whale-body"><p class="hp-empty">Reading recent trades…</p></div><p class="fine">Market orders of $250K or more on Binance perpetuals (BTC, ETH, HYPE, SOL), all fills of one order added together, live.</p></div>
+        </div>
+        <div class="hp-tools">
+          <a class="hp-tool" href="/calendar"><span class="hp-free">Free</span><h3>Economic calendar</h3><p>CPI, FOMC and the jobs report with a live countdown, previous and actual figures from the official sources.</p></a>
+          <a class="hp-tool" href="/returns"><span class="hp-free">Free</span><h3>Historical returns</h3><p>Year by month returns for BTC, ETH, HYPE, SOL and more, with the average and median month.</p></a>
+          <a class="hp-tool" href="/etf"><span class="hp-free">Free preview</span><h3>Spot ETF flows</h3><p id="hp-etf">Daily net flows into the US spot Bitcoin and Ether ETFs. The last 3 sessions free.</p></a>
+        </div>
+        <p class="fine">Liquidations: OKX perpetual swaps (USDT) public liquidation orders. Open interest and funding: Binance and Bybit public market data. Order book and whale orders: Binance USDⓈ-M public data. Market data, not financial advice.</p>
+      </div>
+    </section>
+
     <!-- Live money flow: the selling point, running live on the page -->
     <section class="block" id="flow">
       <div class="wrap">
@@ -321,6 +343,7 @@
 
   <div class="dock" data-dock aria-label="Quick themes"></div>
   <script src="assets/flow.js" defer></script>
+  <script src="assets/home-widgets.js" defer></script>
   <script src="assets/integrations.js" defer></script>
   <script src="assets/site.js" defer></script>
 </body>

@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   const INFO = 'https://api.hyperliquid.xyz/info', WS = 'wss://api.hyperliquid.xyz/ws';
-  const COINS = ['BTC', 'ETH', 'SOL', 'HYPE'], WINDOW = 15 * 60_000, WEIGHT_PER_SEC = 14;
+  const COINS = ['BTC', 'ETH', 'HYPE', 'SOL'], WINDOW = 15 * 60_000, WEIGHT_PER_SEC = 14;
   const $ = (s) => document.querySelector(s);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const usd = (v) => { const a = Math.abs(v); const s = a >= 1e9 ? `${(a / 1e9).toFixed(2)}B` : a >= 1e6 ? `${(a / 1e6).toFixed(1)}M` : a >= 1e3 ? `${(a / 1e3).toFixed(0)}k` : a.toFixed(0); return `$${s}`; };
@@ -75,7 +75,9 @@
     trades = trades.filter((t) => t[0] >= cut);
     const table = $('#co-table'); table.replaceChildren();
     const head = el('tr'); ['Group', 'In ' + coin, 'Long', 'Short', 'Bias', 'Avg lev.', 'Flow 15m'].forEach((h) => head.append(el('th', null, h))); table.append(head);
+    const stats = [];
     data.groups.forEach((g, gi) => {
+      if (!gi || data.groups[gi - 1].kind !== g.kind) { const sec = el('tr', 'co-sec'), c = el('th', null, g.kind === 'profit' ? 'By all-time profit' : 'By account size'); c.colSpan = 7; sec.append(c); table.append(sec); }
       let long = 0, short = 0, nl = 0, ns = 0, lev = 0, levW = 0;
       g.pos.forEach((i) => {
         const p = (positions.get(`0x${data.wallets[i]}`) || []).find((x) => x.coin === coin); if (!p) return;
@@ -84,6 +86,7 @@
         lev += (Number(p.leverage?.value) || 0) * v; levW += v;
       });
       const flow = trades.reduce((s, t) => s + (t[1] === gi ? t[2] : 0), 0), tot = long + short;
+      stats[gi] = { g, long, short, flow };
       const tr = el('tr'), name = el('td', null, g.name); name.append(el('small', null, `${g.rule} · ${g.count.toLocaleString()} accounts`));
       const bias = el('td'), bar = el('div', 'in-bias');
       if (tot) { const l = el('i', 'l'), s = el('i', 's'); l.style.width = `${long / tot * 100}%`; s.style.width = `${short / tot * 100}%`; bar.append(l, s); bar.title = `${Math.round(long / tot * 100)}% long`; }
@@ -92,11 +95,50 @@
         el('td', null, levW ? `${(lev / levW).toFixed(1)}x` : '—'), el('td', flow > 0 ? 'in-up' : flow < 0 ? 'in-down' : '', flow ? signed(flow) : '—'));
       table.append(tr);
     });
+    flowPane(stats);
+    callouts(stats);
     ladder(px);
     const ago = lastPos ? Math.round((Date.now() - lastPos) / 60000) : null;
     $('#co-status').textContent = `${coin} ${px ? `$${px.toLocaleString(undefined, { maximumFractionDigits: px < 10 ? 3 : 0 })}` : ''} · ${positions.size} accounts read`
       + `${ago == null ? ', reading…' : `, updated ${ago ? `${ago} min ago` : 'just now'}`} · live trades ${ws && ws.readyState === 1 ? 'on' : 'connecting'}`
       + ` · wallet groups from ${new Date(data.built).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`;
+  }
+
+  // Cohort net flow: each tier's market buys minus sells over the last 15 minutes, as bars either side of zero.
+  function flowPane(stats) {
+    const box = $('#co-flow'); if (!box) return; box.replaceChildren();
+    const max = Math.max(1, ...stats.map((x) => Math.abs(x.flow)));
+    stats.forEach((x, i) => {
+      if (!i || stats[i - 1].g.kind !== x.g.kind) box.append(el('div', 'co-fsec', x.g.kind === 'profit' ? 'By all-time profit' : 'By account size'));
+      const row = el('div', 'co-frow'), neg = el('div', 'co-fneg'), pos = el('div', 'co-fpos'), bar = el('i');
+      bar.style.width = `${Math.abs(x.flow) / max * 100}%`; (x.flow < 0 ? neg : pos).append(bar);
+      row.append(el('span', 'co-fname', x.g.name), neg, pos, el('b', x.flow > 0 ? 'in-up' : x.flow < 0 ? 'in-down' : '', x.flow ? signed(x.flow) : '—'));
+      box.append(row);
+    });
+  }
+
+  // Divergence callouts: plain statements of when the winning and losing tiers (or the largest and smallest accounts) do opposite things.
+  // Descriptions of what the tracked groups did, never a call to buy or sell.
+  function callouts(stats) {
+    const box = $('#co-calls'); if (!box) return; box.replaceChildren();
+    const pick = (...ids) => stats.filter((x) => ids.includes(x.g.id));
+    const sum = (l, k) => l.reduce((a, x) => a + x[k], 0);
+    const pctLong = (l) => { const t = sum(l, 'long') + sum(l, 'short'); return t >= 500_000 ? sum(l, 'long') / t * 100 : null; };   // too few positions say nothing
+    const pairs = [
+      { a: pick('printer', 'smart'), b: pick('full', 'giga'), an: 'Winners (Money Printer, Smart Money)', bn: 'Rekt (Full Rekt, Giga-Rekt)', head: ['Winners buy, Rekt sell', 'Winners sell, Rekt buy'] },
+      { a: pick('leviathan', 'tidal'), b: pick('fish', 'shrimp'), an: 'The largest accounts (Leviathan, Tidal Whale)', bn: 'the smallest (Fish, Shrimp)', head: ['Large accounts buy, small sell', 'Large accounts sell, small buy'] },
+    ];
+    const calls = [];
+    for (const p of pairs) {
+      const fa = sum(p.a, 'flow'), fb = sum(p.b, 'flow'), floor = 25_000;
+      if (Math.abs(fa) >= floor && Math.abs(fb) >= floor && Math.sign(fa) !== Math.sign(fb))
+        calls.push([fa > 0 ? p.head[0] : p.head[1], `${p.an} ${fa > 0 ? 'bought' : 'sold'} a net ${usd(Math.abs(fa))} of ${coin} in the last 15 minutes; ${p.bn} ${fb > 0 ? 'bought' : 'sold'} ${usd(Math.abs(fb))}.`]);
+      const la = pctLong(p.a), lb = pctLong(p.b);
+      if (la != null && lb != null && Math.abs(la - lb) >= 20)
+        calls.push([`Positioning split: ${Math.round(la)}% vs ${Math.round(lb)}% long`, `${p.an} hold ${coin} positions ${Math.round(la)}% long; ${p.bn} ${Math.round(lb)}% long.`]);
+    }
+    if (!calls.length) { box.append(el('p', 'in-empty', `No divergence right now: the winning and losing tiers, and the largest and smallest accounts, are not doing opposite things in ${coin} (flow of $25k or more each way, or positioning 20 points or more apart with $500k or more of positions on each side).`)); return; }
+    for (const [h, t] of calls) { const c = el('div', 'co-call'); c.append(el('b', null, h), el('span', null, t)); box.append(c); }
   }
 
   function ladder(px) {

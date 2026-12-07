@@ -24,6 +24,10 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS etf_cum (asset TEXT PRIMARY KEY, asof TEXT NOT NULL, total REAL, funds TEXT)',
   // Invites (2026-12-07): the live single-use setup link per person (nonce), when the last invite email went out and what Resend answered.
   'CREATE TABLE IF NOT EXISTS invites (email TEXT PRIMARY KEY, nonce TEXT NOT NULL, created INTEGER NOT NULL, used INTEGER, sent INTEGER, sent_ok INTEGER, sent_err TEXT)',
+  // Liquidations (2026-12-07, directive 12 §1.4): OKX perpetual liquidations in 10-minute slots (US$ of longs and shorts closed), collected
+  // as /api/stress is read; liq_state keeps the newest one counted and since when the record has no gaps. Rows older than 25 hours are dropped.
+  'CREATE TABLE IF NOT EXISTS liq (coin TEXT NOT NULL, slot INTEGER NOT NULL, long REAL NOT NULL DEFAULT 0, short REAL NOT NULL DEFAULT 0, PRIMARY KEY (coin, slot))',
+  'CREATE TABLE IF NOT EXISTS liq_state (coin TEXT PRIMARY KEY, newest INTEGER NOT NULL DEFAULT 0, since INTEGER NOT NULL DEFAULT 0, lock INTEGER NOT NULL DEFAULT 0)',
 ];
 
 let ready = null;
