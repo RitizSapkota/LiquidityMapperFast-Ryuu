@@ -18,6 +18,8 @@ const SCHEMA = [
     PRIMARY KEY (day, who))`,
   'CREATE TABLE IF NOT EXISTS tally (day TEXT NOT NULL, kind TEXT NOT NULL, key TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, kind, key))',
   'CREATE TABLE IF NOT EXISTS revoked (who TEXT PRIMARY KEY, before INTEGER NOT NULL)',
+  // ETF flows (2026-12-07): daily US spot ETF net flows in US$ millions, pasted by the owner from Farside Investors (credited where shown).
+  'CREATE TABLE IF NOT EXISTS etf (asset TEXT NOT NULL, day TEXT NOT NULL, total REAL, funds TEXT, PRIMARY KEY (asset, day))',
 ];
 
 let ready = null;
@@ -38,7 +40,7 @@ export const DEFAULTS = {
   alerts_access: 'members',   // Astraeus Alerts in the terminal: 'members' or 'everyone'
   announce_on: 'off', announce_text: '', announce_level: 'info', announce_link: '',
   // Feature switches (V5 §6): who sees each module: 'everyone' | 'members' | 'owner' (testing) | 'off'. No VIP tier: membership has it all.
-  flag_news: 'everyone', flag_flows: 'everyone', flag_desk: 'everyone', flag_outlook: 'everyone', flag_chart2: 'everyone',
+  flag_news: 'everyone', flag_flows: 'everyone', flag_desk: 'everyone', flag_outlook: 'everyone', flag_chart2: 'everyone', flag_etf: 'everyone', flag_cohorts: 'everyone',
 };
 let cached = null, cachedAt = 0;
 /** All settings (defaults filled in), cached for 30 seconds per worker. */

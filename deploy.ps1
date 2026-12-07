@@ -11,6 +11,10 @@ param([switch]$BuildOnly, [string]$Project = 'ryuu-capital')
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 
+Write-Host '> Refreshing the wallet cohorts (Hyperliquid public leaderboard)...'
+node scripts/ryuu-cohorts.mjs
+if ($LASTEXITCODE -ne 0) { Write-Warning 'Cohorts not refreshed; the last wallet list goes out.' }
+
 Write-Host '> Building the terminal...'
 $env:HLM_SOURCEMAP = 'off'
 npm run build:site

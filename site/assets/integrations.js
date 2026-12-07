@@ -18,14 +18,14 @@
     { name: 'News wire', mark: 'NEWS', sub: 'WIRE', feeds: ['Crypto and macro headlines from publishers and exchanges', 'Ticker links open the chart on that coin'], probe: ['/api/news'] },
     { name: 'Money flow', mark: 'FLOW', sub: 'LIVE', feeds: ['Taker buys and sells on the biggest Binance spot pairs', 'Public page: /flows'], probe: ['https://data-api.binance.vision/api/v3/ping'], href: '/flows' },
     { name: 'Liquidation levels', mark: 'LIQ', sub: 'LEVELS', feeds: ['Estimated liquidation levels on the chart', 'Liquidation outlook and the "if price gets here" box'], always: true },
+    { name: 'Hyperliquid wallets', mark: 'COHORTS', sub: 'ON-CHAIN', feeds: ['Positioning of wallet groups by size and all-time profit', 'Their liquidation prices, stops and take-profits', 'Live net buying or selling per group', 'Page: /cohorts'], probe: ['https://api.hyperliquid.xyz/info', POST({ type: 'allMids' })], href: '/cohorts' },
+    { name: 'Spot ETF flows', mark: 'ETF', sub: 'FLOWS', feeds: ['Daily US spot BTC, ETH and SOL ETF net flows, fund by fund', 'Data: Farside Investors', 'Page: /etf'], always: true, href: '/etf' },
   ];
   var SOON = [
     { name: 'Deribit options', mark: 'OPTIONS', sub: 'GEX', feeds: ['Gamma exposure by strike, gamma flip, expiry walls (estimated)'] },
-    { name: 'Hyperliquid wallets', mark: 'COHORTS', sub: 'ON-CHAIN', feeds: ['Positioning and net flow of wallet groups by profit and size'] },
     { name: 'Macro calendar', mark: 'CALENDAR', sub: 'MACRO', feeds: ['CPI, FOMC, jobs and central banks with forecast, previous and actual'] },
     { name: 'Prediction markets', mark: 'ODDS', sub: 'EVENTS', feeds: ['Live odds for rate decisions and other catalysts'] },
     { name: 'Basis and premium', mark: 'BASIS', sub: 'ARB', feeds: ['Coinbase premium and a cross-venue funding matrix'] },
-    { name: 'Spot ETF flows', mark: 'ETF', sub: 'FLOWS', feeds: ['Daily US spot BTC, ETH and SOL ETF net flows'] },
   ];
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }

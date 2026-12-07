@@ -119,7 +119,17 @@
           <label class="bo-flag"><span><b>RYUU DESK</b><small>Function keys, tape and screens</small></span><select class="bo-input" name="flag_desk"><option value="everyone">Everyone</option><option value="members">Members</option><option value="owner">Owner only (testing)</option><option value="off">Off</option></select></label>
           <label class="bo-flag"><span><b>Liquidation outlook</b><small>The Outlook panel</small></span><select class="bo-input" name="flag_outlook"><option value="everyone">Everyone</option><option value="members">Members</option><option value="owner">Owner only (testing)</option><option value="off">Off</option></select></label>
           <label class="bo-flag"><span><b>Second chart</b><small>Chart 2 in its own window</small></span><select class="bo-input" name="flag_chart2"><option value="everyone">Everyone</option><option value="members">Members</option><option value="owner">Owner only (testing)</option><option value="off">Off</option></select></label>
+          <label class="bo-flag"><span><b>ETF flows</b><small>The ETF flow page and its card on the member page</small></span><select class="bo-input" name="flag_etf"><option value="everyone">Everyone</option><option value="members">Members</option><option value="owner">Owner only (testing)</option><option value="off">Off</option></select></label>
+          <label class="bo-flag"><span><b>Wallet cohorts</b><small>Hyperliquid cohort positioning, stops and flow</small></span><select class="bo-input" name="flag_cohorts"><option value="everyone">Everyone</option><option value="members">Members</option><option value="owner">Owner only (testing)</option><option value="off">Off</option></select></label>
           <button class="bo-btn" type="submit">Save</button>
+      </form>
+      <form class="bo-card" id="etf-form">
+          <h2>ETF flows</h2>
+          <p class="bo-fine">Once a day after the US close: open Farside (<a href="https://farside.co.uk/btc/" target="_blank" rel="noopener noreferrer">BTC</a>, <a href="https://farside.co.uk/eth/" target="_blank" rel="noopener noreferrer">ETH</a>, <a href="https://farside.co.uk/sol/" target="_blank" rel="noopener noreferrer">SOL</a>), select the table from the fund names down to the last row, copy and paste it here. Days already saved are updated. Shown on /etf with the credit Farside asked for.</p>
+          <p class="bo-fine" id="etf-status">Loading…</p>
+          <label class="bo-flag"><span><b>Asset</b></span><select class="bo-input" name="asset"><option value="btc">Bitcoin</option><option value="eth">Ether</option><option value="sol">Solana</option></select></label>
+          <textarea class="bo-input" name="text" rows="6" placeholder="Paste the Farside table here" style="width:100%;font:12px/1.4 'JetBrains Mono',monospace"></textarea>
+          <button class="bo-btn" type="submit">Save flows</button>
       </form>
     </section>
 

@@ -1,0 +1,150 @@
+/* Ryuu Capital (2026-12-07): /cohorts: Hyperliquid wallet groups (data/cohorts.json, rebuilt from the public leaderboard on each publish),
+   read live from Hyperliquid's public API in the visitor's browser. Free: no server, no paid data.
+   - Positions and liquidation prices: clearinghouseState for the largest accounts per group, every 2 minutes.
+   - Stops and take-profits: frontendOpenOrders (a heavier request) for the 50 largest accounts holding positions, every 6 minutes.
+   - Live flow: the trades stream names the buyer and the seller of each trade; a buy by a group member counts plus, a sell minus.
+   Requests are paced to stay well under Hyperliquid's limit of 1,200 request weight per minute per IP. */
+(function () {
+  'use strict';
+  const INFO = 'https://api.hyperliquid.xyz/info', WS = 'wss://api.hyperliquid.xyz/ws';
+  const COINS = ['BTC', 'ETH', 'SOL', 'HYPE'], WINDOW = 15 * 60_000, WEIGHT_PER_SEC = 14;
+  const $ = (s) => document.querySelector(s);
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const usd = (v) => { const a = Math.abs(v); const s = a >= 1e9 ? `${(a / 1e9).toFixed(2)}B` : a >= 1e6 ? `${(a / 1e6).toFixed(1)}M` : a >= 1e3 ? `${(a / 1e3).toFixed(0)}k` : a.toFixed(0); return `$${s}`; };
+  const signed = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${usd(v)}`;
+
+  let data = null, coin = 'BTC', mids = {}, positions = new Map(), orders = new Map(), flowOf = new Map(), trades = [], lastPos = 0, ws = null;
+
+  // ---- paced requests: a token bucket refilled at WEIGHT_PER_SEC, shared by every request on the page ----
+  let tokens = 20, filled = Date.now();
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  async function take(w) {
+    for (;;) {
+      const now = Date.now(); tokens = Math.min(40, tokens + (now - filled) / 1000 * WEIGHT_PER_SEC); filled = now;
+      if (tokens >= w) { tokens -= w; return; }
+      await sleep((w - tokens) / WEIGHT_PER_SEC * 1000);
+    }
+  }
+  async function info(body, weight) {
+    await take(weight);
+    return fetch(INFO, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.ok ? r.json() : null).catch(() => null);
+  }
+  const uniq = (key) => [...new Set(data.groups.flatMap((g) => g[key]))].map((i) => `0x${data.wallets[i]}`);
+
+  async function readPositions() {
+    const m = await info({ type: 'allMids' }, 2); if (m) mids = m;
+    const todo = uniq('pos');
+    const lane = async () => { for (let a; (a = todo.shift());) { const s = await info({ type: 'clearinghouseState', user: a }, 2); if (s) positions.set(a, (s.assetPositions || []).map((p) => p.position)); } };
+    const tick = setInterval(render, 2000);
+    await Promise.all([lane(), lane(), lane(), lane()]); clearInterval(tick);
+    lastPos = Date.now(); render();
+  }
+  async function readOrders() {
+    // The accounts that actually hold positions (largest first): the biggest accounts are often idle and have no orders at all.
+    const size = (l) => l.reduce((t, p) => t + Math.abs(Number(p.positionValue) || 0), 0);
+    const active = [...positions.entries()].filter(([, l]) => l.length).sort((x, y) => size(y[1]) - size(x[1])).slice(0, 50).map(([a]) => a);
+    for (const a of active.length ? active : uniq('ord')) {
+      const o = await info({ type: 'frontendOpenOrders', user: a }, 20);
+      if (o) orders.set(a, o.filter((x) => x.isTrigger));
+    }
+    render();
+  }
+
+  // ---- live flow from the trades stream ----
+  function connect() {
+    try { ws?.close(); } catch { /* closed */ }
+    const sock = new WebSocket(WS); ws = sock;
+    sock.onopen = () => sock.send(JSON.stringify({ method: 'subscribe', subscription: { type: 'trades', coin } }));
+    sock.onmessage = (e) => {
+      let m; try { m = JSON.parse(e.data); } catch { return; }
+      if (m.channel !== 'trades') return;
+      for (const t of m.data || []) {
+        if (t.coin !== coin || !t.users) continue;
+        const v = Number(t.px) * Number(t.sz), now = Date.now();
+        (flowOf.get(t.users[0].toLowerCase()) || []).forEach((g) => trades.push([now, g, v]));
+        (flowOf.get(t.users[1].toLowerCase()) || []).forEach((g) => trades.push([now, g, -v]));
+      }
+    };
+    sock.onclose = () => { if (ws === sock) setTimeout(() => { if (ws === sock && document.visibilityState === 'visible') connect(); }, 3000); };
+  }
+
+  // ---- what the page shows ----
+  function render() {
+    if (!data) return;
+    const px = Number(mids[coin]) || 0, cut = Date.now() - WINDOW;
+    trades = trades.filter((t) => t[0] >= cut);
+    const table = $('#co-table'); table.replaceChildren();
+    const head = el('tr'); ['Group', 'In ' + coin, 'Long', 'Short', 'Bias', 'Avg lev.', 'Flow 15m'].forEach((h) => head.append(el('th', null, h))); table.append(head);
+    data.groups.forEach((g, gi) => {
+      let long = 0, short = 0, nl = 0, ns = 0, lev = 0, levW = 0;
+      g.pos.forEach((i) => {
+        const p = (positions.get(`0x${data.wallets[i]}`) || []).find((x) => x.coin === coin); if (!p) return;
+        const v = Math.abs(Number(p.positionValue) || 0), szi = Number(p.szi) || 0;
+        if (szi > 0) { long += v; nl++; } else if (szi < 0) { short += v; ns++; }
+        lev += (Number(p.leverage?.value) || 0) * v; levW += v;
+      });
+      const flow = trades.reduce((s, t) => s + (t[1] === gi ? t[2] : 0), 0), tot = long + short;
+      const tr = el('tr'), name = el('td', null, g.name); name.append(el('small', null, `${g.rule} · ${g.count.toLocaleString()} accounts`));
+      const bias = el('td'), bar = el('div', 'in-bias');
+      if (tot) { const l = el('i', 'l'), s = el('i', 's'); l.style.width = `${long / tot * 100}%`; s.style.width = `${short / tot * 100}%`; bar.append(l, s); bar.title = `${Math.round(long / tot * 100)}% long`; }
+      bias.append(bar); bias.append(el('small', null, tot ? `${Math.round(long / tot * 100)}% long` : '—'));
+      tr.append(name, el('td', null, `${nl + ns} of ${g.pos.length}`), el('td', 'in-up', long ? usd(long) : '—'), el('td', 'in-down', short ? usd(short) : '—'), bias,
+        el('td', null, levW ? `${(lev / levW).toFixed(1)}x` : '—'), el('td', flow > 0 ? 'in-up' : flow < 0 ? 'in-down' : '', flow ? signed(flow) : '—'));
+      table.append(tr);
+    });
+    ladder(px);
+    const ago = lastPos ? Math.round((Date.now() - lastPos) / 60000) : null;
+    $('#co-status').textContent = `${coin} ${px ? `$${px.toLocaleString(undefined, { maximumFractionDigits: px < 10 ? 3 : 0 })}` : ''} · ${positions.size} accounts read`
+      + `${ago == null ? ', reading…' : `, updated ${ago ? `${ago} min ago` : 'just now'}`} · live trades ${ws && ws.readyState === 1 ? 'on' : 'connecting'}`
+      + ` · wallet groups from ${new Date(data.built).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`;
+  }
+
+  function ladder(px) {
+    const box = $('#co-ladder'); box.replaceChildren();
+    if (!px) { box.append(el('p', 'in-empty', 'Waiting for the price…')); return; }
+    const ROWS = 15, span = px * 0.12, step = span / ROWS, buckets = new Map();
+    const add = (price, kind, v) => { const k = Math.round((price - px) / step); if (Math.abs(k) > ROWS || !v) return; const b = buckets.get(k) || { liql: 0, liqs: 0, stop: 0, tp: 0 }; b[kind] += v; buckets.set(k, b); };
+    for (const list of positions.values()) for (const p of list) {
+      if (p.coin !== coin || !p.liquidationPx) continue;
+      add(Number(p.liquidationPx), Number(p.szi) > 0 ? 'liql' : 'liqs', Math.abs(Number(p.positionValue) || 0));
+    }
+    for (const list of orders.values()) for (const o of list) {
+      if (o.coin !== coin) continue;
+      const t = Number(o.triggerPx) || Number(o.limitPx), kind = /take profit/i.test(o.orderType) ? 'tp' : /stop/i.test(o.orderType) ? 'stop' : null;
+      if (kind) add(t, kind, t * (Number(o.sz) || Number(o.origSz) || 0));
+    }
+    const max = Math.max(1, ...[...buckets.values()].flatMap((b) => [b.liql + b.liqs, b.stop + b.tp]));
+    const w = (v) => `${Math.max(v ? 2 : 0, v / max * 100)}%`;
+    for (let k = ROWS; k >= -ROWS; k--) {
+      const b = buckets.get(k) || { liql: 0, liqs: 0, stop: 0, tp: 0 }, row = el('div', 'in-row' + (k === 0 ? ' now' : ''));
+      const left = el('div', 'left'), right = el('div', 'right'), price = px + k * step;
+      [['liql', b.liql], ['liqs', b.liqs]].forEach(([c, v]) => { if (v) { const i = el('i', `k-${c}`); i.style.width = w(v); left.append(i); } });
+      [['stop', b.stop], ['tp', b.tp]].forEach(([c, v]) => { if (v) { const i = el('i', `k-${c}`); i.style.width = w(v); right.append(i); } });
+      row.title = `$${price.toLocaleString(undefined, { maximumFractionDigits: px < 10 ? 3 : 0 })}: liquidations ${usd(b.liql + b.liqs)}, stops ${usd(b.stop)}, take-profits ${usd(b.tp)}`;
+      row.append(left, el('span', 'px', price.toLocaleString(undefined, { maximumFractionDigits: px < 10 ? 3 : 0 })), right);
+      box.append(row);
+    }
+    $('#co-ladder-h').textContent = `Liquidations, stops and take-profits within 12% of ${coin}`;
+  }
+
+  function tabs() {
+    $('#co-coins').replaceChildren(...COINS.map((c) => {
+      const b = el('button', null, c); b.type = 'button'; b.setAttribute('aria-pressed', String(c === coin));
+      b.onclick = () => { if (c === coin) return; coin = c; trades = []; tabs(); connect(); render(); }; return b;
+    }));
+  }
+
+  async function start() {
+    if (!document.getElementById('co')) return;
+    data = await fetch('/data/cohorts.json').then((r) => r.ok ? r.json() : null).catch(() => null);
+    if (!data) { $('#co-status').textContent = 'The wallet groups could not be loaded. Try again in a minute.'; return; }
+    data.groups.forEach((g, gi) => g.flow.forEach((i) => { const a = `0x${data.wallets[i]}`; const l = flowOf.get(a) || []; l.push(gi); flowOf.set(a, l); }));
+    tabs(); render(); connect();
+    await readPositions(); readOrders();
+    setInterval(() => { if (document.visibilityState === 'visible') readPositions(); }, 120_000);
+    setInterval(() => { if (document.visibilityState === 'visible') readOrders(); }, 360_000);
+    setInterval(render, 5000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && (!ws || ws.readyState > 1)) connect(); });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();

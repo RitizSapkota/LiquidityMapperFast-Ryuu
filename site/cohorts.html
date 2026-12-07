@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wallet Cohorts · Ryuu Capital</title>
+  <meta name="description" content="How the biggest and most profitable Hyperliquid traders are positioned: long or short, where they get liquidated, their stops and take-profits, and live buying or selling.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="alternate icon" href="/favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/intel.css">
+</head>
+<body data-member-bar>
+  <div class="backdrop" aria-hidden="true"></div>
+  <header class="nav"><div class="wrap">
+    <a class="brand" href="index.html" aria-label="Ryuu Capital, home"><img src="assets/logo-mark.svg" alt=""><span class="brand-text"><span class="brand-name">RYUU</span><span class="brand-sub">CAPITAL</span></span></a>
+    <div class="nav-cta"><a class="btn btn-ghost btn-sm" href="members.html">← Member area</a> <a class="btn btn-primary btn-sm" href="/terminal/">Open terminal</a></div>
+  </div></header>
+  <main class="wrap rf-page">
+    <span class="eyebrow">Ryuu Intelligence</span>
+    <h1>Wallet cohorts</h1>
+    <p class="muted">What the biggest and the most (and least) profitable traders on Hyperliquid are doing right now: long or short, where they would be liquidated, the stops and take-profits they have set, and whether they are buying or selling this minute.</p>
+    <div id="co" data-flag="cohorts">
+      <div class="in-tabs" id="co-coins" role="group" aria-label="Coin"></div>
+      <p class="in-status" id="co-status">Loading the wallet groups…</p>
+      <div class="in-card"><h2>Positioning by group</h2><div class="in-scroll"><table class="in-table" id="co-table"></table></div>
+        <p class="in-credit">Long and short: open positions of the largest accounts in each group. Flow: market buys minus sells by everyone in the group over the last 15 minutes, live.</p></div>
+      <div class="in-card"><h2 id="co-ladder-h">Liquidations, stops and take-profits near the price</h2>
+        <div class="in-legend"><span><i class="k-liql"></i>Longs liquidated</span><span><i class="k-liqs"></i>Shorts liquidated</span><span><i class="k-stop"></i>Stop orders</span><span><i class="k-tp"></i>Take-profit orders</span></div>
+        <div class="in-ladder" id="co-ladder"></div>
+        <p class="in-credit">Sizes in US$. Liquidation prices from the tracked accounts' positions; stops and take-profits from the open orders of the 50 largest tracked accounts that hold positions.</p></div>
+      <p class="in-credit" id="co-credit">Data: Hyperliquid public API, read live from your browser.</p>
+    </div>
+    <p class="fine">A sample of the largest accounts per group, not every wallet. Market makers and vaults are left out. Market data, not financial advice. <a href="join.html">Get the full Ryuu Terminal →</a></p>
+  </main>
+  <script src="assets/cohorts.js" defer></script>
+  <script src="assets/site.js" defer></script>
+</body>
+</html>

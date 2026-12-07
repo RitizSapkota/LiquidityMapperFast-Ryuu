@@ -6,7 +6,9 @@
 //   GET  settings / POST settings { ...DEFAULTS keys }
 //   GET  activity          the last 100 back office actions (?email= for one person's)
 //   GET  engagement        usage from /api/ping: active now, daily active (30 days), top markets, panels, pages, the Academy funnel
+//   GET  etf / POST etf    the latest ETF flow day stored per asset / { asset, text }: a table pasted from Farside Investors
 import { stripe } from '../../_lib/stripe.js';
+import { parseFarside } from '../../_lib/farside.js';
 import { readMember } from '../../_lib/member.js';
 import { DEFAULTS, audit, db, hashPassword, normEmail, passwordProblem, saveSettings, settings, validEmail } from '../../_lib/db.js';
 
@@ -242,6 +244,29 @@ async function engagement(env) {
     coins: coins.results ?? [], panels: panels.results ?? [], pages: pages.results ?? [], lessons: lessons.results ?? [], devices: devices.results ?? [] });
 }
 
+/** ETF flows: what is stored per asset, or save a table pasted from Farside (every day in it is written; a day already stored is replaced). */
+async function etfStatus(env) {
+  const d = await db(env); if (!d) return json(NO_DB, 503);
+  const r = await d.prepare('SELECT asset, MAX(day) last, COUNT(*) days FROM etf GROUP BY asset').all();
+  return json({ assets: r.results ?? [] });
+}
+async function etfSave(env, request) {
+  const d = await db(env); if (!d) return json(NO_DB, 503);
+  const { asset, text } = await request.json().catch(() => ({}));
+  if (!['btc', 'eth', 'sol'].includes(asset)) return json({ error: 'Pick BTC, ETH or SOL.' }, 400);
+  if (typeof text !== 'string' || text.length > 2_000_000) return json({ error: 'Paste the table from the Farside page.' }, 400);
+  const p = parseFarside(text);
+  if (p.error) return json({ error: p.error }, 400);
+  const rows = p.rows.slice(-1500);
+  for (let i = 0; i < rows.length; i += 50) {
+    await d.batch(rows.slice(i, i + 50).map((r) => d.prepare('INSERT INTO etf (asset, day, total, funds) VALUES (?, ?, ?, ?) ON CONFLICT(asset, day) DO UPDATE SET total = excluded.total, funds = excluded.funds')
+      .bind(asset, r.d, r.total, JSON.stringify(r.funds))));
+  }
+  const last = rows[rows.length - 1];
+  await audit(env, 'etf', asset.toUpperCase(), `${rows.length} days to ${last.d}`);
+  return json({ message: `Saved ${rows.length} ${asset.toUpperCase()} days (${rows[0].d} to ${last.d}). Latest total: ${last.total == null ? 'no figure yet' : `${last.total} $m`}.`, funds: p.tickers.length });
+}
+
 export async function onRequest({ request, env, params }) {
   const m = await readMember(request, env);
   if (!m.ok || !m.owner) return json({ error: 'The back office is for the owner. Sign in with the owner email and password.' }, 401);
@@ -255,6 +280,8 @@ export async function onRequest({ request, env, params }) {
     if (route === 'settings' && method === 'POST') return await saveSettingsRoute(env, request);
     if (route === 'activity' && method === 'GET') return await activity(env, url);
     if (route === 'engagement' && method === 'GET') return await engagement(env);
+    if (route === 'etf' && method === 'GET') return await etfStatus(env);
+    if (route === 'etf' && method === 'POST') return await etfSave(env, request);
     return json({ error: 'Not found.' }, 404);
   } catch (err) {
     console.error('office', route, err);

@@ -1,0 +1,39 @@
+/* Ryuu Capital (2026-12-07): the /etf and /cohorts pages: tabs, stat tiles, a bar chart, tables and a price ladder, in the terminal's look. */
+.in-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 18px; }
+.in-tabs button { font: 700 12px/1 var(--font-mono); letter-spacing: .12em; padding: 9px 14px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel);
+  color: var(--muted); cursor: pointer; }
+.in-tabs button[aria-pressed="true"] { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+.in-tabs button:disabled { opacity: .35; cursor: default; }
+.in-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
+@media (max-width: 760px) { .in-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.in-tile { border: 1px solid var(--line); background: var(--panel); padding: 14px 16px; border-radius: 6px; }
+.in-tile small { display: block; font: 600 10px/1.2 var(--font-mono); letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+.in-tile b { display: block; font: 700 clamp(18px, 2.4vw, 24px)/1.2 var(--font-mono); margin-top: 8px; }
+.in-tile span { display: block; font: 12px/1.4 var(--font-mono); color: var(--muted); margin-top: 4px; }
+.in-up { color: var(--up); } .in-down { color: var(--down); }
+.in-card { border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 16px; margin-bottom: 16px; overflow: hidden; }
+.in-card h2 { font: 600 12px/1 var(--font-mono); letter-spacing: .18em; text-transform: uppercase; color: var(--muted); margin: 0 0 12px; }
+.in-chart { width: 100%; height: 240px; display: block; }
+.in-chart text { font: 10px var(--font-mono); fill: var(--muted); }
+.in-table { width: 100%; border-collapse: collapse; font: 13px/1.4 var(--font-mono); }
+.in-table th { text-align: right; font: 600 10px/1.2 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.in-table td { text-align: right; padding: 8px; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); white-space: nowrap; }
+.in-table th:first-child, .in-table td:first-child { text-align: left; }
+.in-table td small { display: block; color: var(--muted); font-size: 11px; white-space: normal; }
+.in-scroll { overflow-x: auto; }
+.in-bias { display: flex; height: 8px; min-width: 110px; border-radius: 2px; overflow: hidden; background: var(--line); }
+.in-bias i { display: block; height: 100%; }
+.in-bias .l { background: var(--up); } .in-bias .s { background: var(--down); }
+.in-ladder { display: grid; gap: 2px; font: 11px/1 var(--font-mono); }
+.in-row { display: grid; grid-template-columns: 1fr 86px 1fr; align-items: center; gap: 8px; min-height: 16px; }
+.in-row .px { text-align: center; color: var(--muted); }
+.in-row.now .px { color: var(--text); font-weight: 700; background: color-mix(in srgb, var(--ui) 18%, transparent); border-radius: 2px; padding: 2px 0; }
+.in-row .left { display: flex; justify-content: flex-end; gap: 1px; } .in-row .right { display: flex; gap: 1px; }
+.in-row i { display: block; height: 12px; border-radius: 1px; }
+.k-liql { background: var(--down); } .k-liqs { background: var(--up); } .k-stop { background: var(--gold); } .k-tp { background: var(--ui); }
+.in-legend { display: flex; flex-wrap: wrap; gap: 14px; font: 11px/1 var(--font-mono); color: var(--muted); margin: 0 0 12px; }
+.in-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.in-status { font: 12px/1.5 var(--font-mono); color: var(--muted); margin: 0 0 14px; }
+.in-credit { font: 10px/1.5 var(--font-mono); color: color-mix(in srgb, var(--muted) 75%, transparent); margin-top: 8px; }
+.in-credit a { color: inherit; }
+.in-empty { color: var(--muted); font: 13px/1.6 var(--font-mono); padding: 24px 0; text-align: center; }

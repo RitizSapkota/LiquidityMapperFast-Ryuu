@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Spot ETF Flows · Ryuu Capital</title>
+  <meta name="description" content="Daily net flows into the US spot Bitcoin, Ether and Solana ETFs, fund by fund.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="alternate icon" href="/favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/intel.css">
+</head>
+<body data-member-bar>
+  <div class="backdrop" aria-hidden="true"></div>
+  <header class="nav"><div class="wrap">
+    <a class="brand" href="index.html" aria-label="Ryuu Capital, home"><img src="assets/logo-mark.svg" alt=""><span class="brand-text"><span class="brand-name">RYUU</span><span class="brand-sub">CAPITAL</span></span></a>
+    <div class="nav-cta"><a class="btn btn-ghost btn-sm" href="members.html">← Member area</a> <a class="btn btn-primary btn-sm" href="/terminal/">Open terminal</a></div>
+  </div></header>
+  <main class="wrap rf-page">
+    <span class="eyebrow">Ryuu Intelligence</span>
+    <h1>Spot ETF flows</h1>
+    <p class="muted">How much money went into or out of the US spot crypto ETFs each trading day, in US$ millions. Green is money in, red is money out.</p>
+    <div id="etf" data-flag="etf">
+      <div class="in-tabs" id="etf-tabs" role="group" aria-label="Asset"></div>
+      <div class="in-tiles" id="etf-tiles"></div>
+      <div class="in-card"><h2>Daily net flow · last 60 trading days</h2><svg class="in-chart" id="etf-chart" role="img" aria-label="Daily net flow chart"></svg>
+        <p class="in-credit">Bars: each day's total. Line: running total over the period.</p></div>
+      <div class="in-card"><h2 id="etf-fund-h">By fund</h2><div class="in-scroll"><table class="in-table" id="etf-funds"></table></div></div>
+      <p class="in-credit">Data: <a href="https://farside.co.uk/" target="_blank" rel="noopener noreferrer">Farside Investors</a></p>
+    </div>
+    <p class="fine">Flows are published after the US close and can be revised. Market data, not financial advice. <a href="join.html">Get the full Ryuu Terminal →</a></p>
+  </main>
+  <script src="assets/etf.js" defer></script>
+  <script src="assets/site.js" defer></script>
+</body>
+</html>

@@ -262,7 +262,20 @@
     const btn = $('.bo-btn', form); btn.disabled = true;
     try { const j = await api('settings', body); current = j.settings; toast('Saved. Live within a minute.'); } catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
   }
-  async function loadSettings() { current = (await api('settings')).settings; $$('#ai-form, #paywall-form, #announce-form, #flags-form').forEach(fill); preview(); }
+  async function loadSettings() { current = (await api('settings')).settings; $$('#ai-form, #paywall-form, #announce-form, #flags-form').forEach(fill); preview(); etfStatus(); }
+  // ---- ETF flows pasted from Farside Investors ----
+  async function etfStatus() {
+    const s = $('#etf-status'); if (!s) return;
+    try {
+      const { assets } = await api('etf');
+      s.textContent = assets.length ? 'Saved: ' + assets.map((a) => `${a.asset.toUpperCase()} to ${a.last} (${a.days} days)`).join(' · ') : 'Nothing saved yet.';
+    } catch (e) { s.textContent = e.message; }
+  }
+  $('#etf-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target, btn = $('.bo-btn', f); btn.disabled = true;
+    try { const j = await api('etf', { asset: f.asset.value, text: f.text.value }); f.text.value = ''; toast(j.message); etfStatus(); } catch (err) { toast(err.message, true); } finally { btn.disabled = false; }
+  };
   ['#ai-form', '#paywall-form', '#announce-form', '#flags-form'].forEach((s) => { $(s).onsubmit = (e) => { e.preventDefault(); saveForm(e.target); }; });
 
   load.astraeus = async () => {
