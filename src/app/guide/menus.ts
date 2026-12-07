@@ -64,6 +64,8 @@ export function appsMenu(_store: Store): HTMLElement {
       app('Movers', 'Gainers, losers, most traded, funding extremes', desk('MOV')),
       app('Calendar', 'Funding, expiries, CME gap, US open', desk('CAL')),
       flag(app('Money Flow', 'Live taker flow between stablecoins and coins', () => { location.href = '/flows'; }), 'flows'),
+      flag(app('ETF Flows', 'US spot BTC, ETH, SOL ETF flows: latest session and daily history', () => { location.href = '/etf'; }), 'etf'),
+      flag(app('Wallet Cohorts', 'How the biggest Hyperliquid traders are positioned', () => { location.href = '/cohorts'; }), 'cohorts'),
       soon('Whales', 'Large prints and whale liquidations'),
       soon('Market Heatmap', 'Markets sized by volume, coloured by change'),
       soon('Intelligence', 'Positioning and liquidation pressure'),

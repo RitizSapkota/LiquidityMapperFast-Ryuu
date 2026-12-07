@@ -263,6 +263,8 @@ async function etfSave(env, request) {
       .bind(asset, r.d, r.total, JSON.stringify(r.funds))));
   }
   const last = rows[rows.length - 1];
+  if (p.cumulative) await d.prepare('INSERT INTO etf_cum (asset, asof, total, funds) VALUES (?, ?, ?, ?) ON CONFLICT(asset) DO UPDATE SET asof = excluded.asof, total = excluded.total, funds = excluded.funds WHERE excluded.asof >= etf_cum.asof')
+    .bind(asset, last.d, p.cumulative.total, JSON.stringify(p.cumulative.funds)).run();
   await audit(env, 'etf', asset.toUpperCase(), `${rows.length} days to ${last.d}`);
   return json({ message: `Saved ${rows.length} ${asset.toUpperCase()} days (${rows[0].d} to ${last.d}). Latest total: ${last.total == null ? 'no figure yet' : `${last.total} $m`}.`, funds: p.tickers.length });
 }

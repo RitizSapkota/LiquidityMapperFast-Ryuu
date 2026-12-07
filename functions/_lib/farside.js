@@ -32,13 +32,22 @@ export function parseFarside(text) {
     if (!isDate(i)) continue;
     const vals = [];
     let j = i + 3;
-    while (vals.length < n + 1 && j < tok.length) { const v = figure(tok[j]); if (v === undefined) break; vals.push(v); j++; }
-    if (vals.length !== n + 1) continue;
+    // Stop at the next row's date: a day with fewer figures (a fund not yet launched) must not eat the next row's "24".
+    while (vals.length < n + 1 && j < tok.length && !isDate(j)) { const v = figure(tok[j]); if (v === undefined) break; vals.push(v); j++; }
+    if (vals.length !== n + 1) { i = j - 1; continue; }
     const d = `${tok[i + 2]}-${MONTHS[tok[i + 1]]}-${tok[i].padStart(2, '0')}`;
     const funds = Object.fromEntries(tickers.map((t, k) => [t, vals[k]]));
     rows.push({ d, total: vals[n], funds });
     i = j - 1;
   }
   if (!rows.length) return { error: `Found the funds (${tickers.join(', ')}) but no complete day rows. Copy the whole table.` };
-  return { tickers, rows };
+  // The Total row under the days: Farside's all-time cumulative flow per fund and in all (US$ millions).
+  let cumulative = null;
+  const ti = tok.indexOf('Total', first);
+  if (ti > 0) {
+    const vals = [];
+    for (let j = ti + 1; j < tok.length && vals.length < n + 1; j++) { const v = figure(tok[j]); if (v === undefined) break; vals.push(v); }
+    if (vals.length === n + 1) cumulative = { total: vals[n], funds: Object.fromEntries(tickers.map((t, k) => [t, vals[k]])) };
+  }
+  return { tickers, rows, cumulative };
 }

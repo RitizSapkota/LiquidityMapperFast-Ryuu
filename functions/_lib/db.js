@@ -20,6 +20,8 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS revoked (who TEXT PRIMARY KEY, before INTEGER NOT NULL)',
   // ETF flows (2026-12-07): daily US spot ETF net flows in US$ millions, pasted by the owner from Farside Investors (credited where shown).
   'CREATE TABLE IF NOT EXISTS etf (asset TEXT NOT NULL, day TEXT NOT NULL, total REAL, funds TEXT, PRIMARY KEY (asset, day))',
+  // Farside's all-time cumulative (its Total row) as of the latest day pasted.
+  'CREATE TABLE IF NOT EXISTS etf_cum (asset TEXT PRIMARY KEY, asof TEXT NOT NULL, total REAL, funds TEXT)',
 ];
 
 let ready = null;

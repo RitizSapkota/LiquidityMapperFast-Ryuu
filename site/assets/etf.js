@@ -1,18 +1,23 @@
-/* Ryuu Capital (2026-12-07): /etf: daily US spot ETF net flows from /api/etf (pasted by the owner from Farside Investors, credited on the page). */
+/* Ryuu Capital (2026-12-07): /etf: US spot ETF net flows from /api/etf (pasted by the owner from Farside Investors, credited on the page).
+   Top: the latest completed US session with its exact date, 7-day and 30-day net, and the all-time cumulative. Then a 30-day bar chart and a
+   daily table fund by fund (the five biggest funds of the period, the rest as Others), newest first. */
 (function () {
   'use strict';
   const NAMES = { btc: 'Bitcoin', eth: 'Ether', sol: 'Solana' };
   const $ = (s) => document.querySelector(s);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const fmt = (v) => v == null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}$${Math.abs(v).toLocaleString(undefined, { maximumFractionDigits: 1 })}m`;
+  const big = (v) => v == null ? '—' : Math.abs(v) >= 1000 ? `${v > 0 ? '+' : v < 0 ? '−' : ''}$${(Math.abs(v) / 1000).toLocaleString(undefined, { maximumFractionDigits: 2 })}bn` : fmt(v);
   const cls = (v) => v > 0 ? 'in-up' : v < 0 ? 'in-down' : '';
   const sum = (rows) => rows.reduce((s, r) => s + (r.total || 0), 0);
-  const day = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-  let asset = 'btc';
+  const date = (d, o) => new Date(`${d}T12:00:00Z`).toLocaleDateString(undefined, Object.assign({ timeZone: 'UTC' }, o));
+  const short = (d) => date(d, { day: 'numeric', month: 'short' });
+  const long = (d) => date(d, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  let asset = new URLSearchParams(location.search).get('asset') || 'btc';
+  if (!NAMES[asset]) asset = 'btc';
 
-  function tile(label, value, sub) {
-    const t = el('div', 'in-tile'); t.append(el('small', null, label));
-    const b = el('b', cls(value), fmt(value)); t.append(b); if (sub) t.append(el('span', null, sub)); return t;
+  function tile(label, value, sub, fmtr) {
+    const t = el('div', 'in-tile'); t.append(el('small', null, label), el('b', cls(value), (fmtr || fmt)(value))); if (sub) t.append(el('span', null, sub)); return t;
   }
 
   function chart(rows) {
@@ -29,22 +34,26 @@
     rows.forEach((r, i) => {
       const v = r.total || 0, h = Math.abs(v) / max * half;
       const bwid = Math.max(1, Math.min(26, bw * 0.7)), rect = mk('rect', { x: padL + i * bw + (bw - bwid) / 2, width: bwid, y: v >= 0 ? y0 - h : y0, height: Math.max(0.5, h), fill: v >= 0 ? 'var(--up)' : 'var(--down)', opacity: 0.85 });
-      const tt = document.createElementNS(NS, 'title'); tt.textContent = `${day(r.d)}: ${fmt(r.total)}`; rect.append(tt);
-      if (i % Math.ceil(n / 8) === 0) { const t = mk('text', { x: padL + i * bw + bw / 2, y: H - 6, 'text-anchor': 'middle' }); t.textContent = day(r.d); }
+      const tt = document.createElementNS(NS, 'title'); tt.textContent = `${short(r.d)}: ${fmt(r.total)}`; rect.append(tt);
+      if (i % Math.ceil(n / 8) === 0) { const t = mk('text', { x: padL + i * bw + bw / 2, y: H - 6, 'text-anchor': 'middle' }); t.textContent = short(r.d); }
     });
-    const pts = run.map((v, i) => `${padL + i * bw + bw / 2},${y0 - v / rmax * half}`).join(' ');
-    mk('polyline', { points: pts, fill: 'none', stroke: 'var(--gold)', 'stroke-width': 1.5 });
+    mk('polyline', { points: run.map((v, i) => `${padL + i * bw + bw / 2},${y0 - v / rmax * half}`).join(' '), fill: 'none', stroke: 'var(--gold)', 'stroke-width': 1.5 });
   }
 
-  function funds(rows) {
-    const table = $('#etf-funds'); table.replaceChildren();
-    const last = rows[rows.length - 1], recent = rows.slice(-20);
-    $('#etf-fund-h').textContent = `By fund · ${day(last.d)} and the last ${recent.length} days`;
-    const names = Object.keys(last.funds);
-    const tot = Object.fromEntries(names.map((k) => [k, recent.reduce((s, r) => s + (r.funds[k] || 0), 0)]));
-    names.sort((a, b) => Math.abs(tot[b]) - Math.abs(tot[a]));
-    const head = el('tr'); ['Fund', day(last.d), `${recent.length} days`].forEach((h) => head.append(el('th', null, h))); table.append(head);
-    names.forEach((k) => { const tr = el('tr'); tr.append(el('td', null, k), el('td', cls(last.funds[k]), fmt(last.funds[k])), el('td', cls(tot[k]), fmt(tot[k]))); table.append(tr); });
+  /** Daily history, newest first: the period's five biggest funds by flow, then Others and Total. */
+  function historyTable(rows) {
+    const table = $('#etf-history'); table.replaceChildren();
+    const all = [...new Set(rows.flatMap((r) => Object.keys(r.funds)))];
+    const weight = Object.fromEntries(all.map((k) => [k, rows.reduce((s, r) => s + Math.abs(r.funds[k] || 0), 0)]));
+    const top = all.sort((a, b) => weight[b] - weight[a]).slice(0, 5), rest = all.filter((k) => !top.includes(k));
+    const head = el('tr'); ['Date', ...top, ...(rest.length ? ['Others'] : []), 'Total net'].forEach((h) => head.append(el('th', null, h))); table.append(head);
+    [...rows].reverse().forEach((r) => {
+      const tr = el('tr'); tr.append(el('td', null, date(r.d, { weekday: 'short', day: 'numeric', month: 'short' })));
+      top.forEach((k) => tr.append(el('td', cls(r.funds[k]), r.funds[k] == null ? '—' : fmt(r.funds[k]))));
+      if (rest.length) { const o = rest.reduce((s, k) => s + (r.funds[k] || 0), 0); tr.append(el('td', cls(o), fmt(o))); }
+      const t = el('td', cls(r.total)); t.append(el('b', null, fmt(r.total))); tr.append(t);
+      table.append(tr);
+    });
   }
 
   async function load() {
@@ -52,18 +61,25 @@
     const tabs = $('#etf-tabs'), tiles = $('#etf-tiles'), have = new Set((r?.have || []).map((h) => h.asset));
     tabs.replaceChildren(...Object.keys(NAMES).map((a) => {
       const b = el('button', null, a.toUpperCase()); b.type = 'button'; b.setAttribute('aria-pressed', String(a === asset)); b.disabled = !have.has(a) && a !== asset;
-      b.title = have.has(a) ? NAMES[a] : `${NAMES[a]}: no data yet`; b.onclick = () => { asset = a; load(); }; return b;
+      b.title = have.has(a) ? NAMES[a] : `${NAMES[a]}: no data yet`; b.onclick = () => { asset = a; window.history.replaceState(null, '', `?asset=${a}`); load(); }; return b;
     }));
     const rows = (r?.rows || []).filter((x) => x.total != null);
+    const session = $('#etf-session');
     if (!rows.length) {
-      tiles.replaceChildren(); $('#etf-chart').replaceChildren(); $('#etf-funds').replaceChildren();
-      tiles.append(el('p', 'in-empty', 'No flows published here yet. Check back after the next US close.')); return;
+      tiles.replaceChildren(); $('#etf-chart').replaceChildren(); $('#etf-history').replaceChildren(); session.textContent = '';
+      tiles.append(el('p', 'in-empty', `No ${NAMES[asset]} ETF flows published here yet.`)); return;
     }
-    const last = rows[rows.length - 1];
-    tiles.replaceChildren(tile(`Latest · ${day(last.d)}`, last.total, NAMES[asset]), tile('Last 5 days', sum(rows.slice(-5))),
-      tile('Last 20 days', sum(rows.slice(-20))), tile(`${rows.length} days`, sum(rows), `since ${day(rows[0].d)}`));
-    chart(rows); funds(rows);
+    const last = rows[rows.length - 1], recent = rows.slice(-30);
+    session.textContent = `Latest completed US session: ${long(last.d)}. Flows publish after the US close (4pm New York); on weekends and holidays this stays on the last trading day.`;
+    const cum = r.cumulative;
+    tiles.replaceChildren(
+      tile(`Latest session · ${date(last.d, { weekday: 'short', day: 'numeric', month: 'short' })}`, last.total, NAMES[asset]),
+      tile('7-day net', sum(rows.slice(-7)), 'last 7 trading days'),
+      tile('30-day net', sum(rows.slice(-30)), `${Math.min(30, rows.length)} trading days`, big),
+      tile('Cumulative', cum ? cum.total : null, cum ? (cum.since === 'launch' ? 'since the ETFs launched' : `since ${short(cum.since)}`) : '', big));
+    $('#etf-chart-h').textContent = `Daily net flow · last ${recent.length} trading days`;
+    chart(recent); historyTable(recent);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', load); else load();
-  let t = 0; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(load, 300); });
+  let t = 0, w = innerWidth; addEventListener('resize', () => { if (innerWidth === w) return; w = innerWidth; clearTimeout(t); t = setTimeout(load, 300); });
 })();

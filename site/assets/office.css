@@ -42,6 +42,8 @@
 .bo-inline label { display: flex; align-items: center; gap: 8px; margin: 0; }
 .bo-inline input[name="email"] { flex: 1 1 240px; } .bo-inline input[name="note"] { flex: 1 1 200px; }
 .bo-switch { display: flex; gap: 8px; flex-wrap: wrap; }
+.bo-access-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 12px; } .bo-access-row .bo-fine { margin: 0; flex: 1; min-width: 220px; }
+.bo-access.dirty { border-color: var(--gold, #ffd166); } .bo-access.dirty #access-note { color: var(--gold, #ffd166); }
 .bo-switch label { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; cursor: pointer; font-size: 13.5px; }
 .bo-switch label:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .bo-switch input { accent-color: var(--accent); }

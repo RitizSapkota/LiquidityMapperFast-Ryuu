@@ -24,10 +24,12 @@
     <p class="muted">How much money went into or out of the US spot crypto ETFs each trading day, in US$ millions. Green is money in, red is money out.</p>
     <div id="etf" data-flag="etf">
       <div class="in-tabs" id="etf-tabs" role="group" aria-label="Asset"></div>
+      <p class="in-status" id="etf-session"></p>
       <div class="in-tiles" id="etf-tiles"></div>
-      <div class="in-card"><h2>Daily net flow · last 60 trading days</h2><svg class="in-chart" id="etf-chart" role="img" aria-label="Daily net flow chart"></svg>
-        <p class="in-credit">Bars: each day's total. Line: running total over the period.</p></div>
-      <div class="in-card"><h2 id="etf-fund-h">By fund</h2><div class="in-scroll"><table class="in-table" id="etf-funds"></table></div></div>
+      <div class="in-card"><h2 id="etf-chart-h">Daily net flow</h2><svg class="in-chart" id="etf-chart" role="img" aria-label="Daily net flow chart"></svg>
+        <p class="in-credit">Bars: each day's total net flow. Line: running total over the period. US$ millions.</p></div>
+      <div class="in-card"><h2>Daily history by fund</h2><div class="in-scroll"><table class="in-table" id="etf-history"></table></div>
+        <p class="in-credit">Newest first. The five biggest funds of the period by flow; Others is the rest. US$ millions; − is money out.</p></div>
       <p class="in-credit">Data: <a href="https://farside.co.uk/" target="_blank" rel="noopener noreferrer">Farside Investors</a></p>
     </div>
     <p class="fine">Flows are published after the US close and can be revised. Market data, not financial advice. <a href="join.html">Get the full Ryuu Terminal →</a></p>
