@@ -1,85 +1,214 @@
-// Ryuu Money Flow (Ryuu Capital, 2026-12-06). Live taker flow between what people pay with (USDT, USDC, FDUSD, BTC, EUR, TRY) and what they
-// buy (BTC, ETH, SOL…), drawn as ribbons with a dot for every real trade: a market buy sends a green dot from the money into the coin, a
-// market sell sends a red one back out. Ribbon width is the dollars traded on that pair in the window; node labels show net flow.
-// Data: Binance's public market-data stream (data-stream.binance.vision, aggregate trades), read in the visitor's browser.
+// Ryuu Money Flow (Ryuu Capital, 2026-12-06; multi-exchange 2026-12-07, directive 11 §3). Live taker flow drawn as ribbons with a dot for
+// every real trade: a market buy sends a green dot from the money into the coin, a market sell sends a red one back out. Ribbon width is the
+// dollars traded in the window; node labels show net flow. Left side: the venues (All exchanges) or what people pay with (one venue).
+// Data: the exchanges' own public trade streams, read in the visitor's browser: Binance spot (data-stream.binance.vision) and USDⓈ-M perps
+// (fstream.binance.com), Coinbase Exchange, Bybit spot and linear perps, OKX spot and swaps (contract sizes from OKX's public instruments),
+// Hyperliquid perps. Nothing is estimated: a venue that does not connect shows as offline and adds nothing.
 // Usage: <div class="ryuu-flow" data-window="300" data-compact></div> and this script. Market data, not advice.
 (function () {
   var C = { up: '#26B57A', dn: '#E05252', amber: '#F0A030', info: '#55A6D9', muted: '#9AA3A9', line: '#343B40', text: '#E6E8E9', bg: '#101214' };
   var COINS = ['BTC', 'ETH', 'SOL', 'XRP', 'BNB', 'DOGE', 'SUI', 'ADA', 'LINK', 'PEPE', 'TRX', 'AVAX'];
-  var QUOTES = ['USDT', 'USDC', 'FDUSD', 'BTC', 'EUR', 'TRY'];
-  var PAIRS = [];
-  COINS.forEach(function (c) { ['USDT', 'USDC', 'FDUSD'].forEach(function (q) { PAIRS.push([c, q]); }); });
-  ['ETH', 'SOL', 'XRP', 'BNB', 'DOGE', 'ADA', 'LINK', 'AVAX'].forEach(function (c) { PAIRS.push([c, 'BTC']); });
-  ['BTC', 'ETH', 'SOL', 'XRP'].forEach(function (c) { PAIRS.push([c, 'EUR']); PAIRS.push([c, 'TRY']); });
-  var EXTRA = ['EURUSDT', 'USDTTRY'];   // to turn EUR and TRY into dollars
   var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var VENUES = [['all', 'All Exchanges (Aggregated)'], ['binance', 'Binance'], ['coinbase', 'Coinbase'], ['bybit', 'Bybit'], ['okx', 'OKX'], ['hyperliquid', 'Hyperliquid']];
+  var NAME = { binance: 'Binance', coinbase: 'Coinbase', bybit: 'Bybit', okx: 'OKX', hyperliquid: 'Hyperliquid' };
+  var HAS = { binance: { spot: 1, perp: 1 }, coinbase: { spot: 1 }, bybit: { spot: 1, perp: 1 }, okx: { spot: 1, perp: 1 }, hyperliquid: { perp: 1 } };
+  var STORE = 'ryuu.flow.view';
+
+  // ---- the feeds: each calls add(feedId, coin, quote, usd, isTakerBuy, ms) per trade and says when it is up or down ----
+  function socket(self, id, url, onopen, onmsg, ping) {
+    var ws, timer;
+    var go = function () {
+      try { ws = new WebSocket(url); } catch (e) { self.state(id, 'OFFLINE'); return; }
+      ws.onopen = function () { self.state(id, 'LIVE'); onopen(ws); if (ping) timer = setInterval(function () { try { ws.send(ping); } catch (e) { /* closed */ } }, 18000); };
+      ws.onclose = function () { clearInterval(timer); self.state(id, 'RECONNECTING'); setTimeout(go, 4000); };
+      ws.onerror = function () { try { ws.close(); } catch (e) { /* closing */ } };
+      ws.onmessage = function (m) { var d; try { d = JSON.parse(m.data); } catch (e) { return; } onmsg(d); };
+    };
+    self.state(id, 'CONNECTING'); go();
+  }
+  var FEEDS = {
+    'binance-spot': function (self, add) {
+      var px = { BTCUSDT: 0, EURUSDT: 0, USDTTRY: 0 }, map = {};
+      COINS.forEach(function (c) { ['USDT', 'USDC', 'FDUSD'].forEach(function (q) { map[c + q] = [c, q]; }); });
+      ['ETH', 'SOL', 'XRP', 'BNB', 'DOGE', 'ADA', 'LINK', 'AVAX'].forEach(function (c) { map[c + 'BTC'] = [c, 'BTC']; });
+      ['BTC', 'ETH', 'SOL', 'XRP'].forEach(function (c) { map[c + 'EUR'] = [c, 'EUR']; map[c + 'TRY'] = [c, 'TRY']; });
+      var usd = function (q, a) { return q === 'BTC' ? a * px.BTCUSDT : q === 'EUR' ? a * px.EURUSDT : q === 'TRY' ? (px.USDTTRY ? a / px.USDTTRY : 0) : a; };
+      var names = Object.keys(map).concat(['EURUSDT', 'USDTTRY']).map(function (s) { return s.toLowerCase() + '@aggTrade'; });
+      socket(self, 'binance-spot', 'wss://data-stream.binance.vision/stream?streams=' + names.join('/'), function () {}, function (m) {
+        var d = m.data; if (!d || d.e !== 'aggTrade') return;
+        if (d.s in px) px[d.s] = +d.p;
+        var k = map[d.s]; if (k) add('binance-spot', k[0], k[1], usd(k[1], d.p * d.q), !d.m, d.T);
+      });
+    },
+    'binance-perp': function (self, add) {
+      var map = {}; COINS.forEach(function (c) { map[(c === 'PEPE' ? '1000PEPE' : c) + 'USDT'] = c; });
+      socket(self, 'binance-perp', 'wss://fstream.binance.com/stream?streams=' + Object.keys(map).map(function (s) { return s.toLowerCase() + '@aggTrade'; }).join('/'), function () {}, function (m) {
+        var d = m.data; if (!d || d.e !== 'aggTrade' || !map[d.s]) return;
+        add('binance-perp', map[d.s], 'USDT', d.p * d.q, !d.m, d.T);
+      });
+    },
+    'coinbase-spot': function (self, add) {
+      var ids = ['BTC', 'ETH', 'SOL', 'XRP', 'DOGE', 'SUI', 'ADA', 'LINK', 'AVAX'].map(function (c) { return c + '-USD'; });
+      socket(self, 'coinbase-spot', 'wss://ws-feed.exchange.coinbase.com', function (ws) { ws.send(JSON.stringify({ type: 'subscribe', product_ids: ids, channels: ['matches'] })); }, function (d) {
+        // The match side is the maker's: a resting sell filled means the taker bought.
+        if (d.type !== 'match') return;
+        add('coinbase-spot', String(d.product_id).split('-')[0], 'USD', d.price * d.size, d.side === 'sell', Date.parse(d.time));
+      });
+    },
+    'bybit-spot': function (self, add) { bybit(self, add, 'spot'); },
+    'bybit-perp': function (self, add) { bybit(self, add, 'linear'); },
+    'okx-spot': function (self, add) { okx(self, add, 'SPOT'); },
+    'okx-perp': function (self, add) { okx(self, add, 'SWAP'); },
+    'hyperliquid-perp': function (self, add) {
+      var hl = COINS.map(function (c) { return c === 'PEPE' ? 'kPEPE' : c; });
+      socket(self, 'hyperliquid-perp', 'wss://api.hyperliquid.xyz/ws', function (ws) { hl.forEach(function (c) { ws.send(JSON.stringify({ method: 'subscribe', subscription: { type: 'trades', coin: c } })); }); }, function (m) {
+        if (m.channel !== 'trades' || !Array.isArray(m.data)) return;
+        m.data.forEach(function (t) { add('hyperliquid-perp', t.coin === 'kPEPE' ? 'PEPE' : t.coin, 'USDC', t.px * t.sz, t.side === 'B', t.time); });
+      }, JSON.stringify({ method: 'ping' }));
+    },
+  };
+  function bybit(self, add, cat) {
+    var id = cat === 'spot' ? 'bybit-spot' : 'bybit-perp', map = {};
+    COINS.forEach(function (c) { map[(cat === 'linear' && c === 'PEPE' ? '1000PEPE' : c) + 'USDT'] = c; });
+    var topics = Object.keys(map).map(function (s) { return 'publicTrade.' + s; });
+    socket(self, id, 'wss://stream.bybit.com/v5/public/' + cat, function (ws) {
+      for (var i = 0; i < topics.length; i += 10) ws.send(JSON.stringify({ op: 'subscribe', args: topics.slice(i, i + 10) }));
+    }, function (m) {
+      if (!m.topic || !Array.isArray(m.data)) return;
+      m.data.forEach(function (t) { var c = map[t.s]; if (c) add(id, c, 'USDT', t.p * t.v, t.S === 'Buy', t.T); });
+    }, JSON.stringify({ op: 'ping' }));
+  }
+  function okx(self, add, type) {
+    var id = type === 'SPOT' ? 'okx-spot' : 'okx-perp';
+    self.state(id, 'CONNECTING');
+    // OKX's own instrument list: which markets exist, and each swap's contract size (a swap trade's size is in contracts).
+    fetch('https://www.okx.com/api/v5/public/instruments?instType=' + type).then(function (r) { return r.json(); }).then(function (j) {
+      var map = {};
+      (j.data || []).forEach(function (x) {
+        var base = String(x.instId).split('-')[0], quote = String(x.instId).split('-')[1];
+        if (COINS.indexOf(base) < 0 || quote !== 'USDT') return;
+        if (type === 'SWAP') { if (x.ctType === 'linear' && x.ctValCcy === base && +x.ctVal > 0) map[x.instId] = [base, +x.ctVal]; }
+        else map[x.instId] = [base, 1];
+      });
+      var ids = Object.keys(map); if (!ids.length) { self.state(id, 'OFFLINE'); return; }
+      socket(self, id, 'wss://ws.okx.com:8443/ws/v5/public', function (ws) { ws.send(JSON.stringify({ op: 'subscribe', args: ids.map(function (i) { return { channel: 'trades', instId: i }; }) })); }, function (m) {
+        if (!m.arg || m.arg.channel !== 'trades' || !Array.isArray(m.data)) return;
+        m.data.forEach(function (t) { var k = map[t.instId]; if (k) add(id, k[0], 'USDT', t.px * t.sz * k[1], t.side === 'buy', +t.ts); });
+      }, 'ping');
+    }).catch(function () { self.state(id, 'OFFLINE'); });
+  }
 
   function Flow(root) {
     var self = this, compact = root.hasAttribute('data-compact');
     this.win = (+root.dataset.window || 300) * 1000;
-    this.pairs = {}; PAIRS.forEach(function (p) { self.pairs[p[0] + p[1]] = { coin: p[0], quote: p[1], buckets: new Map(), w: 0 }; });
-    this.px = { BTCUSDT: 0, EURUSDT: 0, USDTTRY: 0 };
-    this.dots = []; this.paused = false; this.status = 'CONNECTING';
+    this.streams = {}; this.states = {}; this.started = {}; this.dots = []; this.paused = false;
+    var saved = {}; try { saved = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; } catch (e) { /* none */ }
+    this.view = { venue: HAS[saved.venue] || saved.venue === 'all' ? saved.venue : 'all', mkt: ['spot', 'perp', 'both'].indexOf(saved.mkt) >= 0 ? saved.mkt : 'both' };
     var cv = document.createElement('canvas'); cv.className = 'rf-canvas';
     var bar = document.createElement('div'); bar.className = 'rf-bar';
+    var title = document.createElement('b'); title.textContent = compact ? 'LIVE MONEY FLOW' : 'MONEY FLOW';
+    var status = document.createElement('span'); status.className = 'rf-status';
+    var src = document.createElement('span'); src.className = 'rf-src';
+    bar.append(title, src, status);
+    var ctl = document.createElement('div'); ctl.className = 'rf-ctl';
+    var sel = document.createElement('select'); sel.className = 'rf-sel'; sel.setAttribute('aria-label', 'Exchange');
+    VENUES.forEach(function (v) { var o = document.createElement('option'); o.value = v[0]; o.textContent = v[1]; sel.appendChild(o); });
+    sel.value = this.view.venue;
+    sel.onchange = function () { self.setView({ venue: sel.value }); };
+    ctl.appendChild(sel);
+    this.pills = {};
+    [['spot', 'Spot'], ['perp', 'Perp'], ['both', 'Both']].forEach(function (m) {
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = m[1]; b.className = 'rf-w rf-m';
+      b.onclick = function () { self.setView({ mkt: m[0] }); };
+      self.pills[m[0]] = b; ctl.appendChild(b);
+    });
     if (!compact) {
-      bar.innerHTML = '<b>MONEY FLOW</b><span class="rf-status"></span><span class="rf-sp"></span>';
+      var sp = document.createElement('span'); sp.className = 'rf-sp'; ctl.appendChild(sp);
       [['1m', 60], ['5m', 300], ['15m', 900]].forEach(function (w) {
-        var b = document.createElement('button'); b.type = 'button'; b.textContent = w[0]; b.className = 'rf-w' + (self.win === w[1] * 1000 ? ' on' : '');
-        b.onclick = function () { self.win = w[1] * 1000; bar.querySelectorAll('.rf-w').forEach(function (x) { x.classList.toggle('on', x === b); }); };
-        bar.appendChild(b);
+        var b = document.createElement('button'); b.type = 'button'; b.textContent = w[0]; b.className = 'rf-w rf-win' + (self.win === w[1] * 1000 ? ' on' : '');
+        b.onclick = function () { self.win = w[1] * 1000; ctl.querySelectorAll('.rf-win').forEach(function (x) { x.classList.toggle('on', x === b); }); };
+        ctl.appendChild(b);
       });
       var pause = document.createElement('button'); pause.type = 'button'; pause.className = 'rf-w'; pause.textContent = 'Pause';
       pause.onclick = function () { self.paused = !self.paused; pause.textContent = self.paused ? 'Resume' : 'Pause'; };
-      bar.appendChild(pause);
-    } else bar.innerHTML = '<b>LIVE MONEY FLOW</b><span class="rf-status"></span>';
+      ctl.appendChild(pause);
+    }
     var foot = document.createElement('p'); foot.className = 'rf-foot';
-    foot.textContent = 'Green dots: market buys (money into the coin). Red dots: market sells (money out). Ribbon width: dollars traded in the window. Binance spot, live. Not advice.';
-    root.append(bar, cv); if (!compact) root.append(foot);
-    this.root = root; this.cv = cv; this.g = cv.getContext('2d'); this.statusEl = bar.querySelector('.rf-status');
-    this.connect();
+    root.append(bar, ctl, cv); if (!compact) root.append(foot);
+    this.root = root; this.cv = cv; this.g = cv.getContext('2d'); this.statusEl = status; this.srcEl = src; this.footEl = foot; this.sel = sel;
+    this.setView({});
     var loop = function (t) { self.frame(t); requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
   }
 
-  Flow.prototype.connect = function () {
-    var self = this, names = Object.keys(this.pairs).concat(EXTRA).map(function (s) { return s.toLowerCase() + '@aggTrade'; });
-    var ws = new WebSocket('wss://data-stream.binance.vision/stream?streams=' + names.join('/'));
-    ws.onopen = function () { self.status = 'LIVE'; };
-    ws.onclose = function () { self.status = 'RECONNECTING'; setTimeout(function () { self.connect(); }, 3000); };
-    ws.onerror = function () { try { ws.close(); } catch (e) { /* closing */ } };
-    ws.onmessage = function (m) { var d; try { d = JSON.parse(m.data).data; } catch (e) { return; } if (d && d.e === 'aggTrade') self.trade(d.s, +d.p, +d.q, d.m, d.T); };
+  /** The feeds the view reads, e.g. ['binance-spot', 'binance-perp']. */
+  Flow.prototype.feeds = function () {
+    var v = this.view, out = [];
+    Object.keys(HAS).forEach(function (ven) {
+      if (v.venue !== 'all' && v.venue !== ven) return;
+      ['spot', 'perp'].forEach(function (m) { if (HAS[ven][m] && (v.mkt === 'both' || v.mkt === m)) out.push(ven + '-' + m); });
+    });
+    return out;
   };
-
-  Flow.prototype.usd = function (quote, amount) {
-    if (quote === 'USDT' || quote === 'USDC' || quote === 'FDUSD') return amount;
-    if (quote === 'BTC') return amount * this.px.BTCUSDT;
-    if (quote === 'EUR') return amount * this.px.EURUSDT;
-    if (quote === 'TRY') return this.px.USDTTRY ? amount / this.px.USDTTRY : 0;
-    return 0;
+  Flow.prototype.setView = function (patch) {
+    var v = this.view; Object.keys(patch).forEach(function (k) { v[k] = patch[k]; });
+    // The market the visitor picked is kept apart from one forced by a venue, so going back to All exchanges brings it back.
+    if (patch.mkt) this.want = patch.mkt; else if (this.want) v.mkt = this.want; else this.want = v.mkt;
+    // A venue without that market (Coinbase perps, Hyperliquid spot): switch to the one it has.
+    if (v.venue !== 'all') { var h = HAS[v.venue]; if (v.mkt === 'spot' && !h.spot) v.mkt = 'perp'; if (v.mkt === 'perp' && !h.perp) v.mkt = 'spot'; if (v.mkt === 'both' && !(h.spot && h.perp)) v.mkt = h.spot ? 'spot' : 'perp'; }
+    var self = this, one = v.venue !== 'all' ? HAS[v.venue] : null;
+    Object.keys(this.pills).forEach(function (m) {
+      var b = self.pills[m], ok = !one || (m === 'both' ? one.spot && one.perp : one[m]);
+      b.classList.toggle('on', v.mkt === m); b.disabled = !ok; b.title = ok ? '' : NAME[v.venue] + ' has no ' + (m === 'both' ? 'spot and perp markets here' : m + ' market here');
+    });
+    this.sel.value = v.venue;
+    try { localStorage.setItem(STORE, JSON.stringify({ venue: v.venue, mkt: this.want })); } catch (e) { /* private mode */ }
+    var add = function (feed, coin, quote, usd, buy, at) { self.trade(feed, coin, quote, usd, buy, at); };
+    this.feeds().forEach(function (f) { if (!self.started[f]) { self.started[f] = 1; FEEDS[f](self, add); } });
+    var mk = v.mkt === 'both' ? 'SPOT + PERP' : v.mkt.toUpperCase();
+    this.srcEl.textContent = 'SOURCE: ' + (v.venue === 'all' ? 'ALL EXCHANGES' : NAME[v.venue].toUpperCase()) + ' (' + mk + ')';
+    var list = this.feeds().map(function (f) { var p = f.split('-'); return NAME[p[0]] + ' ' + p[1]; }).join(', ');
+    this.srcEl.title = 'Live taker trades from: ' + list;
+    this.footEl.textContent = 'Green dots: market buys (money into the coin). Red dots: market sells (money out). Ribbon width: dollars traded in the window. Live taker trades from ' + list + ' (public feeds; not all of crypto). Not advice.';
+    this.dots = [];
   };
+  Flow.prototype.state = function (id, s) { this.states[id] = s; };
 
-  Flow.prototype.trade = function (sym, price, qty, buyerIsMaker, at) {
-    if (sym in this.px) this.px[sym] = price;
-    var p = this.pairs[sym]; if (!p) return;
-    var usd = this.usd(p.quote, price * qty); if (!(usd > 0)) return;
-    var sec = Math.floor(at / 1000), b = p.buckets.get(sec) || { buy: 0, sell: 0 };
-    if (buyerIsMaker) b.sell += usd; else b.buy += usd;
+  Flow.prototype.trade = function (feed, coin, quote, usd, buy, at) {
+    if (!(usd > 0) || !isFinite(usd)) return;
+    var key = feed + '|' + coin + '|' + quote, p = this.streams[key];
+    if (!p) p = this.streams[key] = { feed: feed, venue: feed.split('-')[0], mkt: feed.split('-')[1], coin: coin, quote: quote, buckets: new Map() };
+    var sec = Math.floor((at || Date.now()) / 1000), b = p.buckets.get(sec) || { buy: 0, sell: 0 };
+    if (buy) b.buy += usd; else b.sell += usd;
     p.buckets.set(sec, b);
-    if (this.paused || still || document.hidden || this.dots.length > 900 || usd < 50) return;
-    this.dots.push({ pair: sym, buy: !buyerIsMaker, usd: usd, t: 0, speed: 0.35 + Math.random() * 0.25, j: Math.random() - 0.5 });
+    if (this.paused || still || document.hidden || this.dots.length > 900 || usd < (this.view.venue === 'all' ? 400 : 50) || this.feeds().indexOf(feed) < 0) return;
+    this.dots.push({ key: key, buy: buy, usd: usd, t: 0, speed: 0.35 + Math.random() * 0.25, j: Math.random() - 0.5 });
   };
 
-  /** Each pair's buys, sells and total in the window, and each node's totals. */
+  /** The left node a stream feeds in this view: its venue (all exchanges) or what it was paid with (one venue). */
+  Flow.prototype.leftOf = function (p) {
+    if (this.view.venue === 'all') return NAME[p.venue] + (HAS[p.venue].spot && HAS[p.venue].perp ? (p.mkt === 'perp' ? ' perp' : ' spot') : '');
+    return p.quote + (this.view.mkt === 'both' && p.mkt === 'perp' ? ' perp' : '');
+  };
+
+  /** Each link's buys, sells and total in the window (streams that share a left node and a coin are added up), and each node's totals. */
   Flow.prototype.sums = function (now) {
-    var from = Math.floor((now - this.win) / 1000), nodes = { q: {}, c: {} }, total = 0, self = this;
-    Object.keys(this.pairs).forEach(function (k) {
-      var p = self.pairs[k], buy = 0, sell = 0;
+    var from = Math.floor((now - this.win) / 1000), nodes = { q: {}, c: {} }, links = this.links || (this.links = {}), total = 0, self = this, use = this.feeds();
+    Object.keys(links).forEach(function (k) { links[k].buy = 0; links[k].sell = 0; });
+    Object.keys(this.streams).forEach(function (k) {
+      var p = self.streams[k], buy = 0, sell = 0;
       p.buckets.forEach(function (b, s) { if (s < from - 900) p.buckets.delete(s); else if (s >= from) { buy += b.buy; sell += b.sell; } });
-      // Drawn by the square root of the dollars, so BTC/USDT does not swamp every other pair; the labels show the real dollars.
-      p.buy = buy; p.sell = sell; p.vol = buy + sell; p.wt = Math.sqrt(p.vol); total += p.vol;
+      if (use.indexOf(p.feed) < 0) return;
+      var left = self.leftOf(p), lk = left + '>' + p.coin, l = links[lk] || (links[lk] = { quote: left, coin: p.coin, buy: 0, sell: 0 });
+      l.buy += buy; l.sell += sell; p.link = lk;
+    });
+    Object.keys(links).forEach(function (k) {
+      var p = links[k];
+      // Drawn by the square root of the dollars, so BTC does not swamp every other coin; the labels show the real dollars.
+      p.vol = p.buy + p.sell; p.wt = Math.sqrt(p.vol); total += p.vol;
+      if (!p.vol) return;
       var q = nodes.q[p.quote] = nodes.q[p.quote] || { vol: 0, net: 0, wt: 0 }, c = nodes.c[p.coin] = nodes.c[p.coin] || { vol: 0, net: 0, wt: 0 };
-      q.vol += p.vol; q.wt += p.wt; q.net -= buy - sell; c.vol += p.vol; c.wt += p.wt; c.net += buy - sell;
+      q.vol += p.vol; q.wt += p.wt; q.net -= p.buy - p.sell; c.vol += p.vol; c.wt += p.wt; c.net += p.buy - p.sell;
     });
     return { nodes: nodes, total: total };
   };
@@ -93,10 +222,10 @@
       var room = h - padT - padB - gap * Math.max(0, list.length - 1), sum = list.reduce(function (a, n) { return a + s.nodes[side][n].wt; }, 0) || 1, y = padT;
       list.forEach(function (n) { var nd = s.nodes[side][n], hh = Math.max(3, room * nd.wt / sum); out[side][n] = { x: x, y: y, h: hh, acc: 0, net: nd.net, vol: nd.vol, wt: nd.wt }; y += hh + gap; });
     };
-    var lw = Math.min(80, w * 0.16);
-    place(QUOTES, 'q', lw); place(COINS, 'c', w - lw);
+    var g = this.g, lw = 44; Object.keys(s.nodes.q).forEach(function (n) { lw = Math.max(lw, g.measureText(n).width + 18); }); lw = Math.min(lw, w * 0.3);
+    place(Object.keys(s.nodes.q), 'q', lw); place(COINS, 'c', w - lw);
     // Ribbon bands: each pair takes its share of both nodes, stacked in the other side's order.
-    var links = Object.keys(this.pairs).map(function (k) { return self.pairs[k]; }).filter(function (p) { return p.vol > 0 && out.q[p.quote] && out.c[p.coin]; });
+    var links = Object.keys(this.links).map(function (k) { return self.links[k]; }).filter(function (p) { return p.vol > 0 && out.q[p.quote] && out.c[p.coin]; });
     links.sort(function (a, b) { return out.c[a.coin].y - out.c[b.coin].y; });
     links.forEach(function (p) { var q = out.q[p.quote], hq = q.h * p.wt / q.wt; p.y0 = q.y + q.acc; p.h0 = hq; q.acc += hq; });
     links.sort(function (a, b) { return out.q[a.quote].y - out.q[b.quote].y; });
@@ -113,7 +242,11 @@
     if (!w || !h) return;
     if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
-    if (this.statusEl) { this.statusEl.textContent = this.status; this.statusEl.className = 'rf-status ' + this.status.toLowerCase(); }
+    var st = this.states, use = this.feeds(), live = use.filter(function (f) { return st[f] === 'LIVE'; }).length;
+    this.status = live ? 'LIVE' : 'CONNECTING';
+    this.statusEl.textContent = live ? 'LIVE ' + live + '/' + use.length : 'CONNECTING';
+    this.statusEl.className = 'rf-status ' + (live ? 'live' : 'connecting');
+    this.statusEl.title = use.map(function (f) { return f.replace('-', ' ') + ': ' + (st[f] || 'CONNECTING').toLowerCase(); }).join('\n');
     var now = Date.now(), s = this.sums(now), L = this.layout(w, h, s), self = this;
     g.font = '11px "JetBrains Mono", ui-monospace, Consolas, monospace';
     if (!s.total) { g.fillStyle = C.muted; g.textAlign = 'center'; g.fillText(this.status === 'LIVE' ? 'Waiting for trades…' : 'Connecting to the live market…', w / 2, h / 2); return; }
@@ -130,9 +263,9 @@
     });
     // The dots: each a real trade, riding its pair's ribbon; buys go into the coin, sells come back out.
     var dt = still ? 0 : 1 / 60;
-    var byKey = {}; L.links.forEach(function (p) { byKey[p.coin + p.quote] = p; });
+    var byKey = {}; L.links.forEach(function (p) { byKey[p.quote + '>' + p.coin] = p; });
     this.dots = this.dots.filter(function (d) {
-      var p = byKey[d.pair]; if (!p) return false;
+      var sp = self.streams[d.key], p = sp && byKey[sp.link]; if (!p) return false;
       d.t += dt * d.speed * (self.paused ? 0 : 1); if (d.t >= 1) return false;
       var f = d.buy ? d.t : 1 - d.t, ya = p._y0 + p._h0 * (0.5 + d.j * 0.8), yb = p._y1 + p._h1 * (0.5 + d.j * 0.8);
       var pt = bez(L.x0 + 8, ya, L.x1 - 8, yb, f), r = Math.max(1.4, Math.min(6, 1.4 + (Math.log10(d.usd) - 2) * 1.2));
@@ -144,7 +277,7 @@
     g.globalAlpha = 1;
     // Nodes with names and net flow.
     var node = function (n, name, left) {
-      g.fillStyle = name === 'BTC' && left ? C.amber : left ? C.info : C.amber; g.fillRect(left ? n.x - 6 : n.x, n.y, 6, n.h);
+      g.fillStyle = left ? C.info : C.amber; g.fillRect(left ? n.x - 6 : n.x, n.y, 6, n.h);
       if (n.h < 9 && self.root.hasAttribute('data-compact')) return;
       if (n.h < 6) { g.font = '9px "JetBrains Mono", ui-monospace, Consolas, monospace'; }
       g.textAlign = left ? 'right' : 'left'; var tx = left ? n.x - 10 : n.x + 10, ty = n.y + Math.min(n.h / 2 + 4, 13);

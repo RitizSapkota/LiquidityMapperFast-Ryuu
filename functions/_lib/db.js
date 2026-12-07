@@ -22,6 +22,8 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS etf (asset TEXT NOT NULL, day TEXT NOT NULL, total REAL, funds TEXT, PRIMARY KEY (asset, day))',
   // Farside's all-time cumulative (its Total row) as of the latest day pasted.
   'CREATE TABLE IF NOT EXISTS etf_cum (asset TEXT PRIMARY KEY, asof TEXT NOT NULL, total REAL, funds TEXT)',
+  // Invites (2026-12-07): the live single-use setup link per person (nonce), when the last invite email went out and what Resend answered.
+  'CREATE TABLE IF NOT EXISTS invites (email TEXT PRIMARY KEY, nonce TEXT NOT NULL, created INTEGER NOT NULL, used INTEGER, sent INTEGER, sent_ok INTEGER, sent_err TEXT)',
 ];
 
 let ready = null;
@@ -41,6 +43,7 @@ export const DEFAULTS = {
   terminal_paywall: 'off',    // 'on' makes the terminal members-only
   alerts_access: 'members',   // Astraeus Alerts in the terminal: 'members' or 'everyone'
   announce_on: 'off', announce_text: '', announce_level: 'info', announce_link: '',
+  academy_videos: '{}',     // Academy video per module or lesson id: JSON { foundations: 'https://…', … } (MP4, YouTube, Loom, Cloudflare Stream)
   // Feature switches (V5 §6): who sees each module: 'everyone' | 'members' | 'owner' (testing) | 'off'. No VIP tier: membership has it all.
   flag_news: 'everyone', flag_flows: 'everyone', flag_desk: 'everyone', flag_outlook: 'everyone', flag_chart2: 'everyone', flag_etf: 'everyone', flag_cohorts: 'everyone',
 };

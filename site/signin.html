@@ -55,7 +55,7 @@
       var next = q.get('next') || '';
       var say = function (text, kind) { msg.textContent = text; msg.className = 'fine msg' + (kind ? ' ' + kind : ''); };
       var errors = { link: 'That link is not valid.', setup: 'Membership access is being set up. Please try again shortly.', unpaid: 'We could not confirm that payment. If you were charged, contact support.',
-        stripe: 'We could not reach the payment service. Please try again in a minute.', expired: 'That sign-in link has expired. Ask for a new one below.', paused: 'This account is paused. Contact support.' };
+        stripe: 'We could not reach the payment service. Please try again in a minute.', expired: 'That sign-in link has expired. Ask for a new one below.', used: 'That invite link was already used (or a newer one replaced it). Sign in with your password, or ask for a sign-in link below.', paused: 'This account is paused. Contact support.' };
       if (q.get('error')) say(errors[q.get('error')] || 'Something went wrong. Please try again.', 'err');
       if (q.get('ended')) say('Your membership has ended. Join again to get back in.', 'err');
       document.querySelector('.eye').onclick = function () {

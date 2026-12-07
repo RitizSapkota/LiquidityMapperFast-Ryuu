@@ -4,3 +4,4 @@
 /backoffice/ /office 301
 /screener /terminal/?app=screener 302
 /intelligence/cohorts /cohorts 302
+/live-flow /flows 302

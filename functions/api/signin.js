@@ -5,6 +5,7 @@
 import { json, stripe } from '../_lib/stripe.js';
 import { activeByEmail, grantCookie, memberCookie, sign, subscriptionActive, unsign } from '../_lib/member.js';
 import { db, grantCurrent } from '../_lib/db.js';
+import { useInvite } from '../_lib/invite.js';
 
 const SENT = { ok: true, message: 'If that email has an active membership, a sign-in link is on its way. It works for 20 minutes. Open it to sign in and set your password.' };
 const SENT_RESET = { ok: true, message: 'If that email has an active membership, a password reset link is on its way. It works for 20 minutes. Check your spam folder if it does not arrive.' };
@@ -67,8 +68,10 @@ export async function onRequestPost({ request, env }) {
 
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url), data = await unsign(env, url.searchParams.get('t'));
-  if (!data || data.k !== 'signin' || !(data.e > Date.now())) return Response.redirect(`${url.origin}/signin?error=expired`, 302);
+  if (!data || !['signin', 'invite'].includes(data.k) || !(data.e > Date.now())) return Response.redirect(`${url.origin}/signin?error=expired`, 302);
   const d = await db(env).catch(() => null);
+  // An invite from the back office works once: a used or replaced link goes to sign in (where an emailed link or the password still works).
+  if (data.k === 'invite' && !(d && data.m && data.n && await useInvite(d, data.m, data.n))) return Response.redirect(`${url.origin}/signin?error=used`, 302);
   const u = d && data.m ? await d.prepare('SELECT id, pass, access, until, paused FROM users WHERE email = ?').bind(data.m).first() : null;
   if (u?.paused) return Response.redirect(`${url.origin}/signin?error=paused`, 302);
   let cookie;

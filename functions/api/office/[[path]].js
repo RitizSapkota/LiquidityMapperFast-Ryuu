@@ -10,6 +10,7 @@
 import { stripe } from '../../_lib/stripe.js';
 import { parseFarside } from '../../_lib/farside.js';
 import { readMember } from '../../_lib/member.js';
+import { inviteLink, sendInvite } from '../../_lib/invite.js';
 import { DEFAULTS, audit, db, hashPassword, normEmail, passwordProblem, saveSettings, settings, validEmail } from '../../_lib/db.js';
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
@@ -108,6 +109,10 @@ async function members(env, url) {
       if (p) Object.assign(r, { lastSeen: p.last, devices: String(p.devices ?? '').split(',').filter(Boolean), pings30: p.pings });
       r.revokedAt = cut.get(r.customer) ?? cut.get(`user:${r.account}`) ?? null;
     }
+    for (const i of (await d.prepare('SELECT email, used, sent, sent_ok, sent_err FROM invites').all().catch(() => ({}))).results ?? []) {
+      const r = rows.get(i.email);
+      if (r) Object.assign(r, { inviteSent: i.sent, inviteOk: i.sent_ok === 1, inviteErr: i.sent_err ?? '', inviteUsed: i.used });
+    }
   }
   const now = Date.now() / 1000;
   for (const r of rows.values()) {
@@ -136,7 +141,10 @@ async function memberAction(env, request) {
       await ensure();
       await d.prepare("UPDATE users SET access = 'granted', until = ?, note = COALESCE(?, note) WHERE email = ?").bind(until, b.note ? String(b.note).slice(0, 300) : null, email).run();
       await audit(env, 'free access granted', email, until ? `until ${b.until}` : 'no end date');
-      return json({ ok: true, message: `Free access given to ${email}${until ? ` until ${b.until}` : ''}. Send them a sign-in link, or set a first password for them.` });
+      // Directive 11: the invite email goes out at once and its real result comes back, with the link as a fallback the owner can copy.
+      const sent = await sendInvite(env, d, email, new URL(request.url).origin);
+      await audit(env, sent.ok ? 'invite email sent' : 'invite email failed', email, sent.ok ? `Resend id ${sent.id}` : sent.reason);
+      return json({ ok: true, email, invite: sent, message: `Free access given to ${email}${until ? ` until ${b.until}` : ''}. ${sent.ok ? 'Email sent ✓' : `Email failed: ${sent.reason}`}` });
     }
     case 'ungrant':
       await d.prepare("UPDATE users SET access = 'stripe', until = NULL WHERE email = ?").bind(email).run();
@@ -163,12 +171,18 @@ async function memberAction(env, request) {
       await audit(env, 'first password set by the owner', email);
       return json({ ok: true, message: `Password set for ${email}. Ask them to change it from their Account page after signing in.` });
     }
-    case 'link': {
-      const r = await fetch(new URL('/api/signin', request.url), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) return json({ error: j.error ?? 'Could not send the link.' }, r.status);
-      await audit(env, 'sign-in link sent', email);
-      return json({ ok: true, message: `If ${email} has access, a sign-in link is on its way (it lets them set a password).` });
+    case 'link':      // (older name) and 'resend': email the invite again; the answer says whether Resend took it, never "on its way" blindly
+    case 'resend': {
+      const sent = await sendInvite(env, d, email, new URL(request.url).origin);
+      await audit(env, sent.ok ? 'invite email sent' : 'invite email failed', email, sent.ok ? `Resend id ${sent.id}` : sent.reason);
+      if (!sent.ok && !sent.link) return json({ error: sent.reason }, 400);
+      return json({ ok: sent.ok, email, invite: sent, message: sent.ok ? `Email sent ✓ to ${email}` : `Email failed: ${sent.reason}` });
+    }
+    case 'invite-link': {
+      const inv = await inviteLink(env, d, email, new URL(request.url).origin);
+      if (inv.error) return json({ error: inv.error }, 400);
+      await audit(env, 'invite link copied', email);
+      return json({ ok: true, email, link: inv.link, expires: inv.expires, message: 'Invite link ready: it works once, for 7 days.' });
     }
     case 'revoke': {
       // Signs the person out everywhere: every sign-in made before now stops working (they can sign in again).
@@ -209,6 +223,7 @@ async function saveSettingsRoute(env, request) {
   pick('announce_on', (v) => ['on', 'off'].includes(v));
   pick('announce_level', (v) => ['info', 'warn', 'live'].includes(v));
   pick('announce_text', (v) => v.length <= 240);
+  pick('academy_videos', (v) => { try { const o = JSON.parse(v); return v.length <= 4000 && o && typeof o === 'object' && !Array.isArray(o) && Object.entries(o).every(([k, u]) => /^[a-z0-9-]{1,40}$/.test(k) && typeof u === 'string' && (u === '' || (/^https:\/\/[^\s"'<>]+$/.test(u) && u.length <= 400))); } catch { return false; } });
   pick('announce_link', (v) => v === '' || (/^(https:\/\/|\/)[^\s"'<>]*$/.test(v) && v.length <= 300));
   for (const k of Object.keys(DEFAULTS).filter((x) => x.startsWith('flag_'))) pick(k, (v) => ['everyone', 'members', 'owner', 'off'].includes(v));
   if (!Object.keys(patch).length) return json({ error: 'Nothing to save.' }, 400);

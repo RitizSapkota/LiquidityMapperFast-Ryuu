@@ -7,6 +7,30 @@
   var save = function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode */ } };
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var done = load(DONE, {});
+  // Directive 11 §4: each module's walkthrough (walkthroughs.js) and the owner's video for it, set in the back office (Site tab) and read
+  // from /api/site. A lesson with no video shows only the walkthrough: nothing is shown as coming that is not there.
+  var MOD = { 'Foundations': 'foundations', 'Reading the terminal': 'terminal', 'Auction theory': 'auction', 'Indicators': 'indicators', 'Risk and process': 'risk' };
+  var videos = {};
+  var videoSite = fetch('/api/site').then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) { videos = j.videos || {}; }).catch(function () {});
+  /** An embeddable player for an MP4, YouTube, Loom or Cloudflare Stream link; '' for anything else. */
+  function player(url) {
+    var u; try { u = new URL(url); } catch (e) { return ''; }
+    if (u.protocol !== 'https:') return '';
+    var host = u.hostname.replace(/^www\./, ''), id, frame = function (src) { return '<div class="vid"><iframe src="' + esc(src) + '" title="Video lesson" loading="lazy" allow="accelerometer; autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>'; };
+    if (/\.mp4$/i.test(u.pathname)) return '<div class="vid"><video src="' + esc(u.href) + '" controls preload="metadata" playsinline></video></div>';
+    if (host === 'youtu.be') id = u.pathname.slice(1); else if (/(^|\.)youtube\.com$/.test(host)) id = u.searchParams.get('v') || (u.pathname.match(/^\/(?:embed|shorts|live)\/([\w-]+)/) || [])[1];
+    if (id && /^[\w-]{6,20}$/.test(id)) return frame('https://www.youtube-nocookie.com/embed/' + id + '?rel=0');
+    var loom = host === 'loom.com' && u.pathname.match(/^\/(?:share|embed)\/([0-9a-f]{20,40})/);
+    if (loom) return frame('https://www.loom.com/embed/' + loom[1]);
+    var cf = (host === 'videodelivery.net' || host === 'iframe.videodelivery.net' || /\.cloudflarestream\.com$/.test(host)) && u.pathname.match(/^\/([0-9a-f]{32})/);
+    if (cf) return frame(/\.cloudflarestream\.com$/.test(host) ? 'https://' + host + '/' + cf[1] + '/iframe' : 'https://iframe.videodelivery.net/' + cf[1]);
+    return '';
+  }
+  function media(key, lessonId) {
+    var v = player(videos[lessonId] || videos[key] || '');
+    return (v ? '<div class="vid-block"><span class="eyebrow">Video lesson</span>' + v + '</div>' : '') + '<div class="walk" data-walk="' + key + '"></div>';
+  }
+  function mountMedia() { if (window.RyuuWalk) window.RyuuWalk.scan(main); }
   // Ryuu Capital (2026-12-06): the animated illustration at the top of each lesson (sims.js), and a usage ping per lesson opened or studied.
   var SIM = { market: 'book', perps: 'book', liquidations: 'risk', heatmap: 'heatmap', orderflow: 'heatmap', profile: 'profile', auction: 'profile', vwap: 'rsi', sessions: 'profile', indicators: 'rsi', sizing: 'risk', expectancy: 'replay', playbook: 'replay' };
   var ping = function (lessonId, studied) {
@@ -33,7 +57,7 @@
     var i = Math.max(0, L.findIndex(function (l) { return l.id === id; })), l = L[i];
     if (!l) { main.innerHTML = '<p>No lessons yet.</p>'; return; }
     renderList(l.id);
-    main.innerHTML = '<article><canvas class="sim sim-lesson" data-sim="' + (SIM[l.id] || 'replay') + '" aria-hidden="true"></canvas><span class="eyebrow">' + esc(l.module) + ' · ' + l.minutes + ' min</span><h1>' + esc(l.title) + '</h1><p class="lead">' + esc(l.lead) + '</p>' + l.body +
+    main.innerHTML = '<article data-id="' + l.id + '">' + media(MOD[l.module] || 'foundations', l.id) + '<span class="eyebrow">' + esc(l.module) + ' · ' + l.minutes + ' min</span><h1>' + esc(l.title) + '</h1><p class="lead">' + esc(l.lead) + '</p>' + l.body +
       '<div class="practise"><b>Practise in the terminal.</b> ' + esc(l.terminal) + '</div>' +
       '<h3>Check yourself</h3><div class="quiz">' + l.quiz.map(function (q) { return '<details><summary>' + esc(q.q) + '</summary><p>' + esc(q.a) + '</p></details>'; }).join('') + '</div>' +
       '<div class="ac-nav"><label><input type="checkbox" id="done"' + (done[l.id] ? ' checked' : '') + '> Studied</label><span>' +
@@ -41,6 +65,9 @@
       (i < L.length - 1 ? '<a class="btn btn-primary btn-sm" href="#learn/' + L[i + 1].id + '">Next →</a>' : '<a class="btn btn-primary btn-sm" href="#tools">Open the tools →</a>') + '</span></div></article>';
     document.getElementById('done').onchange = function (e) { done[l.id] = e.target.checked; save(DONE, done); progress(); renderList(l.id); if (e.target.checked) ping(l.id, true); };
     if (window.RyuuSim) window.RyuuSim.scan(main);
+    mountMedia();
+    // The owner's video arrives a moment later: put it in when it does (only if this lesson is still open and had none).
+    videoSite.then(function () { var art = main.querySelector('article'); if (art && art.dataset.id === l.id && !art.querySelector('.vid-block')) { var v = player(videos[l.id] || videos[MOD[l.module]] || ''); if (v) art.insertAdjacentHTML('afterbegin', '<div class="vid-block"><span class="eyebrow">Video lesson</span>' + v + '</div>'); } });
     ping(l.id, false);
     window.scrollTo({ top: 0 });
   }
@@ -50,7 +77,7 @@
 
   function tools() {
     list.hidden = true;
-    main.innerHTML = '<h1>Tools</h1><p class="lead">Do the maths before the trade. Nothing here is sent anywhere.</p><div class="tools">' +
+    main.innerHTML = '<h1>Tools</h1><p class="lead">Do the maths before the trade. Nothing here is sent anywhere.</p>' + media('tools', 'tools') + '<div class="tools">' +
       '<div class="tool"><h3>Position size</h3><p class="fine">How big a position risks exactly what you choose.</p>' +
         '<div class="row2"><label>Account ($)<input id="ps-acct" type="number" value="10000"></label><label>Risk per trade (%)<input id="ps-risk" type="number" value="1" step="0.1"></label></div>' +
         '<div class="row2"><label>Entry<input id="ps-entry" type="number" value="60000"></label><label>Stop<input id="ps-stop" type="number" value="59400"></label></div>' +
@@ -86,6 +113,7 @@
       var pos = num('fd-pos'), rate = num('fd-rate') / 100, per = num('fd-per'), days = num('fd-days'), cost = pos * rate * per * days;
       document.getElementById('fd-out').textContent = 'Total funding: ' + money(Math.abs(cost)) + ' (' + (cost >= 0 ? 'a long pays, a short receives' : 'a short pays, a long receives') + ')\nAnnualised rate: ' + (rate * per * 365 * 100).toFixed(1) + '%';
     };
+    mountMedia();
     main.querySelectorAll('input, select').forEach(function (x) { x.oninput = calc; });
     calc();
   }

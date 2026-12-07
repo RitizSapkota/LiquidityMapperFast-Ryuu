@@ -182,6 +182,37 @@
     const tone = r.status === 'active' ? (r.cancelling ? 'warn' : 'good') : r.status === 'trialing' ? 'good' : r.status === 'past_due' ? 'bad' : '';
     return h('span', { className: `bo-pill ${tone}`, textContent: r.cancelling && r.status === 'active' ? 'Cancelling' : r.status.replace('_', ' ') });
   };
+  // ---- invites (directive 11): the email's real result, and fallbacks so the owner is never stuck ----
+  const tempPassword = () => { const a = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ', n = '23456789', all = a + n, rnd = (s) => s[crypto.getRandomValues(new Uint32Array(1))[0] % s.length]; return `${rnd(a)}${rnd(n)}${Array.from({ length: 10 }, () => rnd(all)).join('')}`; };
+  async function copyInvite(email) {
+    try {
+      const j = await api('members', { action: 'invite-link', email });
+      try { await navigator.clipboard.writeText(j.link); toast('Invite link copied ✓ — it works once, for 7 days. Text or DM it to them.'); }
+      catch { await ask({ title: 'Invite link', text: `Copy this link and send it to ${email}. It works once, for 7 days.`, fields: [{ name: 'link', label: 'Link', value: j.link }], ok: 'Done' }); }
+    } catch (e) { toast(e.message, true); }
+  }
+  async function setTemp(email) {
+    const v = await ask({ title: 'Set temporary password', text: `For ${email}. Share it with them privately; they should change it on their Account page after signing in.`, fields: [{ name: 'password', label: 'Password (10+ characters, letters and numbers)', type: 'text', value: tempPassword(), required: true }], ok: 'Set password' });
+    if (!v) return;
+    try { const j = await api('members', { action: 'password', email, password: v.password }); toast(j.message); await load.members(); } catch (e) { toast(e.message, true); }
+  }
+  async function resendInvite(email) {
+    try { const j = await api('members', { action: 'resend', email }); toast(j.message, !j.ok); await load.members(); return j; } catch (e) { toast(`Email failed: ${e.message}`, true); return null; }
+  }
+  const sentLine = (ok, reason, at) => (at ? `${ok ? 'Email sent ✓' : `Email failed: ${reason}`} · ${when(at)}` : 'No invite email sent yet');
+  function invitePanel(email, inv) {
+    const box = $('#grant-result'); if (!box) return;
+    const status = h('p', { className: `bo-invite ${inv.ok ? 'good' : 'bad'}`, textContent: sentLine(inv.ok, inv.reason, inv.at) });
+    const resend = h('button', { type: 'button', className: 'bo-btn ghost', textContent: 'Resend Invite Email', onclick: async () => { resend.disabled = true; const j = await resendInvite(email); resend.disabled = false; if (j?.invite) { status.className = `bo-invite ${j.invite.ok ? 'good' : 'bad'}`; status.textContent = sentLine(j.invite.ok, j.invite.reason, j.invite.at); } } });
+    box.replaceChildren(h('h2', { textContent: `Access given: ${email}` }), status,
+      h('div', { className: 'bo-row' },
+        h('button', { type: 'button', className: 'bo-btn', textContent: 'Copy Sign-In / Invite Link', onclick: () => copyInvite(email) }),
+        h('button', { type: 'button', className: 'bo-btn ghost', textContent: 'Set Temporary Password', onclick: () => setTemp(email) }),
+        resend),
+      h('p', { className: 'bo-fine', textContent: 'The link and the email open the same single-use setup page (7 days). If the email does not arrive, copy the link and text or DM it.' }));
+    box.hidden = false;
+  }
+
   function menu(r) {
     const wrap = h('div', { className: 'bo-menu' }), list = h('ul', { hidden: true });
     const item = (label, fn, danger) => h('li', {}, h('button', { type: 'button', textContent: label, className: danger ? 'danger' : '', onclick: () => { list.hidden = true; fn(); } }));
@@ -195,11 +226,9 @@
     });
     list.append(grantItem);
     if (r.access === 'granted') list.append(item('End free access', () => act({ action: 'ungrant' }, `End free access for ${r.email}? A Stripe membership, if any, still counts.`), true));
-    list.append(item('Email a sign-in link', () => act({ action: 'link' })));
-    list.append(item('Set a first password', async () => {
-      const v = await ask({ title: 'Set a first password', text: `For ${r.email}. Share it with them privately; they can change it on their Account page.`, fields: [{ name: 'password', label: 'Password (10+ characters, letters and numbers)', type: 'text', required: true }], ok: 'Set password' });
-      if (v) act({ action: 'password', password: v.password });
-    }));
+    list.append(item('Copy sign-in / invite link', () => copyInvite(r.email)));
+    list.append(item(`Resend invite email${r.inviteSent ? ` · last ${r.inviteOk ? 'sent' : 'failed'} ${when(r.inviteSent)}` : ''}`, () => resendInvite(r.email)));
+    list.append(item('Set temporary password', () => setTemp(r.email)));
     list.append(item('Edit note', async () => { const v = await ask({ title: 'Note', fields: [{ name: 'note', label: 'Note', value: r.note }], ok: 'Save' }); if (v) act({ action: 'note', note: v.note }); }));
     list.append(item('Sign out everywhere', () => act({ action: 'revoke', customer: r.customer }, `Sign ${r.email} out on every device? They can sign in again (pause the account to stop that).`), true));
     list.append(item('Activity log', async () => {
@@ -223,7 +252,8 @@
     const q = $('#q').value.trim().toLowerCase();
     const rows = memberRows.filter((r) => !q || r.email.includes(q) || String(r.name || '').toLowerCase().includes(q) || String(r.customer || '').toLowerCase() === q);
     $('#members tbody').replaceChildren(...(rows.length ? rows.map((r) => h('tr', {},
-      h('td', { className: 'who' }, h('span', { textContent: r.email }), (r.name || r.note) ? h('small', { textContent: [r.name, r.note].filter(Boolean).join(' · ') }) : null),
+      h('td', { className: 'who' }, h('span', { textContent: r.email }), (r.name || r.note) ? h('small', { textContent: [r.name, r.note].filter(Boolean).join(' · ') }) : null,
+        r.inviteSent ? h('small', { className: r.inviteOk ? 'bo-ok' : 'bo-bad', title: r.inviteErr || '', textContent: r.inviteUsed ? `Invite opened ${when(r.inviteUsed)}` : r.inviteOk ? `Invite sent ${when(r.inviteSent)}` : `Invite email failed ${when(r.inviteSent)}` }) : null),
       h('td', {}, h('span', { className: `bo-pill ${r.role === 'Comp' ? 'free' : r.role === 'Member' ? 'good' : ''}`, textContent: r.role || '—' })),
       h('td', {}, accessPill(r)),
       h('td', { textContent: date(r.since ? r.since * 1000 : null) }),
@@ -245,7 +275,7 @@
   $('#grant').onsubmit = async (e) => {
     e.preventDefault();
     const f = e.target, btn = $('button', f); btn.disabled = true;
-    try { const j = await api('members', { action: 'grant', email: f.email.value, until: f.until.value, note: f.note.value }); toast(j.message); f.reset(); await load.members(); }
+    try { const j = await api('members', { action: 'grant', email: f.email.value, until: f.until.value, note: f.note.value }); toast(j.message, j.invite && !j.invite.ok); if (j.invite) invitePanel(j.email, j.invite); f.reset(); await load.members(); }
     catch (err) { toast(err.message, true); } finally { btn.disabled = false; }
   };
 
@@ -263,7 +293,7 @@
     const btn = $('.bo-btn', form); btn.disabled = true;
     try { const j = await api('settings', body); current = j.settings; toast('Saved. Live within a minute.'); } catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
   }
-  async function loadSettings() { current = (await api('settings')).settings; $$('#ai-form, #paywall-form, #announce-form, #flags-form').forEach(fill); preview(); etfStatus(); }
+  async function loadSettings() { current = (await api('settings')).settings; $$('#ai-form, #paywall-form, #announce-form, #flags-form').forEach(fill); fillVideos(); preview(); etfStatus(); }
   // ---- ETF flows pasted from Farside Investors ----
   async function etfStatus() {
     const s = $('#etf-status'); if (!s) return;
@@ -307,6 +337,17 @@
     } catch (err) { toast(`Not saved: ${err.message}`, true); } finally { btn.disabled = false; btn.textContent = 'Save Changes'; }
   };
 
+  // Academy videos (directive 11 §4): six links kept as one setting.
+  function fillVideos() { let v = {}; try { v = JSON.parse(current.academy_videos || '{}'); } catch { /* none */ } $$('#videos-form [data-video]').forEach((i) => { i.value = v[i.dataset.video] || ''; }); }
+  $('#videos-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const v = {}, bad = [];
+    $$('#videos-form [data-video]').forEach((i) => { const u = i.value.trim(); if (u && !/^https:\/\/\S+$/.test(u)) bad.push(i.dataset.video); else if (u) v[i.dataset.video] = u; });
+    if (bad.length) return toast(`Use full https:// links (${bad.join(', ')}).`, true);
+    const btn = $('.bo-btn', e.currentTarget); btn.disabled = true;
+    try { const j = await api('settings', { academy_videos: JSON.stringify(v) }); current = j.settings; fillVideos(); toast(`Saved ✓ — ${Object.keys(v).length} video${Object.keys(v).length === 1 ? '' : 's'}. Live within a minute.`); }
+    catch (err) { toast(`Not saved: ${err.message}`, true); } finally { btn.disabled = false; }
+  };
   ['#ai-form', '#paywall-form', '#announce-form', '#flags-form'].forEach((s) => { $(s).onsubmit = (e) => { e.preventDefault(); saveForm(e.target); }; });
 
   load.astraeus = async () => {

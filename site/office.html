@@ -71,8 +71,9 @@
         <label class="bo-fine">Until <input class="bo-input" name="until" type="date"></label>
         <input class="bo-input" name="note" placeholder="Note (e.g. partner, giveaway)" maxlength="300">
         <button class="bo-btn" type="submit">Give access</button>
-        <p class="bo-fine">No end date = until you take it away. They then sign in with an emailed link (or a first password you set) and choose their own password.</p>
+        <p class="bo-fine">No end date = until you take it away. An invite email goes out at once; you see whether it was sent, and can copy the link or set a temporary password instead.</p>
       </form>
+      <div class="bo-card" id="grant-result" hidden></div>
       <div class="bo-card bo-flush"><div class="bo-tablewrap"><table class="bo-table" id="members"><thead><tr><th>Member</th><th>Role</th><th>Access</th><th>Since</th><th>Renews</th><th>Per month</th><th>LTV</th><th>Devices</th><th>Last seen</th><th>Astraeus today</th><th></th></tr></thead><tbody></tbody></table></div><p class="bo-fine bo-pad" id="members-note"></p></div>
     </section>
 
@@ -115,6 +116,17 @@
           <button class="bo-btn" type="submit">Save</button>
         </form>
       </div>
+      <form class="bo-card" id="videos-form">
+          <h2>Academy videos</h2>
+          <p class="bo-fine">Paste a link for a module and its video shows at the top of every lesson in it, above the interactive walkthrough. MP4, YouTube, Loom or Cloudflare Stream links (https). Leave empty for none.</p>
+          <label class="bo-label">Foundations <input class="bo-input" data-video="foundations" placeholder="https://youtu.be/…"></label>
+          <label class="bo-label">Reading the terminal <input class="bo-input" data-video="terminal" placeholder="https://www.loom.com/share/…"></label>
+          <label class="bo-label">Auction theory <input class="bo-input" data-video="auction"></label>
+          <label class="bo-label">Indicators <input class="bo-input" data-video="indicators"></label>
+          <label class="bo-label">Risk and process <input class="bo-input" data-video="risk"></label>
+          <label class="bo-label">Tools and journal <input class="bo-input" data-video="tools"></label>
+          <button class="bo-btn" type="submit">Save videos</button>
+        </form>
       <form class="bo-card" id="flags-form">
           <h2>Feature switches</h2>
           <p class="bo-fine">Who sees each module, with no redeploy. Owner only lets you test a module live before members see it. New modules (cohorts, options, Desk AI) appear here as they ship.</p>

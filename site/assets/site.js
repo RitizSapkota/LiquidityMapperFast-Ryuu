@@ -342,11 +342,11 @@
     ['Spot ETF Flows', '/etf', 'Latest session free; full history for members'],
     ['Market Screener', '/screener', 'Every perp: price, change, volume, OI, funding'],
     ['Smart Money & Cohorts', '/intelligence/cohorts', 'How the biggest Hyperliquid traders are positioned'],
-    ['Whale Tracker', '', 'Large opens, closes and liquidations'],
-    ['Economic Calendar', '', 'Free for all: CPI, FOMC, NFP and more'],
-    ['Market Heatmap', '', 'Markets sized by volume, coloured by change'],
-    ['Asset Compare', '', 'Overlay 2 to 5 coins'],
-    ['Historical Returns', '', 'Free for all: year by month returns'],
+    ['Whale Tracker', '/whales', 'Large trades and liquidations, live'],
+    ['Economic Calendar', '/calendar', 'Free for all: CPI, FOMC, jobs report'],
+    ['Market Heatmap', '/heatmap', 'Coins sized by volume, coloured by change'],
+    ['Asset Compare', '/compare', 'Overlay 2 to 5 coins'],
+    ['Historical Returns', '/returns', 'Free for all: year by month returns'],
   ];
   function productsMenu() {
     const wrap = document.createElement('div'); wrap.className = 'pm';
@@ -362,7 +362,8 @@
       pop.append(it);
     });
     const close = () => { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
-    btn.onclick = (e) => { e.stopPropagation(); pop.hidden = !pop.hidden; btn.setAttribute('aria-expanded', String(!pop.hidden)); };
+    // Phones: the list spans the screen just under the button, so no name or note is cut off at either edge.
+    btn.onclick = (e) => { e.stopPropagation(); pop.hidden = !pop.hidden; btn.setAttribute('aria-expanded', String(!pop.hidden)); if (!pop.hidden && innerWidth <= 640) pop.style.top = `${Math.round(btn.getBoundingClientRect().bottom + 8)}px`; else pop.style.top = ''; };
     document.addEventListener('click', (e) => { if (!wrap.contains(e.target)) close(); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
     wrap.append(btn, pop);
@@ -373,10 +374,24 @@
     if (host && document.body.hasAttribute('data-products')) host.prepend(productsMenu());   // the landing page keeps its own sign-in and join
     if (!host || !document.body.hasAttribute('data-public-nav')) return;
     const a = (text, href, cls) => { const l = document.createElement('a'); l.className = `btn btn-sm ${cls || 'btn-ghost'}`; l.href = href; l.textContent = text; return l; };
-    const visitor = () => host.replaceChildren(a('← Back to Home', '/'), productsMenu(), a('Sign In', '/members'), a('Become a Member', '/join', 'btn-primary'));
+    const visitor = () => host.replaceChildren(a('Home', '/'), productsMenu(), a('Sign In', '/members'), a('Become a Member', '/join', 'btn-primary'));
     visitor();
+    // Directive 11 §2: ← Back at the top-left of every product page: the previous page when it was on this site, else the member area
+    // (signed in) or the homepage.
+    let signedIn = false;
+    const main = document.querySelector('main');
+    if (main && !main.querySelector('.back-btn')) {
+      const back = a('← Back', '/', 'btn-ghost back-btn');
+      back.onclick = (e) => {
+        e.preventDefault();
+        let same = false; try { same = !!document.referrer && new URL(document.referrer).origin === location.origin && new URL(document.referrer).pathname !== location.pathname; } catch { /* no referrer */ }
+        if (same && history.length > 1) history.back(); else location.href = signedIn ? '/members' : '/';
+      };
+      main.prepend(back);
+    }
     fetch('/api/account', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).catch(() => null).then(s => {
       if (!s || !s.signedIn) return;
+      signedIn = true;
       const items = [productsMenu(), a('Member Area', '/members'), a('Open Terminal', '/terminal/', 'btn-primary')];
       if (s.owner) items.push(a('Back Office', '/office', 'btn-gold'));
       items.push(a('Sign Out', '/api/signout'));
@@ -384,5 +399,19 @@
     });
   }
   publicNav();
+  // Directive 11 §4: the Academy module cards say what each module has: an interactive walkthrough always, and a video once the owner adds one.
+  (function moduleBadges() {
+    const cards = document.querySelectorAll('a.lesson'); if (!cards.length) return;
+    const KEY = { 'Foundations': 'foundations', 'Reading the terminal': 'terminal', 'Auction theory': 'auction', 'Indicators': 'indicators', 'Risk and process': 'risk', 'Tools and journal': 'tools' };
+    const LESSONS = { foundations: ['market', 'perps', 'liquidations'], terminal: ['heatmap', 'orderflow'], auction: ['profile', 'auction', 'vwap', 'sessions'], indicators: ['indicators'], risk: ['sizing', 'expectancy', 'playbook', 'psychology', 'evidence'], tools: [] };
+    const paint = (videos) => cards.forEach((c) => {
+      const k = KEY[(c.querySelector('h4') || {}).textContent]; if (!k) return;
+      const has = !!videos[k] || LESSONS[k].some((id) => videos[id]);
+      let b = c.querySelector('.mod-badge'); if (!b) { b = document.createElement('span'); b.className = 'mod-badge'; c.appendChild(b); }
+      b.textContent = has ? 'VIDEO + INTERACTIVE' : 'INTERACTIVE'; b.classList.toggle('video', has);
+    });
+    paint({});
+    fetch('/api/site').then((r) => (r.ok ? r.json() : {})).then((j) => paint(j.videos || {})).catch(() => {});
+  })();
   buildSwatches(); applyTheme(initialTheme()); buildBuilder(); liveMap(); deskSide(); reveal(); announce(); memberBar();
 })();
