@@ -853,6 +853,15 @@ export class HeatPane {
   #scaleDrag: { y: number; view: Bounds; hold: number; moved: boolean } | null = null;
   #fling = 0;
   /**
+   * Ryuu Capital (directive 12 §2.3), the clean chart (/chart) only: a wheel zoom eases in over a few frames (what is left of each axis's
+   * factor, as a logarithm, and the pixel it holds), a mouse drag carries on as a fling, and Shift+drag measures (the time strip under the
+   * plot still pans time alone).
+   */
+  #glide: { price: number; time: number; py: number; tx: number; raf: number; last: number } | null = null;
+  #dragTrail: { x: number; y: number; t: number }[] = [];
+  #measure: { t0: number; p0: number; t1: number; p1: number; dragging: boolean; raf: number } | null = null;
+  readonly #measureBox = document.createElement('div');
+  /**
    * The trade dust (tape/gl.ts): every market order since the page opened, on a canvas of its own between the heatmap and the overlay, so
    * candles, bubbles and lines stay above it; null until first shown, and for good where the card cannot draw it. Arrivals redraw this
    * canvas alone (`tapeArrived`), never the overlay; its accent animates only while one is fading.
@@ -2634,6 +2643,9 @@ export class HeatPane {
     const { lines, top } = layNote(measure, note, Math.max(40, pw - 24), { ph, under, foot });
     ctx.restore();
     this.#liqNoteBox = { x0: 8, x1: 8 + Math.max(0, ...lines.map(measure)), top, bottom: top + 13 * lines.length };
+    // Ryuu Capital (directive 12 §2.3): on the clean chart a key under the note says which colour is which side.
+    const liqKey = SECOND_CHART && stands && (state.liqLevels.liq || state.liqLevels.stops);
+    if (liqKey) this.#liqNoteBox.bottom += 14;
     if (stands) {
       // What was painted is all that answers the pointer and all that is captioned (liq-stripe.ts `paintStripe`).
       const painted = paintStripe(ctx, { src, plan, pair, x0: this.#liqStripeLeft(pw), pw, ph, view: v, colors: p, held: this.#liqHeld, takesInColumn: !state.takesLane && this.#takesInColumn(state) });
@@ -2650,6 +2662,16 @@ export class HeatPane {
     ctx.font = '10px ui-sans-serif, system-ui, sans-serif'; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
     ctx.fillStyle = p.muted; ctx.globalAlpha = 0.9;
     lines.forEach((line, n) => ctx.fillText(line, 8, top + n * 13));
+    if (liqKey) {
+      const ky = top + 13 * lines.length + 2, longWord = t('Longs liquidated below'), shortWord = t('Shorts liquidated above');
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = p.candleDown; ctx.fillRect(8, ky + 2, 8, 8);
+      ctx.fillStyle = p.text; ctx.fillText(longWord, 20, ky);
+      const x2 = 20 + measure(longWord) + 12;
+      ctx.fillStyle = p.candleUp; ctx.fillRect(x2, ky + 2, 8, 8);
+      ctx.fillStyle = p.text; ctx.fillText(shortWord, x2 + 12, ky);
+      this.#liqNoteBox.x1 = Math.max(this.#liqNoteBox.x1, x2 + 12 + measure(shortWord));
+    }
     ctx.restore();
   }
 
@@ -5816,6 +5838,44 @@ export class HeatPane {
   }
   #stopFling(): void { if (this.#fling) { cancelAnimationFrame(this.#fling); this.#fling = 0; this.invalidate(); } }
 
+  /** The clean chart's wheel: add this turn's factors to what is still to come, and ease them in (about 55 ms per e-fold). */
+  #glideBy(price: { factor: number; hold: number } | null | undefined, time: { factor: number; hold: number } | null | undefined): void {
+    const g = this.#glide ??= { price: 0, time: 0, py: 0, tx: 0, raf: 0, last: performance.now() };
+    if (price) { g.price += Math.log(price.factor); g.py = price.hold; }
+    if (time) { g.time += Math.log(time.factor); g.tx = time.hold; }
+    if (g.raf) return;
+    g.last = performance.now();
+    const step = (now: number): void => {
+      const dt = Math.min(48, now - g.last); g.last = now;
+      const k = 1 - Math.exp(-dt / 55), done = Math.abs(g.price) < 2e-3 && Math.abs(g.time) < 2e-3;
+      const dp = done ? g.price : g.price * k, dtm = done ? g.time : g.time * k;
+      if (dp) this.view.zoomPrice(Math.exp(dp), g.py, this.plotH);
+      if (dtm) this.view.zoomTime(Math.exp(dtm), g.tx, this.plotW);
+      g.price -= dp; g.time -= dtm;
+      this.#settleAfterZoom(); this.#rasteredKey = ''; this.onView(); this.invalidate();
+      g.raf = done || document.hidden ? 0 : requestAnimationFrame(step);
+      if (!g.raf) this.#glide = null;
+    };
+    g.raf = requestAnimationFrame(step);
+  }
+  #stopGlide(): void { if (this.#glide?.raf) cancelAnimationFrame(this.#glide.raf); this.#glide = null; }
+
+  /** The measure box where its two corners are now (the chart may move under it: it is redrawn each frame while it shows). */
+  #placeMeasure(): void {
+    const m = this.#measure, box = this.#measureBox; if (!m) return;
+    const pw = this.plotW, ph = this.plotH, v = this.view;
+    const x0 = v.xOf(m.t0, pw), x1 = v.xOf(m.t1, pw), y0 = v.yOf(m.p0, ph), y1 = v.yOf(m.p1, ph);
+    const left = this.overlay.offsetLeft + this.#left + Math.min(x0, x1), top = this.overlay.offsetTop + Math.min(y0, y1);
+    box.hidden = false;
+    box.style.left = `${left}px`; box.style.top = `${top}px`; box.style.width = `${Math.abs(x1 - x0)}px`; box.style.height = `${Math.abs(y1 - y0)}px`;
+    const dp = m.p1 - m.p0, pct = m.p0 > 0 ? dp / m.p0 * 100 : 0, span = Math.abs(m.t1 - m.t0);
+    box.dataset.dir = dp >= 0 ? 'up' : 'down';
+    box.dataset.label = `${dp >= 0 ? '+' : '−'}${fmtPrice(Math.abs(dp))} (${pct >= 0 ? '+' : '−'}${Math.abs(pct).toFixed(2)}%) · ${spanText(span)}`;
+    box.classList.toggle('below', y1 > y0);
+    if (!m.raf) { const tick = (): void => { if (!this.#measure) return; this.#measure.raf = 0; this.#placeMeasure(); }; m.raf = requestAnimationFrame(tick); }
+  }
+  #hideMeasure(): void { if (this.#measure?.raf) cancelAnimationFrame(this.#measure.raf); this.#measure = null; this.#measureBox.hidden = true; }
+
   /** Whether (`x`, `y`) is on the price scale, the column at the right edge that carries the prices (the profile column beside it is not the scale). */
   #onScale(x: number, y: number): boolean { return y >= 0 && y <= this.plotH && x >= this.#w - AXIS_W; }
 
@@ -5836,6 +5896,8 @@ export class HeatPane {
     const el = this.overlay;
     // In the plot's coordinates: the columns left of the map are at negative x.
     const local = (e: MouseEvent) => { const r = el.getBoundingClientRect(); return { x: e.clientX - r.left - this.#left, y: e.clientY - r.top }; };
+    const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.#measureBox.className = 'measure-box'; this.#measureBox.hidden = true; this.root.append(this.#measureBox);
     const touched = () => { this.#settlePending = true; this.#liveMargin = this.view.t1 - pageNow(); this.#rasteredKey = ''; this.onView(); this.invalidate(); };
     // The wheel on the chart zooms time and price together by the same factor (the picture keeps its shape), on the price scale price alone, on the
     // time strip time alone; Shift on the chart zooms time only (`wheelZoom`). Each axis holds still what is being watched: the live edge and the
@@ -5844,7 +5906,9 @@ export class HeatPane {
     el.addEventListener('wheel', e => {
       e.preventDefault();
       const { x, y } = local(e), pw = this.plotW, ph = this.plotH, v = this.view, state = this.store.state, mark = state.mark.price;
+      this.#hideMeasure();
       const zoom = wheelZoom({ region: regionAt(x, y, pw, ph), shift: e.shiftKey, alt: e.altKey, follow: state.followLive, deltaY: e.deltaY, deltaMode: e.deltaMode, x, y, plotW: pw, plotH: ph, view: v, mark, markY: v.yOf(mark, ph), nowX: v.xOf(pageNow(), pw) });
+      if (SECOND_CHART && !reduced && !e.altKey) { this.#glideBy(zoom.price, zoom.time); return; }
       if (zoom.price) v.zoomPrice(zoom.price.factor, zoom.price.hold, ph);
       if (zoom.time) v.zoomTime(zoom.time.factor, zoom.time.hold, pw);
       // Alt holds the point under the pointer: a zoom that leaves the current price at the top or bottom or off the map holds it there, so it is not
@@ -5857,6 +5921,7 @@ export class HeatPane {
       this.#lastPointer = e.pointerType;
       if (e.pointerType === 'touch') return;
       const { x, y } = local(e);
+      if (SECOND_CHART) { this.#stopFling(); this.#stopGlide(); this.#hideMeasure(); this.#dragTrail = []; }
       // The plot is from 0 to plotW: the columns left of the map are at negative x and take their own presses. Placing an anchor, a press is
       // a press like any other (a drag pans, a wheel zooms): the anchor is placed by a click, on the release (`pointerup`). Placed on the
       // press, a drag meant to bring older candles into view put the anchor where it began, on today's (a user, 2026-11-10).
@@ -5892,6 +5957,10 @@ export class HeatPane {
       }
       // On the time strip under the plot a drag moves time alone, as with Shift: the price is not on show there (under a maximized pane the strip
       // is all of the map that shows, and a drag on it moved the price out of sight).
+      if (SECOND_CHART && e.shiftKey && e.button === 0 && onPlot) {
+        const t0 = this.view.tOf(x, this.plotW), p0 = this.view.pOf(y, this.plotH);
+        this.#press = null; this.#measure = { t0, p0, t1: t0, p1: p0, dragging: true, raf: 0 }; this.#placeMeasure(); el.setPointerCapture(e.pointerId); return;
+      }
       this.#drag = { x, y, shift: e.shiftKey || y > this.plotH, panning: false }; el.setPointerCapture(e.pointerId);
     });
     el.addEventListener('pointermove', e => {
@@ -5901,6 +5970,7 @@ export class HeatPane {
       // where it shows (Sol, review 2026-11-11: the line drawn was the keys' while a click placed at the mouse).
       if (this.store.state.anchorPreview !== null && (this.store.state.vwapAnchoring || this.store.state.profileAnchoring) && (e.movementX || e.movementY)) this.store.set({ anchorPreview: null });
       if (this.#scaleDrag) { this.#dragScale(y); return; }
+      if (this.#measure?.dragging) { this.#measure.t1 = this.view.tOf(x, this.plotW); this.#measure.p1 = this.view.pOf(y, this.plotH); this.#placeMeasure(); return; }
       if (this.draw?.dragging) { this.draw.move({ x, y }, e.altKey, false); const axis = this.draw.dragAxis; el.style.cursor = axis === 'p' ? 'ns-resize' : axis === 't' ? 'ew-resize' : 'grabbing'; return; }
       const press = this.#press;
       if (press && !press.moved && Math.hypot(x - press.x, y - press.y) >= DRAG_MIN_PX) press.moved = true;
@@ -5933,6 +6003,7 @@ export class HeatPane {
       if (this.#drag && (this.#drag.panning || !this.draw?.placing || press?.moved)) {
         const dx = x - this.#drag.x, dy = this.#drag.shift ? 0 : y - this.#drag.y;
         this.view.pan(dx, dy, this.plotW, this.plotH); this.#panDx += dx; this.#panDy += dy; this.#drag.x = x; this.#drag.y = y; this.#drag.panning = true; touched();
+        if (SECOND_CHART) { const now = performance.now(); this.#dragTrail.push({ x, y: this.#drag.shift ? 0 : y, t: now }); while (this.#dragTrail.length > 2 && now - this.#dragTrail[0]!.t > 100) this.#dragTrail.shift(); }
       }
       if (x >= 0 && x <= this.plotW && y <= this.plotH) this.store.set({ hover: { t: this.view.tOf(x, this.plotW), price: this.view.pOf(y, this.plotH), y, source: 'heat' } });
       else this.store.set({ hover: null });
@@ -5943,6 +6014,7 @@ export class HeatPane {
     });
     el.addEventListener('pointerup', e => {
       if (e.pointerType === 'touch') return;
+      if (this.#measure?.dragging) { this.#measure.dragging = false; if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId); return; }
       if (this.draw?.dragging) { this.draw.up(); if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId); el.style.cursor = ''; return; }
       const column = this.#columnSelect;
       if (column && this.range) {
@@ -5989,6 +6061,14 @@ export class HeatPane {
         }
       }
       const moved = !!this.#drag?.panning || !!this.#zoomDrag?.moved;
+      if (SECOND_CHART && this.#drag?.panning && !reduced) {
+        const trail = this.#dragTrail, a = trail[0], b = trail[trail.length - 1], now = performance.now();
+        if (a && b && b.t > a.t && now - b.t < 60) {
+          const v = { x: (b.x - a.x) / (b.t - a.t), y: this.#drag.shift ? 0 : (b.y - a.y) / (b.t - a.t) };
+          if (Math.hypot(v.x, v.y) > 0.08) this.#startFling(v);
+        }
+      }
+      this.#dragTrail = [];
       this.#drag = null; this.#zoomDrag = null; this.#scaleDrag = null; el.style.cursor = this.#onScale(local(e).x, local(e).y) ? 'ns-resize' : ''; if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
       // Let go of the map: the next frame decides whether it follows on (`#settleFollow`).
       if (moved || this.#settlePending) this.invalidate();
@@ -6012,4 +6092,14 @@ export class HeatPane {
     });
     bindTouch(el, new GestureRecognizer(this.#touchHandlers()), () => this.#left);
   }
+}
+
+/** A time span for the measure box: "45s", "12m", "2h 15m", "3d 4h". */
+function spanText(ms: number): string {
+  const m = Math.round(ms / 60_000);
+  if (m < 1) return `${Math.round(ms / 1000)}s`;
+  if (m < 60) return `${m}m`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h${m % 60 ? ` ${m % 60}m` : ''}`;
+  return `${Math.floor(h / 24)}d${h % 24 ? ` ${h % 24}h` : ''}`;
 }

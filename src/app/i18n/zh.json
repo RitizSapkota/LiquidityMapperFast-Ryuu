@@ -3684,5 +3684,11 @@
  "By size: taker flow by market order size. A row for each of the Flow history's six sizes, from under $25K to $5M and over, each with its spot and perpetual cumulative volume delta; the top row adds them all.": "按大小：按市价单大小划分的吃单流。资金流历史的六档大小（从 $25K 以下到 $5M 及以上）各占一行，每行显示现货与永续的累计成交量差值；最上一行为全部之和。",
  "The flow column by size: market orders by size, a row for each of the Flow history's six sizes, each with its spot and its perpetual cumulative volume delta. The top row adds them all.": "按大小的资金流栏：按大小划分的市价单，资金流历史的六档大小各占一行，每行显示现货与永续的累计成交量差值。最上一行为全部之和。",
  "The sizes are kept only as each minute's order statistics, so these lines move a minute at a time (over a long span, five minutes or more) where the By venue view's move every second. A stretch recorded before order sizes were kept has none: the lines break there. The markets are those of the top row, and the Spot / Perp filter counts here too.": "订单大小只以每分钟的订单统计保存，因此这些线条每分钟移动一次（在较长的时间跨度上为五分钟或更久），而按交易所视图的线条每秒移动。在开始保存订单大小之前记录的区段没有大小：线条在那里中断。市场与最上一行相同，现货 / 永续筛选在这里同样有效。",
- "The flow column's Tape: what was bought and sold at market, newest on top: each order at first (a burst of them one row), or a block of time per row. It holds what this page received and the history it already read, and asks the exchanges for nothing.": "资金流列的逐笔视图:以市价买入和卖出的成交,最新的在上:起初逐笔订单(连续订单合为一行),或每行一个时间块。只显示本页面收到的内容和已读取的历史,不向交易所请求任何数据。"
+ "The flow column's Tape: what was bought and sold at market, newest on top: each order at first (a burst of them one row), or a block of time per row. It holds what this page received and the history it already read, and asks the exchanges for nothing.": "资金流列的逐笔视图:以市价买入和卖出的成交,最新的在上:起初逐笔订单(连续订单合为一行),或每行一个时间块。只显示本页面收到的内容和已读取的历史,不向交易所请求任何数据。",
+ "Longs liquidated below": "下方被清算的多头",
+ "Shorts liquidated above": "上方被清算的空头",
+ "Walls": "挂单墙",
+ "Order book statistics: wall imbalance, the nearest bid and ask walls, the largest wall and how long it has rested, and walls placed vs pulled": "订单簿统计：挂单墙失衡、最近的买卖墙、最大的墙及其停留时间、挂出与撤回的墙",
+ "all": "全部",
+ "Full": "完整"
 }

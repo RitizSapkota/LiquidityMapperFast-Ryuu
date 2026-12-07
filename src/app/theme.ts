@@ -57,10 +57,11 @@ export const PALETTES: Record<string, Palette> = {
     bid: '#17794f', bidSoft: '#cfe8dc', ask: '#b0224c', askSoft: '#f1cdd8', candleUp: '#17794f', candleDown: '#b0224c', poc: '#6b3fd1', level: '#5d6b6e', vwap: '#9a5a00',
     chrome: { edge: '#0d1b1c', edgeLit: '#ffffff', hi: '#ffffff', lo: '#7d8485', face: '#c6cacb', title: '#c6cacb', well: '#ffffff', bar: '#0b4a3e', barText: '#ffffff' } },
   // RYUU DESK (Ryuu Capital, 2026-12-06): the institutional desk. Near-black panes on hairline borders, square corners, amber for focus and the
-  // command prompt, green and red for the two sides, tabular monospaced figures (chrome.css `[data-palette="desk"]`).
-  desk: { label: 'Ryuu Desk', dark: true, frame: 'editor', bg: '#0a0c0e', panel: '#111418', text: '#e6e9ed', muted: '#8f98a6', line: '#262c34', accent: '#f5a623', ui: '#f5a623',
+  // command prompt, green and red for the two sides, tabular monospaced figures (chrome.css `[data-palette="desk"]`). Directive 12 §2.1 (2026-12-07):
+  // the exact desk values: obsidian #0a0c0e, panels #101214, #262c34 hairlines, amber #ff9900 for focus, cyan #38bdf8 for what can be clicked.
+  desk: { label: 'Ryuu Desk', dark: true, frame: 'editor', bg: '#0a0c0e', panel: '#101214', text: '#e6e9ed', muted: '#8f98a6', line: '#262c34', accent: '#ff9900', ui: '#ff9900',
     bid: '#00c076', bidSoft: '#0a3b29', ask: '#ff4d4d', askSoft: '#4a1616', candleUp: '#00c076', candleDown: '#ff4d4d', poc: '#3b9eff', level: '#a7b0bc', vwap: '#36d6e7',
-    chrome: { face: '#181c22', title: '#181c22', bar: '#f5a623', barText: '#0a0c0e' } },
+    chrome: { face: '#181c22', title: '#181c22', bar: '#ff9900', barText: '#0a0c0e' } },
   classic: { label: 'Classic 95', dark: false, frame: 'bevel', bg: '#ffffff', panel: '#ffffff', text: '#000000', muted: '#444444', line: '#dfdfdf', accent: '#000080', ui: '#000080',
     bid: '#008000', bidSoft: '#c8e6c8', ask: '#800000', askSoft: '#ecc8c8', candleUp: '#008000', candleDown: '#800000', poc: '#800080', level: '#808080', vwap: '#008080',
     chrome: { edge: '#0a0a0a', edgeLit: '#ffffff', hi: '#dfdfdf', lo: '#808080', face: '#c0c0c0', title: '#c0c0c0', well: '#ffffff', bar: '#000080', barText: '#ffffff' } },

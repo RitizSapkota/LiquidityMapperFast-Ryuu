@@ -52,6 +52,37 @@ async function fiveMinuteSigma(): Promise<number | null> {
 const usd = (x: number): string => x >= 1e9 ? `$${(x / 1e9).toFixed(2)}B` : x >= 1e6 ? `$${(x / 1e6).toFixed(1)}M` : x >= 1e3 ? `$${(x / 1e3).toFixed(0)}K` : `$${x.toFixed(0)}`;
 const px = (x: number): string => `$${Math.round(x).toLocaleString('en-US')}`;
 
+/** A Max Pain cluster: the price window of the most liquidation dollars still standing on one side of the price. */
+export interface PainCluster { p0: number; p1: number; usd: number; distPct: number }
+
+/**
+ * Ryuu Capital (directive 12 §2.3): Max Pain, the largest cluster of liquidations still standing below the price (longs, forced selling) and
+ * above it (shorts, forced buying): the window `widthPct` % of the price wide, within `reachPct` % of it, that holds the most dollars. The
+ * levels are Hyperliquid's positions only (the liquidation column's), so this is where that venue's leverage sits, not where price will go.
+ */
+export function maxPain(s: LiqStanding, price: number, widthPct = 0.5, reachPct = 10): { below: PainCluster | null; above: PainCluster | null } {
+  const w = price * widthPct / 100, n = s.k.length, mid = (i: number): number => (s.k[i]! + 0.5) * s.step;
+  const best = (sums: Float64Array, inSide: (p: number) => boolean): PainCluster | null => {
+    let top: PainCluster | null = null, i = 0;
+    for (let j = 0; j < n; j++) {
+      if (!inSide(mid(j))) continue;
+      if (i < j && !inSide(mid(i))) i = j;
+      while (mid(j) - mid(i) >= w) i++;
+      const usd = sums[j + 1]! - sums[i]!;
+      if (usd > 0 && (!top || usd > top.usd)) {
+        const p0 = s.k[i]! * s.step, p1 = (s.k[j]! + 1) * s.step, c = (p0 + p1) / 2;
+        top = { p0, p1, usd, distPct: (c / price - 1) * 100 };
+      }
+    }
+    return top;
+  };
+  if (!(price > 0) || n === 0) return { below: null, above: null };
+  return {
+    below: best(s.long, p => p < price && p >= price * (1 - reachPct / 100)),
+    above: best(s.short, p => p > price && p <= price * (1 + reachPct / 100)),
+  };
+}
+
 export interface Outlook { lo: number; hi: number; rows: { p0: number; p1: number; sell: number; buy: number }[]; sellBelow: number; buyAbove: number; sellTotal: number; buyTotal: number }
 
 /** The expected forced dollars in `bands` price bands between price · e^(∓3σ√t), and what lies beyond them. */
@@ -109,11 +140,11 @@ export function toggleOutlook(anchor: HTMLElement, store: Store, source: LevelSo
   return togglePanel(anchor, { title: 'Liquidation outlook', width: 440, align: 'right' }, (_tools, body) => {
     body.classList.add('outlook-body');
     let horizon: number = HORIZONS[1].min, sigma5: number | null = null, asked = false;
-    const status = el('span', { className: 'fine' }), canvas = el('canvas'), sum = el('div', { className: 'ol-sum' });
+    const status = el('span', { className: 'fine' }), canvas = el('canvas'), sum = el('div', { className: 'ol-sum' }), painRow = el('div', { className: 'ol-sum ol-pain', tip: 'The 0.5%-wide window within 10% of the price holding the most liquidation dollars still standing (Hyperliquid positions): where that leverage sits, not where price will go.' });
     const picks = HORIZONS.map(hz => el('button', { type: 'button', textContent: hz.label, onclick: () => { horizon = hz.min; draw(); } }));
     body.append(
       el('div', { className: 'ol-head' }, el('span', { textContent: 'BTC perpetual · where forced orders are most likely' }), el('div', { className: 'ol-horizon' }, ...picks)),
-      canvas, sum,
+      canvas, sum, painRow,
       el('p', { className: 'fine', textContent: 'Darker = a larger share of the dollars that would be liquidated, weighted by the chance price trades there in the time chosen (from the last day\'s volatility). An estimate of pressure, not a forecast of direction. Not financial advice.' }),
       status);
     const draw = (): void => {
@@ -131,6 +162,10 @@ export function toggleOutlook(anchor: HTMLElement, store: Store, source: LevelSo
       sum.replaceChildren(
         el('div', {}, el('span', { textContent: 'Expected forced selling' }), el('b', { textContent: usd(o.sellTotal) }), el('span', { textContent: `Heaviest: ${heaviest(o, 'sell')}` })),
         el('div', {}, el('span', { textContent: 'Expected forced buying' }), el('b', { textContent: usd(o.buyTotal) }), el('span', { textContent: `Heaviest: ${heaviest(o, 'buy')}` })));
+      const pain = maxPain(s, price), painText = (c: PainCluster | null): string => c ? `${px(c.p0)}–${px(c.p1)} · ${usd(c.usd)} · ${c.distPct >= 0 ? '+' : ''}${c.distPct.toFixed(2)}%` : '—';
+      painRow.replaceChildren(
+        el('div', { className: 'ol-pain-below' }, el('span', { textContent: 'Max Pain below (longs)' }), el('b', { textContent: painText(pain.below) })),
+        el('div', { className: 'ol-pain-above' }, el('span', { textContent: 'Max Pain above (shorts)' }), el('b', { textContent: painText(pain.above) })));
       status.textContent = `Typical move in this time: ±${(sigmaH * 100).toFixed(2)}% (one σ). ${ratio}. Beyond the chart: ${usd(o.sellBelow)} selling below, ${usd(o.buyAbove)} buying above.`;
     };
     void fiveMinuteSigma().then(v => { sigma5 = v ?? 0.0015; draw(); });

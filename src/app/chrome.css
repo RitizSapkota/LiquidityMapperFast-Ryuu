@@ -712,15 +712,15 @@ html[data-material="glass"] .panel-tools { background: color-mix(in srgb, var(--
 /* RYUU DESK (Ryuu Capital, 2026-12-06): square corners, and every figure in a monospaced face with tabular digits, as on a trading desk. */
 :root[data-palette="desk"] { --radius: 0px; font-family: "JetBrains Mono", "Cascadia Mono", Consolas, "SFMono-Regular", Menlo, monospace; font-variant-numeric: tabular-nums; }
 :root[data-palette="desk"] :is(button, select, input, .deck, .panel, .menu, dialog, .ask-panel, .nw-panel, .cc-menu, .toast) { border-radius: 0 !important; }
-:root[data-palette="desk"] .toolbar .deck > legend { color: #f5a623; letter-spacing: .1em; text-transform: uppercase; }
+:root[data-palette="desk"] .toolbar .deck > legend { color: #ff9900; letter-spacing: .1em; text-transform: uppercase; }
 /* RYUU DESK: the desk look across the terminal: amber headings and uppercase keys, active keys lit amber, panel heads on black. */
 :root[data-palette="desk"] .toolbar :is(button, select) { text-transform: uppercase; letter-spacing: .03em; }
-:root[data-palette="desk"] .toolbar button.on { background: #f5a623; color: #0a0c0e; border-color: #ffc35c; }
+:root[data-palette="desk"] .toolbar button.on { background: #ff9900; color: #0a0c0e; border-color: #ffb340; }
 :root[data-palette="desk"] .pane-head { background: #000; }
-:root[data-palette="desk"] .pane-head strong { color: #f5a623; text-transform: uppercase; letter-spacing: .06em; }
-:root[data-palette="desk"] :is(.nw-head, .al-top) { background: #f5a623; color: #0a0c0e; }
+:root[data-palette="desk"] .pane-head strong { color: #ff9900; text-transform: uppercase; letter-spacing: .06em; }
+:root[data-palette="desk"] :is(.nw-head, .al-top) { background: #ff9900; color: #0a0c0e; }
 :root[data-palette="desk"] :is(.nw-head, .al-top) :is(b, strong, h3, .nw-btn, button) { color: #0a0c0e; }
-:root[data-palette="desk"] .statusbar { background: #000; color: #a7b0bc; border-top-color: #f5a623; }
+:root[data-palette="desk"] .statusbar { background: #000; color: #a7b0bc; border-top-color: #ff9900; }
 /* Ryuu Jade, finished (Directive V4 §1.1): the jade shows in the chrome, not only behind it. Deck titles, the active keys, the panes' heads,
    the side panels' title bars and the status bar carry the jade; every pairing below holds WCAG AA (white on #0b4a3e is 10:1; #0b4a3e on
    #e4efeb is 8.6:1). */

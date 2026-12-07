@@ -1,6 +1,8 @@
 import { el } from '../dom.ts';
 import type { Store } from '../store.ts';
 import { currentCoin, loadCatalogue, switchCoin } from '../coin.ts';
+import type { VenueControl } from '../source.ts';
+import { venueSummary } from '../statusbar.ts';
 
 /**
  * Ryuu Capital (2026-12-06): RYUU DESK, the trading-desk mode of the terminal. With the RYUU DESK theme on, a strip under the toolbar carries
@@ -11,6 +13,8 @@ import { currentCoin, loadCatalogue, switchCoin } from '../coin.ts';
  *   CAL  the crypto calendar worked out from the venues' own rules: funding times, Deribit expiries, CME month-end expiry, the CME weekend
  *        close and reopen, and the US cash open. Macro releases come from NEWS (MACRO); nothing here is guessed.
  * One Hyperliquid read (`metaAndAssetCtxs`, every market at once) feeds the tape and the screens, every 15 s, only while one is showing.
+ * Directive 12 §2.1 (2026-12-07): the strip is also the desk's status line: the benchmark tickers BTC, ETH, HYPE and SOL pinned before the
+ * tape, how many of the chosen venues are live (`11/11 LIVE`, from the same count as the status bar), and the world clocks UTC, NYC, LDN, TYO.
  */
 
 export interface DeskRow { coin: string; last: number; chg: number; vol: number; oi: number; funding: number; apr: number }
@@ -95,6 +99,17 @@ export function usd(v: number): string { return v >= 1e9 ? `${(v / 1e9).toFixed(
 const pct = (v: number): string => `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`;
 const tone = (v: number): string => v > 0 ? 'dk-up' : v < 0 ? 'dk-dn' : '';
 const clock = (t: number): string => new Date(t).toISOString().slice(11, 19);
+/** The benchmark markets the strip always shows first (directive 12: HYPE is Tier-1 beside BTC, ETH and SOL). */
+export const BENCHMARKS = ['BTC', 'ETH', 'HYPE', 'SOL'] as const;
+/** The world clocks: the desk's own label and the time zone it reads. */
+export const CLOCKS: readonly [string, string][] = [['NYC', 'America/New_York'], ['LDN', 'Europe/London'], ['TYO', 'Asia/Tokyo']];
+const hm = new Map(CLOCKS.map(([label, tz]) => [label, new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })]));
+/** `UTC 14:05:09 · NYC 09:05 · LDN 14:05 · TYO 23:05` (exported for the tests). */
+export function worldClocks(t: number): [string, string][] { return [['UTC', clock(t)], ...CLOCKS.map(([label]) => [label, hm.get(label)!.format(t)] as [string, string])]; }
+/** The venue lamp's words and state: `11/11 LIVE`, `9/11 LIVE` (some), `0/11 LIVE` (none) (exported for the tests). */
+export function venueLamp(v: { live: number; total: number }): { text: string; state: 'ok' | 'some' | 'none' } {
+  return { text: `${v.live}/${v.total} LIVE`, state: v.total && v.live === v.total ? 'ok' : v.live ? 'some' : 'none' };
+}
 function until(ms: number): string { const m = Math.max(0, Math.round(ms / 60_000)); return m < 60 ? `${m}m` : m < 1440 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${Math.floor(m / 1440)}d ${Math.floor((m % 1440) / 60)}h`; }
 
 let known = new Set<string>();
@@ -182,8 +197,8 @@ function calendarView(): HTMLElement {
 
 interface Key { key: string; label: string; code?: string; run: () => void }
 
-/** Puts the GO key, function keys, tape and clock under the toolbar; shown only in the RYUU DESK theme (toolbar.ts calls this once). */
-export function mountDesk(store: Store, toolbar: HTMLElement): void {
+/** Puts the GO key, function keys, benchmarks, tape, venue lamp and clocks under the toolbar; shown only in the RYUU DESK theme (toolbar.ts calls this once). */
+export function mountDesk(store: Store, toolbar: HTMLElement, venues?: VenueControl): void {
   const command = (word: string): void => { void import('./command.ts').then(m => m.runCommand(store, word)); };
   const keys: Key[] = [
     { key: 'F1', label: 'HELP', code: 'F1', run: () => command('HELP') },
@@ -201,20 +216,36 @@ export function mountDesk(store: Store, toolbar: HTMLElement): void {
   const fkeys = keys.map(k => el('button', { type: 'button', class: 'dk-key', tip: k.key ? `${k.key}: ${k.label}` : k.label, onclick: k.run }, k.key ? el('i', { textContent: k.key }) : '', k.label));
   const tape = el('div', { class: 'dk-tape', ariaLabel: 'Live markets' }), track = el('div', { class: 'dk-track' });
   tape.append(track);
+  const bench = el('div', { class: 'dk-bench', ariaLabel: 'Benchmarks' });
+  const lamp = el('span', { class: 'dk-venues', tip: 'Venues streaming now, of the ones chosen', textContent: '–/– LIVE' });
   const time = el('span', { class: 'dk-clock' });
-  const strip = el('div', { class: 'desk-strip' }, go, el('div', { class: 'dk-keys' }, ...fkeys), tape, time);
+  const strip = el('div', { class: 'desk-strip' }, go, el('div', { class: 'dk-keys' }, ...fkeys), bench, tape, lamp, time);
   toolbar.append(strip);
+  venues?.watch?.(entries => {
+    const sum = venueSummary(entries), v = venueLamp(sum); lamp.textContent = v.text; lamp.dataset.state = v.state;
+    // The welcome animation's owner telemetry reads it (site/assets/welcome-wave.js): N/11 VENUES LIVE.
+    (window as unknown as { ryuuVenueLamp?: { live: number; total: number } }).ryuuVenueLamp = { live: sum.live, total: sum.total };
+  });
+  const paintBench = (): void => {
+    bench.replaceChildren(...BENCHMARKS.map(c => {
+      const r = rows.find(x => x.coin === c);
+      return el('button', { type: 'button', class: 'dk-tick dk-bm', onclick: () => open(c) }, el('b', { textContent: c }), r ? ` ${px(r.last)} ` : ' … ', r ? el('span', { class: tone(r.chg), textContent: pct(r.chg) }) : '');
+    }));
+  };
+  listeners.add(paintBench);
+  paintBench();
 
   const paintTape = (): void => {
-    const top = [...rows].sort((a, b) => b.vol - a.vol).slice(0, 16);
+    const top = [...rows].filter(r => !(BENCHMARKS as readonly string[]).includes(r.coin)).sort((a, b) => b.vol - a.vol).slice(0, 16);
     if (!top.length) { track.replaceChildren(el('span', { class: 'dk-tick', textContent: failed ? 'FEED DELAYED' : 'LOADING MARKETS…' })); return; }
     const make = (): HTMLElement[] => top.map(r => el('button', { type: 'button', class: 'dk-tick', onclick: () => open(r.coin) }, el('b', { textContent: r.coin }), ` ${px(r.last)} `, el('span', { class: tone(r.chg), textContent: pct(r.chg) })));
     track.replaceChildren(...make(), ...make());
   };
   listeners.add(paintTape);
   paintTape();
-  setInterval(() => { time.textContent = `${clock(Date.now())} UTC`; }, 1000);
-  time.textContent = `${clock(Date.now())} UTC`;
+  const tick = (): void => { time.replaceChildren(...worldClocks(Date.now()).map(([label, at]) => el('span', {}, el('i', { textContent: label }), ` ${at}`))); };
+  setInterval(tick, 1000);
+  tick();
 
   addEventListener('keydown', e => {
     if (document.documentElement.dataset.palette !== 'desk' || e.ctrlKey || e.metaKey || e.altKey) return;

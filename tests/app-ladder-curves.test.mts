@@ -33,7 +33,7 @@ test('venue lines: the venues with traded volume first, the most first, then tho
   assert.deepEqual(ranked.map(r => [r.id, r.volume, r.rank]), [['c', 900, 1], ['a', 50, 2], ['f', 50, 3], ['e', null, 4]]);
   assert.equal(rankCurveVenues(['d'], () => 0, () => 0, 5).length, 0, 'a book with neither volume nor liquidity has no line');
   assert.deepEqual(rankCurveVenues(['a', 'b'], () => null, id => liquidity[id]!, 0), []);
-  assert.deepEqual([...LADDER_CURVES], [0, 3, 5, 8]);
+  assert.deepEqual([...LADDER_CURVES], [0, 3, 5, 8, 12]);
 });
 
 test('venue lines: a book that reaches under three rows keeps its place in the order but gives its line to the next one', () => {

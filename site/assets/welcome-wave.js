@@ -4,6 +4,7 @@
 // live status strip. The owner also gets the founder HUD ring. After about two seconds the waves flatten into a horizon line that flashes
 // and the page comes back. A tap or a key ends it early, reduced motion shows it still, and the Account page can turn it off.
 // Colours follow the page's accent (emerald, or orange on the RYUU DESK theme). The strip states only what is true: 7 venues, 11 markets.
+// Directive 12 §2.4 (2026-12-07): members are greeted by first name; the owner's strip counts the terminal's books live (N/11 VENUES LIVE).
 // Used as window.ryuuWelcome(account, { force }) with the answer of /api/account; site.js and the terminal (src/app/guide/session.ts) call it.
 (function () {
   var SEEN = 'ryuu-welcomed', OFF = 'ryuu-welcome-off';
@@ -71,7 +72,7 @@
     set(SEEN, a.session);
     css();
     var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var owner = !!a.owner, name = String(a.name || '').trim().toUpperCase().slice(0, 24), inTerminal = /^\/terminal/.test(location.pathname);
+    var owner = !!a.owner, name = String(a.name || '').trim().split(/\s+/)[0].toUpperCase().slice(0, 24), inTerminal = /^\/terminal/.test(location.pathname);
     var rgb = accent(), prim = rgb.join(','), sec = '56,189,248';
     var eyebrow = owner ? 'SYSTEM OVERRIDE // FOUNDER DESK' : inTerminal ? 'RYUU CAPITAL // TERMINAL ACCESS GRANTED' : 'RYUU CAPITAL // MEMBER ACCESS GRANTED';
     var headline = owner ? 'WELCOME BACK, RYUU' : inTerminal ? (name ? 'WELCOME TO THE TERMINAL, ' + name : 'WELCOME TO THE TERMINAL') : (name ? 'WELCOME BACK, ' + name : 'WELCOME BACK');
@@ -86,6 +87,9 @@
     var h = document.createElement('p'); h.className = 'ryuu-ww-h'; h.setAttribute('aria-hidden', 'true'); h.textContent = still ? headline : ' ';
     var st = document.createElement('div'); st.className = 'ryuu-ww-strip'; var pulse = document.createElement('span'); pulse.className = 'ryuu-ww-dot'; var stt = document.createElement('span'); stt.textContent = strip;
     st.appendChild(pulse); st.appendChild(stt);
+    // Directive 12 §2.4: the owner's telemetry counts the terminal's books live as they connect (window.ryuuVenueLamp, from the desk strip's
+    // venue watch); off the terminal, where no book is open, the strip says what is there instead.
+    var telemetry = function () { var l = window.ryuuVenueLamp; stt.textContent = l && l.total ? l.live + '/' + l.total + ' VENUES LIVE · BACK OFFICE ARMED' : strip; };
     hud.appendChild(em); hud.appendChild(eye); hud.appendChild(h); hud.appendChild(st);
     if (!still) wrap.appendChild(canvas);
     wrap.appendChild(flash); wrap.appendChild(hud); document.body.appendChild(wrap);
@@ -159,6 +163,7 @@
     wrap.addEventListener('click', exit);
     addEventListener('keydown', exit, true);
     requestAnimationFrame(function () { wrap.classList.add('on'); });
+    if (owner) { telemetry(); timers.push(setInterval(telemetry, 150)); }
     if (still || !ctx) { setTimeout(exit, 2200); return true; }
     size(); addEventListener('resize', size);
     decode(h, headline, 760, timers);

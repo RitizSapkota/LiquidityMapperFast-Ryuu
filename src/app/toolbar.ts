@@ -679,7 +679,7 @@ export class Toolbar {
     // Ryuu Capital: who is signed in (← Member, Back Office, Sign out, or PREVIEW), and the RYUU> command bar on "/" or Ctrl/Cmd+K.
     void import('./guide/session.ts').then(m => m.showSession(this.store));
     void import('./guide/command.ts').then(m => m.listenForCommand(this.store));
-    void import('./guide/desk.ts').then(m => m.mountDesk(this.store, this.root));
+    void import('./guide/desk.ts').then(m => m.mountDesk(this.store, this.root, this.venueControl));
     this.#simple.onclick = () => { setSimpleView(!simpleView()); lamp(this.#simple, simpleView()); };
     this.#heatShow.onclick = () => { setHeatOff(!heatOff()); lamp(this.#heatShow, !heatOff()); };
     lamp(this.#simple, simpleView()); lamp(this.#heatShow, !heatOff());

@@ -33,7 +33,7 @@ test('RYUU DESK: in the theme deck, amber focus, the desk greens and reds', () =
   assert.ok((DESIGNS as readonly string[]).includes('desk'));
   const d = PALETTES.desk!;
   assert.equal(d.dark, true);
-  assert.deepEqual([d.bg, d.panel, d.line, d.accent, d.bid, d.ask], ['#0a0c0e', '#111418', '#262c34', '#f5a623', '#00c076', '#ff4d4d']);
+  assert.deepEqual([d.bg, d.panel, d.line, d.accent, d.bid, d.ask], ['#0a0c0e', '#101214', '#262c34', '#ff9900', '#00c076', '#ff4d4d']);
 });
 
 import { rowsFrom, movers, calendar } from '../src/app/guide/desk.ts';
@@ -81,4 +81,28 @@ test('RYUU DESK commands: MON, MOV, CAL and their aliases', () => {
 test('RYUU DESK calendar: the 8-hour funding shows its next three times only', () => {
   const ev = calendar(Date.UTC(2026, 11, 6, 12, 0), 14).filter(e => e.what.startsWith('Funding (8h'));
   assert.deepEqual(ev.map(e => new Date(e.at).toISOString().slice(5, 16)), ['12-06T16:00', '12-07T00:00', '12-07T08:00']);
+});
+
+import { worldClocks, venueLamp, BENCHMARKS } from '../src/app/guide/desk.ts';
+
+test('RYUU DESK <GO> bar (directive 12 §2.1): a coin and a function, the product screens, Enter-style <GO> suffix', () => {
+  assert.deepEqual(parseCommand('btc gp', COINS), { kind: 'coin', coin: 'BTC', fn: 'GP' });
+  assert.deepEqual(parseCommand('HYPE GP <GO>', COINS), { kind: 'coin', coin: 'HYPE', fn: 'GP' });
+  assert.deepEqual(parseCommand('BTC OB', COINS), { kind: 'coin', coin: 'BTC', fn: 'OB' });
+  assert.deepEqual(parseCommand('eth book', COINS), { kind: 'coin', coin: 'ETH', fn: 'OB' });
+  assert.deepEqual(parseCommand('BTC FLOW', COINS), { kind: 'coin', coin: 'BTC', fn: 'FLOW' });
+  assert.equal(parseCommand('BTC XYZ', COINS), null);
+  assert.equal(parseCommand('DOGE GP', COINS), null);
+  for (const [typed, word] of [['scr', 'SCR'], ['whal', 'WHAL'], ['whales', 'WHAL'], ['heat', 'HEAT'], ['cmp', 'CMP'], ['compare', 'CMP'], ['ret', 'RET'], ['cal', 'CAL'], ['news', 'NEWS'], ['help', 'HELP']] as const)
+    assert.deepEqual(parseCommand(typed, COINS), { kind: 'command', word }, typed);
+});
+
+test('RYUU DESK status strip: benchmarks with HYPE, world clocks, venue lamp', () => {
+  assert.deepEqual([...BENCHMARKS], ['BTC', 'ETH', 'HYPE', 'SOL']);
+  const t = Date.UTC(2026, 11, 7, 14, 5, 9); // winter: London = UTC, New York −5, Tokyo +9
+  assert.deepEqual(worldClocks(t), [['UTC', '14:05:09'], ['NYC', '09:05'], ['LDN', '14:05'], ['TYO', '23:05']]);
+  assert.deepEqual(worldClocks(Date.UTC(2026, 6, 1, 12, 0)).slice(1), [['NYC', '08:00'], ['LDN', '13:00'], ['TYO', '21:00']], 'summer time moves New York and London');
+  assert.deepEqual(venueLamp({ live: 11, total: 11 }), { text: '11/11 LIVE', state: 'ok' });
+  assert.deepEqual(venueLamp({ live: 9, total: 11 }), { text: '9/11 LIVE', state: 'some' });
+  assert.deepEqual(venueLamp({ live: 0, total: 11 }), { text: '0/11 LIVE', state: 'none' });
 });

@@ -5,11 +5,18 @@ import { currentCoin, loadCatalogue, switchCoin } from '../coin.ts';
 /**
  * Ryuu Capital (2026-12-06): the RYUU> command bar. "/" or Ctrl/Cmd+K opens it over the terminal; a word takes you somewhere. A coin's
  * symbol opens it (BTC, ETH, SOL…), and CHART, NEWS, FLOW, AI, ALERTS, MEMBER, DESK, a timeframe (1m to 1d) and HELP do what they say.
+ * Directive 12 §2.1 (2026-12-07): a coin and a function, desk style: `BTC GP` (price graph), `HYPE OB` (its order book), `SOL FLOW` (its flow
+ * history); and the product screens SCR, WHAL, HEAT, CMP, RET open in a new tab. Enter is <GO>; Esc clears the line, and closes it when empty.
  */
 
 interface Command { word: string; hint: string; run: (store: Store) => void }
 
 const TIMEFRAMES = ['1m', '5m', '15m', '30m', '1h', '4h', '1d'];
+const page = (path: string) => (): void => { window.open(path, '_blank', 'noopener'); };
+/** What a coin can be followed by (`BTC GP`), and what each does after the coin is open. */
+export const COIN_FUNCTIONS: readonly { fn: string; hint: string }[] = [
+  { fn: 'GP', hint: 'price graph' }, { fn: 'OB', hint: 'order book' }, { fn: 'FLOW', hint: 'flow history' },
+];
 const COMMANDS: readonly Command[] = [
   { word: 'CHART', hint: 'Open the clean chart', run: () => { location.href = '/chart'; } },
   { word: 'TERMINAL', hint: 'Back to the full terminal', run: () => { location.href = '/terminal/'; } },
@@ -19,21 +26,33 @@ const COMMANDS: readonly Command[] = [
   { word: 'NEWS', hint: 'Show the live news panel', run: () => { void import('./news.ts').then(m => m.toggleNews(true)); } },
   { word: 'FLOW', hint: 'Show Flow history (liquidations, OI change, orders by size)', run: s => s.set({ show: { ...s.state.show, sizes: true } }) },
   { word: 'AI', hint: 'Ask Astraeus, the AI analyst', run: s => { void import('./ai.ts').then(m => m.toggleAsk(s, true)); } },
+  { word: 'WALLS', hint: 'Order book statistics: imbalance, nearest walls, placed vs pulled', run: () => { (document.querySelector('.walls-btn') as HTMLButtonElement | null)?.click(); } },
   { word: 'ALERTS', hint: 'Open Astraeus Alerts', run: () => { (document.querySelector('.al-btn') as HTMLButtonElement | null)?.click(); } },
   { word: 'DESK', hint: 'Switch to the RYUU DESK theme', run: s => s.set({ theme: 'desk', themePicked: true }) },
+  { word: 'SCR', hint: 'Market screener (new tab)', run: page('/screener') },
+  { word: 'WHAL', hint: 'Whale tracker: the largest live trades (new tab)', run: page('/whales') },
+  { word: 'HEAT', hint: 'Market heatmap (new tab)', run: page('/heatmap') },
+  { word: 'CMP', hint: 'Compare assets (new tab)', run: page('/compare') },
+  { word: 'RET', hint: 'Returns by month and year (new tab)', run: page('/returns') },
   { word: 'MEMBER', hint: 'Go to the member area', run: () => { location.href = '/members'; } },
   { word: 'HELP', hint: 'List the commands', run: () => {} },
 ];
 
 /** What a typed line means: a command, a timeframe, a coin, or nothing (exported for the tests). */
-export function parseCommand(line: string, coins: readonly string[]): { kind: 'command'; word: string } | { kind: 'timeframe'; tf: string } | { kind: 'coin'; coin: string } | null {
-  const w = line.trim().replace(/^RYUU>\s*/i, '').split(/\s+/)[0] ?? '';
+export function parseCommand(line: string, coins: readonly string[]): { kind: 'command'; word: string } | { kind: 'timeframe'; tf: string } | { kind: 'coin'; coin: string; fn?: string } | null {
+  const words = line.trim().replace(/^RYUU>\s*/i, '').replace(/\s*<?GO>?$/i, '').split(/\s+/), w = words[0] ?? '';
   if (!w) return null;
   const up = w.toUpperCase();
+  const second = (words[1] ?? '').toUpperCase();
+  if (second) {
+    const coin = up.replace(/[-/]?(USDT|USDC|USD|PERP)$/, '');
+    const fn = COIN_FUNCTIONS.find(f => f.fn === second || (second === 'BOOK' && f.fn === 'OB') || (second === 'CHART' && f.fn === 'GP'))?.fn;
+    return coins.includes(coin) && fn ? { kind: 'coin', coin, fn } : null;
+  }
   if (COMMANDS.some(c => c.word === up)) return { kind: 'command', word: up };
   if (up === 'ASK' || up === 'ASTRAEUS') return { kind: 'command', word: 'AI' };
   if (up === 'HOME' || up === 'DASHBOARD') return { kind: 'command', word: 'MEMBER' };
-  const alias: Record<string, string> = { MONITOR: 'MON', MOVERS: 'MOV', ECO: 'CAL', CALENDAR: 'CAL', EXP: 'CAL', ALRT: 'ALERTS' };
+  const alias: Record<string, string> = { MONITOR: 'MON', MOVERS: 'MOV', ECO: 'CAL', CALENDAR: 'CAL', EXP: 'CAL', ALRT: 'ALERTS', SCREENER: 'SCR', WHALES: 'WHAL', WHALE: 'WHAL', HEATMAP: 'HEAT', COMPARE: 'CMP', RETURNS: 'RET', OBS: 'WALLS', WALL: 'WALLS' };
   if (alias[up]) return { kind: 'command', word: alias[up] };
   const tf = TIMEFRAMES.find(t => t === w.toLowerCase());
   if (tf) return { kind: 'timeframe', tf };
@@ -49,34 +68,44 @@ export function openCommand(store: Store): void {
   let coins: string[] = [];
   void loadCatalogue().then(c => { coins = c.coins.map(x => x.coin); }).catch(() => {});
 
-  const input = el('input', { type: 'text', class: 'rc-input', spellcheck: false, autocomplete: 'off', ariaLabel: 'Command', placeholder: 'BTC, ETH, MON, MOV, CAL, NEWS, FLOW, AI, HELP…' });
+  const input = el('input', { type: 'text', class: 'rc-input', spellcheck: false, autocomplete: 'off', ariaLabel: 'Command', placeholder: 'BTC GP, HYPE OB, BTC FLOW, NEWS, SCR, CAL, WHAL, HEAT, CMP, RET, HELP…' });
   const list = el('div', { class: 'rc-list', role: 'listbox' });
   const msg = el('div', { class: 'rc-msg' });
   box = el('div', { class: 'rc-wrap', role: 'dialog', ariaLabel: 'RYUU command bar' },
-    el('div', { class: 'rc-bar' }, el('span', { class: 'rc-prompt', textContent: 'RYUU>' }), input, el('kbd', { textContent: 'Esc' })), list, msg);
+    el('div', { class: 'rc-bar' }, el('span', { class: 'rc-prompt', textContent: 'RYUU>' }), input, el('button', { type: 'button', class: 'rc-go', textContent: '<GO>', onclick: () => run() }), el('kbd', { textContent: 'Esc' })), list, msg);
   document.body.append(box);
 
   const close = (): void => { box!.hidden = true; input.value = ''; msg.textContent = ''; paint(); };
   const row = (word: string, hint: string, go: () => void): HTMLElement => el('button', { type: 'button', class: 'rc-row', onclick: go }, el('b', { textContent: word }), el('span', { textContent: hint }));
   const paint = (): void => {
-    const q = input.value.trim().toUpperCase();
-    const rows = COMMANDS.filter(c => !q || c.word.startsWith(q)).map(c => row(c.word, c.hint, () => { input.value = c.word; run(); }));
-    const coinHits = q.length >= 2 ? coins.filter(c => c.startsWith(q)).slice(0, 5) : [];
-    rows.push(...coinHits.map(c => row(c, c === currentCoin().coin ? 'Open now' : `Open the ${c} chart`, () => { input.value = c; run(); })));
+    const q = input.value.trim().toUpperCase(), [first = '', rest] = q.split(/\s+/);
+    const rows = rest === undefined ? COMMANDS.filter(c => !q || c.word.startsWith(q)).map(c => row(c.word, c.hint, () => { input.value = c.word; run(); })) : [];
+    // A coin offers its functions as soon as it is typed (BTC → BTC GP, BTC OB, BTC FLOW), and a second word narrows them.
+    const exact = coins.includes(first), coinHits = exact ? [first] : first.length >= 2 && rest === undefined ? coins.filter(c => c.startsWith(first)).slice(0, 4) : [];
+    for (const c of coinHits) {
+      if (rest === undefined) rows.push(row(c, c === currentCoin().coin ? 'Open now' : `Open the ${c} chart`, () => { input.value = c; run(); }));
+      if (exact) rows.push(...COIN_FUNCTIONS.filter(f => !rest || f.fn.startsWith(rest)).map(f => row(`${c} ${f.fn}`, `${c} ${f.hint}`, () => { input.value = `${c} ${f.fn}`; run(); })));
+    }
     if (!q) rows.push(row('1m … 1d', 'Change the timeframe', () => { input.value = '1h'; input.focus(); }));
     list.replaceChildren(...rows);
   };
   const run = (): void => {
     const hit = parseCommand(input.value, coins);
     if (!hit) { msg.textContent = `Unknown command: ${input.value.trim()}. Type HELP for the list.`; return; }
-    if (hit.kind === 'coin') { close(); if (hit.coin !== currentCoin().coin) switchCoin(hit.coin); return; }
+    if (hit.kind === 'coin') {
+      close();
+      if (hit.fn === 'OB') store.set({ show: { ...store.state.show, book: true } });
+      if (hit.fn === 'FLOW') store.set({ show: { ...store.state.show, sizes: true } });
+      if (hit.coin !== currentCoin().coin) switchCoin(hit.coin);
+      return;
+    }
     if (hit.kind === 'timeframe') { close(); store.set({ timeframe: hit.tf }); return; }
     if (hit.word === 'HELP') { input.value = ''; msg.textContent = 'Type a coin symbol to open it, a timeframe (1m to 1d), or one of the commands below.'; paint(); return; }
     close(); COMMANDS.find(c => c.word === hit.word)!.run(store);
   };
   input.oninput = () => { msg.textContent = ''; paint(); };
   input.onkeydown = e => {
-    if (e.key === 'Escape') { e.preventDefault(); close(); }
+    if (e.key === 'Escape') { e.preventDefault(); if (input.value) { input.value = ''; msg.textContent = ''; paint(); } else close(); }
     else if (e.key === 'Enter') { e.preventDefault(); run(); }
     e.stopPropagation();
   };

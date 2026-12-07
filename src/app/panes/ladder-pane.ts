@@ -25,8 +25,8 @@ import { CueLayer } from './ladder-cue-layer.ts';
 import { meanwhile, tradedInRow, type Cell, type CueBoard } from './ladder-cues.ts';
 import { heatTone, paintStrip } from './ladder-cue-paint.ts';
 import type { CueLookSetting, HeatKind, Sense } from './ladder-cue-settings.ts';
-import { barPieces, pieceAt, pieceLabel, rankVenues, type BarPiece } from './ladder-pieces.ts';
-import { drawVenueMark } from '../venue-marks.ts';
+import { barPieces, pieceAt, pieceLabel, rankVenues, venueCode, type BarPiece } from './ladder-pieces.ts';
+import { drawVenueMark, venueMark } from '../venue-marks.ts';
 import { PullHistory, pullBase, readPullWindow, type PullRows } from './pull-stack.ts';
 import { lineSide } from '../price-line.ts';
 import { t } from '../i18n.ts';
@@ -108,6 +108,9 @@ type Drag = { kind: 'pan'; y: number; offset: number } | { kind: 'zoom'; from: n
 export class LadderPane {
   readonly root = document.createElement('section');
   readonly controls = document.createElement('div');
+  /** Ryuu Capital (directive 12 §2.2): the venue badge legend over a Compact book: each segment's mark and code, in the bar's order. */
+  readonly #legend = el('div', { class: 'ladder-legend', hidden: true });
+  #legendKey = '';
   #scroller = document.createElement('div');
   /**
    * Two canvases laid over each other: the material (the bars, cells, running-total area and what lies under the bars) below, and the ink (every
@@ -127,6 +130,8 @@ export class LadderPane {
   #offsetRows = 0;
   #palette = PALETTES.light!;
   #booksButton = document.createElement('button');
+  /** Ryuu Capital (directive 12 §2.3): opens the Order book statistics panel (book-stats-panel.ts). */
+  readonly #wallsButton = document.createElement('button');
   #panel: Panel | null = null;
   #idsKey = '';
   /** The Compact bar's venue order, the venues it was made for and when (see `#venueOrder`). */
@@ -187,7 +192,7 @@ export class LadderPane {
     this.#scroller.className = 'ladder-scroll';
     this.#canvas.className = 'ink';
     this.#scroller.append(this.#matCanvas, this.#canvas);
-    this.root.append(this.controls, this.#scroller);
+    this.root.append(this.controls, this.#legend, this.#scroller);
     host.append(this.root);
     this.#mat = this.#matCanvas.getContext('2d')!;
     this.#ctx = this.#canvas.getContext('2d')!;
@@ -486,6 +491,9 @@ export class LadderPane {
     const title = document.createElement('strong'); title.textContent = t('Order Book');
     // Recentre, Cues and Books are keys at the end of the title's line (ui/fit-grid.ts): a drawn mark on the desktop, their word on a phone's sheet.
     this.#booksButton.className = 'books-btn head-key'; this.#booksButton.dataset.fit = 'key'; this.#booksButton.textContent = t('Books'); setTip(this.#booksButton, t('Choose which venues get their own book (Single mode)'));
+    this.#wallsButton.className = 'walls-btn head-key'; this.#wallsButton.dataset.fit = 'key'; this.#wallsButton.textContent = t('Walls');
+    setTip(this.#wallsButton, t('Order book statistics: wall imbalance, the nearest bid and ask walls, the largest wall and how long it has rested, and walls placed vs pulled'));
+    this.#wallsButton.onclick = () => { void import('../guide/book-stats-panel.ts').then(m => m.toggleBookStats(this.store, this.#wallsButton)); };
     this.#booksButton.onclick = () => { this.#panel = togglePanel(this.#booksButton, { title: t('Order books'), width: 340, align: 'right', onClose: () => { this.#panel = null; } }, (tools, body) => this.#buildBooks(tools, body)); };
     const recenter = document.createElement('button'); recenter.className = 'recenter-btn head-key'; recenter.dataset.fit = 'key'; recenter.textContent = t('Recenter'); recenter.onclick = () => this.recenter();
     setTip(recenter, t('Recenter'));
@@ -494,7 +502,7 @@ export class LadderPane {
     this.#autoOption = group.querySelector('option[value="auto"]');
     const pull = this.#select(t('Pull/stack'), [['0', t('off')], ...[15, 60, 300].map(s => [String(s), windowText(s)] as [string, string])], () => String(s().pullStack), v => this.store.set({ pullStack: readPullWindow(Number(v)) }));
     setTip(pull, t('How much resting liquidity each price gained (+, stacked) or lost (−, pulled) over this window. Grey: the price traded there in the window, where a fill takes liquidity away just as a pull does.'));
-    const curves = this.#curvesControl = this.#select(t('Venue lines'), LADDER_CURVES.map(n => [String(n), n === 0 ? t('off') : t('top {n}', { n })] as [string, string]), () => String(s().ladderCurves), v => this.store.set({ ladderCurves: Number(v) as AppState['ladderCurves'] }));
+    const curves = this.#curvesControl = this.#select(t('Venue lines'), LADDER_CURVES.map(n => [String(n), n === 0 ? t('off') : n >= 12 ? t('all') : t('top {n}', { n })] as [string, string]), () => String(s().ladderCurves), v => this.store.set({ ladderCurves: Number(v) as AppState['ladderCurves'] }));
     setTip(curves, t('Compact: a running-total line for each of the largest venues, ranked by traded volume over the flow column\'s ranking window. Hover a line to see it alone.'));
     this.#cuesButton.className = 'cues-btn head-key'; this.#cuesButton.dataset.fit = 'key'; this.#cuesButton.textContent = t('Cues');
     setTip(this.#cuesButton, t('What lights in the book when a venue\'s displayed depth changes, the heat strip under each cell, and Mirror, which compares both sides of the price as you hover. Hover a cell, or the mark beside a row, to see what changed.'));
@@ -502,14 +510,14 @@ export class LadderPane {
     const show = this.#select(t('Show'), [['both', t('Levels + cum')], ['levels', t('Levels')], ['cumulative', t('Cumulative')]], () => s().ladderShow, v => this.store.set({ ladderShow: v as AppState['ladderShow'] }));
     // The choices are one fit grid (ui/fit-grid.ts): on the title's line when they all fit there, otherwise the mode there (when it fits) and
     // the others as tiles of one width under it.
-    const mode = this.#select(t('Mode'), [['aggregated', t('Aggregated')], ['single', t('Single')], ['compact', t('Compact')]], () => s().ladderMode, v => this.store.set({ ladderMode: v as AppState['ladderMode'] }));
+    const mode = this.#select(t('Mode'), [['compact', t('Compact')], ['aggregated', t('Full')], ['single', t('Single')]], () => s().ladderMode, v => this.store.set({ ladderMode: v as AppState['ladderMode'] }));
     mode.dataset.fit = 'lead';
     const cells = el('div', {}, mode, group, curves, show, pull);
-    this.controls.append(title, helpButton('orderBook'), cells, recenter, this.#cuesButton, this.#booksButton);
+    this.controls.append(title, helpButton('orderBook'), cells, recenter, this.#wallsButton, this.#cuesButton, this.#booksButton);
     this.#fit = new FitGrid(this.controls, cells, this.root);
     this.syncVenues();
     // On a phone the mode and the grouping stay in the row; the rest waits behind the key at its end (pane-tune.ts).
-    addTune(this.controls, [curves, show, pull, this.#cuesButton, this.#booksButton], t('Order Book'));
+    addTune(this.controls, [curves, show, pull, this.#wallsButton, this.#cuesButton, this.#booksButton], t('Order Book'));
   }
 
   /** The cue settings the book is drawn from, changed from the Cues panel. */
@@ -644,6 +652,7 @@ export class LadderPane {
     } else {
       const hiBin = centerBin + Math.floor(rows / 2) - g.bin0;
       const order = state.ladderMode === 'compact' && ids.length > 1 ? this.#venueOrder(g, hiBin - rows + 1, hiBin) : null;
+      this.#showLegend(order);
       this.#curvesLeftOut = [];
       const curves = withMark && state.ladderMode === 'compact' && state.ladderShow !== 'levels' && state.ladderCurves > 0 ? this.#curves(state, g, frame, markBin, hiBin - rows + 1, hiBin) : null;
       // The cell columns are the grouping's own venues, in its order (`g.ids`): the arrays the cells are read from are indexed by it.
@@ -688,7 +697,7 @@ export class LadderPane {
     const drawn = venues.filter(v => !v.shallow), colors = curveColors(this.#palette, drawn.length);
     return drawn.flatMap((venue, k) => {
       const index = g.ids.indexOf(venue.id); if (index < 0) return [];
-      return [{ venue, index, cum: venueCumulative(g.coins ?? g, index, markBin), cover: coverage(frame.books.find(b => b.id === venue.id), state.mark.price), color: colors[k]! }];
+      return [{ venue, index, cum: venueCumulative(g.coins ?? g, index, markBin), cover: coverage(frame.books.find(b => b.id === venue.id), state.mark.price), color: colors[k] ?? colors[k % Math.max(1, colors.length)] ?? this.#palette.text }];
     });
   }
 
@@ -696,6 +705,16 @@ export class LadderPane {
    * The order the Compact bar keeps its venues in: the most liquidity on the rows in view first. It is held while the same venues are on the
    * book (for `ORDER_HOLD_MS`), so a venue keeps its place on every row and from one frame to the next.
    */
+  /** The legend follows the Compact bar's venue order; it is made again only when that order changes, and hidden outside Compact. */
+  #showLegend(order: readonly string[] | null): void {
+    const key = order?.join(',') ?? '';
+    if (key === this.#legendKey) return;
+    this.#legendKey = key;
+    setHidden(this.#legend, !order);
+    if (!order) return;
+    this.#legend.replaceChildren(...order.map(id => el('span', { class: 'lg-venue', tip: venueLabel(id) }, venueMark(id, 11), el('b', { textContent: venueCode(id) }))));
+  }
+
   #venueOrder(g: Grouped, loBin: number, hiBin: number): string[] {
     const key = [...g.ids].sort().join(','), now = Date.now(), held = this.#order;
     if (held && held.key === key && now - held.at < ORDER_HOLD_MS) return held.order;
