@@ -212,16 +212,19 @@ export class Toolbar {
   #ask = el('button', { type: 'button', class: 'led-btn ask-btn', textContent: t('Astraeus'), tip: t('Astraeus, the AI analyst (members): reads the chart you have open, explains every tool and indicator, and answers your questions about crypto and the markets. Educational, not financial advice.'), onclick: () => { void import('./guide/ai.ts').then(m => m.toggleAsk(this.store)); } });
   onOutlook: (anchor: HTMLElement) => void = () => {};
   /**
-   * One-click designs (Ryuu Capital): each button sets its theme and is lit while it is the one shown. The names are the designs' own, in no
-   * language's words. No hover preview here (fixed 2026-12-07): Jade's bevelled frame and Desk's function-key strip change the layout, so a
-   * preview on hover moved the buttons out from under the pointer and the click that followed landed on nothing; the theme menu's rows keep it.
+   * One-click designs (Ryuu Capital): each button sets its theme and is lit while it is the one shown; hovering one draws the page in its
+   * colours without keeping it, as the theme menu's rows do. The preview is colours only (applyTheme's `preview`): Jade's bevelled frame and
+   * Desk's function-key strip come with the click, so the layout never moves under the pointer (fixed 2026-12-07). The names are the designs'
+   * own, in no language's words.
    */
   #designs = DESIGNS.map(id => {
     const p = PALETTES[id]!, chip = el('i', { class: 'design-chip', ariaHidden: 'true' });
     chip.style.background = `linear-gradient(135deg, ${p.bg} 0 48%, ${p.accent} 52% 100%)`;
     const b = el('button', { type: 'button', class: 'design-btn', tip: p.label }, chip, el('span', { textContent: p.label.replace(/^Ryuu /, '') }));
     b.dataset.design = id;
-    b.onclick = () => { this.onPreviewTheme(null); this.store.set(themeChange(this.store.state, id, true)); };
+    b.onclick = () => { this.store.set(themeChange(this.store.state, id, true)); };
+    b.onpointerenter = () => { this.onPreviewTheme(id); };
+    b.onpointerleave = () => { this.onPreviewTheme(null); };
     return b;
   });
   #scope = el('div', { class: 'seg scope', tip: t('Which markets the liquidity views draw. A filter on the enabled venues: it never switches a venue on or off.') });

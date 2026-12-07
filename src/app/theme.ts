@@ -270,11 +270,17 @@ export function themeVars(palette: Palette): Record<string, string> {
 /** The colour of the browser's own bars (a phone's status bar and address bar): the page's, and in the bevel frame the grey of the top bar, so the two meet. */
 export function themeColorOf(palette: Palette): string { return palette.frame === 'bevel' ? chromeFor(palette).face : palette.bg; }
 
-export function applyTheme(name: string): Palette {
+/**
+ * `preview` (a theme under the pointer, 2026-12-07): its colours only. The frame and the palette name stay the shown theme's, because they
+ * change the layout (Jade's bevel frame, Desk's function-key strip): previewing them moved the menu or button under the pointer, the click
+ * missed and the screen flashed back. The whole theme comes with the click.
+ */
+export function applyTheme(name: string, preview = false): Palette {
   const palette = paletteOf(name);
   const root = document.documentElement;
   for (const [key, value] of Object.entries(themeVars(palette))) root.style.setProperty(`--${key.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`)}`, value);
   root.dataset.theme = palette.dark ? 'dark' : 'light';
+  if (preview) return palette;
   root.dataset.frame = palette.frame;
   root.dataset.palette = name;
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', themeColorOf(palette));
