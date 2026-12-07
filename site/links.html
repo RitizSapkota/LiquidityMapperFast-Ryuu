@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ryuu Capital · Links</title>
+  <meta name="description" content="Live crypto money flow, today's US spot ETF flows and the Ryuu Terminal. Market data and education.">
+  <meta property="og:title" content="Ryuu Capital">
+  <meta property="og:description" content="Live money flow, spot ETF flows and the Ryuu Terminal, in your browser.">
+  <meta property="og:image" content="https://ryuu-capital.pages.dev/assets/og-image.jpg">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="alternate icon" href="/favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="assets/site.css">
+  <style>
+    /* Bio link page (directive 13): one column, thumb-sized buttons, nothing else to load. */
+    .lk { max-width: 520px; margin: 0 auto; padding: 44px 20px 40px; display: flex; flex-direction: column; align-items: stretch; gap: 12px; position: relative; z-index: 1; }
+    .lk-head { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; margin-bottom: 14px; }
+    .lk-head img { width: 64px; height: 64px; filter: drop-shadow(0 0 18px rgba(43,255,176,.45)); }
+    .lk-head h1 { margin: 0; font: 700 22px var(--font-display); letter-spacing: .28em; }
+    .lk-head p { margin: 0; color: var(--muted); font-size: 15px; }
+    .lk a.lk-btn { display: flex; flex-direction: column; gap: 4px; padding: 18px 20px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); color: var(--text); text-decoration: none; transition: border-color .2s, transform .2s; }
+    .lk a.lk-btn:hover, .lk a.lk-btn:focus-visible { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); transform: translateY(-1px); }
+    .lk a.lk-btn b { font: 600 18px var(--font-display); display: flex; align-items: center; gap: 10px; }
+    .lk a.lk-btn span { color: var(--muted); font-size: 14px; }
+    .lk a.lk-btn.main { background: linear-gradient(120deg, var(--accent), #3ad8ff); color: #04110c; border: 0; box-shadow: 0 0 40px rgba(43,255,176,.3); }
+    .lk a.lk-btn.main span { color: #0b3326; }
+    .lk-free { font: 700 10px var(--font-mono); letter-spacing: .14em; color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 50%, var(--line)); border-radius: 4px; padding: 2px 6px; }
+    .lk-dot { width: 9px; height: 9px; border-radius: 50%; background: #26B57A; box-shadow: 0 0 10px #26B57A; animation: lkp 1.6s infinite; }
+    @keyframes lkp { 50% { opacity: .35; } } @media (prefers-reduced-motion: reduce) { .lk-dot { animation: none; } }
+    .lk-more { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 16px; margin-top: 10px; font: 600 13px var(--font-mono); }
+    .lk-fine { text-align: center; color: var(--muted); font: 12px var(--font-mono); margin-top: 14px; }
+    .lk-up { color: #26B57A; } .lk-dn { color: #E05252; }
+  </style>
+</head>
+<body>
+  <div class="backdrop" aria-hidden="true"></div>
+  <main class="lk">
+    <div class="lk-head"><img src="assets/logo-mark.svg" alt=""><h1>RYUU</h1><p>See the orders behind the price.</p></div>
+    <a class="lk-btn" href="/flows"><b><i class="lk-dot" aria-hidden="true"></i>Watch live money flow <em class="lk-free">FREE</em></b><span>Every market buy and sell across Binance, Coinbase, Bybit, OKX and Hyperliquid, live.</span></a>
+    <a class="lk-btn" href="/etf"><b>Today's spot ETF flows <em class="lk-free">FREE PREVIEW</em></b><span id="lk-etf">Daily net flows into the US spot Bitcoin and Ether ETFs.</span></a>
+    <a class="lk-btn main" href="/join"><b>Join Ryuu Capital</b><span>Full terminal · private Discord · 15-lesson Academy</span></a>
+    <nav class="lk-more" aria-label="More free tools"><a href="/whales">Whale tracker</a><a href="/calendar">Economic calendar</a><a href="/heatmap">Heatmap</a><a href="/returns">Returns</a><a href="/">Home</a></nav>
+    <p class="lk-fine">Market data &amp; education only. Not financial advice.</p>
+  </main>
+  <script>
+    // The latest session's Bitcoin ETF net flow on the ETF button (Farside Investors data, credited).
+    fetch('/api/etf?asset=btc').then((r) => r.ok ? r.json() : null).then((r) => {
+      const last = r && r.rows && r.rows[r.rows.length - 1]; if (!last || last.total == null) return;
+      const day = new Date(last.d + 'T12:00:00Z').toLocaleDateString(undefined, { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' });
+      const s = document.getElementById('lk-etf'), v = document.createElement('b');
+      v.className = last.total >= 0 ? 'lk-up' : 'lk-dn'; v.textContent = (last.total >= 0 ? '+' : '−') + '$' + Math.abs(last.total).toLocaleString(undefined, { maximumFractionDigits: 1 }) + 'm';
+      s.textContent = 'Bitcoin ETFs, ' + day + ': '; s.append(v, ' net · Data: ' + ((r.credit && r.credit.name) || 'Farside Investors'));
+    }).catch(() => {});
+  </script>
+</body>
+</html>
