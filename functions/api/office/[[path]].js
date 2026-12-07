@@ -55,7 +55,7 @@ export function kpis(subs, now) {
 async function overview(env, request) {
   const s = await settings(env), d = await db(env).catch(() => null), today = new Date().toISOString().slice(0, 10);
   const out = {
-    setup: { stripe: !!env.STRIPE_SECRET_KEY, database: !!d, email: !!env.RESEND_API_KEY, astraeusKey: !!env.ANTHROPIC_API_KEY, ownerPassword: !!env.OWNER_PASSCODE && env.OWNER_PASSCODE.length >= 12, webhook: !!env.STRIPE_WEBHOOK_SECRET },
+    setup: { stripe: !!env.STRIPE_SECRET_KEY, database: !!d, email: !!env.RESEND_API_KEY, emailFrom: env.EMAIL_FROM || '',  astraeusKey: !!env.ANTHROPIC_API_KEY, ownerPassword: !!env.OWNER_PASSCODE && env.OWNER_PASSCODE.length >= 12, webhook: !!env.STRIPE_WEBHOOK_SECRET },
     settings: s, members: null, accounts: null, astraeusToday: null, news: null,
   };
   const jobs = [];

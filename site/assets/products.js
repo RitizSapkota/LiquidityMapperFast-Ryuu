@@ -10,7 +10,7 @@
   var SVG = 'http://www.w3.org/2000/svg';
   var s = function (tag, attrs) { var n = document.createElementNS(SVG, tag); Object.keys(attrs || {}).forEach(function (k) { n.setAttribute(k, attrs[k]); }); return n; };
   var BIN = 'https://data-api.binance.vision/api/v3/';
-  var COINS = ['BTC', 'ETH', 'SOL', 'XRP', 'BNB', 'DOGE', 'ADA', 'TRX', 'AVAX', 'LINK', 'SUI', 'TON', 'DOT', 'LTC', 'BCH', 'NEAR', 'APT', 'UNI', 'PEPE', 'SHIB', 'ICP', 'ETC', 'FIL', 'ATOM', 'ARB', 'OP', 'INJ', 'HBAR', 'XLM', 'AAVE', 'SEI', 'TIA', 'WIF', 'RENDER', 'FET', 'ENA', 'ONDO', 'TAO', 'WLD', 'JUP'];
+  var COINS = ['BTC', 'ETH', 'HYPE', 'SOL', 'XRP', 'BNB', 'DOGE', 'ADA', 'TRX', 'AVAX', 'LINK', 'SUI', 'TON', 'DOT', 'LTC', 'BCH', 'NEAR', 'APT', 'UNI', 'PEPE', 'SHIB', 'ICP', 'ETC', 'FIL', 'ATOM', 'ARB', 'OP', 'INJ', 'HBAR', 'XLM', 'AAVE', 'SEI', 'TIA', 'WIF', 'RENDER', 'FET', 'ENA', 'ONDO', 'TAO', 'WLD', 'JUP'];
   var usd = function (v) { var a = Math.abs(v); return (v < 0 ? '−' : '') + '$' + (a >= 1e9 ? (a / 1e9).toFixed(2) + 'B' : a >= 1e6 ? (a / 1e6).toFixed(2) + 'M' : a >= 1e3 ? (a / 1e3).toFixed(0) + 'K' : a.toFixed(0)); };
   var pct = function (v, d) { return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(d == null ? 1 : d) + '%'; };
   var tone = function (v, max) { var a = Math.min(1, Math.abs(v) / (max || 10)); return v >= 0 ? 'rgba(38,181,122,' + (0.15 + a * 0.6) + ')' : 'rgba(224,82,82,' + (0.15 + a * 0.6) + ')'; };
@@ -20,7 +20,7 @@
   // ---------------- Market Heatmap ----------------
   function heatmap() {
     var note = status('Loading 24-hour market data…'), box = h('div', { className: 'pr-heat' });
-    root.append(note, box, h('p', { className: 'in-credit', textContent: 'Tiles: the 40 largest coins with a Binance USDT spot market. Size: 24-hour volume in US$ (square-root scale, so smaller coins stay readable; hover a tile for the figure). Colour: 24-hour price change. Data: Binance (public market data), refreshed every minute.' }));
+    root.append(note, box, h('p', { className: 'in-credit', textContent: 'Tiles: 41 large coins (BTC, ETH, HYPE and SOL always included) with a Binance USDT spot market. Size: 24-hour volume in US$ (square-root scale, so smaller coins stay readable; hover a tile for the figure). Colour: 24-hour price change. Data: Binance (public market data), refreshed every minute.' }));
     var draw = function () {
       getJSON(BIN + 'ticker/24hr?symbols=' + encodeURIComponent(JSON.stringify(COINS.map(function (c) { return c + 'USDT'; })))).then(function (rows) {
         var items = rows.map(function (r) { return { name: r.symbol.replace(/USDT$/, ''), v: +r.quoteVolume, ch: +r.priceChangePercent, px: +r.lastPrice }; }).filter(function (x) { return x.v > 0; }).sort(function (a, b) { return b.v - a.v; });
@@ -87,13 +87,13 @@
         note.textContent = coin + '/USDT monthly returns · * month still running · averages leave the running month out. Past returns say nothing certain about future ones.';
       }).catch(function (e) { note.textContent = 'Could not load ' + coin + ': ' + e.message; note.classList.add('bad'); });
     };
-    ['BTC', 'ETH', 'SOL', 'XRP', 'BNB', 'DOGE'].forEach(function (c) { tabs.append(h('button', { type: 'button', textContent: c, onclick: function () { show(c); } })); });
+    ['BTC', 'ETH', 'HYPE', 'SOL', 'XRP', 'BNB', 'DOGE'].forEach(function (c) { tabs.append(h('button', { type: 'button', textContent: c, onclick: function () { show(c); } })); });
     show('BTC');
   }
 
   // ---------------- Asset Compare ----------------
   function compare() {
-    var LIST = COINS.slice(0, 24), PAL = ['#F0A030', '#55A6D9', '#2BFFB0', '#E05252', '#B48CFF'], chosen = ['BTC', 'ETH', 'SOL'], range = 90;
+    var LIST = COINS.slice(0, 24), PAL = ['#F0A030', '#55A6D9', '#2BFFB0', '#E05252', '#B48CFF'], chosen = ['BTC', 'ETH', 'HYPE', 'SOL'], range = 90;
     var chips = h('div', { className: 'pr-chips', role: 'group', ariaLabel: 'Coins (2 to 5)' }), ranges = h('div', { className: 'in-tabs', role: 'group', ariaLabel: 'Range' });
     var note = status(''), card = h('div', { className: 'in-card' }), svg = s('svg', { class: 'pr-chart', role: 'img', 'aria-label': 'Price change of the chosen coins' }), legend = h('div', { className: 'pr-legend' });
     card.append(svg, legend);
@@ -128,45 +128,81 @@
   }
 
   // ---------------- Whale Tracker ----------------
+  // Directive 12 §0.1. A large market order fills against many resting orders, and the exchanges send each fill on its own, so the fills of one
+  // order (same venue, coin, side and millisecond) are added back together into one sweep. On load each exchange's recent trades are read
+  // (REST) so the page starts full; then the live streams take over. Liquidations come live only: no exchange publishes past ones for free.
   function whales() {
-    var MIN = [[100000, '$100K+'], [250000, '$250K+'], [1000000, '$1M+']], min = 250000, rows = [], paused = false;
-    var bar = h('div', { className: 'in-tabs', role: 'group', ariaLabel: 'Minimum size' }), st = {}, live = status('Connecting…');
-    var pauseB = h('button', { type: 'button', textContent: 'Pause', onclick: function () { paused = !paused; pauseB.textContent = paused ? 'Resume' : 'Pause'; } });
+    var MIN = [[50000, '$50K+'], [100000, '$100K+'], [250000, '$250K+'], [1000000, '$1M+']], min = 100000, coinF = 'ALL', rows = [], seen = {}, paused = false, since = {};
+    var PERP = ['BTC', 'ETH', 'HYPE', 'SOL', 'XRP', 'DOGE', 'BNB', 'SUI', 'ADA', 'LINK'];
+    var bar = h('div', { className: 'in-tabs', role: 'group', ariaLabel: 'Minimum size' }), coins = h('div', { className: 'in-tabs', role: 'group', ariaLabel: 'Coin' }), st = {}, live = status('Loading recent trades…'), cover = h('p', { className: 'in-credit' });
+    var pauseB = h('button', { type: 'button', textContent: 'Pause', onclick: function () { paused = !paused; pauseB.textContent = paused ? 'Resume' : 'Pause'; if (!paused) paint(); } });
     MIN.forEach(function (m) { bar.append(h('button', { type: 'button', textContent: m[1], ariaPressed: String(m[0] === min), onclick: function () { min = m[0]; bar.querySelectorAll('button[aria-pressed]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.textContent === m[1])); }); paint(); } })); });
     bar.append(pauseB);
+    ['ALL', 'BTC', 'ETH', 'HYPE', 'SOL'].forEach(function (c) { coins.append(h('button', { type: 'button', textContent: c, ariaPressed: String(c === coinF), onclick: function () { coinF = c; coins.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.textContent === c)); }); paint(); } })); });
     var tbody = h('tbody'), tiles = h('div', { className: 'in-tiles' });
-    root.append(bar, live, tiles, h('div', { className: 'in-card pr-flush' }, h('table', { className: 'pr-table pr-whales' }, h('thead', {}, h('tr', {}, h('th', { textContent: 'Time' }), h('th', { textContent: 'Venue' }), h('th', { textContent: 'Coin' }), h('th', { textContent: 'What' }), h('th', { textContent: 'Size' }), h('th', { textContent: 'Price' }))), tbody)),
-      h('p', { className: 'in-credit', textContent: 'Large taker trades on the perpetual markets of Binance (USDⓈ-M), Bybit and Hyperliquid, and forced liquidations on Binance and Bybit, live from their public streams. Whether a trade opens or closes a position is not public, so it is not shown. Binance sends at most one liquidation per coin per second, so smaller ones can be missing.' }));
-    var add = function (r) { if (r.usd < 100000) return; rows.unshift(r); if (rows.length > 400) rows.length = 400; if (!paused) paint(); };
+    root.append(bar, coins, live, tiles, cover, h('div', { className: 'in-card pr-flush' }, h('table', { className: 'pr-table pr-whales' }, h('thead', {}, h('tr', {}, h('th', { textContent: 'Time' }), h('th', { textContent: 'Venue' }), h('th', { textContent: 'Coin' }), h('th', { textContent: 'What' }), h('th', { textContent: 'Size' }), h('th', { textContent: 'Avg price' }), h('th', { textContent: '' }))), tbody)),
+      h('p', { className: 'in-credit', textContent: 'Large taker orders (all the fills of one order added together) on the perpetual markets of Binance (USDⓈ-M), Bybit and Hyperliquid, and forced liquidations on Binance and Bybit, from their public data. On load, each exchange\'s most recent trades fill the table; liquidations start when the page opens. Whether an order opens or closes a position is not public, so it is not shown. Binance sends at most one liquidation per coin per second.' }));
+    var keep = function (r) {
+      var key = r.kind + '|' + r.venue + '|' + r.coin + '|' + (r.buy ? 'b' : 's') + '|' + r.t;
+      if (seen[key]) return; seen[key] = 1;
+      rows.push(r); rows.sort(function (a, b) { return b.t - a.t; }); if (rows.length > 1500) rows.length = 1500;
+    };
+    // Fills of one order arrive together: hold each group briefly, then keep it as one sweep.
+    var pend = {};
+    var fill = function (venue, coin, buy, px, qty, t, now) {
+      var usdv = px * qty; if (!(usdv > 0) || !isFinite(usdv)) return;
+      var key = venue + '|' + coin + '|' + (buy ? 'b' : 's') + '|' + t, p = pend[key];
+      if (!p) { p = pend[key] = { kind: 'trade', venue: venue, coin: coin, buy: buy, usd: 0, qty: 0, t: t, fills: 0 }; if (!now) setTimeout(function () { flush(key); }, 400); }
+      p.usd += usdv; p.qty += qty; p.fills++;
+    };
+    var flush = function (key) { var p = pend[key]; delete pend[key]; if (p && p.usd >= 50000) { p.px = p.usd / p.qty; keep(p); if (!paused) paint(); } };
+    var flushAll = function () { Object.keys(pend).forEach(function (k) { var p = pend[k]; delete pend[k]; if (p.usd >= 50000) { p.px = p.usd / p.qty; keep(p); } }); };
     var paint = function () {
-      var shown = rows.filter(function (r) { return r.usd >= min; }), since = Date.now() - 15 * 60000, recent = rows.filter(function (r) { return r.t >= since && r.usd >= min; });
+      var pass = function (r) { return coinF === 'ALL' || r.coin === coinF; }, from = Date.now() - 15 * 60000;
+      var recent = rows.filter(function (r) { return r.t >= from && pass(r); });
       var sum = function (f) { return recent.filter(f).reduce(function (a, r) { return a + r.usd; }, 0); };
       tiles.replaceChildren(
-        h('div', { className: 'in-tile' }, h('span', { textContent: 'Whale buys · 15 min' }), h('b', { className: 'up', textContent: usd(sum(function (r) { return r.kind === 'trade' && r.buy; })) })),
-        h('div', { className: 'in-tile' }, h('span', { textContent: 'Whale sells · 15 min' }), h('b', { className: 'dn', textContent: usd(sum(function (r) { return r.kind === 'trade' && !r.buy; })) })),
-        h('div', { className: 'in-tile' }, h('span', { textContent: 'Longs liquidated · 15 min' }), h('b', { className: 'dn', textContent: usd(sum(function (r) { return r.kind === 'liq' && !r.buy; })) })),
-        h('div', { className: 'in-tile' }, h('span', { textContent: 'Shorts liquidated · 15 min' }), h('b', { className: 'up', textContent: usd(sum(function (r) { return r.kind === 'liq' && r.buy; })) })));
-      tbody.replaceChildren.apply(tbody, shown.slice(0, 80).map(function (r) {
-        var what = r.kind === 'liq' ? (r.buy ? 'Short liquidated' : 'Long liquidated') : (r.buy ? 'Market buy' : 'Market sell');
-        return h('tr', { className: r.kind === 'liq' ? 'liq' : '' }, h('td', { textContent: new Date(r.t).toLocaleTimeString() }), h('td', { textContent: r.venue }), h('td', { textContent: r.coin }), h('td', { className: r.buy ? 'up' : 'dn', textContent: what }), h('td', { textContent: usd(r.usd) }), h('td', { textContent: r.px.toLocaleString(undefined, { maximumSignificantDigits: 6 }) }));
+        h('div', { className: 'in-tile' }, h('span', { textContent: 'Whale buys · 15 min' }), h('b', { className: 'up', textContent: usd(sum(function (r) { return r.kind === 'trade' && r.buy && r.usd >= min; })) })),
+        h('div', { className: 'in-tile' }, h('span', { textContent: 'Whale sells · 15 min' }), h('b', { className: 'dn', textContent: usd(sum(function (r) { return r.kind === 'trade' && !r.buy && r.usd >= min; })) })),
+        h('div', { className: 'in-tile' }, h('span', { textContent: 'Longs liquidated' }), h('b', { className: 'dn', textContent: usd(sum(function (r) { return r.kind === 'liq' && !r.buy; })) }), h('small', { textContent: 'all sizes, since this page opened' })),
+        h('div', { className: 'in-tile' }, h('span', { textContent: 'Shorts liquidated' }), h('b', { className: 'up', textContent: usd(sum(function (r) { return r.kind === 'liq' && r.buy; })) }), h('small', { textContent: 'all sizes, since this page opened' })));
+      var shown = rows.filter(function (r) { return pass(r) && (r.kind === 'liq' ? r.usd >= Math.min(min, 50000) : r.usd >= min); });
+      tbody.replaceChildren.apply(tbody, shown.slice(0, 100).map(function (r) {
+        var what = r.kind === 'liq' ? (r.buy ? 'Short liquidated' : 'Long liquidated') : (r.buy ? 'Market buy' : 'Market sell') + (r.fills > 1 ? ' · ' + r.fills + ' fills' : '');
+        return h('tr', { className: r.kind === 'liq' ? 'liq' : '' }, h('td', { textContent: new Date(r.t).toLocaleTimeString() }), h('td', { textContent: r.venue }), h('td', {}, h('b', { textContent: r.coin })), h('td', { className: r.buy ? 'up' : 'dn', textContent: what }), h('td', { textContent: usd(r.usd) }), h('td', { textContent: r.px.toLocaleString(undefined, { maximumSignificantDigits: 6 }) }),
+          h('td', {}, h('a', { className: 'pr-inspect', href: '/terminal/?coin=' + encodeURIComponent(r.coin), textContent: 'Inspect in Terminal →' })));
       }));
-      if (!shown.length) tbody.append(h('tr', {}, h('td', { colSpan: 6, className: 'pr-na', textContent: 'Watching… whale-size trades appear here as they print.' })));
+      if (!shown.length) tbody.append(h('tr', {}, h('td', { colSpan: 7, className: 'pr-na', textContent: rows.length ? 'Nothing this size yet for this filter: try a smaller size or All coins.' : 'Loading recent trades…' })));
+      var earliest = Object.keys(since).map(function (v) { return v + ' from ' + new Date(since[v]).toLocaleTimeString(); });
+      cover.textContent = earliest.length ? 'Recent trades read on load: ' + earliest.join(', ') + '. 15-minute totals count from those times where they are later.' : '';
     };
-    var state = function (id, v) { st[id] = v; var up = Object.keys(st).filter(function (k) { return st[k] === 'live'; }); live.textContent = up.length ? '● Live: ' + up.join(', ') : 'Connecting…'; };
+    var state = function (id, v) { st[id] = v; var up = Object.keys(st).filter(function (k) { return st[k] === 'live'; }), quiet = Object.keys(st).filter(function (k) { return st[k] === 'silent'; }); live.textContent = (up.length ? '● Live: ' + up.join(', ') : 'Connecting…') + (quiet.length ? ' · no data yet from ' + quiet.join(', ') : ''); };
+    // A stream counts as live when data arrives, not when it opens (a socket can open and send nothing).
     var sock = function (id, url, open, msg, ping) {
       var go = function () {
         var ws; try { ws = new WebSocket(url); } catch (e) { state(id, 'off'); return; }
-        var tm; ws.onopen = function () { state(id, 'live'); open(ws); if (ping) tm = setInterval(function () { try { ws.send(ping); } catch (e) { /* closed */ } }, 18000); };
-        ws.onclose = function () { clearInterval(tm); state(id, 'off'); setTimeout(go, 5000); };
-        ws.onmessage = function (m) { var d; try { d = JSON.parse(m.data); } catch (e) { return; } msg(d); };
+        var tm, got = false, quiet; ws.onopen = function () { open(ws); quiet = setTimeout(function () { if (!got) state(id, 'silent'); }, 20000); if (ping) tm = setInterval(function () { try { ws.send(ping); } catch (e) { /* closed */ } }, 18000); };
+        ws.onclose = function () { clearInterval(tm); clearTimeout(quiet); state(id, 'off'); setTimeout(go, 5000); };
+        ws.onmessage = function (m) { var d; try { d = JSON.parse(m.data); } catch (e) { return; } if (!got) { got = true; state(id, 'live'); } msg(d); };
       };
       go();
     };
-    var PERP = ['BTC', 'ETH', 'SOL', 'XRP', 'DOGE', 'BNB', 'SUI', 'ADA', 'LINK', 'AVAX'];
-    sock('Binance', 'wss://fstream.binance.com/stream?streams=' + PERP.map(function (c) { return c.toLowerCase() + 'usdt@aggTrade'; }).concat(['!forceOrder@arr']).join('/'), function () {}, function (m) {
+    var mark = function (venue, t) { if (t && (!since[venue] || t < since[venue])) since[venue] = t; };
+    // ---- backfill: each exchange's most recent public trades ----
+    var jobs = [];
+    PERP.forEach(function (c) {
+      jobs.push(getJSON('https://api.bybit.com/v5/market/recent-trade?category=linear&symbol=' + c + 'USDT&limit=1000').then(function (j) { (j.result && j.result.list || []).forEach(function (x) { fill('Bybit', c, x.side === 'Buy', +x.price, +x.size, +x.time, true); mark('Bybit', +x.time); }); }).catch(function () {}));
+      jobs.push(fetch('https://api.hyperliquid.xyz/info', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'recentTrades', coin: c }) }).then(function (r) { return r.json(); }).then(function (a) { (a || []).forEach(function (x) { fill('Hyperliquid', c, x.side === 'B', +x.px, +x.sz, x.time, true); mark('Hyperliquid', x.time); }); }).catch(function () {}));
+    });
+    ['BTC', 'ETH', 'HYPE', 'SOL', 'XRP'].forEach(function (c) {
+      jobs.push(getJSON('https://fapi.binance.com/fapi/v1/aggTrades?symbol=' + c + 'USDT&limit=1000').then(function (a) { (a || []).forEach(function (x) { fill('Binance', c, !x.m, +x.p, +x.q, x.T, true); mark('Binance', x.T); }); }).catch(function () {}));
+    });
+    Promise.all(jobs).then(function () { flushAll(); paint(); });
+    // ---- live ----
+    sock('Binance', 'wss://fstream.binance.com/market/stream?streams=' + PERP.map(function (c) { return c.toLowerCase() + 'usdt@aggTrade'; }).concat(['!forceOrder@arr']).join('/'), function () {}, function (m) {
       var d = m.data; if (!d) return;
-      if (d.e === 'aggTrade') add({ kind: 'trade', venue: 'Binance', coin: d.s.replace(/USDT$/, ''), buy: !d.m, usd: d.p * d.q, px: +d.p, t: d.T });
-      if (d.e === 'forceOrder' && d.o) { var o = d.o; add({ kind: 'liq', venue: 'Binance', coin: o.s.replace(/USDT$|USDC$/, ''), buy: o.S === 'BUY', usd: o.ap * o.z, px: +o.ap, t: o.T }); }
+      if (d.e === 'aggTrade') fill('Binance', d.s.replace(/USDT$/, ''), !d.m, +d.p, +d.q, d.T);
+      if (d.e === 'forceOrder' && d.o) { var o = d.o; keep({ kind: 'liq', venue: 'Binance', coin: o.s.replace(/USDT$|USDC$/, ''), buy: o.S === 'BUY', usd: o.ap * o.z, px: +o.ap, t: o.T }); if (!paused) paint(); }
     });
     sock('Bybit', 'wss://stream.bybit.com/v5/public/linear', function (ws) {
       var args = PERP.map(function (c) { return 'publicTrade.' + c + 'USDT'; }).concat(PERP.map(function (c) { return 'allLiquidation.' + c + 'USDT'; }));
@@ -174,12 +210,12 @@
     }, function (m) {
       if (!m.topic || !Array.isArray(m.data)) return;
       // allLiquidation: S is the side of the position closed ("Buy" = a long was liquidated).
-      if (m.topic.indexOf('allLiquidation') === 0) m.data.forEach(function (x) { add({ kind: 'liq', venue: 'Bybit', coin: x.s.replace(/USDT$/, ''), buy: x.S !== 'Buy', usd: x.p * x.v, px: +x.p, t: x.T }); });
-      else m.data.forEach(function (x) { add({ kind: 'trade', venue: 'Bybit', coin: x.s.replace(/USDT$/, ''), buy: x.S === 'Buy', usd: x.p * x.v, px: +x.p, t: x.T }); });
+      if (m.topic.indexOf('allLiquidation') === 0) { m.data.forEach(function (x) { keep({ kind: 'liq', venue: 'Bybit', coin: x.s.replace(/USDT$/, ''), buy: x.S !== 'Buy', usd: x.p * x.v, px: +x.p, t: x.T }); }); if (!paused) paint(); }
+      else m.data.forEach(function (x) { fill('Bybit', x.s.replace(/USDT$/, ''), x.S === 'Buy', +x.p, +x.v, x.T); });
     }, JSON.stringify({ op: 'ping' }));
     sock('Hyperliquid', 'wss://api.hyperliquid.xyz/ws', function (ws) { PERP.forEach(function (c) { ws.send(JSON.stringify({ method: 'subscribe', subscription: { type: 'trades', coin: c } })); }); }, function (m) {
       if (m.channel !== 'trades' || !Array.isArray(m.data)) return;
-      m.data.forEach(function (x) { add({ kind: 'trade', venue: 'Hyperliquid', coin: x.coin, buy: x.side === 'B', usd: x.px * x.sz, px: +x.px, t: x.time }); });
+      m.data.forEach(function (x) { fill('Hyperliquid', x.coin, x.side === 'B', +x.px, +x.sz, x.time); });
     }, JSON.stringify({ method: 'ping' }));
     paint(); setInterval(function () { if (!paused) paint(); }, 5000);
   }

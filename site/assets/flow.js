@@ -2,12 +2,12 @@
 // every real trade: a market buy sends a green dot from the money into the coin, a market sell sends a red one back out. Ribbon width is the
 // dollars traded in the window; node labels show net flow. Left side: the venues (All exchanges) or what people pay with (one venue).
 // Data: the exchanges' own public trade streams, read in the visitor's browser: Binance spot (data-stream.binance.vision) and USDⓈ-M perps
-// (fstream.binance.com), Coinbase Exchange, Bybit spot and linear perps, OKX spot and swaps (contract sizes from OKX's public instruments),
+// (fstream.binance.com/market: Binance moved trade streams there; the old path connects and sends nothing), Coinbase Exchange, Bybit spot and linear perps, OKX spot and swaps (contract sizes from OKX's public instruments),
 // Hyperliquid perps. Nothing is estimated: a venue that does not connect shows as offline and adds nothing.
 // Usage: <div class="ryuu-flow" data-window="300" data-compact></div> and this script. Market data, not advice.
 (function () {
   var C = { up: '#26B57A', dn: '#E05252', amber: '#F0A030', info: '#55A6D9', muted: '#9AA3A9', line: '#343B40', text: '#E6E8E9', bg: '#101214' };
-  var COINS = ['BTC', 'ETH', 'SOL', 'XRP', 'BNB', 'DOGE', 'SUI', 'ADA', 'LINK', 'PEPE', 'TRX', 'AVAX'];
+  var COINS = ['BTC', 'ETH', 'HYPE', 'SOL', 'XRP', 'BNB', 'DOGE', 'SUI', 'ADA', 'LINK', 'PEPE', 'TRX', 'AVAX'];   // BTC, ETH, HYPE, SOL first (directive 12)
   var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   var VENUES = [['all', 'All Exchanges (Aggregated)'], ['binance', 'Binance'], ['coinbase', 'Coinbase'], ['bybit', 'Bybit'], ['okx', 'OKX'], ['hyperliquid', 'Hyperliquid']];
   var NAME = { binance: 'Binance', coinbase: 'Coinbase', bybit: 'Bybit', okx: 'OKX', hyperliquid: 'Hyperliquid' };
@@ -19,10 +19,10 @@
     var ws, timer;
     var go = function () {
       try { ws = new WebSocket(url); } catch (e) { self.state(id, 'OFFLINE'); return; }
-      ws.onopen = function () { self.state(id, 'LIVE'); onopen(ws); if (ping) timer = setInterval(function () { try { ws.send(ping); } catch (e) { /* closed */ } }, 18000); };
+      ws.onopen = function () { onopen(ws); if (ping) timer = setInterval(function () { try { ws.send(ping); } catch (e) { /* closed */ } }, 18000); };
       ws.onclose = function () { clearInterval(timer); self.state(id, 'RECONNECTING'); setTimeout(go, 4000); };
       ws.onerror = function () { try { ws.close(); } catch (e) { /* closing */ } };
-      ws.onmessage = function (m) { var d; try { d = JSON.parse(m.data); } catch (e) { return; } onmsg(d); };
+      ws.onmessage = function (m) { var d; try { d = JSON.parse(m.data); } catch (e) { return; } if (self.states[id] !== 'LIVE') self.state(id, 'LIVE'); onmsg(d); };   // live once data arrives, not when it opens
     };
     self.state(id, 'CONNECTING'); go();
   }
@@ -42,7 +42,7 @@
     },
     'binance-perp': function (self, add) {
       var map = {}; COINS.forEach(function (c) { map[(c === 'PEPE' ? '1000PEPE' : c) + 'USDT'] = c; });
-      socket(self, 'binance-perp', 'wss://fstream.binance.com/stream?streams=' + Object.keys(map).map(function (s) { return s.toLowerCase() + '@aggTrade'; }).join('/'), function () {}, function (m) {
+      socket(self, 'binance-perp', 'wss://fstream.binance.com/market/stream?streams=' + Object.keys(map).map(function (s) { return s.toLowerCase() + '@aggTrade'; }).join('/'), function () {}, function (m) {
         var d = m.data; if (!d || d.e !== 'aggTrade' || !map[d.s]) return;
         add('binance-perp', map[d.s], 'USDT', d.p * d.q, !d.m, d.T);
       });

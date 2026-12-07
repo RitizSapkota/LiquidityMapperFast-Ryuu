@@ -97,6 +97,11 @@
       [s.email, 'Email', 'RESEND_API_KEY secret: sign-in links and welcome emails'],
       [s.astraeusKey, 'Astraeus', 'ANTHROPIC_API_KEY secret'],
     ];
+    // Directive 12 §0.2: which address invites come FROM, and a warning when Resend cannot send from it to other people.
+    const from = s.emailFrom || 'Ryuu Capital <onboarding@resend.dev> (default)', addr = (from.match(/<([^>]+)>/) || [, from])[1].trim().toLowerCase();
+    const fromWarn = !s.emailFrom ? 'EMAIL_FROM is not set: the Resend test sender only delivers to your own Resend address. Verify a custom domain in Resend, then set EMAIL_FROM.'
+      : /@(gmail|googlemail|yahoo|outlook|hotmail|icloud)\.com$/.test(addr) ? `${addr} is a free mailbox: Resend cannot send from it. Verify a custom domain in Resend and use an address on it.` : '';
+    items.push([!fromWarn, 'Sender (FROM)', `${from}${fromWarn ? ' · ' + fromWarn : ' · invites go out from this address'}`]);
     $('#setup').replaceChildren(...items.map(([ok, name, what]) => h('li', { className: ok ? 'ok' : '' }, h('span', {}, h('b', { textContent: name }), ' ', h('small', { textContent: what })))));
     $('#setup-help').textContent = items.every((i) => i[0]) ? 'Everything is connected.' : 'Add the missing ones in Cloudflare → Workers & Pages → ryuu-capital → Settings (Variables and Secrets; Bindings for the database), then publish again.';
 

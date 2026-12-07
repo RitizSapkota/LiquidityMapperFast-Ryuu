@@ -374,7 +374,7 @@
     if (host && document.body.hasAttribute('data-products')) host.prepend(productsMenu());   // the landing page keeps its own sign-in and join
     if (!host || !document.body.hasAttribute('data-public-nav')) return;
     const a = (text, href, cls) => { const l = document.createElement('a'); l.className = `btn btn-sm ${cls || 'btn-ghost'}`; l.href = href; l.textContent = text; return l; };
-    const visitor = () => host.replaceChildren(a('Home', '/'), productsMenu(), a('Sign In', '/members'), a('Become a Member', '/join', 'btn-primary'));
+    const visitor = () => host.replaceChildren(a('← Back to Home', '/'), productsMenu(), a('Sign In', '/members'), a('Become a Member', '/join', 'btn-primary'));
     visitor();
     // Directive 11 §2: ← Back at the top-left of every product page: the previous page when it was on this site, else the member area
     // (signed in) or the homepage.
