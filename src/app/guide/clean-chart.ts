@@ -5,6 +5,7 @@ import { currentCoin } from '../coin.ts';
 import { heatOff, setHeatOff, showAllTools, setShowAllTools } from '../ryuu-extras.ts';
 import { INDICATORS, indicatorId, withIndicator } from './indicators.ts';
 import { paletteOf } from '../theme.ts';
+import { toggleRiskCalc, type RiskChart } from './risk-calc.ts';
 
 /**
  * Ryuu Capital (2026-12-06): the clean chart (`/chart`, the second chart). A slim bar over the map takes the place of the terminal's decks:
@@ -25,6 +26,8 @@ export interface CleanHost {
   redraw(): void;
   /** Frame the latest candles (the default zoom). */
   fit(): void;
+  /** Directive 14 §1.4: the chart's plot and prices, for the risk & margin calculator laid over it. */
+  chart: RiskChart;
 }
 
 const TIMEFRAMES = ['1m', '5m', '15m', '1h', '4h', '1d'] as const;
@@ -203,9 +206,13 @@ export function mountCleanChart(app: HTMLElement, host: CleanHost): void {
     armed = Date.now(); clear.classList.add('armed'); clear.title = 'Press again to clear this coin\'s drawings (Undo brings them back)';
     setTimeout(() => { if (armed && Date.now() - armed >= 3000) { armed = 0; clear.classList.remove('armed'); clear.title = 'Clear drawings'; } }, 3100);
   };
+  // Directive 14 §1.4: the risk & margin calculator (Entry, Stop and Target lines over the chart; guide/risk-calc.ts).
+  const risk = railBtn('cc-risk', 'Risk & margin: drag Entry, Stop and Target to read $ risk, size, margin and liquidation', '<path d="M3 7h18M3 12h18M3 17h18"/><path d="M18 4v6M18 14v6"/>');
+  risk.setAttribute('aria-pressed', 'false');
+  risk.onclick = () => { risk.setAttribute('aria-pressed', String(toggleRiskCalc(host.chart))); };
   const sep = host.rail.querySelector('.draw-sep');
   host.rail.prepend(cross);
-  host.rail.insertBefore(measure, sep); host.rail.insertBefore(clear, sep);
+  host.rail.insertBefore(measure, sep); host.rail.insertBefore(risk, sep); host.rail.insertBefore(clear, sep);
   host.openDraw();
   host.fit();
 }

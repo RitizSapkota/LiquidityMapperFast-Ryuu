@@ -358,7 +358,8 @@ export function savedFields(raw: unknown): Partial<AppState> {
 
 /** How many venue lines the Compact book may draw. */
 /** Ryuu Capital (directive 12 §2.2): 12 is "all" (more than the 11 books there are). */
-export const LADDER_CURVES = [0, 3, 5, 8, 12] as const;
+/** Directive 14 §3 (2026-12-07): off, top 3, top 5, all (a saved 8 from before falls back to the default 5). */
+export const LADDER_CURVES = [0, 3, 5, 12] as const;
 export type LadderCurves = (typeof LADDER_CURVES)[number];
 
 /** The settings a saved layout holds: what the chart shows and how, never the coin, the venues, the theme, the time zone or the sounds. */

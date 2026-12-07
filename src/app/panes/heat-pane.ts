@@ -2643,9 +2643,6 @@ export class HeatPane {
     const { lines, top } = layNote(measure, note, Math.max(40, pw - 24), { ph, under, foot });
     ctx.restore();
     this.#liqNoteBox = { x0: 8, x1: 8 + Math.max(0, ...lines.map(measure)), top, bottom: top + 13 * lines.length };
-    // Ryuu Capital (directive 12 §2.3): on the clean chart a key under the note says which colour is which side.
-    const liqKey = SECOND_CHART && stands && (state.liqLevels.liq || state.liqLevels.stops);
-    if (liqKey) this.#liqNoteBox.bottom += 14;
     if (stands) {
       // What was painted is all that answers the pointer and all that is captioned (liq-stripe.ts `paintStripe`).
       const painted = paintStripe(ctx, { src, plan, pair, x0: this.#liqStripeLeft(pw), pw, ph, view: v, colors: p, held: this.#liqHeld, takesInColumn: !state.takesLane && this.#takesInColumn(state) });
@@ -2662,16 +2659,6 @@ export class HeatPane {
     ctx.font = '10px ui-sans-serif, system-ui, sans-serif'; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
     ctx.fillStyle = p.muted; ctx.globalAlpha = 0.9;
     lines.forEach((line, n) => ctx.fillText(line, 8, top + n * 13));
-    if (liqKey) {
-      const ky = top + 13 * lines.length + 2, longWord = t('Longs liquidated below'), shortWord = t('Shorts liquidated above');
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = p.candleDown; ctx.fillRect(8, ky + 2, 8, 8);
-      ctx.fillStyle = p.text; ctx.fillText(longWord, 20, ky);
-      const x2 = 20 + measure(longWord) + 12;
-      ctx.fillStyle = p.candleUp; ctx.fillRect(x2, ky + 2, 8, 8);
-      ctx.fillStyle = p.text; ctx.fillText(shortWord, x2 + 12, ky);
-      this.#liqNoteBox.x1 = Math.max(this.#liqNoteBox.x1, x2 + 12 + measure(shortWord));
-    }
     ctx.restore();
   }
 
@@ -5837,6 +5824,15 @@ export class HeatPane {
     this.#fling = requestAnimationFrame(step);
   }
   #stopFling(): void { if (this.#fling) { cancelAnimationFrame(this.#fling); this.#fling = 0; this.invalidate(); } }
+
+  /** Ryuu Capital (directive 14 §1.4): the plot's box in window pixels, for tools laid over the chart (the risk calculator's lines). */
+  plotBox(): { left: number; top: number; width: number; height: number } {
+    const r = this.overlay.getBoundingClientRect();
+    return { left: r.left + this.#left, top: r.top, width: this.plotW, height: this.plotH };
+  }
+  /** Where `price` is drawn, in window pixels (y), and the price at a window height. */
+  yOfPrice(price: number): number { return this.overlay.getBoundingClientRect().top + this.view.yOf(price, this.plotH); }
+  priceAtY(clientY: number): number { return this.view.pOf(clientY - this.overlay.getBoundingClientRect().top, this.plotH); }
 
   /** The clean chart's wheel: add this turn's factors to what is still to come, and ease them in (about 55 ms per e-fold). */
   #glideBy(price: { factor: number; hold: number } | null | undefined, time: { factor: number; hold: number } | null | undefined): void {

@@ -200,3 +200,23 @@ export function restingText(ms: number): string {
   if (m < 60) return `${m}m ${String(s % 60).padStart(2, '0')}s`;
   return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`;
 }
+
+/**
+ * Directive 14 §1.3: the depth barometer's memory. The dollars resting within 0.1 % of the mark, one sample a second over the last
+ * `DEPTH_MEMORY_MS`; the book is "thin" when what rests now is under `THIN_SHARE` of the median of that time (a thinning book before a
+ * fast move), "deep" when it is over `DEEP_SHARE` of it. Read from displayed depth: a description, not a signal.
+ */
+export const DEPTH_MEMORY_MS = 5 * 60_000, THIN_SHARE = 0.6, DEEP_SHARE = 1.5;
+export class DepthMemory {
+  #samples: { t: number; usd: number }[] = [];
+  /** Keep `usd` at `now` (at most one sample a second) and say how it compares with the last five minutes. */
+  push(usd: number, now: number): { median: number; state: 'thin' | 'deep' | 'normal' | 'learning' } {
+    const last = this.#samples[this.#samples.length - 1];
+    if (!last || now - last.t >= 1000) this.#samples.push({ t: now, usd });
+    while (this.#samples.length && now - this.#samples[0]!.t > DEPTH_MEMORY_MS) this.#samples.shift();
+    const m = median(this.#samples.map(s => s.usd));
+    if (this.#samples.length < 30 || !(m > 0)) return { median: m, state: 'learning' };
+    return { median: m, state: usd < m * THIN_SHARE ? 'thin' : usd > m * DEEP_SHARE ? 'deep' : 'normal' };
+  }
+  clear(): void { this.#samples = []; }
+}

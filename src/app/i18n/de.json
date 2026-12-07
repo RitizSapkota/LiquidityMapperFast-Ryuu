@@ -3871,10 +3871,12 @@
  "The flow column by size: market orders by size, a row for each of the Flow history's six sizes, each with its spot and its perpetual cumulative volume delta. The top row adds them all.": "Die Flow-Spalte nach Größe: Marktorders nach Größe, eine Zeile für jede der sechs Größen des Flow-Verlaufs, jede mit dem kumulierten Volumendelta von Spot und Perpetual. Die oberste Zeile addiert alle.",
  "The sizes are kept only as each minute's order statistics, so these lines move a minute at a time (over a long span, five minutes or more) where the By venue view's move every second. A stretch recorded before order sizes were kept has none: the lines break there. The markets are those of the top row, and the Spot / Perp filter counts here too.": "Die Größen werden nur als Orderstatistik jeder Minute gespeichert, daher bewegen sich diese Linien minutenweise (über eine lange Spanne um fünf Minuten oder mehr), während die der Ansicht Nach Börse sich jede Sekunde bewegen. Ein Abschnitt, der aufgezeichnet wurde, bevor Ordergrößen gespeichert wurden, hat keine: Dort brechen die Linien ab. Die Märkte sind die der obersten Zeile, und der Spot-/Perp-Filter gilt auch hier.",
  "The flow column's Tape: what was bought and sold at market, newest on top: each order at first (a burst of them one row), or a block of time per row. It holds what this page received and the history it already read, and asks the exchanges for nothing.": "Die Tape-Ansicht der Flow-Spalte: was zu Marktpreisen gekauft und verkauft wurde, das Neueste oben: zu Beginn jede Order einzeln (ein Schub als eine Zeile) oder ein Zeitblock pro Zeile. Sie zeigt, was diese Seite empfangen hat, und den Verlauf, den sie schon gelesen hat, und fragt bei den Börsen nichts an.",
- "Longs liquidated below": "Long-Liquidationen darunter",
- "Shorts liquidated above": "Short-Liquidationen darüber",
  "Walls": "Wände",
  "Order book statistics: wall imbalance, the nearest bid and ask walls, the largest wall and how long it has rested, and walls placed vs pulled": "Orderbuch-Statistik: Wand-Ungleichgewicht, die nächsten Bid- und Ask-Wände, die größte Wand und wie lange sie steht, und platzierte vs. zurückgezogene Wände",
  "all": "alle",
- "Full": "Voll"
+ "Full": "Voll",
+ "Bids {bid} · asks {ask} within {pct} of the price, every book in scope": "Gebote {bid} · Briefe {ask} innerhalb von {pct} des Preises, alle Orderbücher im Umfang",
+ "THIN": "DÜNN",
+ "DEEP": "TIEF",
+ "The 0.1% book against its median over the last 5 minutes ({median}): thin under 60%, deep over 150%": "Das 0,1-%-Buch gegen seinen Median der letzten 5 Minuten ({median}): dünn unter 60 %, tief über 150 %"
 }

@@ -3,6 +3,7 @@
 // - customer.subscription.updated / deleted: keep the member's status current.
 // Needs: STRIPE_WEBHOOK_SECRET (Stripe Dashboard → Developers → Webhooks → this endpoint → Signing secret), STRIPE_SECRET_KEY.
 // Optional: a KV namespace bound as MEMBERS (where members are kept), RESEND_API_KEY + EMAIL_FROM (+ SUPPORT_EMAIL, DISCORD_URL) for the email.
+import { DEFAULT_FROM, siteOrigin } from '../_lib/site.js';
 import { json, verifyWebhook } from '../_lib/stripe.js';
 import { renderWelcome } from '../../services/welcome-email/email.mjs';
 
@@ -24,7 +25,7 @@ async function sendWelcome(env, origin, to, sessionId) {
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json', 'Idempotency-Key': `welcome-${sessionId}` },
-    body: JSON.stringify({ from: env.EMAIL_FROM || 'Ryuu Capital <onboarding@resend.dev>', to: [to], subject: mail.subject, html: mail.html, text: mail.text }),
+    body: JSON.stringify({ from: env.EMAIL_FROM || DEFAULT_FROM, to: [to], subject: mail.subject, html: mail.html, text: mail.text }),
   });
   if (!res.ok) throw new Error(`email service answered ${res.status}`);
   return 'sent';
@@ -41,7 +42,7 @@ export async function onRequestPost({ request, env }) {
     if (event.type === 'checkout.session.completed') {
       const email = obj.customer_details?.email ?? obj.customer_email ?? '';
       await saveMember(env, obj.customer, { email, subscription_id: obj.subscription, status: 'active', checkout_session_id: obj.id });
-      const mailed = await sendWelcome(env, new URL(request.url).origin, email, obj.id);
+      const mailed = await sendWelcome(env, siteOrigin(env, request.url), email, obj.id);
       console.log('checkout completed', obj.id, obj.customer, mailed);
     } else if (event.type === 'customer.subscription.updated' || event.type === 'customer.subscription.deleted') {
       await saveMember(env, obj.customer, { subscription_id: obj.id, status: event.type.endsWith('deleted') ? 'canceled' : obj.status, current_period_end: obj.current_period_end ?? null });

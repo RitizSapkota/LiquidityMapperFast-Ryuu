@@ -6,7 +6,7 @@ import { grantCurrent } from './db.js';
 import { activeByEmail } from './member.js';
 
 const DAYS = 7;
-const DEFAULT_FROM = 'Ryuu Capital <onboarding@resend.dev>';
+import { DEFAULT_FROM } from './site.js';
 
 /** Who the link signs in as: free access granted here, else an active Stripe membership; null when the person has no access. */
 async function claimFor(env, d, email) {
@@ -80,9 +80,7 @@ export async function sendInvite(env, d, email, origin) {
   let reason = String(body.message || body.error || `Resend answered ${res.status}`);
   // Resend's test sender only delivers to the Resend account's own address: say what to do instead of echoing that address back.
   if (/testing emails|verify a domain|domain is not verified/i.test(reason)) {
-    reason = from === DEFAULT_FROM
-      ? 'Resend is in test mode: its default sender only delivers to your own Resend address. Verify a domain in Resend, then set EMAIL_FROM in Cloudflare Pages (for example Ryuu Capital <hello@yourdomain.com>).'
-      : `Resend refused the sender ${from.replace(/^.*</, '').replace(/>.*$/, '')}: verify that domain in Resend.`;
+    reason = `Resend refused the sender ${from.replace(/^.*</, '').replace(/>.*$/, '')}: verify that domain in Resend (it must match EMAIL_FROM).`;
   }
   return done({ ok: false, reason: `${reason} (Resend ${res.status})`, link: inv.link });
 }

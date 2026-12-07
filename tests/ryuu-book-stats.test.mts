@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { WallTracker, cellWidth, findWalls, imbalance, median, nearestWall, restingText, wallCells, type StatsBook } from '../src/app/panes/book-stats.ts';
+import { DepthMemory, WallTracker, cellWidth, findWalls, imbalance, median, nearestWall, restingText, wallCells, type StatsBook } from '../src/app/panes/book-stats.ts';
 import { maxPain } from '../src/app/guide/outlook.ts';
 
 /** A book from [price, usd] pairs, each a point level. */
@@ -124,4 +124,18 @@ test('Max Pain: the 0.5% window holding the most standing longs below the price 
   assert.ok(p.above && p.above.p0 >= 101_700 && p.above.p1 <= 102_600 && p.above.usd >= 9e6, JSON.stringify(p.above));
   assert.ok(p.above!.distPct > 2);
   assert.deepEqual(maxPain({ k: new Int32Array(0), step, long: new Float64Array(1), short: new Float64Array(1) }, 100_000), { below: null, above: null });
+});
+
+test('depth barometer: learning for its first 30 s, then thin under 60 % of the 5-minute median and deep over 150 %', () => {
+  const m = new DepthMemory();
+  let r = m.push(10e6, 0);
+  assert.equal(r.state, 'learning');
+  for (let s = 1; s < 40; s++) r = m.push(10e6, s * 1000);
+  assert.equal(r.state, 'normal');
+  assert.equal(m.push(5e6, 41_000).state, 'thin');
+  assert.equal(m.push(16e6, 42_000).state, 'deep');
+  // Samples older than five minutes are let go: after a long quiet stretch at $4M, $4M is the normal.
+  for (let s = 43; s < 400; s++) r = m.push(4e6, s * 1000);
+  assert.equal(r.state, 'normal');
+  assert.equal(r.median, 4e6);
 });

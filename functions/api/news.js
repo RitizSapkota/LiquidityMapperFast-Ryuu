@@ -10,7 +10,7 @@
 const TTL_MS = 60_000;
 const TIMEOUT_MS = 8_000;
 const MAX_ITEMS = 160;
-const UA = 'Mozilla/5.0 (compatible; RyuuCapitalNews/1.0; +https://ryuu-capital.pages.dev)';
+const UA = 'Mozilla/5.0 (compatible; RyuuCapitalNews/1.0; +https://ryuucapital.xyz)';
 
 /**
  * @typedef {{ title: string, url: string, summary?: string, publishedAt?: string | number, category?: string, symbols?: string[] }} RawItem

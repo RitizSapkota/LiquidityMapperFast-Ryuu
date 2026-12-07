@@ -618,6 +618,7 @@ async function main(): Promise<void> {
   if (SECOND_CHART) void import('./guide/clean-chart.ts').then(m => m.mountCleanChart(app, {
     store, scripts: script, rail: drawBar.rail, openDraw: () => drawBar.toggle(true), disarmDraw: () => draw.disarm(), clearDrawings: () => draw.removeAll(),
     measure: () => range.toggle(), redraw: () => heat.invalidate(), fit: () => heat.fit(),
+    chart: { plotBox: () => heat.plotBox(), yOfPrice: p => heat.yOfPrice(p), priceAtY: y => heat.priceAtY(y), mark: () => store.state.mark.price, coin: () => currentCoin().coin },
   }));
   addEventListener('ryuu-heat', () => heat.invalidate());
   toolbar.onOutlook = anchor => { void import('./guide/outlook.ts').then(m => m.toggleOutlook(anchor, store, hub.liqLevels)); };

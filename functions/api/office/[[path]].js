@@ -7,6 +7,7 @@
 //   GET  activity          the last 100 back office actions (?email= for one person's)
 //   GET  engagement        usage from /api/ping: active now, daily active (30 days), top markets, panels, pages, the Academy funnel
 //   GET  etf / POST etf    the latest ETF flow day stored per asset / { asset, text }: a table pasted from Farside Investors
+import { siteOrigin } from '../../_lib/site.js';
 import { stripe } from '../../_lib/stripe.js';
 import { parseFarside } from '../../_lib/farside.js';
 import { readMember } from '../../_lib/member.js';
@@ -142,7 +143,7 @@ async function memberAction(env, request) {
       await d.prepare("UPDATE users SET access = 'granted', until = ?, note = COALESCE(?, note) WHERE email = ?").bind(until, b.note ? String(b.note).slice(0, 300) : null, email).run();
       await audit(env, 'free access granted', email, until ? `until ${b.until}` : 'no end date');
       // Directive 11: the invite email goes out at once and its real result comes back, with the link as a fallback the owner can copy.
-      const sent = await sendInvite(env, d, email, new URL(request.url).origin);
+      const sent = await sendInvite(env, d, email, siteOrigin(env, request.url));
       await audit(env, sent.ok ? 'invite email sent' : 'invite email failed', email, sent.ok ? `Resend id ${sent.id}` : sent.reason);
       return json({ ok: true, email, invite: sent, message: `Free access given to ${email}${until ? ` until ${b.until}` : ''}. ${sent.ok ? 'Email sent ✓' : `Email failed: ${sent.reason}`}` });
     }
@@ -173,13 +174,13 @@ async function memberAction(env, request) {
     }
     case 'link':      // (older name) and 'resend': email the invite again; the answer says whether Resend took it, never "on its way" blindly
     case 'resend': {
-      const sent = await sendInvite(env, d, email, new URL(request.url).origin);
+      const sent = await sendInvite(env, d, email, siteOrigin(env, request.url));
       await audit(env, sent.ok ? 'invite email sent' : 'invite email failed', email, sent.ok ? `Resend id ${sent.id}` : sent.reason);
       if (!sent.ok && !sent.link) return json({ error: sent.reason }, 400);
       return json({ ok: sent.ok, email, invite: sent, message: sent.ok ? `Email sent ✓ to ${email}` : `Email failed: ${sent.reason}` });
     }
     case 'invite-link': {
-      const inv = await inviteLink(env, d, email, new URL(request.url).origin);
+      const inv = await inviteLink(env, d, email, siteOrigin(env, request.url));
       if (inv.error) return json({ error: inv.error }, 400);
       await audit(env, 'invite link copied', email);
       return json({ ok: true, email, link: inv.link, expires: inv.expires, message: 'Invite link ready: it works once, for 7 days.' });

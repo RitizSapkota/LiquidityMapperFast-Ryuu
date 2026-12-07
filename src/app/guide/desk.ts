@@ -3,6 +3,8 @@ import type { Store } from '../store.ts';
 import { currentCoin, loadCatalogue, switchCoin } from '../coin.ts';
 import type { VenueControl } from '../source.ts';
 import { venueSummary } from '../statusbar.ts';
+import type { FlowBook } from '../flow-book.ts';
+import { flowBadge } from './flow-align.ts';
 
 /**
  * Ryuu Capital (2026-12-06): RYUU DESK, the trading-desk mode of the terminal. With the RYUU DESK theme on, a strip under the toolbar carries
@@ -37,6 +39,59 @@ export function rowsFrom(answer: unknown): DeskRow[] {
 export function movers(rows: readonly DeskRow[], n = 8): { up: DeskRow[]; down: DeskRow[]; busy: DeskRow[]; payLong: DeskRow[]; payShort: DeskRow[] } {
   const live = rows.filter(r => r.vol >= 1e6), by = (f: (r: DeskRow) => number): DeskRow[] => [...live].sort((a, b) => f(b) - f(a));
   return { up: by(r => r.chg).slice(0, n), down: by(r => -r.chg).slice(0, n), busy: by(r => r.vol).slice(0, n), payLong: by(r => r.funding).slice(0, n), payShort: by(r => -r.funding).slice(0, n) };
+}
+
+/**
+ * Directive 14 §1.1: the confluence screener (/screener). Price change, a volume spike, the change in open interest and the funding rate,
+ * filtered together in one screen; a filter left empty is off. The volume spike is the 24 h turnover, volume ÷ open interest (a market
+ * trading many times its open positions in a day is busier than usual). Open interest's change is in coins, not dollars, so the price's
+ * own move does not count as positions opened; it is measured against the oldest snapshot this browser kept in the last hour.
+ */
+export interface Confluence {
+  chgMin: number | null; chgMax: number | null; spikeMin: number | null;
+  oiMin: number | null; oiMax: number | null; aprMin: number | null; aprMax: number | null; volMinM: number | null;
+}
+export const NO_FILTERS: Confluence = { chgMin: null, chgMax: null, spikeMin: null, oiMin: null, oiMax: null, aprMin: null, aprMax: null, volMinM: null };
+/** Neutral starting points: each describes a condition, none is a call to trade. */
+export const PRESETS: readonly [string, Partial<Confluence>][] = [
+  ['VOLUME SPIKE', { spikeMin: 2, volMinM: 1 }],
+  ['OI BUILDING', { oiMin: 2, volMinM: 1 }],
+  ['RALLY, SHORTS PAY', { chgMin: 3, aprMax: 0, volMinM: 1 }],
+  ['DROP, LONGS PAY', { chgMax: -3, aprMin: 10, volMinM: 1 }],
+  ['FUNDING EXTREMES', { aprMin: 50, volMinM: 1 }],
+];
+export interface ScreenRow extends DeskRow { spike: number; oiChg: number | null }
+export const spikeOf = (r: DeskRow): number => r.oi > 0 ? r.vol / r.oi : 0;
+const inRange = (v: number | null, lo: number | null, hi: number | null): boolean => (lo === null || (v !== null && v >= lo)) && (hi === null || (v !== null && v <= hi));
+/** Does a market meet every filter that is on (exported for the tests)? */
+export function passes(r: ScreenRow, f: Confluence): boolean {
+  return inRange(r.chg, f.chgMin, f.chgMax) && inRange(r.spike, f.spikeMin, null) && inRange(r.oiChg, f.oiMin, f.oiMax)
+    && inRange(r.apr, f.aprMin, f.aprMax) && inRange(r.vol / 1e6, f.volMinM, null);
+}
+export const filtersOn = (f: Confluence): number => Object.values(f).filter(v => v !== null).length;
+/** The screen: BTC, ETH, HYPE and SOL first whatever the filters (marked when they meet them), then every other market that meets them all. */
+export function confluence(rows: readonly ScreenRow[], f: Confluence): { pinned: { row: ScreenRow; hit: boolean }[]; list: ScreenRow[] } {
+  const pinned = BENCHMARKS.map(c => rows.find(r => r.coin === c)).filter((r): r is ScreenRow => !!r).map(row => ({ row, hit: passes(row, f) }));
+  const bench = new Set<string>(BENCHMARKS);
+  return { pinned, list: rows.filter(r => !bench.has(r.coin) && passes(r, f)) };
+}
+
+/** Open interest in coins at a moment, per market; one kept every five minutes for an hour (exported for the tests). */
+export interface OiSnap { at: number; oi: Record<string, number> }
+export const OI_EVERY = 5 * 60_000, OI_KEEP = 65 * 60_000;
+export function keepSnap(snaps: readonly OiSnap[], rows: readonly DeskRow[], now: number): OiSnap[] {
+  const kept = snaps.filter(s => now - s.at <= OI_KEEP);
+  if (kept.length && now - kept[kept.length - 1]!.at < OI_EVERY) return kept;
+  const oi: Record<string, number> = {};
+  for (const r of rows) if (r.last > 0 && r.oi > 0) oi[r.coin] = +(r.oi / r.last).toPrecision(6);
+  return [...kept, { at: now, oi }];
+}
+/** Each market's open-interest change (%) against the oldest snapshot at least a minute old, and how long ago that was. */
+export function oiChanges(snaps: readonly OiSnap[], rows: readonly DeskRow[], now: number): { pct: Map<string, number>; since: number } {
+  const base = snaps.find(s => now - s.at >= 60_000 && now - s.at <= OI_KEEP), pct = new Map<string, number>();
+  if (!base) return { pct, since: 0 };
+  for (const r of rows) { const was = base.oi[r.coin]; if (was && r.last > 0) pct.set(r.coin, (r.oi / r.last / was - 1) * 100); }
+  return { pct, since: now - base.at };
 }
 
 export interface DeskEvent { at: number; what: string; venue: string }
@@ -76,12 +131,18 @@ export function calendar(now: number, days = 14): DeskEvent[] {
 // ---- data ----------------------------------------------------------------------------------------------------------------------------------
 
 let rows: DeskRow[] = [], fetchedAt = 0, timer = 0, failed = false;
+const SNAPS = 'ryuu-oi-snaps-v1';
+let snaps: OiSnap[] = (() => { try { const s = JSON.parse(localStorage.getItem(SNAPS) ?? '[]') as OiSnap[]; return Array.isArray(s) ? s : []; } catch { return []; } })();
 const listeners = new Set<() => void>();
 async function pull(): Promise<void> {
   try {
     const r = await fetch('https://api.hyperliquid.xyz/info', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ type: 'metaAndAssetCtxs' }) });
     const got = rowsFrom(await r.json());
-    if (got.length) { rows = got; fetchedAt = Date.now(); failed = false; } else failed = true;
+    if (got.length) {
+      rows = got; fetchedAt = Date.now(); failed = false;
+      const next = keepSnap(snaps, got, fetchedAt);
+      if (next.length !== snaps.length || next[0] !== snaps[0]) { snaps = next; try { localStorage.setItem(SNAPS, JSON.stringify(snaps)); } catch { /* storage full or off */ } }
+    } else failed = true;
   } catch { failed = true; }
   listeners.forEach(f => f());
 }
@@ -119,7 +180,18 @@ function open(coin: string): void { if (known.has(coin) && coin !== currentCoin(
 // ---- screens -------------------------------------------------------------------------------------------------------------------------------
 
 export type DeskScreen = 'MON' | 'MOV' | 'CAL';
-let screen: HTMLElement | null = null, showing: DeskScreen = 'MON', sortKey: keyof DeskRow = 'vol', sortDown = true, filter = '';
+let screen: HTMLElement | null = null, showing: DeskScreen = 'MON', sortKey: keyof ScreenRow = 'vol', sortDown = true, filter = '';
+const SCREENER = 'ryuu-screener-v1';
+let filters: Confluence = (() => { try { return { ...NO_FILTERS, ...(JSON.parse(localStorage.getItem(SCREENER) ?? '{}') as Partial<Confluence>) }; } catch { return { ...NO_FILTERS }; } })();
+function setFilters(f: Confluence): void { filters = f; try { localStorage.setItem(SCREENER, JSON.stringify(f)); } catch { /* storage off */ } paintScreen(); }
+/** One click from the screener into the terminal: the market opens on the map and the screen closes. */
+function launch(coin: string): void {
+  if (!known.has(coin)) return;
+  // Opened as /screener (?app=screener): leave that out of the address, or the page the coin loads would open the screener again.
+  const url = new URL(location.href);
+  if (url.searchParams.has('app')) { url.searchParams.delete('app'); history.replaceState(history.state, '', url.href); }
+  if (coin !== currentCoin().coin) switchCoin(coin); closeScreen();
+}
 
 export function openScreen(which: DeskScreen): void {
   showing = which;
@@ -151,28 +223,70 @@ function head(): HTMLElement {
 function paintScreen(): void {
   if (!screen) return;
   const body = showing === 'MON' ? monitor() : showing === 'MOV' ? moversView() : calendarView();
-  const keep = screen.querySelector<HTMLInputElement>('.dk-filter'), focused = keep && document.activeElement === keep, caret = keep?.selectionStart ?? null;
+  const act = document.activeElement as HTMLInputElement | null, keepKey = act && screen.contains(act) ? act.dataset.k ?? null : null, caret = keepKey ? act!.selectionStart : null;
   screen.replaceChildren(head(), body, el('footer', { class: 'dk-foot', textContent: 'Market data, not advice. Click a market to open its chart. Type / for the RYUU> command line.' }));
-  if (focused) { const f = screen.querySelector<HTMLInputElement>('.dk-filter')!; f.focus(); if (caret !== null) f.setSelectionRange(caret, caret); }
+  if (keepKey) { const f = screen.querySelector<HTMLInputElement>(`[data-k="${keepKey}"]`); if (f) { f.focus(); if (caret !== null) f.setSelectionRange(caret, caret); } }
 }
 
 function monitor(): HTMLElement {
-  const cols: [keyof DeskRow, string][] = [['coin', 'MARKET'], ['last', 'LAST'], ['chg', '24H %'], ['vol', '24H VOL $'], ['oi', 'OPEN INT $'], ['funding', 'FUND 1H'], ['apr', 'FUND APR']];
-  const q = filter.trim().toUpperCase();
-  const list = rows.filter(r => !q || r.coin.toUpperCase().includes(q)).sort((a, b) => {
+  const now = Date.now(), oc = oiChanges(snaps, rows, now), mins = Math.round(oc.since / 60_000);
+  const cols: [keyof ScreenRow, string, string][] = [
+    ['coin', 'MARKET', ''], ['last', 'LAST', ''], ['chg', '24H %', 'Change over 24 hours'], ['vol', '24H VOL $', ''],
+    ['spike', 'VOL/OI ×', 'Volume spike: 24 h volume ÷ open interest. A market trading many times its open positions is busier than usual.'],
+    ['oi', 'OPEN INT $', ''],
+    ['oiChg', mins ? `OI Δ ${mins}M` : 'OI Δ', mins ? `Open interest in coins against ${mins} minutes ago (snapshots this browser keeps for an hour)` : 'Open interest change: needs a minute of snapshots, kept for an hour while the desk is open'],
+    ['funding', 'FUND 1H', ''], ['apr', 'FUND APR', ''],
+  ];
+  const all: ScreenRow[] = rows.map(r => ({ ...r, spike: spikeOf(r), oiChg: oc.pct.get(r.coin) ?? null }));
+  const q = filter.trim().toUpperCase(), seen = (r: DeskRow): boolean => !q || r.coin.toUpperCase().includes(q);
+  const { pinned, list } = confluence(all, filters);
+  const sorted = list.filter(seen).sort((a, b) => {
     const x = a[sortKey], y = b[sortKey];
+    if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
     const c = typeof x === 'string' ? x.localeCompare(y as string) : (x as number) - (y as number);
     return sortDown ? -c : c;
   });
-  const th = cols.map(([k, label]) => el('th', { class: k === sortKey ? 'on' : '', onclick: () => { if (sortKey === k) sortDown = !sortDown; else { sortKey = k; sortDown = k !== 'coin'; } paintScreen(); } }, label + (k === sortKey ? (sortDown ? ' ▼' : ' ▲') : '')));
-  const tr = list.slice(0, 200).map(r => el('tr', { class: known.has(r.coin) ? 'go' : '', onclick: () => open(r.coin) },
+  const th = cols.map(([k, label, tip]) => el('th', { class: k === sortKey ? 'on' : '', tip, onclick: () => { if (sortKey === k) sortDown = !sortDown; else { sortKey = k; sortDown = k !== 'coin'; } paintScreen(); } }, label + (k === sortKey ? (sortDown ? ' ▼' : ' ▲') : '')));
+  th.push(el('th', { class: 'dk-gohead', textContent: '' }));
+  const line = (r: ScreenRow, cls: string): HTMLElement => el('tr', { class: `${known.has(r.coin) ? 'go' : ''} ${cls}`.trim(), onclick: () => open(r.coin) },
     el('td', { class: 'dk-coin', textContent: r.coin }), el('td', { textContent: px(r.last) }), el('td', { class: tone(r.chg), textContent: pct(r.chg) }),
-    el('td', { textContent: usd(r.vol) }), el('td', { textContent: usd(r.oi) }), el('td', { class: tone(r.funding), textContent: `${(r.funding * 100).toFixed(4)}%` }), el('td', { class: tone(r.apr), textContent: `${r.apr.toFixed(1)}%` })));
-  const input = el('input', { type: 'search', class: 'dk-filter', placeholder: 'FILTER  e.g. SOL', value: filter, spellcheck: false, autocomplete: 'off', ariaLabel: 'Filter markets' });
+    el('td', { textContent: usd(r.vol) }), el('td', { textContent: r.spike ? `${r.spike.toFixed(1)}×` : '–' }), el('td', { textContent: usd(r.oi) }),
+    el('td', { class: r.oiChg === null ? '' : tone(r.oiChg), textContent: r.oiChg === null ? '–' : pct(r.oiChg) }),
+    el('td', { class: tone(r.funding), textContent: `${(r.funding * 100).toFixed(4)}%` }), el('td', { class: tone(r.apr), textContent: `${r.apr.toFixed(1)}%` }),
+    el('td', { class: 'dk-go' }, ...(known.has(r.coin) ? [el('button', { type: 'button', class: 'dk-launch', textContent: 'GO ▶', tip: `Open ${r.coin} in the terminal`, onclick: (e: MouseEvent) => { e.stopPropagation(); launch(r.coin); } })] : [])));
+  const on = filtersOn(filters);
+  const pins = pinned.filter(p => seen(p.row)).map((p, i, a) => line(p.row, `dk-pin${on ? (p.hit ? ' dk-hit' : ' dk-miss') : ''}${i === a.length - 1 ? ' dk-pinlast' : ''}`));
+
+  const num = (k: keyof Confluence, label: string): HTMLElement => {
+    const v = filters[k], i = el('input', { type: 'text', class: 'dk-num', value: v === null ? '' : String(v), placeholder: '–', spellcheck: false, autocomplete: 'off', ariaLabel: label });
+    i.dataset.k = k; i.inputMode = 'decimal';
+    i.oninput = () => {
+      const s = i.value.trim().replace(',', '.'), n = s === '' || s === '-' || s === '.' ? null : Number(s);
+      if (n === null || Number.isFinite(n)) setFilters({ ...filters, [k]: n });
+    };
+    i.onkeydown = e => e.stopPropagation();
+    return i;
+  };
+  const group = (title: string, tip: string, ...parts: (Node | string)[]): HTMLElement => el('span', { class: 'dk-fg', tip }, el('b', { textContent: title }), ...parts);
+  const filtersBar = el('div', { class: 'dk-filters' },
+    group('24H %', 'Price change over 24 hours, at least and at most (e.g. ≥ 5, or ≤ -5)', '≥', num('chgMin', '24 hour change at least'), '≤', num('chgMax', '24 hour change at most')),
+    group('VOL/OI', 'Volume spike: 24 h volume at least this many times the open interest', '≥', num('spikeMin', 'Volume to open interest at least')),
+    group('OI Δ %', 'Open interest change in coins over the last hour, at least and at most', '≥', num('oiMin', 'Open interest change at least'), '≤', num('oiMax', 'Open interest change at most')),
+    group('FUND APR %', 'Funding as a yearly rate: positive, longs pay shorts; negative, shorts pay longs', '≥', num('aprMin', 'Funding APR at least'), '≤', num('aprMax', 'Funding APR at most')),
+    group('24H VOL $M', 'Skip thin markets: 24 h volume at least this many million dollars', '≥', num('volMinM', '24 hour volume at least, in millions')));
+  const presets = el('div', { class: 'dk-presets' }, el('b', { textContent: 'PRESETS' }),
+    ...PRESETS.map(([name, f]) => el('button', { type: 'button', class: 'dk-preset', textContent: name, onclick: () => setFilters({ ...NO_FILTERS, ...f }) })),
+    el('button', { type: 'button', class: 'dk-preset dk-clear', textContent: 'CLEAR', disabled: !on, onclick: () => setFilters({ ...NO_FILTERS }) }));
+  const input = el('input', { type: 'search', class: 'dk-filter', placeholder: 'FIND  e.g. SOL', value: filter, spellcheck: false, autocomplete: 'off', ariaLabel: 'Find a market' });
+  input.dataset.k = 'find';
   input.oninput = () => { filter = input.value; paintScreen(); };
   input.onkeydown = e => e.stopPropagation();
-  return el('div', { class: 'dk-body' }, el('div', { class: 'dk-bar' }, el('b', { textContent: `${list.length} PERPS` }), input),
-    el('div', { class: 'dk-scroll' }, el('table', { class: 'dk-table' }, el('thead', {}, el('tr', {}, ...th)), el('tbody', {}, ...tr))));
+  const count = on ? `${sorted.length} OF ${rows.length - pinned.length} MATCH ${on} FILTER${on > 1 ? 'S' : ''}` : `${rows.length} PERPS`;
+  return el('div', { class: 'dk-body' },
+    el('div', { class: 'dk-bar' }, el('b', { textContent: 'CONFLUENCE SCREENER' }), el('span', { class: 'dk-count', textContent: count }), input),
+    filtersBar, presets,
+    el('div', { class: 'dk-scroll' }, el('table', { class: 'dk-table' }, el('thead', {}, el('tr', {}, ...th)), el('tbody', {}, ...pins, ...sorted.slice(0, 200).map(r => line(r, '')))))
+  );
 }
 
 function moversView(): HTMLElement {
@@ -198,7 +312,7 @@ function calendarView(): HTMLElement {
 interface Key { key: string; label: string; code?: string; run: () => void }
 
 /** Puts the GO key, function keys, benchmarks, tape, venue lamp and clocks under the toolbar; shown only in the RYUU DESK theme (toolbar.ts calls this once). */
-export function mountDesk(store: Store, toolbar: HTMLElement, venues?: VenueControl): void {
+export function mountDesk(store: Store, toolbar: HTMLElement, venues?: VenueControl, flow?: () => FlowBook | null): void {
   const command = (word: string): void => { void import('./command.ts').then(m => m.runCommand(store, word)); };
   const keys: Key[] = [
     { key: 'F1', label: 'HELP', code: 'F1', run: () => command('HELP') },
@@ -219,7 +333,9 @@ export function mountDesk(store: Store, toolbar: HTMLElement, venues?: VenueCont
   const bench = el('div', { class: 'dk-bench', ariaLabel: 'Benchmarks' });
   const lamp = el('span', { class: 'dk-venues', tip: 'Venues streaming now, of the ones chosen', textContent: '–/– LIVE' });
   const time = el('span', { class: 'dk-clock' });
-  const strip = el('div', { class: 'desk-strip' }, go, el('div', { class: 'dk-keys' }, ...fkeys), bench, tape, lamp, time);
+  // Directive 14 §3.1: the Flow Alignment badge in the status strip (guide/flow-align.ts).
+  const badge = flow ? flowBadge(store, flow, 'fb-desk') : null;
+  const strip = el('div', { class: 'desk-strip' }, go, el('div', { class: 'dk-keys' }, ...fkeys), bench, tape, ...(badge ? [badge] : []), lamp, time);
   toolbar.append(strip);
   venues?.watch?.(entries => {
     const sum = venueSummary(entries), v = venueLamp(sum); lamp.textContent = v.text; lamp.dataset.state = v.state;

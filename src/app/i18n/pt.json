@@ -3935,10 +3935,12 @@
  "The flow column by size: market orders by size, a row for each of the Flow history's six sizes, each with its spot and its perpetual cumulative volume delta. The top row adds them all.": "A coluna de fluxo por tamanho: ordens a mercado por tamanho, uma linha para cada um dos seis tamanhos do Histórico do fluxo, cada uma com o delta de volume acumulado do spot e do perpétuo. A linha de cima soma todos.",
  "The sizes are kept only as each minute's order statistics, so these lines move a minute at a time (over a long span, five minutes or more) where the By venue view's move every second. A stretch recorded before order sizes were kept has none: the lines break there. The markets are those of the top row, and the Spot / Perp filter counts here too.": "Os tamanhos são guardados apenas como estatísticas de ordens de cada minuto, então essas linhas avançam de minuto em minuto (num intervalo longo, de cinco minutos ou mais), enquanto as da vista Por exchange avançam a cada segundo. Um trecho gravado antes de os tamanhos de ordem serem guardados não os tem: ali as linhas se interrompem. Os mercados são os da linha de cima, e o filtro Spot / Perp também conta aqui.",
  "The flow column's Tape: what was bought and sold at market, newest on top: each order at first (a burst of them one row), or a block of time per row. It holds what this page received and the history it already read, and asks the exchanges for nothing.": "A vista Fita da coluna de fluxo: o que foi comprado e vendido a mercado, o mais novo no topo: no início cada ordem (uma rajada numa só linha) ou um bloco de tempo por linha. Mostra o que esta página recebeu e o histórico que já leu, e não pede nada às corretoras.",
- "Longs liquidated below": "Longs liquidados abaixo",
- "Shorts liquidated above": "Shorts liquidados acima",
  "Walls": "Muros",
  "Order book statistics: wall imbalance, the nearest bid and ask walls, the largest wall and how long it has rested, and walls placed vs pulled": "Estatísticas do livro de ofertas: desequilíbrio dos muros, os muros de compra e venda mais próximos, o maior muro e há quanto tempo está, e muros colocados vs retirados",
  "all": "todas",
- "Full": "Completo"
+ "Full": "Completo",
+ "Bids {bid} · asks {ask} within {pct} of the price, every book in scope": "Compras {bid} · vendas {ask} dentro de {pct} do preço, todos os livros incluídos",
+ "THIN": "RASO",
+ "DEEP": "PROFUNDO",
+ "The 0.1% book against its median over the last 5 minutes ({median}): thin under 60%, deep over 150%": "O livro a 0,1% contra a sua mediana dos últimos 5 minutos ({median}): raso abaixo de 60%, profundo acima de 150%"
 }

@@ -12,8 +12,8 @@ const rule = (selector: string): string => css.split('\n').find(line => line.sta
 
 test('with Plus free the header is four controls: Chart, News, Apps and Ryuu, the rest grouped inside Ryuu (Directive V4 §2)', () => {
   assert.equal(PLUS_FREE, true, 'Plus is free: the layout without its button is the one shown');
-  assert.match(toolbar, /PLUS_FREE\s*\?\s*deck\('tools', ryuuLegend\(\), \[chartButton\(\), this\.#news, appsMenu\(this\.store\), ryuuMenu\(\[this\.#simple, this\.#outlook, this\.#ask, this\.#alertsBtn, this\.#chart2, this\.#install\.root, this\.#shot\], \[this\.#questions, this\.#guide, this\.#author\], unhosted\)\]\)/);
-  assert.match(toolbar, /:\s*deck\('tools', ryuuLegend\(\), \[this\.#plus, this\.#questions, this\.#guide\], \[this\.#author, this\.#simple, this\.#chart2, this\.#outlook, this\.#news, this\.#ask, this\.#alertsBtn, this\.#install\.root, this\.#shot, \.\.\.unhosted\]\)/, 'sold: as before');
+  assert.match(toolbar, /PLUS_FREE\s*\?\s*deck\('tools', ryuuLegend\(this\.#flowBadge\), \[chartButton\(\), this\.#news, appsMenu\(this\.store\), ryuuMenu\(\[this\.#simple, this\.#outlook, this\.#ask, this\.#alertsBtn, this\.#chart2, this\.#install\.root, this\.#shot\], \[this\.#questions, this\.#guide, this\.#author\], unhosted\)\]\)/);
+  assert.match(toolbar, /:\s*deck\('tools', ryuuLegend\(this\.#flowBadge\), \[this\.#plus, this\.#questions, this\.#guide\], \[this\.#author, this\.#simple, this\.#chart2, this\.#outlook, this\.#news, this\.#ask, this\.#alertsBtn, this\.#install\.root, this\.#shot, \.\.\.unhosted\]\)/, 'sold: as before');
   assert.match(toolbar, /tools\.classList\.toggle\('deck-tools-plus', !PLUS_FREE\);/);
 });
 

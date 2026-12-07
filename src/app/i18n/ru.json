@@ -3989,10 +3989,12 @@
  "The flow column by size: market orders by size, a row for each of the Flow history's six sizes, each with its spot and its perpetual cumulative volume delta. The top row adds them all.": "Колонка потока по размеру: рыночные заявки по размеру, по строке на каждый из шести размеров истории потока, в каждой накопленная дельта объёма спота и перпетуалов. Верхняя строка складывает все.",
  "The sizes are kept only as each minute's order statistics, so these lines move a minute at a time (over a long span, five minutes or more) where the By venue view's move every second. A stretch recorded before order sizes were kept has none: the lines break there. The markets are those of the top row, and the Spot / Perp filter counts here too.": "Размеры хранятся только как поминутная статистика заявок, поэтому эти линии движутся раз в минуту (на длинном отрезке — раз в пять минут или реже), тогда как линии вида «По биржам» движутся каждую секунду. У отрезка, записанного до того, как начали хранить размеры заявок, их нет: линии там прерываются. Рынки те же, что у верхней строки, и фильтр Спот / Перп здесь тоже действует.",
  "The flow column's Tape: what was bought and sold at market, newest on top: each order at first (a burst of them one row), or a block of time per row. It holds what this page received and the history it already read, and asks the exchanges for nothing.": "Вид «Лента» колонки потока: что купили и продали по рынку, новое сверху: вначале каждый ордер (всплеск — одной строкой) или один блок времени на строку. Он показывает то, что эта страница получила, и историю, которую она уже прочитала, и ничего не запрашивает у бирж.",
- "Longs liquidated below": "Ликвидации лонгов ниже",
- "Shorts liquidated above": "Ликвидации шортов выше",
  "Walls": "Стены",
  "Order book statistics: wall imbalance, the nearest bid and ask walls, the largest wall and how long it has rested, and walls placed vs pulled": "Статистика стакана: дисбаланс стен, ближайшие стены на покупку и продажу, крупнейшая стена и сколько она стоит, выставленные и снятые стены",
  "all": "все",
- "Full": "Полный"
+ "Full": "Полный",
+ "Bids {bid} · asks {ask} within {pct} of the price, every book in scope": "Покупки {bid} · продажи {ask} в пределах {pct} от цены, все стаканы в охвате",
+ "THIN": "ТОНКО",
+ "DEEP": "ГЛУБОКО",
+ "The 0.1% book against its median over the last 5 minutes ({median}): thin under 60%, deep over 150%": "Стакан в пределах 0,1% против своей медианы за последние 5 минут ({median}): тонко ниже 60%, глубоко выше 150%"
 }

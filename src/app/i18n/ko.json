@@ -253,7 +253,7 @@
  "{pct}% asks": "매도 호가 {pct}%",
  "PRICE": "가격",
  "LEVEL USD": "수준 USD",
- "DEPTH": "뎁스",
+ "DEPTH": "호가 깊이",
  "DEPTH + CUM": "뎁스 + 누적",
  "MAX {value}": "최대 {value}",
  "Range": "범위",
@@ -3685,10 +3685,12 @@
  "The flow column by size: market orders by size, a row for each of the Flow history's six sizes, each with its spot and its perpetual cumulative volume delta. The top row adds them all.": "크기별 플로우 열: 크기별 시장가 주문. 플로우 이력의 여섯 크기마다 한 행이며, 각각 현물과 무기한의 누적 거래량 델타입니다. 맨 위 행은 모두의 합입니다.",
  "The sizes are kept only as each minute's order statistics, so these lines move a minute at a time (over a long span, five minutes or more) where the By venue view's move every second. A stretch recorded before order sizes were kept has none: the lines break there. The markets are those of the top row, and the Spot / Perp filter counts here too.": "크기는 매분의 주문 통계로만 기록되므로 이 선들은 1분 단위로 움직입니다(긴 구간에서는 5분 이상 단위). 거래소별 보기의 선은 매초 움직입니다. 주문 크기를 기록하기 전에 기록된 구간에는 크기가 없어 선이 그곳에서 끊깁니다. 시장은 맨 위 행과 같으며, 현물 / 무기한 필터도 여기에 적용됩니다.",
  "The flow column's Tape: what was bought and sold at market, newest on top: each order at first (a burst of them one row), or a block of time per row. It holds what this page received and the history it already read, and asks the exchanges for nothing.": "플로우 열의 테이프 보기: 시장가로 매수·매도된 것을 최신 항목을 위에 보여 줍니다. 처음에는 주문마다(연속 주문은 한 행으로), 또는 한 행에 시간 블록 하나. 이 페이지가 받은 것과 이미 읽은 기록만 보여 주며 거래소에는 아무것도 요청하지 않습니다.",
- "Longs liquidated below": "아래에서 청산되는 롱",
- "Shorts liquidated above": "위에서 청산되는 숏",
  "Walls": "벽",
  "Order book statistics: wall imbalance, the nearest bid and ask walls, the largest wall and how long it has rested, and walls placed vs pulled": "호가창 통계: 벽 불균형, 가장 가까운 매수·매도 벽, 가장 큰 벽과 유지 시간, 놓인 벽 대 철회된 벽",
  "all": "전체",
- "Full": "전체 보기"
+ "Full": "전체 보기",
+ "Bids {bid} · asks {ask} within {pct} of the price, every book in scope": "가격 {pct} 이내 매수 {bid} · 매도 {ask} (범위 내 모든 호가창)",
+ "THIN": "얇음",
+ "DEEP": "두꺼움",
+ "The 0.1% book against its median over the last 5 minutes ({median}): thin under 60%, deep over 150%": "0.1% 호가를 최근 5분 중앙값({median})과 비교: 60% 미만이면 얇음, 150% 초과면 두꺼움"
 }

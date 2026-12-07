@@ -106,3 +106,39 @@ test('RYUU DESK status strip: benchmarks with HYPE, world clocks, venue lamp', (
   assert.deepEqual(venueLamp({ live: 9, total: 11 }), { text: '9/11 LIVE', state: 'some' });
   assert.deepEqual(venueLamp({ live: 0, total: 11 }), { text: '0/11 LIVE', state: 'none' });
 });
+
+import { confluence, passes, keepSnap, oiChanges, spikeOf, NO_FILTERS, OI_EVERY, type ScreenRow, type DeskRow } from '../src/app/guide/desk.ts';
+
+const R = (coin: string, chg: number, vol: number, oi: number, apr: number, oiChg: number | null = null): ScreenRow => {
+  const r: DeskRow = { coin, last: 10, chg, vol, oi, funding: apr / 876000, apr };
+  return { ...r, spike: spikeOf(r), oiChg };
+};
+
+test('Confluence screener (directive 14 §1.1): every filter that is on must hold; BTC, ETH, HYPE, SOL pinned first', () => {
+  const rows = [R('DOGE', 8, 50e6, 10e6, -12, 4), R('PEPE', 9, 5e6, 10e6, -5, 1), R('WIF', -6, 40e6, 10e6, 30, 6), R('BTC', 1, 2e9, 1e9, 10, 0.5), R('SOL', 5, 300e6, 100e6, -2, 3), R('ETH', -1, 1e9, 1e9, 8), R('HYPE', 2, 100e6, 50e6, 12, 1)];
+  const f = { ...NO_FILTERS, chgMin: 3, spikeMin: 2, oiMin: 2, aprMax: 0 };
+  const { pinned, list } = confluence(rows, f);
+  assert.deepEqual(pinned.map(p => p.row.coin), ['BTC', 'ETH', 'HYPE', 'SOL']);
+  assert.deepEqual(pinned.map(p => p.hit), [false, false, false, true]);
+  assert.deepEqual(list.map(r => r.coin), ['DOGE']); // PEPE: spike 0.5; WIF: falling, funding positive
+  // No filters: everything passes. A filter on an unknown value (no open-interest history yet) does not.
+  assert.equal(confluence(rows, NO_FILTERS).list.length, 3);
+  assert.equal(passes(R('X', 1, 1, 1, 1, null), { ...NO_FILTERS, oiMin: -100 }), false);
+  assert.equal(passes(R('X', 1, 2e6, 1, 1), { ...NO_FILTERS, volMinM: 1 }), true);
+});
+
+test('Confluence screener: open-interest snapshots every 5 minutes for an hour; change in coins, not dollars', () => {
+  const t0 = Date.UTC(2026, 11, 7, 12, 0), row = (oiCoins: number, last: number): DeskRow => ({ coin: 'BTC', last, chg: 0, vol: 0, oi: oiCoins * last, funding: 0, apr: 0 });
+  let snaps = keepSnap([], [row(100, 10)], t0);
+  snaps = keepSnap(snaps, [row(101, 10)], t0 + 60_000); // too soon: not kept
+  assert.equal(snaps.length, 1);
+  snaps = keepSnap(snaps, [row(102, 10)], t0 + OI_EVERY);
+  assert.equal(snaps.length, 2);
+  // The price doubled but positions grew 10 %: the change reads +10 %, against the oldest snapshot.
+  const { pct, since } = oiChanges(snaps, [row(110, 20)], t0 + 10 * 60_000);
+  assert.ok(Math.abs(pct.get('BTC')! - 10) < 1e-6);
+  assert.equal(since, 10 * 60_000);
+  // Older than the hour (plus five minutes) is dropped; nothing a minute old yet means no change at all.
+  assert.equal(keepSnap(snaps, [row(1, 1)], t0 + 3 * 3_600_000).length, 1);
+  assert.equal(oiChanges([], [row(1, 1)], t0).pct.size, 0);
+});

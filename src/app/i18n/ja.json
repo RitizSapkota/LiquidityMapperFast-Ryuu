@@ -253,7 +253,7 @@
  "{pct}% asks": "売り板 {pct}%",
  "PRICE": "価格",
  "LEVEL USD": "レベル USD",
- "DEPTH": "デプス",
+ "DEPTH": "板の厚み",
  "DEPTH + CUM": "デプス + 累計",
  "MAX {value}": "最大 {value}",
  "Range": "範囲",
@@ -3685,10 +3685,12 @@
  "The flow column by size: market orders by size, a row for each of the Flow history's six sizes, each with its spot and its perpetual cumulative volume delta. The top row adds them all.": "サイズ別のフロー列：サイズ別の成行注文。フロー履歴の6つのサイズごとに1行、それぞれ現物と無期限の累積出来高デルタ。一番上の行はすべての合計です。",
  "The sizes are kept only as each minute's order statistics, so these lines move a minute at a time (over a long span, five minutes or more) where the By venue view's move every second. A stretch recorded before order sizes were kept has none: the lines break there. The markets are those of the top row, and the Spot / Perp filter counts here too.": "サイズは毎分の注文統計としてしか記録されないため、これらの線は1分ごとに動きます（長い期間では5分以上ごと）。取引所別表示の線は毎秒動きます。注文サイズの記録が始まる前に記録された区間にはサイズがなく、線はそこで途切れます。市場は一番上の行と同じで、現物／無期限のフィルターもここで有効です。",
  "The flow column's Tape: what was bought and sold at market, newest on top: each order at first (a burst of them one row), or a block of time per row. It holds what this page received and the history it already read, and asks the exchanges for nothing.": "フロー列の歩み値ビュー: 成行で買われ売られたものを、新しいものを上に表示します。最初は注文ごと (連続注文は 1 行にまとめます)、または 1 行に時間の 1 ブロック。このページが受け取ったものと既に読んだ履歴だけを示し、取引所には何も問い合わせません。",
- "Longs liquidated below": "下で清算されるロング",
- "Shorts liquidated above": "上で清算されるショート",
  "Walls": "壁",
  "Order book statistics: wall imbalance, the nearest bid and ask walls, the largest wall and how long it has rested, and walls placed vs pulled": "板の統計：壁の偏り、最も近い買い・売りの壁、最大の壁とその滞留時間、置かれた壁と引かれた壁",
  "all": "すべて",
- "Full": "フル"
+ "Full": "フル",
+ "Bids {bid} · asks {ask} within {pct} of the price, every book in scope": "価格から{pct}以内の買い {bid} · 売り {ask}（対象のすべての板）",
+ "THIN": "薄い",
+ "DEEP": "厚い",
+ "The 0.1% book against its median over the last 5 minutes ({median}): thin under 60%, deep over 150%": "0.1%以内の板を直近5分の中央値（{median}）と比較：60%未満で薄い、150%超で厚い"
 }

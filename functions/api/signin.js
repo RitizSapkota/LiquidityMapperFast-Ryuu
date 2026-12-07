@@ -2,6 +2,7 @@
 // belongs to a Stripe customer with an active subscription, or to an account with free access granted in the back office, a link valid for
 // 20 minutes is emailed (Resend). The answer is the same either way, so the form cannot be used to find out who is a member.
 // GET /api/signin?t=token: the emailed link; sets the member cookie, then the account page (to set a password) or the member area.
+import { DEFAULT_FROM, siteOrigin } from '../_lib/site.js';
 import { json, stripe } from '../_lib/stripe.js';
 import { activeByEmail, grantCookie, memberCookie, sign, subscriptionActive, unsign } from '../_lib/member.js';
 import { db, grantCurrent } from '../_lib/db.js';
@@ -47,14 +48,14 @@ export async function onRequestPost({ request, env }) {
     else if (grantCurrent(u)) claim = { g: u.id };
     else { const m = await activeByEmail(env, email); if (m) claim = { c: m.customer, s: m.subscription }; }
     if (claim) {
-      const origin = new URL(request.url).origin;
+      const origin = siteOrigin(env, request.url);
       const token = await sign(env, { ...claim, m: email, e: Date.now() + 20 * 60_000, k: 'signin', ...(reset ? { r: 1 } : {}) });
       const link = `${origin}/api/signin?t=${encodeURIComponent(token)}`;
       const res = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          from: env.EMAIL_FROM || 'Ryuu Capital <onboarding@resend.dev>', to: [email], ...mail(reset, link),
+          from: env.EMAIL_FROM || DEFAULT_FROM, to: [email], ...mail(reset, link),
         }),
       });
       if (!res.ok) throw new Error(`email service answered ${res.status}`);

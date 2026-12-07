@@ -1,5 +1,5 @@
 import { venueLabel } from '../venues.ts';
-import { activeIds, emptyScopeMessage, kindOf } from '../scope.ts';
+import { activeBooks, activeIds, emptyScopeMessage, kindOf } from '../scope.ts';
 import { el, setHidden } from '../dom.ts';
 import { setTip } from '../tip.ts';
 import { HELP, helpButton } from '../help.ts';
@@ -8,7 +8,8 @@ import { button, checkRow, note, selectRow, switchRow, togglePanel, type Panel }
 import type { Kernels } from '../kernels.ts';
 import { PALETTES, textOn, paletteOf } from '../theme.ts';
 import { niceStep } from '../view.ts';
-import { price as fmtPrice } from '../format.ts';
+import { price as fmtPrice, usd } from '../format.ts';
+import { DepthMemory, imbalance } from './book-stats.ts';
 import { amount, figure, inCoins, signedFigure, unitFloor, unitHead, unitName } from '../units.ts';
 import { LADDER_CURVES, type Store, type AppState } from '../store.ts';
 import type { Hub } from '../hub.ts';
@@ -110,6 +111,11 @@ export class LadderPane {
   readonly controls = document.createElement('div');
   /** Ryuu Capital (directive 12 §2.2): the venue badge legend over a Compact book: each segment's mark and code, in the bar's order. */
   readonly #legend = el('div', { class: 'ladder-legend', hidden: true });
+  /** Ryuu Capital (directive 14 §1.3): the 0.1 % / 1 % depth barometer under the legend, every book in scope, and its five-minute memory. */
+  readonly #depth = el('div', { class: 'ladder-depth', hidden: true });
+  readonly #depthMemory = new DepthMemory();
+  #depthAt = 0;
+  #depthCoin = '';
   #legendKey = '';
   #scroller = document.createElement('div');
   /**
@@ -192,7 +198,7 @@ export class LadderPane {
     this.#scroller.className = 'ladder-scroll';
     this.#canvas.className = 'ink';
     this.#scroller.append(this.#matCanvas, this.#canvas);
-    this.root.append(this.controls, this.#legend, this.#scroller);
+    this.root.append(this.controls, this.#legend, this.#depth, this.#scroller);
     host.append(this.root);
     this.#mat = this.#matCanvas.getContext('2d')!;
     this.#ctx = this.#canvas.getContext('2d')!;
@@ -465,6 +471,7 @@ export class LadderPane {
    */
   levelsArrived(): void {
     const state = this.store.state, frame = state.levels, mark = state.mark.price, windowS = state.pullStack;
+    this.#showDepth();
     if (replaying() || !(mark > 0)) this.#cues.reset();
     else this.#cues.feed(frame, state.ladderMode === 'single' ? this.#singleIds(state) : activeIds(state), state.ladderCues.heat !== 'off');
     if (!windowS) { this.#pull.clear(); return; }
@@ -706,6 +713,31 @@ export class LadderPane {
    * book (for `ORDER_HOLD_MS`), so a venue keeps its place on every row and from one frame to the next.
    */
   /** The legend follows the Compact bar's venue order; it is made again only when that order changes, and hidden outside Compact. */
+  /**
+   * The depth barometer (directive 14 §1.3): the dollars resting on each side within 0.1 % and within 1 % of the mark over every book in
+   * scope, and whether the 0.1 % book is thin or deep against its own last five minutes. Once a second at most; hidden in a replay.
+   */
+  #showDepth(): void {
+    const state = this.store.state, mark = state.mark.price, now = Date.now();
+    if (replaying() || !(mark > 0) || !state.levels) { setHidden(this.#depth, true); return; }
+    if (now - this.#depthAt < 1000) return;
+    this.#depthAt = now;
+    const coin = currentCoin().coin;
+    if (coin !== this.#depthCoin) { this.#depthCoin = coin; this.#depthMemory.clear(); }
+    const books = activeBooks(state), near = imbalance(books, mark, 0.001), wide = imbalance(books, mark, 0.01);
+    const mem = this.#depthMemory.push(near.bid + near.ask, now);
+    const side = (label: string, r: { bid: number; ask: number; share: number }): HTMLElement => {
+      const fill = el('i'); fill.style.width = `${Math.round(r.share * 100)}%`;
+      return el('span', { class: 'ld-band', tip: t('Bids {bid} · asks {ask} within {pct} of the price, every book in scope', { bid: `$${usd(r.bid)}`, ask: `$${usd(r.ask)}`, pct: label }) },
+        el('b', { textContent: label }), el('span', { class: 'ld-b', textContent: `$${usd(r.bid)}` }), el('span', { class: 'ld-bar' }, fill), el('span', { class: 'ld-a', textContent: `$${usd(r.ask)}` }));
+    };
+    const word = mem.state === 'thin' ? t('THIN') : mem.state === 'deep' ? t('DEEP') : '';
+    const flag = el('span', { class: 'ld-flag', textContent: word, tip: t('The 0.1% book against its median over the last 5 minutes ({median}): thin under 60%, deep over 150%', { median: `$${usd(mem.median)}` }) });
+    flag.dataset.state = mem.state;
+    setHidden(this.#depth, false);
+    this.#depth.replaceChildren(el('span', { class: 'ld-title', textContent: t('DEPTH') }), side('0.1%', near), side('1%', wide), flag);
+  }
+
   #showLegend(order: readonly string[] | null): void {
     const key = order?.join(',') ?? '';
     if (key === this.#legendKey) return;

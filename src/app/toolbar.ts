@@ -157,11 +157,11 @@ function deck(id: string, title: string | HTMLElement, ...rows: HTMLElement[][])
 }
 
 /** The tools deck's title: the Ryuu Capital mark (the light-page drawing on light themes) and the terminal's name, always in view. */
-function ryuuLegend(): HTMLElement {
+function ryuuLegend(badge: HTMLElement | null = null): HTMLElement {
   return el('legend', { class: 'ryuu-legend' },
     el('img', { class: 'ryuu-mark on-dark', src: 'ryuu-mark.svg', alt: '', width: 14, height: 14 }),
     el('img', { class: 'ryuu-mark on-light', src: 'ryuu-mark-light.svg', alt: '', width: 14, height: 14 }),
-    el('span', { class: 'ryuu-name', textContent: 'Ryuu Terminal' }));
+    el('span', { class: 'ryuu-name', textContent: 'Ryuu Terminal' }), ...(badge ? [badge] : []));
 }
 
 /** Top bar: market, timeframe, layer, pane toggles, heatmap colour, venues, theme. */
@@ -285,6 +285,8 @@ export class Toolbar {
   #footprintPanel: Panel | null = null;
   /** The flow book (set by the page once the hub exists): the footprint's market picker puts markets with recorded flow first. */
   flow: FlowBook | null = null;
+  /** Ryuu Capital (directive 14): the Flow Alignment badge in the Ryuu Terminal legend, made once and moved into each layout's legend. */
+  #flowBadge: HTMLElement | null = null;
   /** The VWAP lines (vwap/), set in its panel. */
   #vwap = el('button', { class: 'led-btn', textContent: t('VWAP'), tip: HELP.vwap.tip });
   /**
@@ -679,7 +681,9 @@ export class Toolbar {
     // Ryuu Capital: who is signed in (← Member, Back Office, Sign out, or PREVIEW), and the RYUU> command bar on "/" or Ctrl/Cmd+K.
     void import('./guide/session.ts').then(m => m.showSession(this.store));
     void import('./guide/command.ts').then(m => m.listenForCommand(this.store));
-    void import('./guide/desk.ts').then(m => m.mountDesk(this.store, this.root, this.venueControl));
+    void import('./guide/desk.ts').then(m => m.mountDesk(this.store, this.root, this.venueControl, () => this.flow));
+    // Directive 14 §1.2: the Flow Alignment badge beside the Ryuu Terminal title, in every theme (the RYUU DESK strip carries its own).
+    void import('./guide/flow-align.ts').then(m => { this.#flowBadge = m.flowBadge(this.store, () => this.flow, 'fb-head'); this.root.querySelector('.ryuu-legend')?.append(this.#flowBadge); });
     this.#simple.onclick = () => { setSimpleView(!simpleView()); lamp(this.#simple, simpleView()); };
     this.#heatShow.onclick = () => { setHeatOff(!heatOff()); lamp(this.#heatShow, !heatOff()); };
     lamp(this.#simple, simpleView()); lamp(this.#heatShow, !heatOff());
@@ -969,8 +973,8 @@ export class Toolbar {
       const unhosted = host ? [] : [this.#tab, this.#zone, this.#units, this.#language, this.#theme, this.#status];
       // Ryuu Capital (Directive V4 §2): four controls instead of fourteen; the rest live in the Apps ▾ and Ryuu ▾ menus (guide/menus.ts).
       const tools = PLUS_FREE
-        ? deck('tools', ryuuLegend(), [chartButton(), this.#news, appsMenu(this.store), ryuuMenu([this.#simple, this.#outlook, this.#ask, this.#alertsBtn, this.#chart2, this.#install.root, this.#shot], [this.#questions, this.#guide, this.#author], unhosted)])
-        : deck('tools', ryuuLegend(), [this.#plus, this.#questions, this.#guide], [this.#author, this.#simple, this.#chart2, this.#outlook, this.#news, this.#ask, this.#alertsBtn, this.#install.root, this.#shot, ...unhosted]);
+        ? deck('tools', ryuuLegend(this.#flowBadge), [chartButton(), this.#news, appsMenu(this.store), ryuuMenu([this.#simple, this.#outlook, this.#ask, this.#alertsBtn, this.#chart2, this.#install.root, this.#shot], [this.#questions, this.#guide, this.#author], unhosted)])
+        : deck('tools', ryuuLegend(this.#flowBadge), [this.#plus, this.#questions, this.#guide], [this.#author, this.#simple, this.#chart2, this.#outlook, this.#news, this.#ask, this.#alertsBtn, this.#install.root, this.#shot, ...unhosted]);
       tools.classList.toggle('deck-tools-plus', !PLUS_FREE);
       tools.append(this.#collapse);
       this.#deckBreaks = []; this.#fitted = null; this.#fittedOrder = '';
