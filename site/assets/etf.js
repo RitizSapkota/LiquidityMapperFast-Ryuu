@@ -56,6 +56,20 @@
     });
   }
 
+  /** Visitors (directive 10 / 2.1): the last 3 days of totals, then a blurred placeholder (no figures in it) under a call to join. */
+  function lockCard(n) {
+    const card = $('#etf-history').closest('.in-card');
+    card.querySelector('.in-lock')?.remove();
+    const lock = el('div', 'in-lock'), ghost = el('div', 'in-lock-ghost'); ghost.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < 6; i++) { const row = el('div'); for (let k = 0; k < 7; k++) row.append(el('span', null, k ? '$000.0m' : 'Mon 00 Xxx')); ghost.append(row); }
+    const cta = el('div', 'in-lock-cta');
+    const go = el('a', 'btn btn-primary btn-sm', 'Become a Member'); go.href = '/join';
+    const sign = el('a', 'btn btn-ghost btn-sm', 'Sign In'); sign.href = '/members';
+    const btns = el('div', 'in-lock-btns'); btns.append(go, sign);
+    cta.append(el('h3', null, 'Unlock Full Institutional ETF Flows'), el('p', null, `You are seeing the last ${n} trading days. Members get the 30-day daily history, fund by fund (IBIT, FBTC, BITB, ARKB, GBTC and the rest), and the 60-day archive.`), btns);
+    lock.append(ghost, cta); card.insertBefore(lock, card.querySelector('.in-credit'));
+  }
+
   async function load() {
     const r = await fetch(`/api/etf?asset=${asset}&days=60`).then((x) => x.ok ? x.json() : null).catch(() => null);
     const tabs = $('#etf-tabs'), tiles = $('#etf-tiles'), have = new Set((r?.have || []).map((h) => h.asset));
@@ -71,14 +85,17 @@
     }
     const last = rows[rows.length - 1], recent = rows.slice(-30);
     session.textContent = `Latest completed US session: ${long(last.d)}. Flows publish after the US close (4pm New York); on weekends and holidays this stays on the last trading day.`;
-    const cum = r.cumulative;
+    const cum = r.cumulative, sm = r.summary || {};
     tiles.replaceChildren(
       tile(`Latest session · ${date(last.d, { weekday: 'short', day: 'numeric', month: 'short' })}`, last.total, NAMES[asset]),
-      tile('7-day net', sum(rows.slice(-7)), 'last 7 trading days'),
-      tile('30-day net', sum(rows.slice(-30)), `${Math.min(30, rows.length)} trading days`, big),
+      tile('7-day net', sm.d7 ?? sum(rows.slice(-7)), 'last 7 trading days'),
+      tile('30-day net', sm.d30 ?? sum(rows.slice(-30)), `${sm.n30 ?? Math.min(30, rows.length)} trading days`, big),
       tile('Cumulative', cum ? cum.total : null, cum ? (cum.since === 'launch' ? 'since the ETFs launched' : `since ${short(cum.since)}`) : '', big));
-    $('#etf-chart-h').textContent = `Daily net flow · last ${recent.length} trading days`;
+    $('#etf-chart-h').textContent = `Daily net flow · last ${recent.length} trading days${r.locked ? ' (free preview)' : ''}`;
     chart(recent); historyTable(recent);
+    const note = $('#etf-history').closest('.in-card').querySelector('.in-credit');
+    if (r.locked) { lockCard(r.preview || rows.length); note.textContent = 'Newest first. Total net flow per day, US$ millions; − is money out.'; }
+    else { $('#etf-history').closest('.in-card').querySelector('.in-lock')?.remove(); note.textContent = 'Newest first. The five biggest funds of the period by flow; Others is the rest. US$ millions; − is money out.'; }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', load); else load();
   let t = 0, w = innerWidth; addEventListener('resize', () => { if (innerWidth === w) return; w = innerWidth; clearTimeout(t); t = setTimeout(load, 300); });

@@ -335,5 +335,54 @@
       if (sub && (s.email || s.owner)) sub.textContent = s.owner ? 'Ryuu Capital' : s.email;
     }).catch(() => {});
   }
+  // Ryuu Capital (2026-12-07, directive 10 / 0.2-0.3): Products ▾ in the top bar of every public page, and a header that knows who is
+  // looking. Visitor: ← Back to Home, Products, Sign In, Become a Member. Member or owner: Products, Member Area, Open Terminal (same tab),
+  // Back Office for the owner, Sign Out. Tools not built yet say SOON instead of linking to nothing.
+  const PRODUCTS = [
+    ['Spot ETF Flows', '/etf', 'Latest session free; full history for members'],
+    ['Market Screener', '/screener', 'Every perp: price, change, volume, OI, funding'],
+    ['Smart Money & Cohorts', '/intelligence/cohorts', 'How the biggest Hyperliquid traders are positioned'],
+    ['Whale Tracker', '', 'Large opens, closes and liquidations'],
+    ['Economic Calendar', '', 'Free for all: CPI, FOMC, NFP and more'],
+    ['Market Heatmap', '', 'Markets sized by volume, coloured by change'],
+    ['Asset Compare', '', 'Overlay 2 to 5 coins'],
+    ['Historical Returns', '', 'Free for all: year by month returns'],
+  ];
+  function productsMenu() {
+    const wrap = document.createElement('div'); wrap.className = 'pm';
+    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn btn-ghost btn-sm pm-btn'; btn.textContent = 'Products ▾';
+    btn.setAttribute('aria-haspopup', 'true'); btn.setAttribute('aria-expanded', 'false');
+    const pop = document.createElement('div'); pop.className = 'pm-pop'; pop.hidden = true; pop.setAttribute('role', 'menu');
+    PRODUCTS.forEach(([name, href, what]) => {
+      const it = document.createElement(href ? 'a' : 'span'); it.className = 'pm-item' + (href ? '' : ' pm-soon'); it.setAttribute('role', 'menuitem');
+      if (href) it.href = href;
+      const b = document.createElement('b'); b.textContent = name; const sm = document.createElement('small'); sm.textContent = what;
+      it.append(b, sm);
+      if (!href) { const i = document.createElement('i'); i.textContent = 'SOON'; it.append(i); }
+      pop.append(it);
+    });
+    const close = () => { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
+    btn.onclick = (e) => { e.stopPropagation(); pop.hidden = !pop.hidden; btn.setAttribute('aria-expanded', String(!pop.hidden)); };
+    document.addEventListener('click', (e) => { if (!wrap.contains(e.target)) close(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+    wrap.append(btn, pop);
+    return wrap;
+  }
+  function publicNav() {
+    const host = document.querySelector('.nav-cta');
+    if (host && document.body.hasAttribute('data-products')) host.prepend(productsMenu());   // the landing page keeps its own sign-in and join
+    if (!host || !document.body.hasAttribute('data-public-nav')) return;
+    const a = (text, href, cls) => { const l = document.createElement('a'); l.className = `btn btn-sm ${cls || 'btn-ghost'}`; l.href = href; l.textContent = text; return l; };
+    const visitor = () => host.replaceChildren(a('← Back to Home', '/'), productsMenu(), a('Sign In', '/members'), a('Become a Member', '/join', 'btn-primary'));
+    visitor();
+    fetch('/api/account', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).catch(() => null).then(s => {
+      if (!s || !s.signedIn) return;
+      const items = [productsMenu(), a('Member Area', '/members'), a('Open Terminal', '/terminal/', 'btn-primary')];
+      if (s.owner) items.push(a('Back Office', '/office', 'btn-gold'));
+      items.push(a('Sign Out', '/api/signout'));
+      host.replaceChildren(...items);
+    });
+  }
+  publicNav();
   buildSwatches(); applyTheme(initialTheme()); buildBuilder(); liveMap(); deskSide(); reveal(); announce(); memberBar();
 })();

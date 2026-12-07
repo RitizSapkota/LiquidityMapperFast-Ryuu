@@ -2,3 +2,5 @@
 /chart/ /terminal/?chart=2 302
 /backoffice /office 301
 /backoffice/ /office 301
+/screener /terminal/?app=screener 302
+/intelligence/cohorts /cohorts 302

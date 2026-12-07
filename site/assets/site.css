@@ -333,3 +333,22 @@ canvas.sim-lesson { height: 160px; margin: 0 0 18px; }
 /* Phones: the signed-in bar in the header keeps to the screen (role badge and Sign out move to the Account page; short labels). */
 @media (max-width: 560px) { .member-bar.inline { gap: 6px; margin-left: 0; } .member-bar.inline .mb-role, .member-bar.inline .mb-out { display: none; } .member-bar.inline .mb-btn { padding: 5px 9px; } .member-bar.inline .mb-btn[data-short] { font-size: 0; } .member-bar.inline .mb-btn[data-short]::after { content: attr(data-short); font-size: 12.5px; } }
 @media (max-width: 420px) { .nav:has(.member-bar.inline) .brand-text { display: none; } }
+
+/* Ryuu Capital (2026-12-07): Products ▾ (site.js productsMenu) and the public header. */
+.pm { position: relative; }
+.pm-pop { position: absolute; right: 0; top: calc(100% + 8px); z-index: 40; width: 330px; padding: 6px; border: 1px solid var(--line, #262c34);
+  border-radius: 12px; background: var(--panel, #0d1115); box-shadow: 0 18px 40px rgba(0,0,0,.45); display: grid; gap: 2px; }
+.pm-pop[hidden] { display: none; }
+.pm-item { display: grid; grid-template-columns: 1fr auto; gap: 1px 10px; padding: 8px 10px; border-radius: 8px; text-decoration: none; color: var(--text); }
+.pm-item b { font-size: 13.5px; font-weight: 600; }
+.pm-item small { grid-column: 1; color: var(--muted); font-size: 12px; line-height: 1.35; }
+.pm-item i { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-style: normal; font-size: 10px; letter-spacing: .08em; color: var(--muted);
+  border: 1px solid var(--line, #262c34); border-radius: 6px; padding: 2px 6px; }
+a.pm-item:hover, a.pm-item:focus-visible { background: rgba(255,255,255,.05); }
+.pm-soon { opacity: .6; cursor: default; }
+.btn-gold { border: 1px solid #c9a227; color: #f5d26b; background: transparent; }
+body[data-public-nav] .nav-cta { flex-wrap: wrap; justify-content: flex-end; align-items: center; margin-left: auto; }
+@media (max-width: 640px) { body[data-public-nav] .nav .wrap { height: auto; min-height: 68px; padding-block: 8px; flex-wrap: wrap; } .pm-pop { width: min(330px, 92vw); } }
+/* The landing page's top bar carries Products ▾ too: fold the section links a little earlier so nothing is cut off. */
+@media (max-width: 1180px) { body[data-products] .nav-links { display: none; } body[data-products] .nav-cta { margin-left: auto; } }
+@media (max-width: 1320px) { body[data-products] .nav-links { gap: 16px; } }

@@ -58,6 +58,8 @@ const flag = (item: HTMLElement, id: string): HTMLElement => { item.classList.ad
 /** Apps ▾: the intelligence suite. What is built opens; the rest says SOON. */
 export function appsMenu(_store: Store): HTMLElement {
   const desk = (w: 'MON' | 'MOV' | 'CAL') => () => { void import('./desk.ts').then(m => m.openScreen(w)); };
+  // /screener (Products ▾ on the site) lands here as ?app=screener: open the screener once the terminal has drawn.
+  if (new URLSearchParams(location.search).get('app') === 'screener') setTimeout(desk('MON'), 900);
   return dropMenu('Apps', [
     { title: 'Intelligence', items: [
       app('Screener', 'Every perp: price, change, volume, OI, funding', desk('MON')),

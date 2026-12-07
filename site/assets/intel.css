@@ -37,3 +37,13 @@
 .in-credit { font: 10px/1.5 var(--font-mono); color: color-mix(in srgb, var(--muted) 75%, transparent); margin-top: 8px; }
 .in-credit a { color: inherit; }
 .in-empty { color: var(--muted); font: 13px/1.6 var(--font-mono); padding: 24px 0; text-align: center; }
+
+/* Ryuu Capital (2026-12-07): /etf free preview lock (etf.js lockCard). The ghost rows hold no figures, only blurred placeholders. */
+.in-lock { position: relative; margin-top: 10px; border-radius: 10px; overflow: hidden; min-height: 210px; }
+.in-lock-ghost { filter: blur(5px); opacity: .45; user-select: none; pointer-events: none; font: 12px/1 ui-monospace, monospace; }
+.in-lock-ghost div { display: grid; grid-template-columns: 1.3fr repeat(6, 1fr); gap: 8px; padding: 9px 6px; border-bottom: 1px solid var(--line, #262c34); }
+.in-lock-cta { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; text-align: center; gap: 8px; padding: 16px;
+  background: linear-gradient(180deg, rgba(5,8,10,.35), rgba(5,8,10,.85)); }
+.in-lock-cta h3 { margin: 0; font-size: 18px; }
+.in-lock-cta p { margin: 0; max-width: 520px; color: var(--muted); font-size: 13.5px; }
+.in-lock-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
