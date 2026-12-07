@@ -53,3 +53,13 @@
 .ig-feeds li::before { content: '› '; color: var(--accent); }
 .ig-card.is-soon .ig-mark { color: var(--muted); }
 .ig-foot { margin-top: 48px; max-width: 52em; }
+/* On the homepage, phones get two compact columns instead of one tall stack. */
+@media (max-width: 520px) {
+  #integrations .ig-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  #integrations .ig-card { min-height: 112px; }
+  #integrations .ig-mark { font-size: 14px; inset: 0 0 26px; }
+  #integrations .ig-state { top: 12px; left: 14px; font-size: 9px; }
+  #integrations .ig-name, #integrations .ig-idx { bottom: 12px; font-size: 9px; letter-spacing: .1em; }
+  #integrations .ig-name { left: 14px; } #integrations .ig-idx { right: 14px; }
+  #integrations .ig-more { padding: 30px 12px; gap: 6px; } #integrations .ig-feeds { font-size: 10.5px; }
+}

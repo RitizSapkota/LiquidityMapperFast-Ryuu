@@ -81,13 +81,14 @@
     if (!live) return;
     var checks = [], venueChecks = [];
     VENUES.forEach(function (v) { var c = card(v, 'live'); live.appendChild(c.root); if (v.probe) { var p = probe(v.probe).then(function (ok) { set(c, ok); return ok; }); checks.push(p); venueChecks.push(p); } });
-    DATA.forEach(function (v) { var c = card(v, 'live'); data.appendChild(c.root); if (v.probe) checks.push(probe(v.probe).then(function (ok) { set(c, ok); return ok; })); });
-    SOON.forEach(function (v) { soon.appendChild(card(v, 'soon').root); });
+    if (data) DATA.forEach(function (v) { var c = card(v, 'live'); data.appendChild(c.root); if (v.probe) checks.push(probe(v.probe).then(function (ok) { set(c, ok); return ok; })); });
+    if (soon) SOON.forEach(function (v) { soon.appendChild(card(v, 'soon').root); });
     Promise.all(venueChecks).then(function (r) {
       var up = r.filter(Boolean).length, all = r.length;
-      var dot = document.querySelector('.ig-summary .ig-dot');
+      var dot = document.querySelector('.ig-summary .ig-dot'), count = document.getElementById('ig-count');
+      if (!dot || !count) return;
       dot.className = 'ig-dot ' + (up === all ? 'live' : up ? 'live' : 'blocked');
-      document.getElementById('ig-count').textContent = up + ' of ' + all + ' exchanges reachable from your browser · ' + VENUES.length + ' venues, 11 markets live by default';
+      count.textContent = up + ' of ' + all + ' exchanges reachable from your browser · ' + VENUES.filter(function (v) { return !v.optional; }).length + ' venues, 11 markets live by default';
     });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') document.querySelectorAll('.ig-card[aria-expanded="true"]').forEach(function (o) { o.setAttribute('aria-expanded', 'false'); }); });
   }

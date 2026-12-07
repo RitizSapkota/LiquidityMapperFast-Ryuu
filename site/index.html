@@ -21,6 +21,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600;700&family=Space+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/integrations.css">
 </head>
 <body>
   <div class="backdrop" aria-hidden="true"></div>
@@ -33,10 +34,11 @@
       </a>
       <nav class="nav-links" aria-label="Sections">
         <a href="#terminal">Terminal</a>
+        <a href="#flow">Live flow</a>
         <a href="#membership">Membership</a>
         <a href="#themes">Themes</a>
         <a href="#pricing">Pricing</a>
-        <a href="integrations.html">Integrations</a>
+        <a href="#integrations">Integrations</a>
         <a href="#faq">FAQ</a>
       </nav>
       <div class="nav-cta">
@@ -103,6 +105,36 @@
           <div><b>1m–1d</b><span>TIMEFRAMES</span></div>
           <div><b>10</b><span>LIVE NEWS SOURCES</span></div>
         </div>
+      </div>
+    </section>
+
+    <!-- Live money flow: the selling point, running live on the page -->
+    <section class="block" id="flow">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <span class="eyebrow">Live money flow</span>
+          <h2>Watch the money move. Live.</h2>
+          <p>Every market buy and sell on the biggest Binance spot pairs, streaming as it happens: from what people pay with on the left to the coins they buy on the right. This is running right now, not a recording.</p>
+        </div>
+        <div class="ryuu-flow" data-window="300" data-flag="flows"></div>
+        <p class="fine">Taker trades on Binance spot only, not all of crypto. Market data, not financial advice. <a href="flows.html">Open full screen →</a></p>
+      </div>
+    </section>
+
+    <!-- Integrations: every venue and feed, checked live from the visitor's browser -->
+    <section class="block" id="integrations">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <span class="eyebrow">Integrations</span>
+          <h2>Seven venues. Eleven markets. One map.</h2>
+          <p>The terminal reads the exchanges' own public market data, plus on-chain wallets, ETF flows and a live news wire. Each card below is checked live from your browser.</p>
+        </div>
+        <div class="ig-summary" aria-live="polite"><span class="ig-dot checking"></span><span id="ig-count">Checking venues…</span></div>
+        <h3 class="ig-h">Live venues</h3>
+        <div class="ig-grid" id="ig-live"></div>
+        <h3 class="ig-h">Live data</h3>
+        <div class="ig-grid" id="ig-data"></div>
+        <p class="fine">Ryuu Capital is not affiliated with these venues. <a href="integrations.html">See every integration and what is coming next →</a></p>
       </div>
     </section>
 
@@ -288,6 +320,8 @@
   </footer>
 
   <div class="dock" data-dock aria-label="Quick themes"></div>
+  <script src="assets/flow.js" defer></script>
+  <script src="assets/integrations.js" defer></script>
   <script src="assets/site.js" defer></script>
 </body>
 </html>
