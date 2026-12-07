@@ -397,7 +397,7 @@
       hero.querySelector('.pr-clock').textContent = clock(e.t - now);
     };
     var setHero = paint; paint = function () { setHero(); hero.dataset.t = ''; tick(); };
-    getJSON('/api/macro').then(function (m) { macro = m; mnote.textContent = m.errors && m.errors.length ? 'Some released figures could not be read just now (' + m.errors.join('; ') + ').' : ''; paint(); }).catch(function () { mnote.textContent = 'Released figures could not be read just now; dates and times are unaffected.'; });
+    getJSON('/api/macro').then(function (m) { macro = m; mnote.textContent = (m.errors && m.errors.length ? 'Some released figures could not be read just now (' + m.errors.join('; ') + '). ' : '') + (m.blsStale ? 'CPI and jobs figures as read from BLS on ' + new Date(m.blsStale).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' (BLS is not answering right now).' : ''); paint(); }).catch(function () { mnote.textContent = 'Released figures could not be read just now; dates and times are unaffected.'; });
     paint(); setInterval(tick, 1000); setInterval(paint, 30000);
   }
 

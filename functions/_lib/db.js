@@ -27,6 +27,8 @@ const SCHEMA = [
   // Liquidations (2026-12-07, directive 12 §1.4): OKX perpetual liquidations in 10-minute slots (US$ of longs and shorts closed), collected
   // as /api/stress is read; liq_state keeps the newest one counted and since when the record has no gaps. Rows older than 25 hours are dropped.
   'CREATE TABLE IF NOT EXISTS liq (coin TEXT NOT NULL, slot INTEGER NOT NULL, long REAL NOT NULL DEFAULT 0, short REAL NOT NULL DEFAULT 0, PRIMARY KEY (coin, slot))',
+  // Last good answers from rate-limited public sources (BLS figures for the calendar), served when the source refuses.
+  'CREATE TABLE IF NOT EXISTS cache (key TEXT PRIMARY KEY, at INTEGER NOT NULL, value TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS liq_state (coin TEXT PRIMARY KEY, newest INTEGER NOT NULL DEFAULT 0, since INTEGER NOT NULL DEFAULT 0, lock INTEGER NOT NULL DEFAULT 0)',
 ];
 

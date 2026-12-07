@@ -13,6 +13,8 @@ Set-Location $PSScriptRoot
 
 Write-Host '> Refreshing the wallet cohorts (Hyperliquid public leaderboard)...'
 node scripts/ryuu-cohorts.mjs
+Write-Host '> Refreshing the released US figures (BLS public data)...'
+node scripts/ryuu-macro.mjs
 if ($LASTEXITCODE -ne 0) { Write-Warning 'Cohorts not refreshed; the last wallet list goes out.' }
 
 Write-Host '> Building the terminal...'
