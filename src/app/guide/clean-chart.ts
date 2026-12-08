@@ -1,3 +1,4 @@
+import { SESSION_PRESETS } from '../traded/settings.ts';
 import type { Store } from '../store.ts';
 import type { ScriptRecord } from '../script/records.ts';
 import { venueLabel } from '../venues.ts';
@@ -6,6 +7,9 @@ import { heatOff, setHeatOff, showAllTools, setShowAllTools } from '../ryuu-extr
 import { INDICATORS, indicatorId, withIndicator } from './indicators.ts';
 import { paletteOf } from '../theme.ts';
 import { toggleRiskCalc, type RiskChart } from './risk-calc.ts';
+import { CANDLE_COLORS_DEFAULT, type CandleColors } from '../candle-colours.ts';
+import { CHART_TYPES, type ChartType } from '../chart-type.ts';
+import { CROSS_STYLES, chartLook, setChartLook, type CrossStyle } from '../chart-look.ts';
 
 /**
  * Ryuu Capital (2026-12-06): the clean chart (`/chart`, the second chart). A slim bar over the map takes the place of the terminal's decks:
@@ -115,14 +119,123 @@ export function mountCleanChart(app: HTMLElement, host: CleanHost): void {
   const setIndicator = (key: string, on: boolean): void => { host.scripts.setRecords(withIndicator(host.scripts.records, key, on)); if (on) host.scripts.showScripts(); paintCounts(); };
   const indicators = h('button', { type: 'button', class: 'cc-btn', title: 'Standard indicators: EMA, SMA, VWAP, Bollinger Bands, RSI, MACD' }, icon('<path d="M3 17l5-6 4 3 6-8 3 3"/>'), h('span', {}, 'Indicators'), h('i', { class: 'cc-count' }));
   indicators.dataset.id = 'ind';
+  // Directive 15 §3.4: one picker, by category: the order-flow setups, averages, oscillators, profiles, volume and derivatives. A script
+  // indicator (indicators.ts) or one of the terminal's own panes and layers, each switched here.
+  const flipState = (patch: () => Partial<Store['state']>) => (_v: boolean): void => { store.set(patch()); paintCounts(); };
+  const showOn = (key: keyof Store['state']['show']) => (v: boolean): void => { store.set({ show: { ...store.state.show, [key]: v } }); paintCounts(); };
   indicators.onclick = () => menu(indicators, box => {
-    const on = active();
-    box.classList.add('cc-wide');
-    box.append(h('div', { class: 'cc-head' }, 'Indicators'));
-    for (const ind of INDICATORS) box.append(check(ind.name, ind.about, on.has(indicatorId(ind.key)), v => setIndicator(ind.key, v)));
+    const on = active(), s = store.state, ind = (key: string): HTMLElement => {
+      const i = INDICATORS.find(x => x.key === key)!;
+      return check(i.name, i.about, on.has(indicatorId(key)), v => setIndicator(key, v));
+    };
+    const cat = (title: string, ...rows: HTMLElement[]): HTMLElement => h('section', { class: 'cc-cat' }, h('h5', {}, title), ...rows);
+    box.classList.add('cc-wide', 'cc-picker');
+    box.append(h('div', { class: 'cc-head' }, 'Indicators'), h('div', { class: 'cc-cats' },
+      cat('Setups',
+        check('CVD on every exchange', 'Cumulative taker delta of each venue, in the flow column left of the chart.', s.show.cvd, showOn('cvd')),
+        check('Delta on every exchange', 'Taker delta and CVD by candle, in a pane under the chart.', s.show.delta, showOn('delta')),
+        check('CVD by order size', 'Market orders by size, liquidations and open interest change per candle (Flow history).', s.show.sizes, showOn('sizes'))),
+      cat('Averages', ind('ema'), ind('sma'), ind('vwap'), ind('rvwap'), ind('bb'), ind('amtvwap')),
+      cat('Oscillators', ind('rsi'), ind('stochrsi'), ind('macd')),
+      cat('Profiles',
+        check('Volume Profile', 'Volume traded at each price, beside the price scale.', s.show.profile, showOn('profile')),
+        check('Session Profile', 'Each session\'s traded volume drawn over its own time, with its POC and value area.', s.traded.profiles === 'sessions',
+          v => { store.set({ traded: { ...store.state.traded, profiles: v ? 'sessions' : null, lines: v ? [...new Set([...store.state.traded.lines, 'sessions' as const])] : store.state.traded.lines.filter(k => k !== 'sessions') } }); paintCounts(); }),
+        check('TPO Profile', 'Market profile by session: letters or blocks, value area, POC, single prints.', s.tpo.on, flipState(() => ({ tpo: { ...store.state.tpo, on: !store.state.tpo.on } })))),
+      cat('Volume',
+        check('Volume', 'Volume bars under the candles.', s.show.volume, showOn('volume')),
+        check('Bar Statistics', 'Volume, delta, imbalances and more per candle, in a table under the chart.', s.show.stats, showOn('stats')),
+        check('Footprint', 'Bid × ask volume inside each candle.', s.show.footprint, showOn('footprint')),
+        check('Orderbook Heatmap', 'Resting orders across the venues, behind the candles.', !heatOff(), v => { setHeatOff(!v); host.redraw(); paintCounts(); })),
+      cat('Derivatives',
+        check('Open Interest', 'Open interest in a pane under the chart.', s.show.oi, showOn('oi')),
+        check('OI Change', 'Open interest change per candle (Flow history).', s.show.sizes, showOn('sizes')),
+        check('Funding', 'Premium and funding in a pane under the chart.', s.show.funding, showOn('funding')),
+        check('Liquidations', 'Liquidations as they print, on the chart.', s.liquidations.on, flipState(() => ({ liquidations: { ...store.state.liquidations, on: !store.state.liquidations.on } }))))));
     box.append(h('p', { class: 'cc-note' }, 'Change an indicator\'s length or colours from its name in the chart\'s legend.'));
   });
 
+  // Directive 15 §3.2 / §3.3: order flow at a click, without leaving the tab: absorption, the footprint in the candles (its imbalance ratio,
+  // outlines, naked POCs and row size), the TPO by session, the AMT VWAP.
+  const flow = h('button', { type: 'button', class: 'cc-btn', title: 'Order flow: absorption, footprint, TPO, AMT VWAP' }, icon('<path d="M4 20V10M9 20V4M14 20v-7M19 20V8"/>'), h('span', {}, 'Order Flow'), h('i', { class: 'cc-count' }));
+  flow.dataset.id = 'flow';
+  flow.onclick = () => menu(flow, box => {
+    const s = store.state;
+    const sel = (label: string, value: string, options: [string, string][], set: (v: string) => void): HTMLElement => {
+      const x = h('select', {}); for (const [v, t] of options) x.append(h('option', { value: v, textContent: t, selected: v === value }));
+      x.onchange = () => set(x.value);
+      return h('label', { class: 'cc-field' }, h('span', {}, label), x);
+    };
+    const rowSize = h('input', { type: 'text', inputMode: 'decimal', placeholder: 'Auto', value: s.grouping === 'auto' ? '' : String(s.grouping) });
+    rowSize.onchange = () => { const v = Number(rowSize.value); store.set({ grouping: rowSize.value.trim() === '' || !(v > 0) ? 'auto' : v }); };
+    box.classList.add('cc-wide');
+    box.append(h('div', { class: 'cc-head' }, 'Order Flow'),
+      check('Absorption', 'Heavy market orders that did not move the price, marked where they hit.', s.absorption.on, flipState(() => ({ absorption: { ...store.state.absorption, on: !store.state.absorption.on } }))),
+      check('Footprint in the candles', 'Sells × buys at each price inside each candle: sells left in red, buys right in green, the POC marked.', s.show.footprint, showOn('footprint')),
+      h('div', { class: 'cc-sub' },
+        sel('Imbalance', String(s.barStatOptions.imbRatio), [['1.5', '150%'], ['2', '200%'], ['3', '300%'], ['4', '400%'], ['5', '500%']], v => store.set({ barStatOptions: { ...store.state.barStatOptions, imbRatio: Number(v) } })),
+        sel('Prints', s.footprint.text, [['split', 'Bid × Ask'], ['delta', 'Delta'], ['total', 'Total'], ['none', 'Bars only']], v => store.set({ footprint: { ...store.state.footprint, text: v as typeof s.footprint.text } })),
+        h('label', { class: 'cc-field' }, h('span', {}, 'Row size'), rowSize),
+        check('Outline diagonal imbalances', '', s.footprint.diagonal, v => store.set({ footprint: { ...store.state.footprint, diagonal: v } })),
+        check('Naked POCs run on', 'Each candle\'s point of control extends until price trades back to it.', s.footprint.nakedPoc, v => store.set({ footprint: { ...store.state.footprint, nakedPoc: v } }))),
+      check('TPO / Market Profile', 'Block or letter profile with value area (VAH / VAL), POC and single prints.', s.tpo.on, flipState(() => ({ tpo: { ...store.state.tpo, on: !store.state.tpo.on } }))),
+      h('div', { class: 'cc-sub' },
+        sel('Windows', s.tpo.period, [['sessions', 'Sessions (Asia, London, NY, CME)'], ['day', 'Days'], ['week', 'Weeks']], v => store.set({ tpo: { ...store.state.tpo, period: v as typeof s.tpo.period } })),
+        sel('Look', s.tpo.look, [['auto', 'Auto'], ['blocks', 'Blocks'], ['letters', 'Letters']], v => store.set({ tpo: { ...store.state.tpo, look: v as typeof s.tpo.look } })),
+        sel('Colour', s.tpo.colour, [['session', 'By session (Asia, London, NY, CME)'], ['time', 'By time'], ['count', 'By row length']], v => store.set({ tpo: { ...store.state.tpo, colour: v as typeof s.tpo.colour } })),
+        check('CME session', 'The CME regular hours (08:30 to 15:00 Chicago) as a session of its own, in gold.', s.traded.sessions.some(d => d.name === 'CME' && d.on), v => {
+          const list = store.state.traded.sessions, has = list.find(d => d.name === 'CME');
+          const sessions = has ? list.map(d => d === has ? { ...d, on: v } : d) : v ? [...list, { ...SESSION_PRESETS.find(p => p.name === 'CME')!, id: `s${Date.now().toString(36)}`, on: true }] : list;
+          store.set({ traded: { ...store.state.traded, sessions } });
+        }),
+        check('Single prints and extremes', '', s.tpo.calls, v => store.set({ tpo: { ...store.state.tpo, calls: v } })),
+        check('Naked POCs extend', 'A point of control nobody has traded through since runs on to the right.', s.traded.naked, v => store.set({ traded: { ...store.state.traded, naked: v } }))),
+      check('AMT VWAP', 'The VWAP as POC, its bands as VAH and VAL, the value area shaded.', active().has(indicatorId('amtvwap')), v => setIndicator('amtvwap', v)));
+  });
+
+  // Directive 15 §3.1: the chart's appearance: candle style, presets (Monochrome hollow among them), colours of one's own, the gridlines,
+  // the crosshair and a tint of the theme behind the plot.
+  const look = h('button', { type: 'button', class: 'cc-btn', title: 'Chart appearance: candles, colours, grid, crosshair' }, icon('<circle cx="12" cy="12" r="8"/><path d="M12 4v16M4 12h8"/>'), h('span', {}, 'Chart'));
+  look.dataset.id = 'look';
+  look.onclick = () => menu(look, box => {
+    const s = store.state, p = paletteOf(s.theme);
+    const preset = (name: string, colors: CandleColors, type: ChartType): HTMLElement => h('button', { type: 'button', class: 'cc-preset', textContent: name, onclick: () => { store.set({ candleColors: colors, chartType: type }); host.redraw(); paint(); } });
+    const mono = p.text, hollow = p.bg;
+    const styles = h('div', { class: 'cc-seg' }, ...CHART_TYPES.map(c => h('button', { type: 'button', class: s.chartType === c ? 'on' : '', textContent: ({ candles: 'Solid', outline: 'Hollow', bars: 'Bars', line: 'Line' } as const)[c], onclick: () => { store.set({ chartType: c }); paint(); } })));
+    const colour = (label: string, dir: 'up' | 'down', parts: ('body' | 'border' | 'wick')[]): HTMLElement => {
+      const cur = store.state.candleColors[dir][parts[0]!] ?? (dir === 'up' ? p.candleUp : p.candleDown);
+      const input = h('input', { type: 'color', value: cur });
+      input.oninput = () => { const side = { ...store.state.candleColors[dir] }; for (const part of parts) side[part] = input.value; store.set({ candleColors: { ...store.state.candleColors, [dir]: side } }); host.redraw(); };
+      return h('label', { class: 'cc-field' }, h('span', {}, label), input);
+    };
+    const range = (label: string, value: number, max: number, set: (v: number) => void): HTMLElement => {
+      const r = h('input', { type: 'range', min: '0', max: String(max), step: String(max / 30), value: String(value) });
+      r.oninput = () => { set(Number(r.value)); host.redraw(); };
+      return h('label', { class: 'cc-field' }, h('span', {}, label), r);
+    };
+    const cross = h('select', {}); for (const c of CROSS_STYLES) cross.append(h('option', { value: c, textContent: c[0]!.toUpperCase() + c.slice(1), selected: c === chartLook().cross }));
+    cross.onchange = () => { setChartLook({ cross: cross.value as CrossStyle }); host.redraw(); };
+    let paint = (): void => {};
+    const fill = (): void => {
+      box.replaceChildren(h('div', { class: 'cc-head' }, 'Chart settings'),
+        h('h5', { class: 'cc-sec' }, 'Candles'), styles,
+        h('div', { class: 'cc-presets' },
+          preset('Theme', CANDLE_COLORS_DEFAULT, 'candles'),
+          preset('Monochrome hollow', { up: { body: hollow, border: mono, wick: mono }, down: { body: mono, border: mono, wick: mono } }, 'candles'),
+          preset('Classic', { up: { body: '#26a69a', border: '#26a69a', wick: '#26a69a' }, down: { body: '#ef5350', border: '#ef5350', wick: '#ef5350' } }, 'candles')),
+        h('div', { class: 'cc-sub cc-grid2' },
+          colour('Up body', 'up', ['body']), colour('Up border & wick', 'up', ['border', 'wick']),
+          colour('Down body', 'down', ['body']), colour('Down border & wick', 'down', ['border', 'wick'])),
+        h('h5', { class: 'cc-sec' }, 'Chart'),
+        range('Gridlines', chartLook().grid, 1, v => setChartLook({ grid: v })),
+        h('label', { class: 'cc-field' }, h('span', {}, 'Crosshair'), cross),
+        range('Background tint', chartLook().tint, 0.3, v => setChartLook({ tint: v })),
+        h('p', { class: 'cc-note' }, 'Colours start from the active theme; Theme puts them back.'));
+    };
+    paint = () => { for (const [i, b] of [...styles.children].entries()) b.classList.toggle('on', CHART_TYPES[i] === store.state.chartType); fill(); };
+    box.classList.add('cc-wide');
+    fill();
+  });
   // The Ryuu overlays: what makes this terminal different, each off until chosen.
   const overlays = h('button', { type: 'button', class: 'cc-btn', title: 'Ryuu overlays: heatmap, liquidation levels and more, all off by default' }, icon('<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>'), h('span', {}, 'Ryuu Overlays'), h('i', { class: 'cc-count' }));
   overlays.dataset.id = 'ovl';
@@ -177,7 +290,7 @@ export function mountCleanChart(app: HTMLElement, host: CleanHost): void {
   const back = h('a', { class: 'cc-back', href: '/terminal/', textContent: '← Terminal', title: 'Back to the full Ryuu Terminal' });
   back.onclick = e => { try { if (window.opener && !window.opener.closed && window.opener.location.pathname.startsWith('/terminal')) { e.preventDefault(); window.opener.focus(); } } catch { /* another origin: follow the link */ } };
 
-  bar.append(symbol, tfs, h('span', { class: 'cc-sep' }), indicators, overlays, h('span', { class: 'cc-fill' }), layouts, shot, gear, back);
+  bar.append(symbol, tfs, h('span', { class: 'cc-sep' }), indicators, flow, overlays, look, h('span', { class: 'cc-fill' }), layouts, shot, gear, back);
   app.prepend(bar);
 
   const paintCounts = (): void => {
@@ -185,6 +298,8 @@ export function mountCleanChart(app: HTMLElement, host: CleanHost): void {
     const o = [!heatOff(), s.liqLevels.on, s.show.bubbles, s.show.profile, s.show.book, s.show.sizes].filter(Boolean).length;
     indicators.querySelector('.cc-count')!.textContent = n ? String(n) : '';
     overlays.querySelector('.cc-count')!.textContent = o ? String(o) : '';
+    const f = [s.absorption.on, s.show.footprint, s.tpo.on, active().has(indicatorId('amtvwap'))].filter(Boolean).length;
+    flow.querySelector('.cc-count')!.textContent = f ? String(f) : '';
   };
   const paint = (): void => {
     paintSymbol(); paintCounts();

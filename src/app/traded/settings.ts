@@ -156,6 +156,8 @@ export const SESSION_PRESETS: readonly Omit<SessionDef, 'id' | 'on'>[] = [
   { name: t('New York'), zone: 'America/New_York', start: '08:00', end: '17:00', weekdays: false },
   { name: t('US stocks'), zone: 'America/New_York', start: '09:30', end: '16:00', weekdays: true },
   { name: t('UTC day'), zone: 'UTC', start: '00:00', end: '00:00', weekdays: false },
+  // Directive 15 §3.2: the CME's regular hours (Chicago), the fourth of the colour-coded sessions.
+  { name: 'CME', zone: 'America/Chicago', start: '08:30', end: '15:00', weekdays: true },
 ];
 
 const preset = (i: number, id: string): SessionDef => ({ ...SESSION_PRESETS[i]!, id, on: true });

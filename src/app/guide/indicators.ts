@@ -64,6 +64,50 @@ histogram({ time: time, value: h, color: h >= 0 ? theme.up : theme.down }, title
 line(m, title="MACD", color="#3B9EFF", lineWidth=2)
 line(s, title="Signal", color="#F5A623", lineWidth=2)
 ` },
+  // Directive 15 §3.4 (2026-12-08): the AMT VWAP, a rolling VWAP and the Stochastic RSI.
+  { key: 'amtvwap', name: 'AMT VWAP', about: 'The VWAP of the day read through Auction Market Theory: the VWAP as the point of control, one standard deviation either side as the high and low of the value area (VAH, VAL), the value area shaded.', place: 'map', source: `// AMT VWAP: the VWAP as POC, its volume-weighted standard deviation bands as VAH and VAL, the value area shaded.
+mult = option(type=number, default=1, min=0.25, step=0.25, label="Value area (standard deviations)")
+day = Math.floor($price.time / 86400)
+var tp = ($price.high + $price.low + $price.close) / 3
+var v = $price.volume
+if (day != vDay) {
+  pv = 0
+  pv2 = 0
+  vv = 0
+  vDay = day
+}
+pv = pv + tp * v
+pv2 = pv2 + tp * tp * v
+vv = vv + v
+mid = vv > 0 ? pv / vv : NaN
+sd = vv > 0 ? Math.sqrt(Math.max(pv2 / vv - mid * mid, 0)) : NaN
+cloudarea(mid - mult * sd, mid + mult * sd, positiveColor="rgba(59,158,255,0.10)", negativeColor="rgba(59,158,255,0.10)", higherLineColor="rgba(59,158,255,0.85)", lowerLineColor="rgba(59,158,255,0.85)", higherLineWidth=1, lowerLineWidth=1, title="Value area (VAH / VAL)")
+line(mid, title="POC (VWAP)", color="#FF9900", lineWidth=2)
+` },
+  { key: 'rvwap', name: 'Rolling VWAP', about: 'The volume-weighted average price of the last 50 candles, moving with the chart instead of resetting each day.', place: 'map', source: `// Rolling VWAP: the volume-weighted average of the typical price over the last candles.
+len = option(type=number, default=50, min=2, step=1, label="Length (candles)")
+v = $price.volume
+tp = ($price.high + $price.low + $price.close) / 3
+w = sma(v, len)
+line(w > 0 ? sma(tp * v, len) / w : NaN, title="Rolling VWAP", color="#36D6E7", lineWidth=2)
+` },
+  { key: 'stochrsi', name: 'Stoch RSI', about: 'The stochastic of the RSI (14, 14, 3, 3): where the RSI stands in its own recent range, with 80 and 20 marked. Drawn in a row under the chart.', place: 'pane', source: `// Stochastic RSI: the stochastic of Wilder's RSI, smoothed.
+len = option(type=number, default=14, min=2, step=1, label="RSI length")
+klen = option(type=number, default=14, min=2, step=1, label="Stochastic length")
+ks = option(type=number, default=3, min=1, step=1, label="%K smoothing")
+ds = option(type=number, default=3, min=1, step=1, label="%D smoothing")
+c = $price.close
+var change = renderer.length > 1 ? c - c[1] : 0
+var gain = rma(Math.max(change, 0), len)
+var loss = rma(Math.max(-change, 0), len)
+r = loss == 0 ? (gain == 0 ? 50 : 100) : 100 - 100 / (1 + gain / loss)
+k = sma(stoch(r, r, r, klen), ks)
+d = sma(k, ds)
+line(k, title="%K", color="#3B9EFF", lineWidth=2)
+line(d, title="%D", color="#F5A623", lineWidth=2)
+line(80, title="Upper", color="rgba(128,128,128,0.6)", lineStyle=2)
+line(20, title="Lower", color="rgba(128,128,128,0.6)", lineStyle=2)
+` },
 ];
 
 export const indicatorId = (key: string): string => `ryuu-ind-${key}`;

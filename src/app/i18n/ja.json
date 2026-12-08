@@ -2160,6 +2160,7 @@
  "By the time of each block, early to late along a ramp of colours; or by how many blocks its row holds.": "各ブロックの時刻で、早い時間から遅い時間へ色の段階に沿って。または、その行のブロック数で。",
  "By time": "時刻別",
  "By row length": "行の長さ別",
+ "By session": "セッション別",
  "Laid out in time": "時間軸に展開",
  "Each block in its own column at its half hour, behind its own candles, instead of folded into the profile (U).": "プロファイルに折りたたむ代わりに、各ブロックを30分ごとの専用の列でそれぞれのローソク足の後ろに表示します（U）。",
  "The share of the TPOs around the point of control that the value area holds.": "ポイント・オブ・コントロールの周りの TPO のうち、バリューエリアが含む割合。",

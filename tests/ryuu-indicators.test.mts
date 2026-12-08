@@ -32,6 +32,9 @@ test('Ryuu indicators: each reads, runs without a warning and draws sensible val
     if (ind.key === 'bb') assert.ok(last(r as never, 'Upper') > last(r as never, 'Basis') && last(r as never, 'Basis') > last(r as never, 'Lower'));
     if (ind.key === 'rsi') { const v = last(r as never, 'RSI'); assert.ok(v > 0 && v < 100, `RSI ${v}`); }
     if (ind.key === 'macd') assert.ok(Number.isFinite(last(r as never, 'MACD')) && Number.isFinite(last(r as never, 'Signal')));
+    if (ind.key === 'amtvwap') { const v = last(r as never, 'POC (VWAP)'); assert.ok(Math.abs(v / close - 1) < 0.1, `AMT VWAP near price: ${v}`); }
+    if (ind.key === 'rvwap') { const v = last(r as never, 'Rolling VWAP'); assert.ok(Math.abs(v / close - 1) < 0.1, `Rolling VWAP near price: ${v}`); }
+    if (ind.key === 'stochrsi') { const k = last(r as never, '%K'); assert.ok(k >= 0 && k <= 100, `Stoch RSI %K ${k}`); }
   }
 });
 

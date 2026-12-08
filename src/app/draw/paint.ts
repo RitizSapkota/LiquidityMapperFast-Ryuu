@@ -145,6 +145,8 @@ export function paintDrawing(ctx: CanvasRenderingContext2D, d: Drawing, pr: Proj
       const x0 = Math.min(pr.x(a!.t), pr.x(b!.t)), x1 = d.extendRight ? pr.w : Math.max(pr.x(a!.t), pr.x(b!.t)), y0 = Math.min(pr.y(a!.p), pr.y(b!.p)), y1 = Math.max(pr.y(a!.p), pr.y(b!.p));
       ctx.save(); ctx.globalAlpha = 0.13 * alpha; ctx.fillStyle = color; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); ctx.restore();
       strokeSegments(ctx, strokesOf(d, pr), color, w, dash, p, alpha);
+      // Its midpoint (0.5): an order block's, a POI's or a fair value gap's equilibrium.
+      if (d.mid) { const ym = (y0 + y1) / 2; strokeSegments(ctx, [{ a: { x: x0, y: ym }, b: { x: x1, y: ym } }], color, 1, true, p, alpha * 0.9); label(ctx, '0.5', Math.min(x1, pr.w) - 6, ym - 8, color, p, 'right', alpha); }
       if (d.text) label(ctx, d.text, Math.max(x0, 0) + 6, y0 + 10, color, p, 'left', alpha);
       if (d.alert) bell(ctx, Math.min(x1, pr.w) - 10, y0 + 10, color, alertEnded(d, now) ? 0.35 : 1);
       return;
@@ -156,7 +158,10 @@ export function paintDrawing(ctx: CanvasRenderingContext2D, d: Drawing, pr: Proj
       ctx.restore();
       strokeSegments(ctx, [{ a: { x: pr.x(a!.t), y: pr.y(a!.p) }, b: { x: pr.x(b!.t), y: pr.y(b!.p) } }], color, 1, true, p, alpha * 0.7);
       strokeSegments(ctx, strokesOf(d, pr), color, w, dash, p, alpha);
-      for (const l of levels) label(ctx, `${l.ratio} · ${fmtPrice(l.price)}`, Math.max(l.x0, 0) + 4, l.y - 8, color, p, 'left', alpha);
+      // The golden pocket (0.618 to 0.718) shaded more strongly; the 0.5 named as the equilibrium in the presets.
+      const g0 = levels.find(l => l.ratio === 0.618), g1 = levels.find(l => l.ratio === 0.718);
+      if (g0 && g1) { ctx.save(); ctx.globalAlpha = 0.16 * alpha; ctx.fillStyle = color; ctx.fillRect(g0.x0, Math.min(g0.y, g1.y), g0.x1 - g0.x0, Math.abs(g1.y - g0.y)); ctx.restore(); }
+      for (const l of levels) label(ctx, `${l.ratio}${d.fibSet && l.ratio === 0.5 ? ' EQ' : ''} · ${fmtPrice(l.price)}`, Math.max(l.x0, 0) + 4, l.y - 8, color, p, 'left', alpha);
       if (d.text) label(ctx, d.text, (levels[0]!.x0 + levels[0]!.x1) / 2, levels[0]!.y - 22, color, p, 'center', alpha);
       return;
     }

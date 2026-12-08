@@ -62,6 +62,17 @@ function inkOn(c: [number, number, number]): string {
   return (l + 0.05) / 0.0561 >= 1.05 / (l + 0.05) ? '#121418' : '#ffffff';
 }
 
+/** Directive 15 §3.2: each session its own colour (Asia violet, London blue, New York green, CME gold), found by the session's name. */
+const SESSION_TONES: readonly [RegExp, string, string][] = [
+  [/asia|tokyo|sydney|hong kong|singapore/i, '#9b6bff', '#6a45e0'], [/london|frankfurt|europe/i, '#3b9eff', '#1f6fd1'],
+  [/cme|chicago/i, '#f5c542', '#a37800'], [/new york|ny|us stocks|us/i, '#22c55e', '#0b8a4f'],
+];
+/** The session colour of a window's name, or null when it names none of them. */
+export function sessionTone(name: string, dark: boolean): string | null {
+  for (const [re, d, l] of SESSION_TONES) if (re.test(name)) return dark ? d : l;
+  return null;
+}
+
 /** One colour of a ramp: its fill, its light stripe (the point of control's row) and the letters on each. */
 interface Swatch { fill: string; stripe: string; ink: string; stripeInk: string }
 const swatches = new Map<string, Swatch[]>();
@@ -249,7 +260,8 @@ export function paintTpo(ctx: CanvasRenderingContext2D, o: TpoPaint): TpoGeometr
     const letters = s.look === 'letters' ? cellW >= 6 && rh >= 7 : s.look === 'auto' && rh >= 11 && cellW >= 7;
     const xAt = (r: number, i: number, k: number): number => x0 + i * cw + ((unfoldX.get(k) ?? 0) - x0 - i * cw) * fold;
     const backing = dark ? 'rgba(0,0,0,0.62)' : 'rgba(255,255,255,0.72)';
-    const byTime = s.colour !== 'count', colours = byTime ? ramp(timeStops, n, dark) : ramp(countStops, Math.max(1, maxCount), dark);
+    const tone = s.colour === 'session' && prof.key.startsWith('session|') ? sessionTone(o.name(prof), dark) : null;
+    const byTime = s.colour !== 'count', colours = tone ? ramp([tone, tone], n, dark) : byTime ? ramp(timeStops, n, dark) : ramp(countStops, Math.max(1, maxCount), dark);
     const bars = compact ? compactBars({ prof, x0, cw, ucw, rh, fold, yTop, solid, maxCount, winPx, colours, byTime, fade, ph, unfoldX }, casing) : null;
     jobs.push(() => {
       if (bars) { bars.flush(ctx); ctx.globalAlpha = 1; }

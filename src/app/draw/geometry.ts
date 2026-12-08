@@ -1,4 +1,4 @@
-import { FIB_RATIOS, type Anchor, type Drawing } from './model.ts';
+import { FIB_SETS, type Anchor, type Drawing } from './model.ts';
 
 /**
  * Where a drawing lies on the screen and what a pointer is on: the parts of the map pane's drawing tools that are only numbers, tested
@@ -46,7 +46,7 @@ export interface FibLevel { ratio: number; price: number; y: number; x0: number;
 export function fibLevels(d: Drawing, pr: Projection): FibLevel[] {
   const [a, b] = d.points as [Anchor, Anchor];
   const xa = pr.x(a.t), xb = pr.x(b.t), x0 = Math.min(xa, xb), x1 = d.extendRight ? Math.max(pr.w, Math.max(xa, xb)) : Math.max(xa, xb);
-  return FIB_RATIOS.map(ratio => { const price = b.p + (a.p - b.p) * ratio; return { ratio, price, y: pr.y(price), x0, x1 }; });
+  return FIB_SETS[d.fibSet ?? 'all'].map(ratio => { const price = b.p + (a.p - b.p) * ratio; return { ratio, price, y: pr.y(price), x0, x1 }; });
 }
 
 /** The channel's two lines: the one through its first two points, and its parallel through the third (the same price offset all along). */

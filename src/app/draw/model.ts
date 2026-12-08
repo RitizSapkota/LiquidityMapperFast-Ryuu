@@ -64,6 +64,10 @@ export interface Drawing {
   alertOnce: boolean;
   /** When it was made (ms): the order the list shows them in. */
   created: number;
+  /** Directive 15 §3.4: a Fibonacci's set of levels (absent: every level): the 0.5 equilibrium alone, or the golden pocket (0.618 to 0.718). */
+  fibSet?: FibSet;
+  /** Directive 15 §3.4: a zone's midpoint (0.5) drawn across it, for an order block, a POI or a fair value gap. */
+  mid?: boolean;
 }
 
 /** How many drawings a coin keeps, how many in all, how long a text may be, and how many steps back Undo goes. */
@@ -129,6 +133,8 @@ export function flipped(d: Drawing): Drawing {
 
 /** The retracement's levels, as shares of the move from its second point back toward its first (0 at the second, 1 at the first). */
 export const FIB_RATIOS: readonly number[] = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
+export type FibSet = 'all' | 'eq' | 'gp';
+export const FIB_SETS: Readonly<Record<FibSet, readonly number[]>> = { all: FIB_RATIOS, eq: [0, 0.5, 1], gp: [0, 0.5, 0.618, 0.718, 1] };
 
 let counter = 0;
 /** A new id: the time, a counter and a random part, so two drawings never share one, even made in two tabs in the same millisecond. */
@@ -191,6 +197,8 @@ export function readDrawing(raw: unknown): Drawing | null {
     alert: canAlert(kind) && flag(s.alert, false),
     alertOnce: canAlert(kind) && flag(s.alertOnce, false),
     created: finite(s.created) ? s.created : 0,
+    ...(kind === 'fib' && (s.fibSet === 'eq' || s.fibSet === 'gp') ? { fibSet: s.fibSet } : {}),
+    ...(kind === 'zone' && s.mid === true ? { mid: true } : {}),
   };
 }
 

@@ -1,3 +1,4 @@
+import { drawPresets } from '../guide/draw-presets.ts';
 import { t, tn } from '../i18n.ts';
 import { el } from '../dom.ts';
 import { clock, price as fmtPrice } from '../format.ts';
@@ -379,6 +380,8 @@ export class DrawBar {
       toggle('left', t('Extend left'), t('Run the line on to the left edge of the map'), x => x.extendLeft, (_x, on) => ({ extendLeft: on })),
       toggle('right', t('Extend right'), t('Run the line on to the right edge of the map'), x => x.extendRight, (_x, on) => ({ extendRight: on })));
     if (first.kind === 'zone' || first.kind === 'fib') controls.push(toggle('right', t('Extend right'), t('Run it on to the right edge of the map'), x => x.extendRight, (_x, on) => ({ extendRight: on })));
+    // Directive 15 §3.4: the Fibonacci presets (0.5 EQ, golden pocket) and a zone's midpoint and POI / FVG names (guide/draw-presets.ts).
+    if (first.kind === 'fib' || first.kind === 'zone') controls.push(...drawPresets(first, () => d.get(id), set, this.#syncEdit));
     if (first.kind === 'note') controls.push(toggle('leader', t('Leader'), t('A line from the note to the point it is about'), x => x.leader, (_x, on) => ({ leader: on })));
     // The text: a note's words, or the label of any other kind; kept when the field is left or Enter is pressed (Esc puts it back).
     const text = el('input', { type: 'text', class: 'draw-text', maxLength: 500, placeholder: first.kind === 'note' ? t('Note') : t('Label'), ariaLabel: first.kind === 'note' ? t('Note') : t('Label') });
