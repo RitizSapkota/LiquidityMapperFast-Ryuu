@@ -84,8 +84,8 @@
     }
     tiles.push(kpi('News wire', o.news?.health || 'DOWN', o.news?.items ? `${o.news.items} headlines` : '', o.news?.health === 'LIVE' ? 'good' : o.news?.health === 'DEGRADED' ? 'warn' : 'bad'));
     tiles.push(kpi('Astraeus', o.settings.astraeus === 'on' && o.setup.astraeusKey ? 'Live' : 'Soon', o.setup.astraeusKey ? 'key set' : 'no key yet', o.settings.astraeus === 'on' && o.setup.astraeusKey ? 'good' : 'warn'));
-    tiles.push(kpi('Terminal', o.settings.terminal_paywall === 'on' ? 'Member Only' : 'Public', 'who can open it'));
-    if (!$('#access-form')?.classList.contains('dirty')) showAccess(o.settings.terminal_paywall === 'on' ? 'on' : 'off');
+    tiles.push(kpi('Terminal', 'Member Only', 'who can open it'));
+    showAccess('on');
     tiles.push(kpi('Alerts', o.settings.alerts_access === 'everyone' ? 'Everyone' : 'Members', 'Astraeus Alerts'));
     $('#kpis').replaceChildren(...tiles);
 
@@ -313,33 +313,11 @@
   };
   // ---- terminal access (Overview): an explicit Save Changes, a confirmed result, never a silent save ----
   const ACCESS = { on: 'Member Only', off: 'Public' };
-  function showAccess(v) {
-    const f = $('#access-form'); if (!f) return;
-    $$('input[name=terminal_paywall]', f).forEach((i) => { i.checked = i.value === v; });
-    const pill = $('#access-now'); pill.textContent = `Now: ${ACCESS[v] || 'Public'}`; pill.className = `bo-pill ${v === 'on' ? 'good' : 'warn'}`;
-    f.classList.remove('dirty'); f.dataset.saved = v;
-    $('#access-note').textContent = 'Nothing changes until you press Save Changes. Member Only sends signed-out visitors of /terminal/ and /chart to sign in; you always keep access.';
+  function showAccess() {   // directive 18 §2: the terminal is members-only, always (no switch)
+    const pill = $('#access-now'); if (!pill) return;
+    pill.textContent = `Now: ${ACCESS.on}`; pill.className = 'bo-pill good';
   }
-  $('#access-form').onchange = (e) => {
-    const f = e.currentTarget, v = $('input[name=terminal_paywall]:checked', f)?.value;
-    f.classList.toggle('dirty', v !== f.dataset.saved);
-    if (v !== f.dataset.saved) $('#access-note').textContent = `Not saved yet: press Save Changes to make the terminal ${ACCESS[v]}.`;
-  };
-  $('#access-form').onsubmit = async (e) => {
-    e.preventDefault();
-    const f = e.currentTarget, v = $('input[name=terminal_paywall]:checked', f)?.value, btn = $('.bo-btn', f);
-    if (!v) return toast('Pick Public or Member Only first.', true);
-    btn.disabled = true; btn.textContent = 'Saving…';
-    try {
-      await api('settings', { terminal_paywall: v });
-      const check = (await api('settings')).settings;   // read it back: only a stored value counts as saved
-      current = check;
-      if (check.terminal_paywall !== v) throw new Error('the server did not keep the change');
-      showAccess(v);
-      toast(`Saved ✓ — Terminal is now ${ACCESS[v]}. Live within a minute.`);
-      load.overview().catch(() => {});
-    } catch (err) { toast(`Not saved: ${err.message}`, true); } finally { btn.disabled = false; btn.textContent = 'Save Changes'; }
-  };
+  $('#access-form').onsubmit = (e) => e.preventDefault();
 
   // Academy videos (directive 11 §4): six links kept as one setting.
   function fillVideos() { let v = {}; try { v = JSON.parse(current.academy_videos || '{}'); } catch { /* none */ } $$('#videos-form [data-video]').forEach((i) => { i.value = v[i.dataset.video] || ''; }); }

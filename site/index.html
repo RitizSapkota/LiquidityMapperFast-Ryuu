@@ -58,7 +58,7 @@
           <p class="lead">The order books of 11 markets on 7 exchanges (6 perpetual, 5 spot) on one live heatmap, with liquidation levels, order flow, open interest and a live news wire, in one terminal in your browser. Plus a private Discord and an academy that teaches you to read it.</p>
           <div class="hero-cta">
             <a class="btn btn-primary" href="#pricing">Become a member</a>
-            <a class="btn btn-ghost" href="/terminal/?preview=1">Try Live Preview</a>
+            <a class="btn btn-ghost" href="#terminal">Watch the 2-min tour</a>
             <a class="btn btn-ghost" href="#markets">Explore free markets ↓</a>
           </div>
           <p class="hero-note">BTC <span class="price-chip"><b data-hero-price>—</b> USDT</span> &nbsp;Runs in your browser. Nothing to install.</p>
@@ -114,38 +114,25 @@
       </div>
     </section>
 
-    <!-- Markets overview (directive 15 §1.2): open interest, liquidations, RSI, altcoin season, the market pulse and the top 20 markets -->
+    <!-- Directive 19 §1: the markets overview, the market pulse and the free tools merged into one bento grid (each tool described once) -->
     <section class="block" id="markets">
       <div class="wrap">
         <div class="section-head reveal">
-          <span class="eyebrow">Markets · free · live</span>
+          <span class="eyebrow">Free tools · live · no account</span>
           <h2>Every market, at a glance.</h2>
-          <p>Open interest across three venues, the day's liquidations, the average RSI, the altcoin season index, what is moving in the last 5 minutes to 4 hours, and the top 20 perpetual markets. Free, no account needed.</p>
+          <p>Open interest, liquidations, RSI and the top 20 perpetual markets, the biggest order in the BTC book and the latest whale orders, all live from the exchanges' public data.</p>
         </div>
         <div id="mk" data-mode="home"></div>
-      </div>
-    </section>
-
-    <!-- Market pulse (directive 12 §1.4): free live widgets and the free public tools -->
-    <section class="block" id="pulse">
-      <div class="wrap">
-        <div class="section-head reveal">
-          <span class="eyebrow">Market pulse · free</span>
-          <h2>The market right now.</h2>
-          <p>Liquidations, open interest and funding, the biggest order in the BTC book and the latest whale orders, all live from the exchanges' public data. Free, no account needed.</p>
-        </div>
-        <div class="hp-strip" id="hp-stress" aria-live="polite"><div class="hp-tile"><span>Market stress</span><b>…</b><small>Loading</small></div></div>
-        <div class="hp-two">
-          <div class="hp-card"><div class="hp-head"><h3>Biggest wall in the BTC book</h3><a href="/terminal/">See every wall live →</a></div><div id="hp-wall-body"><p class="hp-empty">Reading the order book…</p></div><p class="fine" id="hp-wall-note"></p></div>
-          <div class="hp-card"><div class="hp-head"><h3>Latest whale orders</h3><a href="/whales">Whale tracker →</a></div><div id="hp-whale-body"><p class="hp-empty">Reading recent trades…</p></div><p class="fine">Market orders of $250K or more on Binance perpetuals (BTC, ETH, HYPE, SOL), all fills of one order added together, live.</p></div>
-        </div>
-        <div class="hp-tools">
-          <a class="hp-tool" href="/calendar"><span class="hp-free">Free</span><h3>Economic calendar</h3><p>CPI, FOMC and the jobs report with a live countdown, previous and actual figures from the official sources.</p></a>
-          <a class="hp-tool" href="/returns"><span class="hp-free">Free</span><h3>Historical returns</h3><p>Year by month returns for BTC, ETH, HYPE, SOL and more, with the average and median month.</p></a>
-          <a class="hp-tool" href="/etf"><span class="hp-free">Free preview</span><h3>Spot ETF flows</h3><p id="hp-etf">Daily net flows into the US spot BTC, ETH and SOL ETFs. The last 3 sessions free.</p></a>
-          <a class="hp-tool" href="/flows"><span class="hp-free">Free</span><h3>Live money flow</h3><p>Every large trade on the big perpetual markets as it happens, buyers against sellers, live.</p></a>
-          <a class="hp-tool" href="/tools"><span class="hp-free">Free</span><h3>Position calculator</h3><p>Position size from your risk, the margin at your leverage and the estimated liquidation price.</p></a>
-          <a class="hp-tool" href="/markets"><span class="hp-free">Free</span><h3>Markets overview</h3><p>Open interest, funding, volume and market cap for every perpetual, with filters and favorites.</p></a>
+        <div class="bento">
+          <div class="hp-strip b-wide" id="hp-stress" aria-live="polite"><div class="hp-tile"><span>Market stress</span><b>…</b><small>Loading</small></div></div>
+          <div class="hp-card b-half"><div class="hp-head"><h3>Biggest wall in the BTC book</h3><a href="/join">See every wall live →</a></div><div id="hp-wall-body"><p class="hp-empty">Reading the order book…</p></div><p class="fine" id="hp-wall-note"></p></div>
+          <div class="hp-card b-half"><div class="hp-head"><h3>Latest whale orders</h3><a href="/whales">Whale tracker →</a></div><div id="hp-whale-body"><p class="hp-empty">Reading recent trades…</p></div><p class="fine">Orders of $250K+ on Binance perpetuals (BTC, ETH, HYPE, SOL), fills added together.</p></div>
+          <a class="hp-tool" href="/markets"><span class="hp-free">Free</span><h3>Markets overview</h3><p>Every perpetual, filtered.</p></a>
+          <a class="hp-tool" href="/flows"><span class="hp-free">Free</span><h3>Live money flow</h3><p>Buyers against sellers, live.</p></a>
+          <a class="hp-tool" href="/calendar"><span class="hp-free">Free</span><h3>Economic calendar</h3><p>CPI, FOMC, jobs, with countdowns.</p></a>
+          <a class="hp-tool" href="/tools"><span class="hp-free">Free</span><h3>Position calculator</h3><p>Size, margin, liquidation price.</p></a>
+          <a class="hp-tool" href="/returns"><span class="hp-free">Free</span><h3>Historical returns</h3><p>Month-by-month, by coin.</p></a>
+          <a class="hp-tool" href="/etf"><span class="hp-free">Free preview</span><h3>Spot ETF flows</h3><p id="hp-etf">BTC, ETH and SOL ETFs, daily.</p></a>
         </div>
         <p class="fine">Liquidations: OKX perpetual swaps (USDT) public liquidation orders. Open interest and funding: Binance and Bybit public market data. Order book and whale orders: Binance USDⓈ-M public data. Market data, not financial advice.</p>
       </div>
@@ -181,57 +168,64 @@
       </div>
     </section>
 
-    <!-- Terminal features -->
+    <!-- Terminal: the 2-minute showcase (directive 18 §3) and a 4-tab feature switcher (directive 19 §1) -->
     <section class="block" id="terminal">
       <div class="wrap">
         <div class="section-head reveal">
-          <span class="eyebrow">The terminal</span>
+          <span class="eyebrow">The terminal · members</span>
           <h2>Everything behind the price, on one screen.</h2>
-          <p>Resting orders, forced orders, executed orders and open positions, read live from the exchanges' public feeds. Every panel can be switched on, moved and recoloured.</p>
+          <p>Resting orders, forced orders, executed orders and open positions, read live from the exchanges' public feeds. Two minutes, start to finish:</p>
         </div>
-        <div class="features">
-          <article class="card reveal">
-            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 5h18M3 9h12M3 13h16M3 17h8M3 21h14"/></svg></div>
-            <h3>Liquidity heatmap</h3>
-            <p>The order books of seven of the largest exchanges, spot and perpetual, added together and drawn through time. Walls light up; pulled orders vanish.</p>
-          </article>
-          <article class="card reveal">
-            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3v18M5 8h4M5 12h6M5 16h3M15 7h4M13 11h6M16 15h3"/></svg></div>
-            <h3>Liquidation levels</h3>
-            <p>Where leveraged BTC positions would be force-closed: longs below, shorts above, with the dollars at each price and how much a move would take out.</p>
-          </article>
-          <article class="card reveal">
-            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 17l5-6 4 3 4-7 5 5"/><path d="M3 21h18"/></svg></div>
-            <h3>Order flow and CVD</h3>
-            <p>Cumulative volume delta for every exchange, spot against perpetual, and split by order size, so you see who is buying while price falls.</p>
-          </article>
-          <article class="card reveal">
-            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="3" width="6" height="18" rx="1"/><rect x="14" y="6" width="6" height="12" rx="1"/><path d="M7 7h0M7 11h0M17 9h0M17 13h0" stroke-linecap="round" stroke-width="2.4"/></svg></div>
-            <h3>Footprint and absorption</h3>
-            <p>Bid and ask volume at every price inside a candle, imbalances, stacked zones, and the squares where resting orders swallowed market orders.</p>
-          </article>
-          <article class="card reveal">
-            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 18c3-8 6-11 9-11s5 3 7 1"/><path d="M4 14c3-5 6-7 9-7"/></svg></div>
-            <h3>VWAP, profiles and TPO</h3>
-            <p>Session, rolling and anchored VWAPs with bands, volume profiles with value areas, Market Profile, and the key levels traders watch.</p>
-          </article>
-          <article class="card reveal">
-            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21a2 2 0 004 0"/></svg></div>
-            <h3>Alerts to your phone</h3>
-            <p>Bells on levels, zones and trend lines, sent to your phone or your Discord straight from your browser. Sounds for large sweeps.</p>
-          </article>
-          <article class="card reveal">
-            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg></div>
-            <h3>Your own indicators</h3>
-            <p>A sandboxed script language that reads candles, flow, liquidations and the book. Write one, paste one, or start from the examples.</p>
-          </article>
-          <article class="card reveal">
-            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M10 8l6 4-6 4z"/></svg></div>
-            <h3>Replay and range</h3>
-            <p>Jump to a moment and replay what was recorded at up to 300×, or drag over any stretch for a full summary of what traded there.</p>
-          </article>
+        <figure class="showcase reveal" data-showcase>
+          <video muted loop playsinline preload="none" poster="media/terminal-tour-poster.jpg" aria-label="A two-minute walkthrough of the Ryuu Terminal" data-src="media/terminal-tour.mp4"></video>
+          <figcaption class="sc-ctl">
+            <button type="button" class="hv-btn" data-sc-play>Pause</button>
+            <input type="range" min="0" max="1000" value="0" step="1" aria-label="Seek" data-sc-seek>
+            <span class="sc-time" data-sc-time>0:00</span>
+            <button type="button" class="hv-btn" data-sc-sound>Unmute</button>
+            <button type="button" class="hv-btn" data-sc-full>Fullscreen</button>
+          </figcaption>
+        </figure>
+        <div class="fx" data-fx>
+          <div class="fx-tabs" role="tablist" aria-label="Terminal features">
+            <button type="button" role="tab" id="fx-t1" aria-controls="fx-p1" aria-selected="true">Liquidity &amp; Liquidations</button>
+            <button type="button" role="tab" id="fx-t2" aria-controls="fx-p2" aria-selected="false" tabindex="-1">Footprint, Absorption &amp; TPO</button>
+            <button type="button" role="tab" id="fx-t3" aria-controls="fx-p3" aria-selected="false" tabindex="-1">Smart Money &amp; ETFs</button>
+            <button type="button" role="tab" id="fx-t4" aria-controls="fx-p4" aria-selected="false" tabindex="-1">Astraeus AI &amp; Scripts</button>
+          </div>
+          <div class="fx-panel" role="tabpanel" id="fx-p1" aria-labelledby="fx-t1">
+            <div><h3>See the walls before price gets there.</h3>
+              <ul><li>The order books of 11 markets on 7 exchanges, spot and perpetual, on one heatmap. Walls light up; pulled orders vanish.</li>
+                <li>Pick the venues: Binance, Bybit, OKX, Coinbase, Hyperliquid, spot or perp, and isolate one on hover.</li>
+                <li>Liquidation levels: where leveraged positions would be force-closed, longs below, shorts above, with the dollars at each price.</li>
+                <li>Alerts to your phone or Discord on levels, zones and sweeps; replay any recorded moment at up to 300×.</li></ul></div>
+            <img src="media/feat-liquidity.jpg" alt="The Ryuu Terminal heatmap on BTCUSDT with resting walls and liquidation levels" loading="lazy" width="1280" height="720">
+          </div>
+          <div class="fx-panel" role="tabpanel" id="fx-p2" aria-labelledby="fx-t2" hidden>
+            <div><h3>Inside every candle.</h3>
+              <ul><li>Footprint: bid and ask volume at every price, aggregated or split by exchange, with imbalances and stacked zones.</li>
+                <li>Absorption: the squares where resting orders swallowed market orders.</li>
+                <li>Session TPO / Market Profile, volume profiles with value areas, VWAPs with bands.</li>
+                <li>Order flow and CVD per exchange, spot against perp; a visual tape where $250K+ sweeps stand out.</li></ul></div>
+            <img src="media/feat-footprint.jpg" alt="Footprint candles with bid and ask volume on the Ryuu Pro Clean Chart" loading="lazy" width="1280" height="720">
+          </div>
+          <div class="fx-panel" role="tabpanel" id="fx-p3" aria-labelledby="fx-t3" hidden>
+            <div><h3>Follow the big money.</h3>
+              <ul><li>Smart Money &amp; Cohorts: what the most (and least) profitable Hyperliquid traders hold now, and their liquidation and stop levels.</li>
+                <li>Profitable vs unprofitable: compare where each group's stops and liquidations sit, and what each opened, window by window.</li>
+                <li>Spot ETF flows for BTC, ETH and SOL, by fund and by day.</li>
+                <li>Track your own wallets and see every position change.</li></ul></div>
+            <img src="media/feat-smartmoney.jpg" alt="Smart Money and Cohorts: Hyperliquid positioning by trader group" loading="lazy" width="1280" height="720">
+          </div>
+          <div class="fx-panel" role="tabpanel" id="fx-p4" aria-labelledby="fx-t4" hidden>
+            <div><h3>Ask the chart.</h3>
+              <ul><li>Astraeus AI reads the chart in front of you: flow, liquidity, funding and open interest, in plain English. Data synthesis, never trade calls.</li>
+                <li>Plain-English screener: "coins with funding above 20% and rising OI".</li>
+                <li>A sandboxed script language that reads candles, flow, liquidations and the book. Write, paste or start from examples.</li>
+                <li>Log Setup: snapshot a chart with its numbers into your Trade Journal.</li></ul></div>
+            <img src="media/feat-astraeus.jpg" alt="Astraeus AI reading a chart in the Ryuu Terminal" loading="lazy" width="1280" height="720">
+          </div>
         </div>
-        <p class="coming-next reveal"><b>Coming next</b> · Cohort smart alerts (a Discord message when wallet groups buy or sell far more than usual) · Who gets liquidated (each liquidation level broken down by whose positions sit there)</p>
       </div>
     </section>
 
@@ -334,22 +328,19 @@
 
   <footer>
     <div class="wrap">
-      <div class="foot-grid">
-        <div>
-          <a class="brand" href="#top" aria-label="Ryuu Capital">
-            <img src="assets/logo-mark.svg" alt="">
-            <span class="brand-text"><span class="brand-name">RYUU</span><span class="brand-sub">CAPITAL</span></span>
-          </a>
-          <p style="margin-top:16px;max-width:34em">The Ryuu Terminal, a private desk and an academy for traders who want to see what moves the price.</p>
-        </div>
-        <div><h4>Product</h4><ul><li><a href="#terminal">Terminal</a></li><li><a href="#membership">Membership</a></li><li><a href="#themes">Themes</a></li><li><a href="#pricing">Pricing</a></li><li><a href="/etf">Spot ETF Flows</a></li><li><a href="/screener">Market Screener</a></li><li><a href="/intelligence/cohorts">Smart Money &amp; Cohorts</a></li><li><a href="/whales">Whale Tracker</a></li><li><a href="/calendar">Economic Calendar</a></li><li><a href="/heatmap">Market Heatmap</a></li><li><a href="/compare">Asset Compare</a></li><li><a href="/returns">Historical Returns</a></li><li><a href="/flows">Live Money Flow</a></li><li><a href="/integrations">Integrations</a></li></ul></div>
-        <div><h4>Members</h4><ul><li><a href="signin.html">Sign in</a></li><li><a href="members.html#academy">Academy</a></li><li><a href="members.html#discord">Discord</a></li><li><a href="#faq">Questions</a></li></ul></div>
-        <div data-legal><h4>Legal</h4><ul><li><a href="/terms">Terms of Service</a></li><li><a href="/privacy">Privacy Policy</a></li><li><a href="/refunds">Cancellation &amp; Refunds</a></li><li><a href="/disclaimer">Risk Disclaimer</a></li><li><a href="mailto:support@ryuucapital.xyz">support@ryuucapital.xyz</a></li><li><a href="#" data-cookie-settings>Cookie settings</a></li></ul></div>
+      <a class="brand" href="#top" aria-label="Ryuu Capital">
+        <img src="assets/logo-mark.svg" alt="">
+        <span class="brand-text"><span class="brand-name">RYUU</span><span class="brand-sub">CAPITAL</span></span>
+      </a>
+      <p class="foot-tag">The Ryuu Terminal, a private desk and an academy for traders who want to see what moves the price.</p>
+      <div class="foot-grid foot-4">
+        <div><h4>Platform</h4><ul><li><a href="#terminal">Terminal</a></li><li><a href="/screener">Market Screener</a></li><li><a href="/intelligence/cohorts">Smart Money &amp; Cohorts</a></li><li><a href="#themes">Themes</a></li><li><a href="/integrations">Integrations</a></li><li><a href="#pricing">Pricing</a></li></ul></div>
+        <div><h4>Free Tools</h4><ul><li><a href="/markets">Markets Overview</a></li><li><a href="/flows">Live Money Flow</a></li><li><a href="/whales">Whale Tracker</a></li><li><a href="/calendar">Economic Calendar</a></li><li><a href="/tools">Position Calculator</a></li><li><a href="/returns">Historical Returns</a></li><li><a href="/etf">Spot ETF Flows</a></li><li><a href="/heatmap">Market Heatmap</a></li><li><a href="/compare">Asset Compare</a></li></ul></div>
+        <div><h4>Academy &amp; Desk</h4><ul><li><a href="#membership">Membership</a></li><li><a href="members.html#academy">Ryuu Academy</a></li><li><a href="members.html#discord">Private Discord</a></li><li><a href="signin.html">Member sign in</a></li><li><a href="#faq">Questions</a></li></ul></div>
+        <div data-legal><h4>Legal</h4><ul><li><a href="/terms">Terms of Service</a></li><li><a href="/privacy">Privacy Policy</a></li><li><a href="/refunds">Cancellation &amp; Refunds</a></li><li><a href="/disclaimer">Risk Disclaimer</a></li><li><a href="/licenses">Licences</a></li><li><a href="mailto:support@ryuucapital.xyz">support@ryuucapital.xyz</a></li><li><a href="#" data-cookie-settings>Cookie settings</a></li></ul></div>
       </div>
-      <div class="credits">
-        © <span data-year>2026</span> Ryuu Capital. Market data, tools and education only: not financial advice. Cryptoassets are high risk. · <a href="licenses.html">Licences</a>
-      </div>
-      <div class="lf-id">Ryuu Capital · United Kingdom · <a href="mailto:support@ryuucapital.xyz">support@ryuucapital.xyz</a></div>
+      <div class="credits">© <span data-year>2026</span> Ryuu Capital. Market data, tools and education only: not financial advice. Cryptoassets are high risk.</div>
+      <div class="lf-id" data-no-email>Ryuu Capital · United Kingdom</div>
     </div>
   </footer>
 

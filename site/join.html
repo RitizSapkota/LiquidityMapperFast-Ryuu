@@ -31,11 +31,10 @@
     /* Directive 16 §2.1 (UK DMCCA 2024): the key facts, set apart from the full terms, and an unticked box before the payment button. */
     .checkout { padding: clamp(18px, 3vw, 30px); display: grid; gap: 16px; }
     .checkout h2 { font: 600 20px var(--font-display); margin: 0; }
-    .kf { border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); background: color-mix(in srgb, var(--accent) 6%, transparent); border-radius: 14px; padding: 16px 18px; }
-    .kf h3 { margin: 0 0 10px; font: 700 11px var(--font-mono); letter-spacing: .2em; text-transform: uppercase; color: var(--accent); }
-    .kf dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 14px; margin: 0; font-size: 14.5px; }
-    .kf dt { color: var(--muted); } .kf dd { margin: 0; color: var(--text); }
-    .kf .big { font: 700 18px var(--font-mono); }
+    .kf { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13.5px; line-height: 1.5; color: var(--muted); }
+    .kf b { color: var(--text); font-weight: 600; }
+    .who .err-line { color: var(--ask); font-size: 13px; margin: 6px 0 0; }
+    .who input[aria-invalid="true"] { border-color: var(--ask); }
     .agree { display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: start; font-size: 14px; line-height: 1.5; color: var(--text); cursor: pointer; }
     .agree input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--accent); }
     .pay { width: 100%; justify-content: center; font-size: 16px; padding: 14px 18px; }
@@ -100,23 +99,18 @@
         <h2>Subscribe to Ryuu Membership</h2>
         <div class="who">
           <label for="join-name">What should we call you?</label>
-          <input type="text" id="join-name" autocomplete="given-name" maxlength="32" placeholder="First name or the name you go by">
+          <input type="text" id="join-name" autocomplete="given-name" minlength="2" maxlength="32" required aria-required="true" aria-describedby="name-err" placeholder="First name or the name you go by">
+          <p class="err-line" id="name-err" role="alert" hidden>Please enter a name to continue</p>
           <p class="fine" style="margin:6px 0 0">We greet you by this name in the terminal and the member area. You can change it any time.</p>
         </div>
-        <section class="kf" aria-labelledby="kf-h">
-          <h3 id="kf-h">Key facts before you pay</h3>
-          <dl>
-            <dt>Price</dt><dd><span class="big">$75.99</span> per month (USD)</dd>
-            <dt>Billing</dt><dd>Charged today, then automatically every month on the same date until you cancel</dd>
-            <dt>Term</dt><dd>No minimum term and no lock-in</dd>
-            <dt>Cancel</dt><dd>Online any time, in one step: Member area → <b>Manage / Cancel Subscription</b>. No further payment is taken and you keep access until your renewal date; we confirm by email</dd>
-            <dt>Reminders</dt><dd>We email you a reminder of your plan, its price and how to cancel every 6 months</dd>
-            <dt>Cooling-off</dt><dd>UK law gives a 14-day right to cancel online purchases. Your access starts as soon as you pay: ticking the box below asks for that and ends the right to a refund once access begins, so payments made are <b>not refunded</b> (<a href="/refunds">details</a>)</dd>
-          </dl>
-        </section>
+        <ul class="kf" aria-label="Key facts before you pay">
+          <li><b>$75.99/mo (USD)</b> · Auto-renews monthly · No lock-in</li>
+          <li><b>Cancel in one click anytime</b> from your Member Area. Access continues until the period ends; we email a renewal reminder every 6 months.</li>
+          <li><b>Instant access:</b> ticking below starts your access immediately and waives the UK 14-day cooling-off refund right (<a href="/refunds">Cancellation &amp; Refunds</a>).</li>
+        </ul>
         <label class="agree" for="agree">
           <input type="checkbox" id="agree">
-          <span>I understand this is a <b>paid subscription that renews automatically every month at $75.99</b> until I cancel, and that I will have to pay for it. I want access to start straight away, and I understand that I then <b>lose my 14-day right to cancel and get a refund</b>: payments already made are not refunded, and if I cancel I keep access until my renewal date, as set out in the <a href="/refunds">Cancellation and refunds policy</a>.</span>
+          <span>I agree to the auto-renewing $75.99/mo subscription, request immediate access, and acknowledge this waives my 14-day cooling-off refund right.</span>
         </label>
         <a class="btn btn-primary pay" id="pay" href="https://buy.stripe.com/8x28wO93D3dd49H6YFbjW00" rel="noopener" aria-disabled="true" role="button">Subscribe &amp; Pay $75.99/mo</a>
         <p class="fine msg" id="agree-msg" role="status" style="margin:0">Tick the box above to continue to Stripe's secure checkout.</p>
@@ -137,11 +131,22 @@
     (function () {
       var box = document.getElementById('agree'), pay = document.getElementById('pay'), msg = document.getElementById('agree-msg'), nameIn = document.getElementById('join-name');
       try { nameIn.value = localStorage.getItem('ryuu-join-name') || ''; } catch (e) { /* private mode */ }
-      var sync = function () { pay.setAttribute('aria-disabled', String(!box.checked)); msg.textContent = box.checked ? 'You will pay on Stripe\'s secure checkout page.' : 'Tick the box above to continue to Stripe\'s secure checkout.'; msg.className = 'fine msg'; };
-      box.onchange = sync; sync();
+      // Directive 18 §1: a name of 2+ characters (trimmed) AND the ticked box, or no way through to Stripe.
+      var nameErr = document.getElementById('name-err'), touched = false;
+      var nameOk = function () { return nameIn.value.trim().length >= 2; };
+      var showName = function (on) { nameErr.hidden = !on; nameIn.setAttribute('aria-invalid', String(on)); };
+      var sync = function () {
+        var ok = nameOk(), ready = ok && box.checked;
+        pay.setAttribute('aria-disabled', String(!ready));
+        if (touched) showName(!ok);
+        msg.textContent = ready ? 'You will pay on Stripe\'s secure checkout page.' : !ok ? 'Enter your name and tick the box above to continue to Stripe\'s secure checkout.' : 'Tick the box above to continue to Stripe\'s secure checkout.';
+        msg.className = 'fine msg';
+      };
+      box.onchange = sync; nameIn.oninput = sync; nameIn.onblur = function () { touched = true; sync(); }; sync();
       pay.onclick = function (e) {
+        if (!nameOk()) { e.preventDefault(); touched = true; showName(true); sync(); nameIn.focus(); return; }
         if (!box.checked) { e.preventDefault(); msg.textContent = 'Please tick the box to confirm you understand the subscription and the refund terms.'; msg.className = 'fine msg err'; box.focus(); return; }
-        try { var n = nameIn.value.trim().slice(0, 32); if (n) localStorage.setItem('ryuu-join-name', n); else localStorage.removeItem('ryuu-join-name'); } catch (err) { /* private mode */ }
+        try { localStorage.setItem('ryuu-join-name', nameIn.value.trim().slice(0, 32)); } catch (err) { /* private mode */ }
       };
     })();
   </script>

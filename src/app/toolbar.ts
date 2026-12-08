@@ -51,6 +51,7 @@ import { buildFootprintPanel } from './footprint/panel.ts';
 import type { FlowBook } from './flow-book.ts';
 import type { KeyLevelHistory } from './keylevels/history.ts';
 import { INLINE_CHIPS, chipPlan, exchangeGroups } from './chips.ts';
+import { venueMixer } from './guide/venue-mixer.ts';
 import { openMenu, type MenuItem } from './menu.ts';
 import { buildCandleColorsPanel } from './candle-colours-panel.ts';
 import { buildSoundPanel } from './sound/panel.ts';
@@ -179,6 +180,7 @@ export class Toolbar {
   #layer = el('select', { ariaLabel: t('Layer'), tip: t('Layer drawn on the map. Liquidity is the order-book heatmap; stop-loss and take-profit layers are upcoming (they need data a static page cannot hold a key for).') });
   #toggles = el('div', { class: 'seg toggles' });
   #chips = el('div', { class: 'chips' });
+  #mixer = venueMixer(() => this.store);
   /** Venues this location cannot reach, beside the live ones, so their absence is explained where it is noticed. */
   #blocked = el('div', { class: 'chips blocked-chips' });
   readonly #notice = new VenueNotice();
@@ -989,6 +991,7 @@ export class Toolbar {
       this.#deckBreaks = []; this.#fitted = null; this.#fittedOrder = '';
       this.#decks = [
         deck('market', t('Market'), [this.#coin, this.#market], [this.#scope, this.#venuesButton!]),
+        deck('mix', t('Venues'), [this.#mixer.root]),
         deck('time', t('Time'), [this.#timeframes], inCorner ? [] : [this.#recenter]),
         deck('heat', t('Heatmap'), [this.#heatShow, this.#source, ...(LAYER_CHOICE ? [this.#layer] : []), this.#heat.style], [this.#heatSplit]),
         deck('panels', t('Panels'), [this.#toggles]),
@@ -1235,6 +1238,7 @@ export class Toolbar {
     setValue(this.#source, shown);
     const venues = [...new Set(books.map(b => b.venue))];
     this.#drawn = new Set(venues); this.#showIdle(this.#drawn);
+    this.#mixer.sync(state);
     this.#venueList = venues;
     const count = venues.length ? `${venues.filter(v => !state.disabledVenues.includes(v)).length}/${venues.length}` : '';
     if (this.#venuesCount.textContent !== count) this.#venuesCount.textContent = count;

@@ -39,6 +39,24 @@
         <div class="in-legend"><span><i class="k-liql"></i>Longs liquidated</span><span><i class="k-liqs"></i>Shorts liquidated</span><span><i class="k-stop"></i>Stop orders</span><span><i class="k-tp"></i>Take-profit orders</span></div>
         <div class="in-ladder" id="co-ladder"></div>
         <p class="in-credit">Sizes in US$. Liquidation prices from the tracked accounts' positions; stops and take-profits from the open orders of the 50 largest tracked accounts that hold positions.</p></div>
+      <div class="in-card hl-open" id="hl-open">
+        <div class="hl-head"><h2>Hyperliquid open data · BTC · profitable vs everyone else</h2><button type="button" class="hv-btn hl-toggle" data-hl-toggle aria-pressed="true">Layer on</button></div>
+        <p class="in-credit" data-hl-status role="status"></p>
+        <div data-hl-body>
+          <div class="hl-grid">
+            <div><h3 class="hl-h">Liquidations + stops</h3>
+              <div class="hl-cols"><span>Profitable traders</span><span>Everyone else</span></div>
+              <canvas class="hl-prof" data-hl-prof aria-label="Where each group's longs (below the price) and shorts (above) would be liquidated or stopped out"></canvas>
+              <p class="in-credit" data-hl-prof-sum></p></div>
+            <div><h3 class="hl-h">What each group opened · 6 h windows (UTC)</h3>
+              <div class="in-legend"><span><i style="background:var(--bid)"></i>Longs added</span><span><i style="background:var(--ask)"></i>Shorts added</span></div>
+              <p class="hl-sub">Profitable traders</p><canvas class="hl-open-c" data-hl-open-p aria-label="Longs and shorts added by profitable traders per 6 hours"></canvas>
+              <p class="hl-sub">Everyone else</p><canvas class="hl-open-c" data-hl-open-n aria-label="Longs and shorts added by everyone else per 6 hours"></canvas>
+              <p class="in-credit" data-hl-open-sum></p></div>
+          </div>
+          <p class="in-credit">Groups: Hyperliquid traders with an all-time perp profit above zero, and everyone else, fixed at each UTC day's first snapshot. Opened = the change in coins each group holds, valued at today's price; below zero means they closed more than they opened. Snapshots about every 30 minutes, some 35 minutes old. The terminal's Liquidation levels draw the same split on the BTC chart. Data: liquiditymapper.com. Market data, not financial advice.</p>
+        </div>
+      </div>
       <p class="in-credit" id="co-credit">Data: Hyperliquid public API (the same public data Hypurrscan and Hyperdash read), live from your browser. Tiers rebuilt from Hyperliquid's public leaderboard on each publish.</p>
     </div>
     <p class="fine">Positions: a sample of the largest accounts per tier, not every wallet. Flow: up to 400 accounts per tier. Market makers and vaults are left out. Market data, not financial advice. <a href="join.html">Get the full Ryuu Terminal →</a></p>
@@ -49,6 +67,7 @@
     <p class="lf-nfa">© 2026 Ryuu Capital. Market data, tools and education only: not financial advice. Cryptoassets are high risk.</p>
   </footer>
   <script src="assets/cohorts.js" defer></script>
+  <script src="assets/hl-open.js" defer></script>
   <script src="assets/site.js" defer></script>
 </body>
 </html>

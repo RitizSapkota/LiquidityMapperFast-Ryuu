@@ -304,6 +304,45 @@
     };
     document.addEventListener('fullscreenchange', () => { full.textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen'; });
   }
+  // Directive 18 §3: the 2-minute terminal showcase. Loads only when scrolled near (2 min of 1080p is heavy), then plays muted on a loop,
+  // with play/pause, a scrubber, Unmute and Fullscreen.
+  function showcase() {
+    const box = document.querySelector('[data-showcase]'); if (!box) return;
+    const v = box.querySelector('video'), play = box.querySelector('[data-sc-play]'), seek = box.querySelector('[data-sc-seek]'),
+      time = box.querySelector('[data-sc-time]'), snd = box.querySelector('[data-sc-sound]'), full = box.querySelector('[data-sc-full]'), ctl = box.querySelector('.sc-ctl');
+    const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+    let started = false, dragging = false, idle;
+    const start = () => { if (started) return; started = true; v.src = v.dataset.src; v.play().catch(() => { play.textContent = 'Play'; }); };
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { start(); if (v.paused && play.textContent === 'Pause') v.play().catch(() => {}); } else if (started && !v.paused) v.pause(); }), { rootMargin: '200px' });
+      io.observe(box);
+    } else start();
+    play.onclick = () => { start(); if (v.paused) { v.play().catch(() => {}); play.textContent = 'Pause'; } else { v.pause(); play.textContent = 'Play'; } };
+    v.addEventListener('timeupdate', () => { if (!dragging && v.duration) seek.value = String(Math.round(1000 * v.currentTime / v.duration)); time.textContent = `${mmss(v.currentTime)} / ${mmss(v.duration || 0)}`; });
+    seek.addEventListener('input', () => { dragging = true; start(); if (v.duration) v.currentTime = v.duration * Number(seek.value) / 1000; });
+    seek.addEventListener('change', () => { dragging = false; });
+    snd.onclick = () => { start(); v.muted = !v.muted; snd.textContent = v.muted ? 'Unmute' : 'Mute'; if (!v.muted) { v.play().catch(() => {}); play.textContent = 'Pause'; } };
+    full.onclick = () => {
+      if (document.fullscreenElement) { document.exitFullscreen(); return; }
+      if (box.requestFullscreen) box.requestFullscreen().catch(() => {}); else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen();
+    };
+    document.addEventListener('fullscreenchange', () => { full.textContent = document.fullscreenElement === box ? 'Exit fullscreen' : 'Fullscreen'; });
+    box.addEventListener('pointermove', () => { ctl.classList.remove('idle'); clearTimeout(idle); idle = setTimeout(() => ctl.classList.add('idle'), 2500); });
+  }
+  // Directive 19 §1: the terminal's features as four tabs (arrow keys move between them).
+  function featureTabs() {
+    const host = document.querySelector('[data-fx]'); if (!host) return;
+    const tabs = [...host.querySelectorAll('[role=tab]')];
+    const pick = (t, focus) => tabs.forEach((b) => {
+      const on = b === t; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1;
+      document.getElementById(b.getAttribute('aria-controls')).hidden = !on; if (on && focus) b.focus();
+    });
+    tabs.forEach((b, i) => {
+      b.onclick = () => pick(b);
+      b.onkeydown = (e) => { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (d) { e.preventDefault(); pick(tabs[(i + d + tabs.length) % tabs.length], true); } };
+    });
+  }
+  showcase(); featureTabs();
   // The announcement the owner sets in the back office (Site tab), above the page.
   function announce() {
     if (document.documentElement.dataset.noAnnounce) return;
@@ -497,6 +536,7 @@
   function identity(b, host) {
     const email = b.email || 'support@ryuucapital.xyz';
     host.replaceChildren(...[b.name || 'Ryuu Capital', b.number ? `Company no. ${b.number}` : '', b.address, 'United Kingdom'].filter(Boolean).flatMap((t, i) => (i ? [' · ', t] : [t])));
+    if ('noEmail' in host.dataset) return;   // the homepage's Legal column already carries the email (directive 19: every link once)
     const a = document.createElement('a'); a.href = `mailto:${email}`; a.textContent = email; host.append(' · ', a);
   }
   function legalFooter(b) {

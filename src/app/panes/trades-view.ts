@@ -20,6 +20,7 @@ import { inCoins, units } from '../units.ts';
 import { SEAM_SLACK_MS, TNS_FLOOR_USD, TnsBook } from '../tns/model.ts';
 import { recordedDue, recordedSeam } from '../trades/asks.ts';
 import { BlockList, LIST_W, wideEnough } from './trades-blocks.ts';
+import { visualTapeRow } from '../guide/visual-tape.ts';
 import { OrderList } from './trades-orders.ts';
 import { LiqStrip } from './trades-liq-strip.ts';
 import { inspectorModel, renderInspector, type BlockLiquidations } from './trades-inspector.ts';
@@ -340,6 +341,7 @@ export class TradesView {
       selectRow(t('Side'), t('Both sides, or only the market buys or only the market sells.'), sideChoices, s.side, v => this.#set({ side: v === 'buy' || v === 'sell' ? v : 'both' })),
       switchRow(t('Group bursts'), t('Each order only: orders of one market and side in the same tenth of a second are one row, their sizes added up and their price weighted by size; ×5 says how many orders.'), s.group, group => this.#set({ group })),
       switchRow(t('Pin recent liquidations'), t('Keep the latest liquidations docked at the top while viewing Trades or Trades + Liq so cascades stay in view even on a busy tape.'), s.pinLiq, pinLiq => this.#set({ pinLiq })),
+      visualTapeRow(() => this.orders.invalidate()),
       heading(t('Liquidation sounds')),
       ...liqSoundRows(this.store, this.sounds, () => this.#rebuildPanel()),
       ...coverageLines(activeMarkets).map(line => note(line.text)),

@@ -1,14 +1,12 @@
 // Ryuu Capital (2026-12-05): the terminal, the member area and the Academy are for paying members only. Everyone else is sent to sign in
 // (pages) or refused (files the pages load). The landing page, join, sign-in, welcome, terms and licences stay public.
 import { readMember, clearCookie, reviewCookie } from './_lib/member.js';
-import { settings } from './_lib/db.js';
 
 const TERMINAL = /^\/terminal(\/|$)/;
 const PROTECTED = [/^\/members(\.html)?\/?$/, /^\/academy(\.html)?\/?$/, /^\/account(\.html)?\/?$/, /^\/assets\/academy(-lessons)?\.js$/];
 // The back office: the owner only.
 const OFFICE = [/^\/office(\.html)?\/?$/, /^\/assets\/office\.js$/];
-// The terminal is free for now (owner's choice, 2026-12-06). To make it members-only: the back office's Site tab ("Terminal: members only"),
-// or a Cloudflare variable TERMINAL_PAYWALL = on.
+// Directive 18 §2 (2026-12-08): the terminal is strictly members-only (or a valid review token). No public preview, no switch to open it.
 
 export async function onRequest(context) {
   const { request, env, next } = context;
@@ -19,10 +17,8 @@ export async function onRequest(context) {
     return new Response(null, { status: 301, headers: { Location: `https://ryuucapital.xyz${url.pathname}${url.search}`, 'Cache-Control': 'public, max-age=3600' } });
   }
   const office = OFFICE.some((r) => r.test(url.pathname));
-  // Sprint 4 §2.5: with the paywall on, only the terminal's page is locked. Its code files (open source) load for everyone, and the page
-  // itself opens for visitors as the live preview (?preview=1: BTC only, members' tools off, nothing saved; src/app/guide/preview.ts).
-  const termPage = TERMINAL.test(url.pathname) && (/^\/terminal\/?$/.test(url.pathname) || url.pathname.endsWith('.html'));
-  const terminal = termPage && url.searchParams.get('preview') !== '1' && (env.TERMINAL_PAYWALL === 'on' || (await settings(env)).terminal_paywall === 'on');
+  // The terminal's pages (/terminal/, its second chart and framed pages) are locked; its code files (open source) load for everyone.
+  const terminal = TERMINAL.test(url.pathname) && (/^\/terminal\/?$/.test(url.pathname) || url.pathname.endsWith('.html'));
   const locked = office || terminal || PROTECTED.some((r) => r.test(url.pathname));
   if (!locked) return next();
 

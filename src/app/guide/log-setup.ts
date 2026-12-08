@@ -26,7 +26,7 @@ export interface Setup {
 }
 
 async function picture(): Promise<string | null> {
-  const hide = [...document.querySelectorAll<HTMLElement>('.ls-drawer, .ask-panel, .nw-panel, .tw-panel, .tw-tab, .rp-bar')].filter(n => !n.hidden);
+  const hide = [...document.querySelectorAll<HTMLElement>('.ls-drawer, .ask-panel, .nw-panel, .tw-panel, .tw-tab')].filter(n => !n.hidden);
   const was = hide.map(n => n.style.visibility); hide.forEach(n => { n.style.visibility = 'hidden'; });
   try {
     const { capturePageReady } = await import('../screenshot/capture.ts');

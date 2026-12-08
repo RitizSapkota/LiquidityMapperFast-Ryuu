@@ -7,6 +7,7 @@ import type { StatOptions } from '../stat-options.ts';
 import type { FootprintSettings } from './settings.ts';
 import type { FlowBook } from '../flow-book.ts';
 import { marketPicker } from '../market-picker.ts';
+import { footprintVenuesRow } from '../guide/footprint-venues.ts';
 
 /**
  * The Footprint panel: its first row shows or hides the footprint (the Bar stats table has its own switch); then what each row prints, and the
@@ -24,6 +25,7 @@ export function buildFootprintPanel(store: Store, flow: FlowBook | null, tools: 
     ...(fp.markets === 'custom'
       ? [note(t('The markets ticked below are added together onto the chart market\'s candles, whatever the venue chips and the Spot / Perp filter say; with none ticked, none is counted. Each market\'s trades stay at its own prices, so a USD spot market can sit 10 basis points or more from the perpetuals. The bar statistics\' oi chg row counts the OI pane\'s markets.')), marketPicker(store, flow, 'footprint')]
       : [note(t('Aggregated adds every market whose venue is switched on, inside the Spot / Perp filter, onto the chart market\'s candles. Each market\'s trades stay at its own prices: perpetuals trade within a few basis points of each other, but USD spot markets can sit 10 basis points or more away, so choose Perp in the filter to keep the rows sharp. Open interest in the bar statistics stays the OI pane\'s market.'))]),
+    footprintVenuesRow(() => store.set({ footprint: { ...store.state.footprint } })),
     heading(t('Cells')),
     selectRow(t('Numbers'), t('What each row prints once the candles are wide enough.'), [['split', t('Sold × bought')], ['delta', t('Delta')], ['total', t('Total')], ['none', t('None')]], fp.text, v => set({ text: v === 'delta' || v === 'total' || v === 'none' ? v : 'split' })),
     selectRow(t('Bar width'), t('Every row has a bar as long as its volume against the busiest row in view: in proportion, by the square root (small rows show, the busiest is not far longer) or by the logarithm (small rows show most).'), [['linear', t('In proportion')], ['sqrt', t('Square root')], ['log', t('Logarithmic')]], fp.widths, v => set({ widths: v === 'linear' || v === 'log' ? v : 'sqrt' })),

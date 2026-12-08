@@ -2140,7 +2140,6 @@ html[data-layout^="phone"] .ws-tabs { display: none; }
 .nw-btn.ask-read { color: var(--accent, #2bffb0); border-color: color-mix(in srgb, var(--accent, #2bffb0) 50%, var(--line)); }
 
 /* Sprint 4 §2.4: Log Setup drawer (non-blocking, beside the chart). */
-html[data-preview] .ls-btn { display: none !important; }
 .ls-drawer { position: fixed; top: 56px; right: 12px; z-index: 70; width: 360px; max-width: calc(100vw - 24px); max-height: calc(100vh - 72px); overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); font: 12.5px/1.45 system-ui, sans-serif; box-shadow: 0 16px 40px rgba(0,0,0,.4); }
 .ls-head { display: flex; justify-content: space-between; align-items: center; } .ls-head b { font: 700 11px ui-monospace, monospace; letter-spacing: .14em; color: var(--accent, #2bffb0); }
 .ls-x { border: 0; background: transparent; color: var(--muted); font-size: 18px; cursor: pointer; }
@@ -2154,3 +2153,11 @@ html[data-preview] .ls-btn { display: none !important; }
 .ls-notes { font-family: system-ui, sans-serif; resize: vertical; }
 .ls-save { padding: 8px 12px; border: 0; border-radius: 6px; background: var(--accent, #2bffb0); color: #07090e; font-weight: 700; cursor: pointer; } .ls-save:disabled { opacity: .6; cursor: default; }
 .ls-status { margin: 0; min-height: 1em; color: var(--accent, #2bffb0); } .ls-status a { color: inherit; font-weight: 700; } .ls-foot { margin: 0; font-size: 11px; color: var(--muted); }
+
+/* Sprint 5 (directive 19 §2): the Venue Mixer strip (guide/venue-mixer.ts). Hovering a pill isolates its exchange; the others dim. */
+.vm-strip { display: flex; flex-wrap: wrap; gap: 3px; max-width: 360px; }
+.vm-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; font-size: 11px; line-height: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: transparent; color: var(--muted); cursor: pointer; transition: opacity .15s, color .15s, border-color .15s; }
+.vm-pill.on { color: var(--text); border-color: color-mix(in srgb, var(--ui) 45%, var(--line)); background: color-mix(in srgb, var(--ui) 10%, transparent); }
+.vm-pill:not(.on) { text-decoration: line-through; }
+.vm-strip.isolating .vm-pill:not(.iso) { opacity: .35; }
+.vm-pill.iso { color: var(--text); border-color: var(--ui); box-shadow: 0 0 0 1px var(--ui) inset; }

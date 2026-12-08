@@ -110,3 +110,15 @@
 .co-star { width: 24px; height: 24px; border: 1px solid var(--line); border-radius: 4px; background: transparent; color: var(--muted); cursor: pointer; font-size: 13px; line-height: 1; }
 .co-star.on, .co-star:hover { color: #ffcf4a; border-color: #ffcf4a; }
 .co-note { min-height: 1.2em; margin: 8px 0 0; font-size: 13px; color: var(--accent); }
+
+/* Sprint 5: the Hyperliquid open data layer (hl-open.js). */
+.hl-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; } .hl-head h2 { margin: 0; }
+.hl-toggle[aria-pressed="false"] { opacity: .6; }
+.hl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 10px; }
+@media (max-width: 860px) { .hl-grid { grid-template-columns: 1fr; } }
+.hl-h { font: 600 13px var(--font-display, inherit); margin: 0 0 8px; }
+.hl-cols { display: grid; grid-template-columns: 1fr 64px 1fr; font: 10px var(--font-mono); color: var(--muted); text-transform: uppercase; letter-spacing: .12em; }
+.hl-cols span:first-child { text-align: right; } .hl-cols span:last-child { grid-column: 3; }
+.hl-prof { width: 100%; height: 340px; display: block; }
+.hl-open-c { width: 100%; height: 120px; display: block; }
+.hl-sub { font: 10px var(--font-mono); color: var(--muted); text-transform: uppercase; letter-spacing: .12em; margin: 10px 0 2px; }

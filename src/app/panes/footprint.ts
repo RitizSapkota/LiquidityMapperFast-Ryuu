@@ -13,6 +13,7 @@ import type { BarMarks } from '../footprint/marks.ts';
 import type { FootprintSettings } from '../footprint/settings.ts';
 import { barPieces } from './ladder-pieces.ts';
 import { drawVenueMark } from '../venue-marks.ts';
+import { footprintPerVenue } from '../guide/footprint-venues.ts';
 import { amount, coinText, inCoins } from '../units.ts';
 
 type Row = [number, number, number];
@@ -540,7 +541,7 @@ export function paintFootprint(ctx: CanvasRenderingContext2D, data: FootprintDat
         const barWidth = Math.max(2, Math.min(layout.colWidth, layout.colWidth * fraction));
         const parts = bar.parts?.[r];
         // Every row of markets added together says whose it is, a row only one of them traded included.
-        if (parts?.length && data.venueOrder.length) {
+        if (parts?.length && data.venueOrder.length && footprintPerVenue()) {
           const spans = !numbers ? [] : mode === 'split'
             ? [[split - 3 - ctx.measureText(rowText(sell)).width, split - 2], [split + 2, split + 3 + ctx.measureText(rowText(buy)).width]]
             : (w => [[(left + right - w) / 2 - 2, (left + right + w) / 2 + 2]])(ctx.measureText(mode === 'delta' ? signed(buy - sell) : rowText(buy + sell)).width);

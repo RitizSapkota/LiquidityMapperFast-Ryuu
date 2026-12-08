@@ -23,6 +23,7 @@ import { Conveyor } from '../trades/conveyor.ts';
 import { liquidationLines, type LiquidationBook } from '../liquidations.ts';
 import type { TnsLine } from '../tns/model.ts';
 import type { Store } from '../store.ts';
+import { SWEEP_USD, visualTape } from '../guide/visual-tape.ts';
 
 const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 const PAD = ROW_PAD, GAP = ROW_GAP, MARK = ROW_MARK;
@@ -504,7 +505,8 @@ export class OrderList {
   /** A row of this frame, laid out before anything is drawn: device-pixel top and height, and what draws it. */
   #item(sig: string, y: number, h: number, kind: Item['kind'], fixed = false): Item {
     const it = this.#itemPool[this.#items.length] ??= { sig: '', y: 0, h: 0, fixed: false, kind: 'row', rec: null, orders: 1, usd: 0, coins: 0, shown: null, liq: null, tier: TIERS[0]!, timeY: -1, outlined: false, reasons: 0, words: '' };
-    it.sig = sig; it.y = y; it.h = h; it.kind = kind; it.fixed = fixed; it.rec = null; it.shown = null; it.liq = null; it.timeY = -1; it.outlined = false; it.reasons = 0; it.words = '';
+    // A row kept as pixels is drawn again when the Visual tape switch changes (guide/visual-tape.ts).
+    it.sig = visualTape() ? `v${sig}` : sig; it.y = y; it.h = h; it.kind = kind; it.fixed = fixed; it.rec = null; it.shown = null; it.liq = null; it.timeY = -1; it.outlined = false; it.reasons = 0; it.words = '';
     this.#items.push(it);
     return it;
   }
@@ -780,6 +782,7 @@ export class OrderList {
     const buy = o.usd > 0, usd = Math.abs(o.usd), top = p.dark ? TINT_TOP_DARK : TINT_TOP_LIGHT, ink = this.#inks.get(p, buy, o.liq ? LIQ_TINT : ORDER_TINT, top), mid = y0 + tier.row / 2;
     ctx.fillStyle = ink.bg; ctx.fillRect(0, y0, fw, fh);
     if (o.liq) { ctx.fillStyle = buy ? p.candleUp : p.candleDown; ctx.fillRect(0, y0, 3, fh); }
+    if (visualTape()) { this.#drawVisual(ctx, o, y0, tier, fh, fw, outlined, p); return; }
     // The bar straight after the row's fill, before any text is set up (it touches no text): one colour and one rectangle a row.
     if (g.barRoom) {
       const bh = tier.row >= 30 ? 12 : 10, len = Math.max(1, Math.round(g.barRoom * Math.min(1, Math.sqrt(usd / g.full))));
@@ -805,6 +808,24 @@ export class OrderList {
     const size = inCoins() ? coinText(o.coins) : amountText(usd);
     ctx.fillText(size, g.xRight, mid);
     if (o.orders > 1) { const aw = ctx.measureText(size).width; ctx.font = `11px ${MONO}`; ctx.fillStyle = ink.muted; ctx.fillText(`×${o.orders}`, g.xRight - aw - GAP, mid); }
+    if (outlined) { ctx.strokeStyle = p.text; ctx.globalAlpha = 0.35; ctx.lineWidth = 1; ctx.strokeRect(0.5, y0 + 0.5, this.#w - 1, fh - 1); ctx.globalAlpha = 1; }
+  }
+
+  /**
+   * Visual tape (guide/visual-tape.ts): the venue's mark, then a bar from the left whose length is the square root of the order's dollars
+   * over a sweep's ($250K, in the page's units), in its side's colour; a sweep fills the row in full colour and keeps its amount.
+   */
+  #drawVisual(ctx: CanvasRenderingContext2D, o: RowOrder, y0: number, tier: Tier, fh: number, fw: number, outlined: boolean, p: Palette): void {
+    const buy = o.usd > 0, usd = Math.abs(o.usd), sweep = scaledUsd(SWEEP_USD), big = usd >= sweep, mid = y0 + tier.row / 2;
+    const x0 = PAD + MARK + GAP, room = Math.max(8, fw - x0 - PAD), len = Math.max(2, Math.round(room * Math.min(1, Math.sqrt(usd / (sweep * 4)))));
+    const bh = Math.max(4, Math.min(fh - 4, big ? fh - 4 : Math.round(tier.row * 0.55)));
+    drawVenueMark(ctx, o.id, PAD, mid, MARK, this.#dpr);
+    ctx.globalAlpha = big ? 1 : 0.55; ctx.fillStyle = buy ? p.candleUp : p.candleDown; ctx.fillRect(x0, mid - bh / 2, len, bh); ctx.globalAlpha = 1;
+    if (big) {
+      ctx.textBaseline = 'middle'; ctx.textAlign = 'right'; ctx.font = `700 ${Math.min(14, Math.max(11, tier.amountPx))}px ${MONO}`;
+      const text = inCoins() ? coinText(o.coins) : amountText(usd);
+      ctx.fillStyle = p.text; ctx.fillText(text, fw - PAD, mid);
+    }
     if (outlined) { ctx.strokeStyle = p.text; ctx.globalAlpha = 0.35; ctx.lineWidth = 1; ctx.strokeRect(0.5, y0 + 0.5, this.#w - 1, fh - 1); ctx.globalAlpha = 1; }
   }
 
