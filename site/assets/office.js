@@ -297,7 +297,7 @@
     const btn = $('.bo-btn', form); btn.disabled = true;
     try { const j = await api('settings', body); current = j.settings; toast('Saved. Live within a minute.'); } catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
   }
-  async function loadSettings() { current = (await api('settings')).settings; $$('#ai-form, #paywall-form, #announce-form, #flags-form').forEach(fill); fillVideos(); preview(); etfStatus(); }
+  async function loadSettings() { current = (await api('settings')).settings; $$('#ai-form, #paywall-form, #announce-form, #flags-form, #hero-form').forEach(fill); fillVideos(); preview(); etfStatus(); }
   // ---- ETF flows pasted from Farside Investors ----
   async function etfStatus() {
     const s = $('#etf-status'); if (!s) return;
@@ -352,7 +352,7 @@
     try { const j = await api('settings', { academy_videos: JSON.stringify(v) }); current = j.settings; fillVideos(); toast(`Saved ✓ — ${Object.keys(v).length} video${Object.keys(v).length === 1 ? '' : 's'}. Live within a minute.`); }
     catch (err) { toast(`Not saved: ${err.message}`, true); } finally { btn.disabled = false; }
   };
-  ['#ai-form', '#paywall-form', '#announce-form', '#flags-form'].forEach((s) => { $(s).onsubmit = (e) => { e.preventDefault(); saveForm(e.target); }; });
+  ['#ai-form', '#paywall-form', '#announce-form', '#flags-form', '#hero-form'].forEach((s) => { $(s).onsubmit = (e) => { e.preventDefault(); saveForm(e.target); }; });
 
   load.astraeus = async () => {
     const [, u, o] = await Promise.all([loadSettings(), api('usage').catch((e) => ({ error: e.message, days: [], top: [] })), api('overview')]);

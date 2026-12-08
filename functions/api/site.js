@@ -8,6 +8,7 @@ export async function onRequestGet({ env }) {
     announce: s.announce_on === 'on' && s.announce_text ? { text: s.announce_text, level: s.announce_level, link: s.announce_link } : null,
     astraeus: env.ANTHROPIC_API_KEY && (s.astraeus === 'on' || !s._db) ? 'on' : 'soon',
     alerts: s.alerts_access === 'everyone' ? 'everyone' : 'members',
+    heroVideo: s.hero_video || '',
     videos: (() => { try { return Object.fromEntries(Object.entries(JSON.parse(s.academy_videos || '{}')).filter(([, u]) => u)); } catch { return {}; } })(),
     flags: Object.fromEntries(Object.keys(s).filter((k) => k.startsWith('flag_')).map((k) => [k.slice(5), s[k]])),
   };

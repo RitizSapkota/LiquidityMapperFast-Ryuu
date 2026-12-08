@@ -408,3 +408,83 @@ html.embed body { background: var(--bg); }
 html.embed .rf-page, html.embed main.wrap { padding-top: 18px; }
 html.embed[data-palette="desk"] { --font-display: "JetBrains Mono", ui-monospace, Consolas, monospace; --font-body: "JetBrains Mono", ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; }
 html.embed[data-palette="desk"] *, html.embed[data-palette="desk"] *::before, html.embed[data-palette="desk"] *::after { border-radius: 0 !important; }
+
+/* Ryuu Capital (2026-12-08, directive 15 §1.2): the public market dashboard (assets/markets.js), on the homepage and /markets.
+   Every colour from the theme's variables, so it follows the site theme and the terminal's when embedded. */
+.mk-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.mk-kpi { position: relative; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); min-width: 0; }
+.mk-k { display: block; font: 600 10.5px/1.2 var(--font-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.mk-big { display: block; font: 700 clamp(20px, 2.6vw, 28px)/1.2 var(--font-mono); margin: 8px 0 6px; font-variant-numeric: tabular-nums; }
+.mk-kpi small { display: block; font: 11.5px/1.4 var(--font-mono); color: var(--muted); }
+.mk-has-gauge { padding-right: 130px; }
+.mk-gwrap { position: absolute; right: 14px; top: 14px; width: 110px; }
+.mk-gauge { display: block; width: 110px; height: 60px; }
+.mk-gauge path { fill: none; stroke-width: 9; }
+.mk-gauge .g-dn { stroke: var(--down); } .mk-gauge .g-mid { stroke: color-mix(in srgb, var(--muted) 45%, transparent); } .mk-gauge .g-up { stroke: var(--up); }
+.mk-gauge .g-needle { stroke: var(--text); stroke-width: 2.5; stroke-linecap: round; }
+.mk-glabels { display: flex; justify-content: space-between; font: 10px var(--font-mono); color: var(--muted); }
+.mk-split { display: flex; height: 6px; border-radius: 3px; overflow: hidden; margin-bottom: 6px; background: var(--line); }
+.mk-split i { display: block; height: 100%; } .mk-split .l { background: var(--up); } .mk-split .s { background: var(--down); }
+.mk-pulse { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 10px; }
+.mk-col { padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); min-width: 0; display: flex; flex-direction: column; }
+.mk-col h3 { margin: 0 0 8px; font: 600 14px var(--font-display); }
+.mk-line { display: grid; grid-template-columns: 1fr auto; column-gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.mk-line .n { font-size: 12.5px; } .mk-line b { font-size: 13px; text-align: right; } .mk-line .s { grid-column: 1 / -1; font-size: 11px; color: var(--muted); }
+.mk-line b.up, .mk-table td.up { color: var(--up); } .mk-line b.dn, .mk-table td.dn { color: var(--down); }
+.mk-src { margin: auto 0 0; padding-top: 8px; font: 10.5px/1.4 var(--font-mono); color: var(--muted); }
+.mk-tabs { display: flex; gap: 4px; margin-bottom: 4px; }
+.mk-tab { font: 600 11px var(--font-mono); padding: 3px 8px; border: 1px solid var(--line); border-radius: 4px; background: transparent; color: var(--muted); cursor: pointer; }
+.mk-tab.on { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+.mk-ls { padding: 6px 0; border-bottom: 1px solid var(--line); font-family: var(--font-mono); }
+.mk-ls .n { font-size: 12.5px; font-weight: 700; } .mk-lsbar { margin-top: 4px; } .mk-lsbar .v { display: block; font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+.mk-bar { margin-top: 16px; }
+.mk-pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.mk-pill { font: 600 12px var(--font-mono); padding: 6px 11px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--text); cursor: pointer; }
+.mk-pill.on { border-color: var(--accent); color: var(--accent); }
+.mk-sel { appearance: auto; }
+.mk-search { margin-left: auto; font: 13px var(--font-mono); padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--text); min-width: 150px; }
+.mk-adv { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 10px; padding: 12px 14px; border: 1px dashed var(--line); border-radius: var(--radius); font: 12.5px var(--font-mono); }
+.mk-adv p { margin: 0; flex-basis: 100%; color: var(--muted); }
+.mk-adv input, .mk-adv select { font: inherit; width: 90px; margin-left: 4px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--text); }
+.mk-tablewrap { margin-top: 10px; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.mk-table { width: 100%; border-collapse: collapse; font: 12.5px var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mk-table th { position: sticky; top: 0; text-align: right; padding: 9px 10px; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); background: var(--panel-2); border-bottom: 1px solid var(--line); }
+.mk-table th.sort { cursor: pointer; user-select: none; } .mk-table th.sort:hover, .mk-table th.on { color: var(--accent); }
+.mk-table td { text-align: right; padding: 8px 10px; border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
+.mk-table th.l, .mk-table td.l { text-align: left; }
+.mk-table tbody tr:hover td { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.mk-rank { color: var(--muted); width: 1%; }
+.mk-asset b { font-weight: 700; margin-left: 4px; }
+.mk-star { border: 0; background: none; padding: 0; font-size: 14px; color: var(--muted); cursor: pointer; } .mk-star.on { color: var(--gold, var(--accent)); }
+.mk-tag { margin-left: 6px; font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--line); border-radius: 3px; padding: 1px 4px; }
+.mk-go a { font-weight: 600; font-size: 11.5px; text-decoration: none; }
+.mk-wait { text-align: center !important; color: var(--muted); padding: 22px !important; }
+.mk-gate { margin-top: 12px; padding: 16px; text-align: center; border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); border-radius: var(--radius); background: color-mix(in srgb, var(--accent) 5%, var(--panel)); }
+.mk-gate p { margin: 0 0 10px; color: var(--muted); }
+.mk-note { margin-top: 10px; }
+@media (max-width: 1000px) { .mk-kpis, .mk-pulse { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 600px) { .mk-kpis, .mk-pulse { grid-template-columns: 1fr; } .mk-search { margin-left: 0; flex: 1; } }
+/* Directive 15 §1.3: the position calculator (assets/calc.js). */
+.calc { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 16px; align-items: start; }
+.calc-form { display: grid; gap: 10px; padding: 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.calc-field { display: grid; gap: 4px; font: 600 11px var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.calc-field input { font: 15px var(--font-mono); padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); text-transform: none; letter-spacing: 0; }
+.calc-seg { display: flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.calc-seg button { flex: 1; font: 600 12.5px var(--font-mono); padding: 8px; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+.calc-seg button.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+.calc-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.calc-tile { padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.calc-tile span { display: block; font: 600 10.5px var(--font-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.calc-tile b { display: block; font: 700 22px/1.25 var(--font-mono); margin: 8px 0 4px; font-variant-numeric: tabular-nums; }
+.calc-tile small { display: block; font: 11.5px/1.4 var(--font-mono); color: var(--muted); }
+.calc-tile.bad b { color: var(--down); }
+.calc-warn { margin: 10px 0 0; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--down) 50%, var(--line)); border-radius: 6px; color: var(--down); font: 13px var(--font-mono); }
+@media (max-width: 760px) { .calc { grid-template-columns: 1fr; } }
+/* Directive 15 §1.1: the hero's demo video in the terminal frame; the live desk steps aside while it plays. */
+.hero-video { position: relative; background: #000; }
+.hero-video video { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.hero-video:fullscreen video { height: 100%; aspect-ratio: auto; object-fit: contain; }
+.term.has-video .desk, .term.has-video .term-foot { display: none; }
+.hv-ctl { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 6px; }
+.hv-btn { font: 600 12px var(--font-mono); padding: 6px 11px; border: 1px solid rgba(255,255,255,.35); border-radius: 6px; background: rgba(0,0,0,.6); color: #fff; cursor: pointer; backdrop-filter: blur(4px); }
+.hv-btn:hover { border-color: var(--accent); color: var(--accent); }

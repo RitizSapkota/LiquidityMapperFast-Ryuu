@@ -14,4 +14,7 @@ window.RYUU = {
   discordClaimUrl: '',
   // The terminal's address: published beside this site under terminal/ (deploy.ps1).
   terminalUrl: 'terminal/',
+  // The homepage hero's demo video (directive 15 §1.1): an MP4 or WebM link (https://…, or /media/demo.mp4 for a file put in site/media/).
+  // The Back Office setting (Site tab, Homepage demo video) wins over this one; both empty: the live desk shows instead.
+  heroVideo: '',
 };

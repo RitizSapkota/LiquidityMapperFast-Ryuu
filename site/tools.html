@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Position Calculator · Ryuu Capital</title>
+  <meta name="description" content="Free position size, leverage and liquidation price calculator for perpetual futures.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="alternate icon" href="/favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/intel.css">
+</head>
+<body data-public-nav>
+  <div class="backdrop" aria-hidden="true"></div>
+  <header class="nav"><div class="wrap">
+    <a class="brand" href="index.html" aria-label="Ryuu Capital, home"><img src="assets/logo-mark.svg" alt=""><span class="brand-text"><span class="brand-name">RYUU</span><span class="brand-sub">CAPITAL</span></span></a>
+    <div class="nav-cta"><a class="btn btn-sm btn-ghost" href="/">← Back to Home</a> <a class="btn btn-sm btn-ghost" href="/members">Sign In</a> <a class="btn btn-sm btn-primary" href="/join">Become a Member</a></div>
+  </div></header>
+  <main class="wrap rf-page" data-product="tools">
+    <span class="eyebrow">Ryuu Tools · free</span>
+    <h1>Position size & liquidation calculator</h1>
+    <p class="muted">Size a trade from the amount you are willing to lose, see the leverage it takes and roughly where the exchange would liquidate it. Runs in your browser; nothing is sent anywhere.</p>
+    <div id="calc"></div>
+    <p class="fine">An estimate for isolated margin on a USDT-margined perpetual, with the maintenance margin rate you enter. Each exchange computes its own liquidation price (fees, tiers, mark price), so check it on the exchange before trading. Not financial advice.</p>
+  </main>
+  <script src="assets/calc.js" defer></script>
+  <script src="assets/site.js" defer></script>
+</body>
+</html>

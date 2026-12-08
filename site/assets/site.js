@@ -289,11 +289,27 @@
   }
 
   document.querySelectorAll('[data-year]').forEach(e => { e.textContent = String(new Date().getFullYear()); });
+  // Directive 15 §1.1: the homepage's demo video (Back Office, Site tab, or heroVideo in config.js): plays muted on a loop in the hero's
+  // frame, with Unmute and Fullscreen. No video set: the live desk stays.
+  function heroVideo(src) {
+    const box = document.querySelector('[data-hero-video]');
+    if (!box || !/^(https:\/\/|\/)[^\s"'<>]+$/.test(src)) return;
+    const v = box.querySelector('video'), snd = box.querySelector('[data-hv-sound]'), full = box.querySelector('[data-hv-full]');
+    v.src = src; box.hidden = false; box.closest('.term')?.classList.add('has-video');
+    v.play().catch(() => {});
+    snd.onclick = () => { v.muted = !v.muted; snd.textContent = v.muted ? 'Unmute' : 'Mute'; if (!v.muted) v.play().catch(() => {}); };
+    full.onclick = () => {
+      if (document.fullscreenElement) { document.exitFullscreen(); return; }
+      if (box.requestFullscreen) box.requestFullscreen().catch(() => {}); else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen();
+    };
+    document.addEventListener('fullscreenchange', () => { full.textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen'; });
+  }
   // The announcement the owner sets in the back office (Site tab), above the page.
   function announce() {
     if (document.documentElement.dataset.noAnnounce) return;
     fetch('/api/site').then(r => r.ok ? r.json() : null).then(site => {
       flags(site && site.flags);
+      heroVideo((site && site.heroVideo) || (window.RYUU && window.RYUU.heroVideo) || '');
       const a = site && site.announce; if (!a) return;
       const bar = document.createElement('div'); bar.className = `site-announce ${a.level}`; bar.setAttribute('role', 'status');
       const t = document.createElement('span'); t.textContent = a.text; bar.append(t);
@@ -359,6 +375,7 @@
   // looking. Visitor: ← Back to Home, Products, Sign In, Become a Member. Member or owner: Products, Member Area, Open Terminal (same tab),
   // Back Office for the owner, Sign Out. Tools not built yet say SOON instead of linking to nothing.
   const PRODUCTS = [
+    ['Markets Overview', '/markets', 'Free: OI, liquidations, RSI, altcoin season, every perp'],
     ['Spot ETF Flows', '/etf', 'Latest session free; full history for members'],
     ['Market Screener', '/screener', 'Every perp: price, change, volume, OI, funding'],
     ['Smart Money & Cohorts', '/intelligence/cohorts', 'How the biggest Hyperliquid traders are positioned'],
@@ -367,6 +384,8 @@
     ['Market Heatmap', '/heatmap', 'Coins sized by volume, coloured by change'],
     ['Asset Compare', '/compare', 'Overlay 2 to 5 coins'],
     ['Historical Returns', '/returns', 'Free for all: year by month returns'],
+    ['Live Money Flow', '/flows', 'Free: large trades as they happen'],
+    ['Position Calculator', '/tools', 'Free: size, leverage and liquidation price'],
   ];
   function productsMenu() {
     const wrap = document.createElement('div'); wrap.className = 'pm';

@@ -70,6 +70,11 @@
             <span class="term-tabs" aria-hidden="true"><b>BOOK</b><i>FLOW</i><i>LIQ</i><i>NEWS</i></span>
             <span class="term-live"><span class="live-dot" data-dot></span><span data-state>LIVE</span></span>
           </div>
+          <!-- Directive 15 §1.1: the demo video, when the owner has set one (Back Office, Site tab: Homepage demo video); else the live desk below. -->
+          <div class="hero-video" data-hero-video hidden>
+            <video muted loop playsinline autoplay preload="metadata" aria-label="Ryuu Terminal demo"></video>
+            <div class="hv-ctl"><button type="button" class="hv-btn" data-hv-sound>Unmute</button><button type="button" class="hv-btn" data-hv-full>Fullscreen</button></div>
+          </div>
           <div class="desk">
             <canvas data-livemap></canvas>
             <aside class="desk-side">
@@ -108,6 +113,18 @@
       </div>
     </section>
 
+    <!-- Markets overview (directive 15 §1.2): open interest, liquidations, RSI, altcoin season, the market pulse and the top 20 markets -->
+    <section class="block" id="markets">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <span class="eyebrow">Markets · free · live</span>
+          <h2>Every market, at a glance.</h2>
+          <p>Open interest across three venues, the day's liquidations, the average RSI, the altcoin season index, what is moving in the last 5 minutes to 4 hours, and the top 20 perpetual markets. Free, no account needed.</p>
+        </div>
+        <div id="mk" data-mode="home"></div>
+      </div>
+    </section>
+
     <!-- Market pulse (directive 12 §1.4): free live widgets and the free public tools -->
     <section class="block" id="pulse">
       <div class="wrap">
@@ -125,6 +142,9 @@
           <a class="hp-tool" href="/calendar"><span class="hp-free">Free</span><h3>Economic calendar</h3><p>CPI, FOMC and the jobs report with a live countdown, previous and actual figures from the official sources.</p></a>
           <a class="hp-tool" href="/returns"><span class="hp-free">Free</span><h3>Historical returns</h3><p>Year by month returns for BTC, ETH, HYPE, SOL and more, with the average and median month.</p></a>
           <a class="hp-tool" href="/etf"><span class="hp-free">Free preview</span><h3>Spot ETF flows</h3><p id="hp-etf">Daily net flows into the US spot Bitcoin and Ether ETFs. The last 3 sessions free.</p></a>
+          <a class="hp-tool" href="/flows"><span class="hp-free">Free</span><h3>Live money flow</h3><p>Every large trade on the big perpetual markets as it happens, buyers against sellers, live.</p></a>
+          <a class="hp-tool" href="/tools"><span class="hp-free">Free</span><h3>Position calculator</h3><p>Position size from your risk, the margin at your leverage and the estimated liquidation price.</p></a>
+          <a class="hp-tool" href="/markets"><span class="hp-free">Free</span><h3>Markets overview</h3><p>Open interest, funding, volume and market cap for every perpetual, with filters and favorites.</p></a>
         </div>
         <p class="fine">Liquidations: OKX perpetual swaps (USDT) public liquidation orders. Open interest and funding: Binance and Bybit public market data. Order book and whale orders: Binance USDⓈ-M public data. Market data, not financial advice.</p>
       </div>
@@ -344,6 +364,7 @@
   <div class="dock" data-dock aria-label="Quick themes"></div>
   <script src="assets/flow.js" defer></script>
   <script src="assets/home-widgets.js" defer></script>
+  <script src="assets/markets.js" defer></script>
   <script src="assets/integrations.js" defer></script>
   <script src="assets/site.js" defer></script>
 </body>

@@ -49,6 +49,7 @@ export const DEFAULTS = {
   terminal_paywall: 'off',    // 'on' makes the terminal members-only
   alerts_access: 'members',   // Astraeus Alerts in the terminal: 'members' or 'everyone'
   announce_on: 'off', announce_text: '', announce_level: 'info', announce_link: '',
+  hero_video: '',          // directive 15 §1.1: the homepage's demo video (MP4/WebM, https:// or a /path on this site); empty: the live desk
   academy_videos: '{}',     // Academy video per module or lesson id: JSON { foundations: 'https://…', … } (MP4, YouTube, Loom, Cloudflare Stream)
   // Feature switches (V5 §6): who sees each module: 'everyone' | 'members' | 'owner' (testing) | 'off'. No VIP tier: membership has it all.
   flag_news: 'everyone', flag_flows: 'everyone', flag_desk: 'everyone', flag_outlook: 'everyone', flag_chart2: 'everyone', flag_etf: 'everyone', flag_cohorts: 'everyone',

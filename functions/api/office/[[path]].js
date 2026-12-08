@@ -225,6 +225,7 @@ async function saveSettingsRoute(env, request) {
   pick('announce_level', (v) => ['info', 'warn', 'live'].includes(v));
   pick('announce_text', (v) => v.length <= 240);
   pick('academy_videos', (v) => { try { const o = JSON.parse(v); return v.length <= 4000 && o && typeof o === 'object' && !Array.isArray(o) && Object.entries(o).every(([k, u]) => /^[a-z0-9-]{1,40}$/.test(k) && typeof u === 'string' && (u === '' || (/^https:\/\/[^\s"'<>]+$/.test(u) && u.length <= 400))); } catch { return false; } });
+  pick('hero_video', (v) => v === '' || (/^(https:\/\/|\/)[^\s"'<>]+$/.test(v) && v.length <= 400));
   pick('announce_link', (v) => v === '' || (/^(https:\/\/|\/)[^\s"'<>]*$/.test(v) && v.length <= 300));
   for (const k of Object.keys(DEFAULTS).filter((x) => x.startsWith('flag_'))) pick(k, (v) => ['everyone', 'members', 'owner', 'off'].includes(v));
   if (!Object.keys(patch).length) return json({ error: 'Nothing to save.' }, 400);
