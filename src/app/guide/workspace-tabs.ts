@@ -1,0 +1,198 @@
+import { el } from '../dom.ts';
+
+/**
+ * Ryuu Capital (directive 15 §2.1, 2026-12-08): the terminal's own tab bar. The Clean Chart, the Screener and the intelligence apps (Money
+ * Flow, ETF Flows, Whales, Wallet Cohorts, Market Heatmap, Asset Compare, Returns) open as tabs inside the terminal, never as a browser tab
+ * or a floating window. The terminal is the first tab and cannot be closed; `+` adds a chart or an app; the others close with ×. A tab keeps
+ * its state while another is shown (a page in a frame is kept, hidden, not reloaded), and the open tabs come back with the page.
+ *
+ * The frames take the terminal's theme as it changes: every colour, the corner radius and the frame's type (`ryuu-theme` messages; the
+ * site's pages read them in embed mode, site.js; a clean chart in a frame switches to the same theme, main.ts). English, like Ryuu's other
+ * panels under guide/.
+ */
+
+export type AppKind = 'chart' | 'screener' | 'flows' | 'etf' | 'whales' | 'cohorts' | 'heatmap' | 'compare' | 'returns';
+export interface AppInfo { name: string; about: string; path?: string; multi?: boolean; flag?: string }
+export const APPS: Readonly<Record<AppKind, AppInfo>> = {
+  chart: { name: 'Clean Chart', about: 'A candle chart of its own: coin, timeframe, indicators, drawings', path: '/terminal/?chart=2', multi: true },
+  screener: { name: 'MON Screener', about: 'Confluence screener, movers and the crypto calendar' },
+  flows: { name: 'Money Flow', about: 'Live taker flow between stablecoins and coins', path: '/flows', flag: 'flows' },
+  etf: { name: 'ETF Flows', about: 'US spot BTC, ETH, SOL ETF flows', path: '/etf', flag: 'etf' },
+  whales: { name: 'Whales', about: 'The largest live trades and liquidations', path: '/whales' },
+  cohorts: { name: 'Wallet Cohorts', about: 'How the biggest Hyperliquid traders are positioned', path: '/cohorts', flag: 'cohorts' },
+  heatmap: { name: 'Market Heatmap', about: 'Markets sized by volume, coloured by change', path: '/heatmap' },
+  compare: { name: 'Asset Compare', about: 'Overlay coins on one scale', path: '/compare' },
+  returns: { name: 'Returns', about: 'Monthly and yearly returns', path: '/returns' },
+};
+export const APP_ORDER: readonly AppKind[] = ['chart', 'screener', 'flows', 'etf', 'whales', 'cohorts', 'heatmap', 'compare', 'returns'];
+
+export interface WsTab { id: string; kind: AppKind | 'terminal' }
+export interface WsState { tabs: WsTab[]; active: string }
+const KEY = 'ryuu-ws-tabs-v1', TERMINAL: WsTab = { id: 'terminal', kind: 'terminal' }, MAX_TABS = 12;
+
+/** The saved tabs, cleaned (exported for the tests): the terminal first and once, known apps only, single apps once, an active tab that exists. */
+export function readWs(saved: unknown): WsState {
+  const s = saved && typeof saved === 'object' ? saved as Partial<WsState> : {};
+  const seen = new Set<string>(), tabs: WsTab[] = [TERMINAL];
+  for (const t of Array.isArray(s.tabs) ? s.tabs : []) {
+    if (!t || typeof t.id !== 'string' || !(t.kind in APPS) || seen.has(t.id) || tabs.length >= MAX_TABS) continue;
+    const info = APPS[t.kind as AppKind];
+    if (!info.multi && tabs.some(x => x.kind === t.kind)) continue;
+    seen.add(t.id); tabs.push({ id: t.id, kind: t.kind });
+  }
+  const active = tabs.some(t => t.id === s.active) ? s.active! : 'terminal';
+  return { tabs, active };
+}
+/** Add (or, for a single app already open, find) a tab of `kind`; returns the state and the tab to show (exported for the tests). */
+export function addTab(s: WsState, kind: AppKind, id: string): { state: WsState; tab: string } {
+  const info = APPS[kind], have = info.multi ? undefined : s.tabs.find(t => t.kind === kind);
+  if (have) return { state: { ...s, active: have.id }, tab: have.id };
+  if (s.tabs.length >= MAX_TABS) return { state: s, tab: s.active };
+  return { state: { tabs: [...s.tabs, { id, kind }], active: id }, tab: id };
+}
+/** Close a tab (never the terminal); the one to its left is shown when it was the active one (exported for the tests). */
+export function closeTab(s: WsState, id: string): WsState {
+  const at = s.tabs.findIndex(t => t.id === id);
+  if (at <= 0) return s;
+  const tabs = s.tabs.filter(t => t.id !== id);
+  return { tabs, active: s.active === id ? tabs[at - 1]!.id : s.active };
+}
+/** A tab's label: numbered (`2) Clean Chart`), charts after the first counted (`Clean Chart 2`) (exported for the tests). */
+export function tabLabel(s: WsState, tab: WsTab): string {
+  const n = s.tabs.indexOf(tab) + 1;
+  if (tab.kind === 'terminal') return `${n}) Heatmap`;
+  const same = s.tabs.filter(t => t.kind === tab.kind), k = same.indexOf(tab);
+  return `${n}) ${APPS[tab.kind].name}${same.length > 1 && k > 0 ? ` ${k + 1}` : ''}`;
+}
+
+// ---- the bar --------------------------------------------------------------------------------------------------------------------------------
+
+let state: WsState | null = null, bar: HTMLElement | null = null, list: HTMLElement | null = null;
+const views = new Map<string, HTMLElement>();
+const frames = new Set<HTMLIFrameElement>();
+
+/** Whether the tab bar is on this page (the terminal on a desktop; not in a frame, not the stand-alone clean chart, not on a phone). */
+export const tabsOn = (): boolean => !!bar && !document.documentElement.dataset.layout?.startsWith('phone');
+
+function save(): void { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* storage off */ } }
+
+/** The theme as the frames need it: every custom property the terminal's theme sets, its corner radius, frame and palette name. */
+function themeMessage(): { type: 'ryuu-theme'; vars: Record<string, string>; palette: string; frame: string; dark: boolean } {
+  const root = document.documentElement, vars: Record<string, string> = {};
+  for (let i = 0; i < root.style.length; i++) { const k = root.style.item(i); if (k.startsWith('--')) vars[k] = root.style.getPropertyValue(k).trim(); }
+  const cs = getComputedStyle(root);
+  for (const k of ['--radius', '--field', '--strip', '--row-on']) vars[k] = cs.getPropertyValue(k).trim();
+  return { type: 'ryuu-theme', vars, palette: root.dataset.palette ?? '', frame: root.dataset.frame ?? '', dark: root.dataset.theme !== 'light' };
+}
+function tellFrame(f: HTMLIFrameElement): void { try { f.contentWindow?.postMessage(themeMessage(), location.origin); } catch { /* gone */ } }
+let telling = 0;
+function tellFrames(): void { if (!telling) telling = requestAnimationFrame(() => { telling = 0; frames.forEach(tellFrame); }); }
+
+function viewOf(tab: WsTab): HTMLElement {
+  let v = views.get(tab.id);
+  if (v) return v;
+  v = el('section', { class: `ws-view ws-${tab.kind}`, hidden: true });
+  v.dataset.tab = tab.id;
+  if (tab.kind !== 'terminal') {
+    const info = APPS[tab.kind];
+    if (info.path) {
+      const url = new URL(info.path, location.origin);
+      url.searchParams.set('embed', '1');
+      const f = el('iframe', { className: 'ws-frame', src: url.pathname + url.search, title: info.name });
+      f.setAttribute('allow', 'clipboard-write; fullscreen');
+      f.addEventListener('load', () => tellFrame(f));
+      frames.add(f);
+      v.append(f);
+    } else if (tab.kind === 'screener') {
+      void import('./desk.ts').then(m => m.openScreen(pendingScreen ?? 'MON', v));
+      pendingScreen = null;
+    }
+  }
+  if (tab.kind !== 'terminal') document.body.append(v);
+  views.set(tab.id, v);
+  return v;
+}
+let pendingScreen: 'MON' | 'MOV' | 'CAL' | null = null;
+
+function show(): void {
+  if (!state || !list) return;
+  const active = state.tabs.find(t => t.id === state!.active) ?? state.tabs[0]!;
+  for (const t of state.tabs) if (t.kind !== 'terminal') { const v = t.id === active.id ? viewOf(t) : views.get(t.id); if (v) v.hidden = t.id !== active.id; }
+  document.documentElement.classList.toggle('ws-app', active.kind !== 'terminal');
+  list.replaceChildren(...state.tabs.map(t => {
+    const b = el('button', { type: 'button', class: `ws-tab${t.id === active.id ? ' on' : ''}`, role: 'tab', ariaSelected: String(t.id === active.id), onclick: () => activate(t.id) },
+      el('span', { class: 'ws-name', textContent: tabLabel(state!, t) }));
+    b.dataset.kind = t.kind;
+    if (t.kind !== 'terminal') b.append(el('i', { class: 'ws-x', textContent: '×', ariaLabel: `Close ${APPS[t.kind].name}`, onclick: (e: MouseEvent) => { e.stopPropagation(); close(t.id); } }));
+    b.addEventListener('auxclick', e => { if (e.button === 1 && t.kind !== 'terminal') close(t.id); });
+    return b;
+  }));
+  placeViews();
+  save();
+  dispatchEvent(new Event('resize'));
+}
+function placeViews(): void {
+  if (!bar) return;
+  const top = Math.round(bar.getBoundingClientRect().bottom);
+  document.documentElement.style.setProperty('--ws-top', `${top}px`);
+}
+/** Show the terminal's own tab (the screener's GO opens a market there). */
+export function showTerminal(): void { activate('terminal'); }
+function activate(id: string): void { if (state && state.active !== id) { state = { ...state, active: id }; show(); } }
+function close(id: string): void {
+  if (!state) return;
+  const v = views.get(id);
+  if (v) { v.querySelectorAll('iframe').forEach(f => frames.delete(f)); v.remove(); views.delete(id); }
+  const tab = state.tabs.find(t => t.id === id);
+  if (tab?.kind === 'screener') void import('./desk.ts').then(m => m.dropScreen());
+  state = closeTab(state, id);
+  show();
+}
+
+/** Open `kind` in a tab of the terminal (the stand-alone way where there is no tab bar: the page itself, or the floating screen). */
+export function openApp(kind: AppKind, screen?: 'MON' | 'MOV' | 'CAL'): void {
+  if (!tabsOn() || !state) {
+    if (kind === 'screener') { void import('./desk.ts').then(m => m.openScreen(screen ?? 'MON')); return; }
+    location.href = kind === 'chart' ? '/chart' : APPS[kind].path!;
+    return;
+  }
+  if (kind === 'screener') {
+    const have = state.tabs.find(t => t.kind === 'screener');
+    if (have && views.has(have.id)) void import('./desk.ts').then(m => m.openScreen(screen ?? 'MON', views.get(have.id)!));
+    else pendingScreen = screen ?? 'MON';
+  }
+  const r = addTab(state, kind, `${kind}-${Date.now().toString(36)}`);
+  state = r.state;
+  show();
+}
+
+/** Put the tab bar on the terminal (main.ts), once, above the toolbar. */
+export function mountWorkspaceTabs(app: HTMLElement): void {
+  if (bar) return;
+  let saved: unknown = null;
+  try { saved = JSON.parse(localStorage.getItem(KEY) ?? 'null'); } catch { /* none */ }
+  state = readWs(saved);
+  list = el('div', { class: 'ws-list', role: 'tablist', ariaLabel: 'Workspace tabs' });
+  const plus = el('button', { type: 'button', class: 'ws-plus', textContent: '+', tip: 'Open a chart or an app in a new tab', ariaHasPopup: 'menu' } as Partial<HTMLButtonElement> & { tip: string });
+  const pop = el('div', { class: 'ws-pop', role: 'menu', hidden: true });
+  pop.append(...APP_ORDER.map(k => {
+    const b = el('button', { type: 'button', class: 'ws-pick', role: 'menuitem', onclick: () => { pop.hidden = true; openApp(k); } }, el('b', { textContent: APPS[k].name }), el('span', { textContent: APPS[k].about }));
+    if (APPS[k].flag) b.classList.add(`rm-flag-${APPS[k].flag}`);
+    return b;
+  }));
+  plus.onclick = () => {
+    pop.hidden = !pop.hidden;
+    if (!pop.hidden) { const r = plus.getBoundingClientRect(); pop.style.left = `${Math.round(Math.min(r.left, innerWidth - 300))}px`; pop.style.top = `${Math.round(r.bottom + 2)}px`; }
+  };
+  addEventListener('mousedown', e => { if (!pop.hidden && !pop.contains(e.target as Node) && e.target !== plus) pop.hidden = true; });
+  addEventListener('keydown', e => { if (e.key === 'Escape') pop.hidden = true; });
+  bar = el('nav', { class: 'ws-tabs', ariaLabel: 'Ryuu Terminal workspace' }, list, plus);
+  document.body.append(pop);
+  app.prepend(bar);
+  document.documentElement.classList.add('ws-on');
+  new ResizeObserver(placeViews).observe(bar);
+  addEventListener('resize', placeViews);
+  // The frames follow the theme as it changes.
+  new MutationObserver(tellFrames).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-palette', 'data-frame', 'data-theme'] });
+  show();
+}

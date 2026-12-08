@@ -29,11 +29,11 @@ test('terminal session links: preview for visitors, member area and sign out for
   assert.deepEqual(sessionLinks({ signedIn: true, owner: true }, '/terminal/').map(l => [l.text, l.href]), [['← Member', '/members'], ['Back Office', '/office'], ['Sign out', '/api/signout']]);
 });
 
-test('RYUU DESK: in the theme deck, amber focus, the desk greens and reds', () => {
+test('RYUU DESK (directive 15 §2.3): pure black canvas, #0A0C0E panels, #262C34 rules, orange focus, live-tick green and red', () => {
   assert.ok((DESIGNS as readonly string[]).includes('desk'));
   const d = PALETTES.desk!;
   assert.equal(d.dark, true);
-  assert.deepEqual([d.bg, d.panel, d.line, d.accent, d.bid, d.ask], ['#0a0c0e', '#101214', '#262c34', '#ff9900', '#00c076', '#ff4d4d']);
+  assert.deepEqual([d.bg, d.panel, d.line, d.accent, d.bid, d.ask], ['#000000', '#0a0c0e', '#262c34', '#ff9900', '#00e676', '#ff3b30']);
 });
 
 import { rowsFrom, movers, calendar } from '../src/app/guide/desk.ts';

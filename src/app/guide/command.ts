@@ -1,5 +1,6 @@
 import { el } from '../dom.ts';
 import type { Store } from '../store.ts';
+import type { AppKind } from './workspace-tabs.ts';
 import { currentCoin, loadCatalogue, switchCoin } from '../coin.ts';
 
 /**
@@ -12,28 +13,32 @@ import { currentCoin, loadCatalogue, switchCoin } from '../coin.ts';
 interface Command { word: string; hint: string; run: (store: Store) => void }
 
 const TIMEFRAMES = ['1m', '5m', '15m', '30m', '1h', '4h', '1d'];
-const page = (path: string) => (): void => { window.open(path, '_blank', 'noopener'); };
+/** Directive 15 §2.1: apps open as tabs inside the terminal (workspace-tabs.ts), never as a browser tab. */
+const tab = (kind: AppKind, screen?: 'MON' | 'MOV' | 'CAL') => (): void => { void import('./workspace-tabs.ts').then(m => m.openApp(kind, screen)); };
 /** What a coin can be followed by (`BTC GP`), and what each does after the coin is open. */
 export const COIN_FUNCTIONS: readonly { fn: string; hint: string }[] = [
   { fn: 'GP', hint: 'price graph' }, { fn: 'OB', hint: 'order book' }, { fn: 'FLOW', hint: 'flow history' },
 ];
 const COMMANDS: readonly Command[] = [
-  { word: 'CHART', hint: 'Open the clean chart', run: () => { location.href = '/chart'; } },
+  { word: 'CHART', hint: 'Open a clean chart tab', run: tab('chart') },
   { word: 'TERMINAL', hint: 'Back to the full terminal', run: () => { location.href = '/terminal/'; } },
-  { word: 'MON', hint: 'Market monitor: every perp, price, change, volume, open interest, funding', run: () => { void import('./desk.ts').then(m => m.openScreen('MON')); } },
-  { word: 'MOV', hint: 'Top movers: gainers, losers, most traded, funding extremes', run: () => { void import('./desk.ts').then(m => m.openScreen('MOV')); } },
-  { word: 'CAL', hint: 'Crypto calendar: funding times, options and futures expiries, CME weekend gap', run: () => { void import('./desk.ts').then(m => m.openScreen('CAL')); } },
+  { word: 'MON', hint: 'Market monitor: every perp, price, change, volume, open interest, funding', run: tab('screener', 'MON') },
+  { word: 'MOV', hint: 'Top movers: gainers, losers, most traded, funding extremes', run: tab('screener', 'MOV') },
+  { word: 'CAL', hint: 'Crypto calendar: funding times, options and futures expiries, CME weekend gap', run: tab('screener', 'CAL') },
   { word: 'NEWS', hint: 'Show the live news panel', run: () => { void import('./news.ts').then(m => m.toggleNews(true)); } },
   { word: 'FLOW', hint: 'Show Flow history (liquidations, OI change, orders by size)', run: s => s.set({ show: { ...s.state.show, sizes: true } }) },
   { word: 'AI', hint: 'Ask Astraeus, the AI analyst', run: s => { void import('./ai.ts').then(m => m.toggleAsk(s, true)); } },
   { word: 'WALLS', hint: 'Order book statistics: imbalance, nearest walls, placed vs pulled', run: () => { (document.querySelector('.walls-btn') as HTMLButtonElement | null)?.click(); } },
   { word: 'ALERTS', hint: 'Open Astraeus Alerts', run: () => { (document.querySelector('.al-btn') as HTMLButtonElement | null)?.click(); } },
   { word: 'DESK', hint: 'Switch to the RYUU DESK theme', run: s => s.set({ theme: 'desk', themePicked: true }) },
-  { word: 'SCR', hint: 'Market screener (new tab)', run: page('/screener') },
-  { word: 'WHAL', hint: 'Whale tracker: the largest live trades (new tab)', run: page('/whales') },
-  { word: 'HEAT', hint: 'Market heatmap (new tab)', run: page('/heatmap') },
-  { word: 'CMP', hint: 'Compare assets (new tab)', run: page('/compare') },
-  { word: 'RET', hint: 'Returns by month and year (new tab)', run: page('/returns') },
+  { word: 'SCR', hint: 'Confluence screener', run: tab('screener', 'MON') },
+  { word: 'ETF', hint: 'US spot ETF flows', run: tab('etf') },
+  { word: 'COH', hint: 'Wallet cohorts: how the biggest Hyperliquid traders are positioned', run: tab('cohorts') },
+  { word: 'MFLOW', hint: 'Money flow between stablecoins and coins', run: tab('flows') },
+  { word: 'WHAL', hint: 'Whale tracker: the largest live trades', run: tab('whales') },
+  { word: 'HEAT', hint: 'Market heatmap', run: tab('heatmap') },
+  { word: 'CMP', hint: 'Compare assets', run: tab('compare') },
+  { word: 'RET', hint: 'Returns by month and year', run: tab('returns') },
   { word: 'MEMBER', hint: 'Go to the member area', run: () => { location.href = '/members'; } },
   { word: 'HELP', hint: 'List the commands', run: () => {} },
 ];

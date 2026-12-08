@@ -401,3 +401,10 @@ a.lesson { position: relative; }
 @media (max-width: 900px) { .hp-strip { grid-template-columns: repeat(2, 1fr); } .hp-two, .hp-tools { grid-template-columns: 1fr; } }
 @media (max-width: 480px) { .hp-row { grid-template-columns: 90px auto; } .hp-row small { grid-column: 1 / -1; text-align: left; } }
 .hp-tool b.hp-up { color: #26B57A; } .hp-tool b.hp-dn { color: #E05252; } .hp-tool p small { display: block; margin-top: 4px; font: 11px var(--font-mono); }
+
+/* Directive 15 §2.1: a page in a tab of the terminal (site.js EMBED): the terminal's tab bar is the way around, so no site chrome. */
+html.embed .nav, html.embed footer, html.embed .backdrop, html.embed .back-btn, html.embed .welcome-wave { display: none !important; }
+html.embed body { background: var(--bg); }
+html.embed .rf-page, html.embed main.wrap { padding-top: 18px; }
+html.embed[data-palette="desk"] { --font-display: "JetBrains Mono", ui-monospace, Consolas, monospace; --font-body: "JetBrains Mono", ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; }
+html.embed[data-palette="desk"] *, html.embed[data-palette="desk"] *::before, html.embed[data-palette="desk"] *::after { border-radius: 0 !important; }

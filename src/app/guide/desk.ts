@@ -190,20 +190,33 @@ function launch(coin: string): void {
   // Opened as /screener (?app=screener): leave that out of the address, or the page the coin loads would open the screener again.
   const url = new URL(location.href);
   if (url.searchParams.has('app')) { url.searchParams.delete('app'); history.replaceState(history.state, '', url.href); }
-  if (coin !== currentCoin().coin) switchCoin(coin); closeScreen();
+  if (coin !== currentCoin().coin) switchCoin(coin);
+  if (screen?.classList.contains('in-tab')) void import('./workspace-tabs.ts').then(m => m.showTerminal()); else closeScreen();
 }
 
-export function openScreen(which: DeskScreen): void {
+/**
+ * Show a screen. With `host` (directive 15 §2.1: the terminal's Screener tab, workspace-tabs.ts) the screens live inside that tab from then
+ * on, square to its edges; without one they stay where they are (a tab, or the floating window over the chart where there is no tab bar).
+ */
+export function openScreen(which: DeskScreen, host?: HTMLElement): void {
   showing = which;
   screen ??= buildScreen();
+  if (host && screen.parentElement !== host) { host.append(screen); screen.classList.add('in-tab'); screen.style.top = ''; }
   screen.hidden = false;
-  const bar = [...document.querySelectorAll<HTMLElement>('#app > .cc-bar, #app > .toolbar')].filter(b => b.offsetHeight > 0).pop();
-  screen.style.top = `${Math.min(innerHeight * 0.4, bar ? Math.round(bar.getBoundingClientRect().bottom) + 4 : 84)}px`;
+  if (!screen.classList.contains('in-tab')) {
+    const bar = [...document.querySelectorAll<HTMLElement>('#app > .cc-bar, #app > .toolbar')].filter(b => b.offsetHeight > 0).pop();
+    screen.style.top = `${Math.min(innerHeight * 0.4, bar ? Math.round(bar.getBoundingClientRect().bottom) + 4 : 84)}px`;
+  }
   paintScreen();
   if (Date.now() - fetchedAt > 15_000) void pull();
   poll();
 }
-export function closeScreen(): void { if (screen) screen.hidden = true; }
+/** Hide the floating screen; in a tab it closes with the tab (`dropScreen`), so Escape there leaves it showing. */
+/** A function key: the screen in the terminal's Screener tab (or floating where there is no tab bar). */
+function toTab(w: DeskScreen): void { void import('./workspace-tabs.ts').then(m => m.openApp('screener', w)); }
+export function closeScreen(): void { if (screen && !screen.classList.contains('in-tab')) screen.hidden = true; }
+/** The Screener tab closed: the screens go back to floating, hidden, for the next time. */
+export function dropScreen(): void { if (screen) { screen.classList.remove('in-tab'); screen.hidden = true; document.body.append(screen); } }
 
 function buildScreen(): HTMLElement {
   const s = el('section', { class: 'dk-screen', role: 'dialog', ariaLabel: 'RYUU DESK screen' });
@@ -253,7 +266,7 @@ function monitor(): HTMLElement {
     el('td', { textContent: usd(r.vol) }), el('td', { textContent: r.spike ? `${r.spike.toFixed(1)}×` : '–' }), el('td', { textContent: usd(r.oi) }),
     el('td', { class: r.oiChg === null ? '' : tone(r.oiChg), textContent: r.oiChg === null ? '–' : pct(r.oiChg) }),
     el('td', { class: tone(r.funding), textContent: `${(r.funding * 100).toFixed(4)}%` }), el('td', { class: tone(r.apr), textContent: `${r.apr.toFixed(1)}%` }),
-    el('td', { class: 'dk-go' }, ...(known.has(r.coin) ? [el('button', { type: 'button', class: 'dk-launch', textContent: 'GO ▶', tip: `Open ${r.coin} in the terminal`, onclick: (e: MouseEvent) => { e.stopPropagation(); launch(r.coin); } })] : [])));
+    el('td', { class: 'dk-gocell' }, ...(known.has(r.coin) ? [el('button', { type: 'button', class: 'dk-launch', textContent: 'GO ▶', tip: `Open ${r.coin} in the terminal`, onclick: (e: MouseEvent) => { e.stopPropagation(); launch(r.coin); } })] : [])));
   const on = filtersOn(filters);
   const pins = pinned.filter(p => seen(p.row)).map((p, i, a) => line(p.row, `dk-pin${on ? (p.hit ? ' dk-hit' : ' dk-miss') : ''}${i === a.length - 1 ? ' dk-pinlast' : ''}`));
 
@@ -316,13 +329,13 @@ export function mountDesk(store: Store, toolbar: HTMLElement, venues?: VenueCont
   const command = (word: string): void => { void import('./command.ts').then(m => m.runCommand(store, word)); };
   const keys: Key[] = [
     { key: 'F1', label: 'HELP', code: 'F1', run: () => command('HELP') },
-    { key: 'F2', label: 'MON', code: 'F2', run: () => openScreen('MON') },
-    { key: 'F3', label: 'MOV', code: 'F3', run: () => openScreen('MOV') },
+    { key: 'F2', label: 'MON', code: 'F2', run: () => toTab('MON') },
+    { key: 'F3', label: 'MOV', code: 'F3', run: () => toTab('MOV') },
     { key: 'F4', label: 'NEWS', code: 'F4', run: () => command('NEWS') },
     { key: 'F6', label: 'FLOW', code: 'F6', run: () => command('FLOW') },
     { key: 'F7', label: 'AI', code: 'F7', run: () => command('AI') },
     { key: 'F8', label: 'ALRT', code: 'F8', run: () => command('ALERTS') },
-    { key: 'F9', label: 'CAL', code: 'F9', run: () => openScreen('CAL') },
+    { key: 'F9', label: 'CAL', code: 'F9', run: () => toTab('CAL') },
     { key: '', label: 'CHART', run: () => command('CHART') },
     { key: '', label: 'MEMBER', run: () => command('MEMBER') },
   ];

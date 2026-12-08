@@ -1,4 +1,4 @@
-import { SECOND_CHART, cleanSecondChart } from './ryuu-extras.ts';
+import { EMBEDDED, SECOND_CHART, cleanSecondChart } from './ryuu-extras.ts';
 import { Hub, TIMEFRAMES } from './hub.ts';
 import { ServerSource } from './server-source.ts';
 import { BrowserSource } from './browser-source.ts';
@@ -195,6 +195,16 @@ async function main(): Promise<void> {
   // The bar along the bottom (desktop only): connection, venues live, price age, recording, data source, language and theme.
   const statusbar = new StatusBar(source.kind);
   app.append(toolbar.root, main, dock.root, statusbar.root);
+  // Directive 15 §2.1: the terminal's tab bar (apps open as tabs inside it); a chart in such a tab takes the terminal's theme as it changes.
+  if (!SECOND_CHART && !EMBEDDED) void import('./guide/workspace-tabs.ts').then(m => m.mountWorkspaceTabs(app));
+  if (EMBEDDED) {
+    document.documentElement.classList.add('embedded');
+    addEventListener('message', e => {
+      const d = e.data as { type?: string; palette?: string } | null;
+      if (e.origin !== location.origin || d?.type !== 'ryuu-theme' || !d.palette || d.palette === store.state.theme) return;
+      store.set(themeChange(store.state, d.palette, true));
+    });
+  }
   // Run locally, the status bar's first button: set up the recorder on one's own computer, or update the copy this page comes from.
   const runLocal = new RunLocalButton(statusbar, fromLocalServer(), anchor => toolbar.openBackup(anchor));
   toolbar.hostStatusControls(statusbar.controls, statusbar.notices, runLocal.root);

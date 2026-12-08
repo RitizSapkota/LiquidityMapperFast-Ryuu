@@ -1,0 +1,28 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readWs, addTab, closeTab, tabLabel, APPS, APP_ORDER } from '../src/app/guide/workspace-tabs.ts';
+
+test('workspace tabs (directive 15 §2.1): the terminal always first, apps added once unless a chart, closing shows the tab to the left', () => {
+  let s = readWs(null);
+  assert.deepEqual(s, { tabs: [{ id: 'terminal', kind: 'terminal' }], active: 'terminal' });
+  s = addTab(s, 'screener', 's1').state;
+  s = addTab(s, 'chart', 'c1').state;
+  s = addTab(s, 'chart', 'c2').state;
+  const again = addTab(s, 'screener', 's2');
+  assert.equal(again.tab, 's1', 'a single app is found, not opened twice');
+  assert.equal(again.state.tabs.length, 4);
+  s = again.state;
+  assert.deepEqual(s.tabs.map(t => tabLabel(s, t)), ['1) Heatmap', '2) MON Screener', '3) Clean Chart', '4) Clean Chart 2']);
+  s = { ...s, active: 'c1' };
+  s = closeTab(s, 'c1');
+  assert.equal(s.active, 's1');
+  assert.equal(closeTab(s, 'terminal'), s, 'the terminal never closes');
+});
+
+test('workspace tabs: saved tabs are cleaned (unknown kinds, duplicates, a second screener, a missing active tab)', () => {
+  const s = readWs({ tabs: [{ id: 'terminal', kind: 'terminal' }, { id: 'a', kind: 'whales' }, { id: 'a', kind: 'etf' }, { id: 'b', kind: 'nope' }, { id: 'c', kind: 'whales' }, { id: 'd', kind: 'chart' }], active: 'zzz' });
+  assert.deepEqual(s.tabs.map(t => t.kind), ['terminal', 'whales', 'chart']);
+  assert.equal(s.active, 'terminal');
+  for (const k of APP_ORDER) assert.ok(APPS[k].name && APPS[k].about, k);
+  for (const k of APP_ORDER) if (k !== 'screener') assert.ok(APPS[k].path?.startsWith('/'), `${k} opens a page of this site`);
+});

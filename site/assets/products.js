@@ -13,7 +13,9 @@
   var COINS = ['BTC', 'ETH', 'HYPE', 'SOL', 'XRP', 'BNB', 'DOGE', 'ADA', 'TRX', 'AVAX', 'LINK', 'SUI', 'TON', 'DOT', 'LTC', 'BCH', 'NEAR', 'APT', 'UNI', 'PEPE', 'SHIB', 'ICP', 'ETC', 'FIL', 'ATOM', 'ARB', 'OP', 'INJ', 'HBAR', 'XLM', 'AAVE', 'SEI', 'TIA', 'WIF', 'RENDER', 'FET', 'ENA', 'ONDO', 'TAO', 'WLD', 'JUP'];
   var usd = function (v) { var a = Math.abs(v); return (v < 0 ? '−' : '') + '$' + (a >= 1e9 ? (a / 1e9).toFixed(2) + 'B' : a >= 1e6 ? (a / 1e6).toFixed(2) + 'M' : a >= 1e3 ? (a / 1e3).toFixed(0) + 'K' : a.toFixed(0)); };
   var pct = function (v, d) { return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(d == null ? 1 : d) + '%'; };
-  var tone = function (v, max) { var a = Math.min(1, Math.abs(v) / (max || 10)); return v >= 0 ? 'rgba(38,181,122,' + (0.15 + a * 0.6) + ')' : 'rgba(224,82,82,' + (0.15 + a * 0.6) + ')'; };
+  // Directive 15 §2.2: the theme's own rising and falling colours (in a terminal tab, the terminal's), mixed in by how far the market moved.
+  var cssv = function (name, fallback) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback; };
+  var tone = function (v, max) { var a = Math.min(1, Math.abs(v) / (max || 10)); return 'color-mix(in srgb, ' + cssv(v >= 0 ? '--up' : '--down', v >= 0 ? '#26b57a' : '#e05252') + ' ' + Math.round((0.15 + a * 0.6) * 100) + '%, transparent)'; };
   var status = function (t, bad) { var p = h('p', { className: 'in-status' + (bad ? ' bad' : ''), textContent: t }); return p; };
   var getJSON = function (u) { return fetch(u).then(function (r) { if (!r.ok) throw new Error('the data source answered ' + r.status); return r.json(); }); };
 
@@ -35,7 +37,7 @@
     var note = status('Loading market data…'), top = h('div', { className: 'pr-tier1' }), box = h('div', { className: 'pr-heat' }), tip = h('div', { className: 'pr-tip', hidden: true });
     root.append(bar, note, top, box, tip, h('p', { className: 'in-credit', textContent: 'Tiles: 41 large coins; BTC, ETH, HYPE and SOL always shown on top. Size: 24-hour spot volume (Binance) or open interest (Bybit USDT perpetuals), on a square-root scale so small coins stay readable. Colour: price change over 1h, 4h or 24h (Binance spot), or the current funding rate scaled to 8 hours (Bybit). Click a tile to open it in the terminal. Data: Binance and Bybit public market data, refreshed every minute. Not financial advice.' }));
     var val = function (it) { return colourBy === 'fund' ? it.f : it['c' + colourBy]; };
-    var colour = function (it) { var v = val(it); return v == null ? '#1a1f24' : tone(v, colourBy === 'fund' ? 0.0005 : colourBy === '1h' ? 2 : colourBy === '4h' ? 5 : 10); };
+    var colour = function (it) { var v = val(it); return v == null ? cssv('--panel', '#1a1f24') : tone(v, colourBy === 'fund' ? 0.0005 : colourBy === '1h' ? 2 : colourBy === '4h' ? 5 : 10); };
     var label = function (it) { var v = val(it); return v == null ? '—' : colourBy === 'fund' ? fund(v) : pct(v, 2); };
     var go = function (c) { location.href = '/terminal/?coin=' + encodeURIComponent(c); };
     var showTip = function (e, it) {
@@ -144,7 +146,7 @@
   // Directive 12 §1.2: 24h / 7d / 30d / 90d / YTD (plus 1Y and Max), BTC vs ETH vs HYPE vs SOL by default, a crosshair that reads every line
   // at the pointer, and a table of how each did against BTC and against the group. Binance spot candles; finer candles for short ranges.
   function compare() {
-    var LIST = COINS.slice(0, 24), PAL = ['#F0A030', '#55A6D9', '#2BFFB0', '#E05252', '#B48CFF'], chosen = ['BTC', 'ETH', 'HYPE', 'SOL'], range = '90d';
+    var LIST = COINS.slice(0, 24), PAL = ['--gold', '--ui', '--accent', '--down', '--muted'], chosen = ['BTC', 'ETH', 'HYPE', 'SOL'], range = '90d';
     var RANGES = { '24h': ['15m', 96], '7d': ['1h', 168], '30d': ['4h', 180], '90d': ['1d', 90], 'YTD': ['1d', 0], '1Y': ['1d', 365], 'Max': ['1d', 1000] };
     var chips = h('div', { className: 'pr-chips', role: 'group', ariaLabel: 'Coins (2 to 5)' }), ranges = h('div', { className: 'in-tabs', role: 'group', ariaLabel: 'Range' });
     var note = status(''), card = h('div', { className: 'in-card pr-cmp' }), svg = s('svg', { class: 'pr-chart', role: 'img', 'aria-label': 'Price change of the chosen coins' }), legend = h('div', { className: 'pr-legend' }), read = h('div', { className: 'pr-read', hidden: true });
@@ -153,7 +155,7 @@
     root.append(h('p', { className: 'muted', textContent: 'Pick 2 to 5 coins. Each line is the % change from the start of the range, so coins at very different prices sit on one scale. Move over the chart to read every line at one moment.' }), chips, ranges, note, card,
       h('h2', { className: 'pr-h2', textContent: 'Relative performance' }), tableWrap,
       h('p', { className: 'in-credit', textContent: 'Candles of each coin\'s USDT pair on Binance spot: 15-minute for 24h, hourly for 7d, 4-hour for 30d, daily beyond. "vs BTC" and "vs group" are differences in percentage points. Max drawdown: the deepest fall from a high inside the range, on candle closes. Past performance says nothing certain about the future. Data: Binance (public market data).' }));
-    var paintChips = function () { chips.replaceChildren.apply(chips, LIST.map(function (c) { var on = chosen.indexOf(c) >= 0; return h('button', { type: 'button', textContent: c, className: on ? 'on' : '', ariaPressed: String(on), style: on ? 'border-color:' + PAL[chosen.indexOf(c)] + ';color:' + PAL[chosen.indexOf(c)] : '', onclick: function () { if (on) { if (chosen.length <= 2) { note.textContent = 'Keep at least 2 coins.'; return; } chosen.splice(chosen.indexOf(c), 1); } else { if (chosen.length >= 5) { note.textContent = 'Up to 5 coins: remove one first.'; return; } chosen.push(c); } paintChips(); load(); } }); })); };
+    var paintChips = function () { chips.replaceChildren.apply(chips, LIST.map(function (c) { var on = chosen.indexOf(c) >= 0; return h('button', { type: 'button', textContent: c, className: on ? 'on' : '', ariaPressed: String(on), style: on ? 'border-color:var(' + PAL[chosen.indexOf(c) % PAL.length] + ');color:var(' + PAL[chosen.indexOf(c) % PAL.length] + ')' : '', onclick: function () { if (on) { if (chosen.length <= 2) { note.textContent = 'Keep at least 2 coins.'; return; } chosen.splice(chosen.indexOf(c), 1); } else { if (chosen.length >= 5) { note.textContent = 'Up to 5 coins: remove one first.'; return; } chosen.push(c); } paintChips(); load(); } }); })); };
     Object.keys(RANGES).forEach(function (k) { ranges.append(h('button', { type: 'button', textContent: k, ariaPressed: String(k === range), onclick: function () { range = k; ranges.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.textContent === k)); }); load(); } })); });
     var fmtT = function (t, iv) { return new Date(t).toLocaleString(undefined, iv === '1d' ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); };
     var drawn = null;
@@ -166,7 +168,7 @@
         if (sets.length < 2) { note.textContent = 'Not enough history for that range.'; return; }
         // Common start: the latest first candle among them, so every line starts at 0% at the same moment.
         var start = Math.max.apply(null, sets.map(function (x) { return x.k[0][0]; })), late = sets.some(function (x) { return x.k[0][0] < start; });
-        var series = sets.map(function (x, j) { var k = x.k.filter(function (c) { return c[0] >= start; }), base = +k[0][1]; return { c: x.c, col: PAL[chosen.indexOf(x.c)] || PAL[j], pts: k.map(function (c) { return [c[0], (+c[4] / base - 1) * 100]; }) }; });
+        var series = sets.map(function (x, j) { var k = x.k.filter(function (c) { return c[0] >= start; }), base = +k[0][1]; return { c: x.c, col: cssv(PAL[chosen.indexOf(x.c)] || PAL[j % PAL.length], '#F0A030'), pts: k.map(function (c) { return [c[0], (+c[4] / base - 1) * 100]; }) }; });
         var W = svg.clientWidth || 900, H = 380, pad = { l: 48, r: 12, t: 12, b: 24 }, t0 = start, t1 = Math.max.apply(null, series.map(function (x) { return x.pts[x.pts.length - 1][0]; }));
         var all = [].concat.apply([], series.map(function (x) { return x.pts.map(function (p) { return p[1]; }); })), lo = Math.min(0, Math.min.apply(null, all)), hi = Math.max(0, Math.max.apply(null, all));
         var X = function (t) { return pad.l + (W - pad.l - pad.r) * (t - t0) / Math.max(1, t1 - t0); }, Y = function (v) { return pad.t + (H - pad.t - pad.b) * (1 - (v - lo) / Math.max(1e-9, hi - lo)); };

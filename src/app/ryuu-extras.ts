@@ -12,6 +12,8 @@ import type { Store } from './store.ts';
  *   heatmap's settings. New visitors start in Simple.
  */
 export const SECOND_CHART = typeof location !== 'undefined' && new URLSearchParams(location.search).get('chart') === '2';
+/** Directive 15 §2.1: this page is a tab inside the terminal (a frame of workspace-tabs.ts): no tab bar of its own, no way back out. */
+export const EMBEDDED = typeof window !== 'undefined' && window.top !== window.self && new URLSearchParams(location.search).get('embed') === '1';
 const PREFIX = 'ryuu-c2:';
 const SHARED = new Set(['hlm-lang', 'hlm-layouts-v1', 'hlm-themes-v1', 'hlm-tour-v1', 'hlm-restore-pending', 'hlm-restore-result', 'hlm-restored-at', 'hlm-stale', 'hlm-stale-reload']);
 const HEAT_OFF = 'hlm-ryuu-heat-off', SIMPLE = 'hlm-ryuu-simple', STARTED = 'hlm-ryuu-started', ALL_TOOLS = 'hlm-ryuu-all-tools';
@@ -62,6 +64,7 @@ export function cleanSecondChart(store: Store, defaultShow: Store['state']['show
 
 /** Open the clean chart in a tab of its own (or bring it forward); from the clean chart, the terminal. */
 export function openOtherChart(): void {
+  if (!SECOND_CHART && document.documentElement.classList.contains('ws-on')) { void import('./guide/workspace-tabs.ts').then(m => m.openApp('chart')); return; }
   const url = new URL(location.href);
   if (SECOND_CHART) url.searchParams.delete('chart'); else url.searchParams.set('chart', '2');
   const w = window.open(url.toString(), SECOND_CHART ? 'ryuu-chart-1' : 'ryuu-chart-2');

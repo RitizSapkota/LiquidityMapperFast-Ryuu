@@ -6,7 +6,11 @@
 // Hyperliquid perps. Nothing is estimated: a venue that does not connect shows as offline and adds nothing.
 // Usage: <div class="ryuu-flow" data-window="300" data-compact></div> and this script. Market data, not advice.
 (function () {
-  var C = { up: '#26B57A', dn: '#E05252', amber: '#F0A030', info: '#55A6D9', muted: '#9AA3A9', line: '#343B40', text: '#E6E8E9', bg: '#101214' };
+  // Directive 15 §2.2: the canvas draws in the theme's colours (in a terminal tab, the terminal's), read again whenever the theme changes.
+  var C = {};
+  var readC = function () { var cs = getComputedStyle(document.documentElement), g = function (n, f) { return cs.getPropertyValue(n).trim() || f; };
+    C.up = g('--up', '#26B57A'); C.dn = g('--down', '#E05252'); C.amber = g('--gold', '#F0A030'); C.info = g('--ui', '#55A6D9'); C.muted = g('--muted', '#9AA3A9'); C.line = g('--line', '#343B40'); C.text = g('--text', '#E6E8E9'); C.bg = g('--panel', '#101214'); };
+  readC(); window.addEventListener('ryuu-theme', readC);
   var COINS = ['BTC', 'ETH', 'HYPE', 'SOL', 'XRP', 'BNB', 'DOGE', 'SUI', 'ADA', 'LINK', 'PEPE', 'TRX', 'AVAX'];   // BTC, ETH, HYPE, SOL first (directive 12)
   var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   var VENUES = [['all', 'All Exchanges (Aggregated)'], ['binance', 'Binance'], ['coinbase', 'Coinbase'], ['bybit', 'Bybit'], ['okx', 'OKX'], ['hyperliquid', 'Hyperliquid']];
@@ -271,7 +275,7 @@
       var pt = bez(L.x0 + 8, ya, L.x1 - 8, yb, f), r = Math.max(1.4, Math.min(6, 1.4 + (Math.log10(d.usd) - 2) * 1.2));
       g.globalAlpha = 0.9 * Math.sin(Math.PI * d.t) + 0.1;
       g.fillStyle = d.buy ? 'rgba(38,181,122,.25)' : 'rgba(224,82,82,.25)'; g.beginPath(); g.arc(pt.x, pt.y, r * 2.4, 0, 6.283); g.fill();
-      g.fillStyle = d.buy ? '#3DF0A0' : '#FF6B6B'; g.beginPath(); g.arc(pt.x, pt.y, r, 0, 6.283); g.fill();
+      g.fillStyle = d.buy ? C.up : C.dn; g.beginPath(); g.arc(pt.x, pt.y, r, 0, 6.283); g.fill();
       return true;
     });
     g.globalAlpha = 1;

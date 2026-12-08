@@ -30,6 +30,26 @@
   }
   const withId = (id) => ({ ...THEMES[id], id });
 
+  // Directive 15 §2.1 (2026-12-08): a page shown as a tab inside the terminal (?embed=1, in a frame of the terminal's tab bar): no site
+  // header or footer, and the terminal's theme, every colour, its corner radius and its type, as the terminal changes it.
+  const EMBED = window.top !== window.self && new URLSearchParams(location.search).get('embed') === '1';
+  if (EMBED) {
+    document.documentElement.classList.add('embed');
+    window.addEventListener('message', e => {
+      const d = e.data;
+      if (e.origin !== location.origin || !d || d.type !== 'ryuu-theme' || !d.vars) return;
+      const r = document.documentElement, st = r.style, v = d.vars;
+      for (const [k, val] of Object.entries(v)) if (/^--[a-z0-9-]+$/.test(k) && typeof val === 'string') st.setProperty(k, val);
+      // The site's own names for the terminal's tones.
+      if (v['--bid']) st.setProperty('--up', v['--bid']);
+      if (v['--ask']) st.setProperty('--down', v['--ask']);
+      if (v['--title']) st.setProperty('--panel-2', v['--title']);
+      r.dataset.frame = d.frame || 'editor'; r.dataset.palette = d.palette || ''; r.dataset.light = d.dark ? '0' : '1';
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', v['--bg'] || '');
+      window.dispatchEvent(new CustomEvent('ryuu-theme'));
+    });
+  }
+
   function loadCustom() { try { const c = JSON.parse(store.get(CUSTOM_KEY) || 'null'); return c && typeof c === 'object' ? c : null; } catch { return null; } }
   function initialTheme() {
     const saved = store.get(KEY);

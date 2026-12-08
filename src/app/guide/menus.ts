@@ -1,5 +1,6 @@
 import { el } from '../dom.ts';
 import type { Store } from '../store.ts';
+import type { AppKind } from './workspace-tabs.ts';
 
 /**
  * Ryuu Capital (2026-12-06, Directive V4 §2): the terminal's right-hand header in four controls: Chart, News, Apps ▾ and Ryuu ▾.
@@ -57,7 +58,9 @@ const flag = (item: HTMLElement, id: string): HTMLElement => { item.classList.ad
 
 /** Apps ▾: the intelligence suite. What is built opens; the rest says SOON. */
 export function appsMenu(_store: Store): HTMLElement {
-  const desk = (w: 'MON' | 'MOV' | 'CAL') => () => { void import('./desk.ts').then(m => m.openScreen(w)); };
+  // Directive 15 §2.1: every app opens as a tab inside the terminal (workspace-tabs.ts).
+  const open = (kind: AppKind, w?: 'MON' | 'MOV' | 'CAL') => () => { void import('./workspace-tabs.ts').then(m => m.openApp(kind, w)); };
+  const desk = (w: 'MON' | 'MOV' | 'CAL') => open('screener', w);
   // /screener (Products ▾ on the site) lands here as ?app=screener: open the screener once the terminal has drawn.
   if (new URLSearchParams(location.search).get('app') === 'screener') setTimeout(desk('MON'), 900);
   return dropMenu('Apps', [
@@ -65,14 +68,15 @@ export function appsMenu(_store: Store): HTMLElement {
       app('Screener', 'Every perp: price, change, volume, OI, funding', desk('MON')),
       app('Movers', 'Gainers, losers, most traded, funding extremes', desk('MOV')),
       app('Calendar', 'Funding, expiries, CME gap, US open', desk('CAL')),
-      flag(app('Money Flow', 'Live taker flow between stablecoins and coins', () => { location.href = '/flows'; }), 'flows'),
-      flag(app('ETF Flows', 'US spot BTC, ETH, SOL ETF flows: latest session and daily history', () => { location.href = '/etf'; }), 'etf'),
-      flag(app('Wallet Cohorts', 'How the biggest Hyperliquid traders are positioned', () => { location.href = '/cohorts'; }), 'cohorts'),
-      soon('Whales', 'Large prints and whale liquidations'),
-      soon('Market Heatmap', 'Markets sized by volume, coloured by change'),
+      flag(app('Money Flow', 'Live taker flow between stablecoins and coins', open('flows')), 'flows'),
+      flag(app('ETF Flows', 'US spot BTC, ETH, SOL ETF flows: latest session and daily history', open('etf')), 'etf'),
+      flag(app('Wallet Cohorts', 'How the biggest Hyperliquid traders are positioned', open('cohorts')), 'cohorts'),
+      app('Whales', 'Large prints and whale liquidations', open('whales')),
+      app('Market Heatmap', 'Markets sized by volume, coloured by change', open('heatmap')),
+      app('Asset Compare', 'Overlay coins on one scale', open('compare')),
+      app('Returns', 'Monthly and yearly returns matrix', open('returns')),
+      app('Clean Chart', 'A chart tab of its own', open('chart')),
       soon('Intelligence', 'Positioning and liquidation pressure'),
-      soon('Compare', 'Overlay 2–5 coins'),
-      soon('Returns', 'Monthly and weekly returns matrix'),
     ] },
   ], 'rm-apps', 'Market intelligence tools');
 }
@@ -89,5 +93,5 @@ export function ryuuMenu(workspace: HTMLElement[], resources: HTMLElement[], set
 }
 
 export function chartButton(): HTMLElement {
-  return el('button', { type: 'button', class: 'chart-go', textContent: 'Chart', tip: 'Open the clean chart', onclick: () => { location.href = '/chart'; } } as Partial<HTMLButtonElement> & { tip: string });
+  return el('button', { type: 'button', class: 'chart-go', textContent: 'Chart', tip: 'Open the clean chart', onclick: () => { void import('./workspace-tabs.ts').then(m => m.openApp('chart')); } } as Partial<HTMLButtonElement> & { tip: string });
 }

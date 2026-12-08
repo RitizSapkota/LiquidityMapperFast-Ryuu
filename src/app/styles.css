@@ -689,7 +689,7 @@ pre.fatal { position: fixed; inset: 20px; color: var(--ask); white-space: pre-wr
 .flow-badge { display: inline-flex; align-items: center; margin-left: 8px; padding: 1px 6px; border: 1px solid var(--line); border-radius: 3px; font: 600 10px/14px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .02em; white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; vertical-align: 1px; }
 .flow-badge[data-state="bull"] { color: var(--bid); border-color: color-mix(in srgb, var(--bid) 55%, transparent); background: color-mix(in srgb, var(--bid) 10%, transparent); }
 .flow-badge[data-state="bear"] { color: var(--ask); border-color: color-mix(in srgb, var(--ask) 55%, transparent); background: color-mix(in srgb, var(--ask) 10%, transparent); }
-.flow-badge[data-state="absorb"] { color: #ffb340; border-color: #ff990088; background: #ff99001a; }
+.flow-badge[data-state="absorb"] { color: var(--caution); border-color: color-mix(in srgb, var(--caution) 55%, transparent); background: color-mix(in srgb, var(--caution) 10%, transparent); }
 :root[data-palette="desk"] .flow-badge.fb-head { display: none; }
 .desk-strip .flow-badge { margin: 0; border-radius: 0; align-self: center; }
 html[data-layout^="phone"] .flow-badge.fb-head { display: none; }
@@ -703,19 +703,19 @@ html[data-layout^="phone"] .flow-badge.fb-head { display: none; }
 .ladder-depth .ld-bar { position: relative; width: 34px; height: 5px; background: var(--ask); opacity: .85; }
 .ladder-depth .ld-bar i { position: absolute; inset: 0 auto 0 0; background: var(--bid); }
 .ladder-depth .ld-flag { margin-left: auto; letter-spacing: .06em; }
-.ladder-depth .ld-flag[data-state="thin"] { color: #fff; background: var(--ask); padding: 0 4px; }
-.ladder-depth .ld-flag[data-state="deep"] { color: #fff; background: var(--bid); padding: 0 4px; }
+.ladder-depth .ld-flag[data-state="thin"] { color: var(--bg); background: var(--ask); padding: 0 4px; }
+.ladder-depth .ld-flag[data-state="deep"] { color: var(--bg); background: var(--bid); padding: 0 4px; }
 .rk-layer { position: fixed; z-index: 30; pointer-events: none; overflow: hidden; }
 .rk-line { position: absolute; left: 0; right: 0; height: 0; border-top: 1px dashed; }
 .rk-line[hidden] { display: none; }
-.rk-entry { border-color: #38bdf8; }
+.rk-entry { border-color: var(--ui); }
 .rk-stop { border-color: var(--ask); }
 .rk-target { border-color: var(--bid); }
 .rk-tag { position: absolute; left: 8px; top: 0; transform: translateY(-50%); pointer-events: auto; cursor: ns-resize; padding: 1px 6px; font: 600 11px/16px ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; color: #fff; white-space: nowrap; user-select: none; touch-action: none; }
-.rk-entry .rk-tag { background: #0b7fb3; }
+.rk-entry .rk-tag { background: var(--ui); color: var(--on-ui); }
 .rk-stop .rk-tag { background: var(--ask); }
 .rk-target .rk-tag { background: var(--bid); }
-.rk-panel { position: fixed; z-index: 31; right: 86px; top: 92px; width: 250px; padding: 8px 10px 10px; background: var(--panel, #101214); border: 1px solid var(--line); color: var(--text); font: 12px/1.4 ui-sans-serif, system-ui, sans-serif; box-shadow: 0 6px 24px #0006; }
+.rk-panel { position: fixed; z-index: 31; right: 86px; top: 92px; width: 250px; padding: 8px 10px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); color: var(--text); font: 12px/1.4 ui-sans-serif, system-ui, sans-serif; box-shadow: 0 6px 24px #0006; }
 .rk-head { font-weight: 700; letter-spacing: .04em; text-transform: uppercase; font-size: 11px; margin-bottom: 6px; color: var(--muted); }
 .rk-x { position: absolute; right: 6px; top: 4px; background: none; border: 0; color: var(--muted); font-size: 16px; cursor: pointer; }
 .rk-field { display: grid; grid-template-columns: 70px 1fr 16px; align-items: center; gap: 6px; margin: 3px 0; }
@@ -725,7 +725,7 @@ html[data-layout^="phone"] .flow-badge.fb-head { display: none; }
 .rk-row { display: flex; justify-content: space-between; gap: 8px; padding: 1px 0; font-variant-numeric: tabular-nums; }
 .rk-row span { color: var(--muted); }
 .rk-row.rk-risk b { color: var(--ask); }
-.rk-warn { color: #ffb340; font-size: 11px; margin-top: 4px; }
+.rk-warn { color: var(--caution); font-size: 11px; margin-top: 4px; }
 .rk-warn:empty { display: none; }
 .rk-btns { display: flex; gap: 6px; margin-top: 6px; }
 .rk-flip { flex: 1; font: inherit; font-size: 11px; padding: 2px 4px; background: transparent; color: var(--text); border: 1px solid var(--line); cursor: pointer; }
@@ -1914,6 +1914,9 @@ html:is([data-layout^="phone"], [data-bar="compact"]) .pane.heat .map-draw-phone
 .ry-announce a { color: inherit; font-weight: 600; }
 .ry-announce button { margin-left: 4px; font: inherit; color: var(--muted); background: none; border: 0; cursor: pointer; }
 
+/* Directive 15 §2.2 (2026-12-08): the tones the apps share beyond the palette's own; every theme has them, Desk sets its own. */
+:root { --field: var(--accent); --strip: var(--title); --row-on: color-mix(in srgb, var(--ui) 16%, var(--bg)); }
+:root[data-palette="desk"] { --field: #ffd000; --strip: #0d254c; --row-on: #1b3b6f; }
 /* Ryuu Capital (2026-12-06): RYUU DESK mode (guide/desk.ts): GO key, amber function keys, live tape, clock, and the MON / MOV / CAL screens. */
 .desk-strip { display: none; flex: 1 0 100%; align-items: stretch; gap: 4px; height: 24px; margin: 2px -6px -5px; padding: 2px 6px; background: #000; border-top: 1px solid #262c34; font: 600 11px/1 "JetBrains Mono", "Cascadia Mono", Consolas, Menlo, monospace; font-variant-numeric: tabular-nums; }
 :root[data-palette="desk"] .desk-strip { display: flex; }
@@ -1940,66 +1943,65 @@ html[data-layout^="phone"] .desk-strip { display: none !important; }
 .dk-venues[data-state="none"] { color: #ff4d4d; border-color: #ff4d4d66; }
 @media (max-width: 1500px) { .desk-strip .dk-clock span:nth-child(n+3) { display: none; } }
 @media (max-width: 1250px) { .desk-strip .dk-key:nth-child(n+7) { display: none; } }
-.dk-up { color: #00c076; } .dk-dn { color: #ff4d4d; }
-:root[data-theme="light"] .dk-up { color: #00804f; } :root[data-theme="light"] .dk-dn { color: #c41e1e; }
+.dk-up { color: var(--bid); } .dk-dn { color: var(--ask); }
 
-.dk-screen { position: fixed; top: 84px; right: 12px; bottom: 34px; width: min(860px, calc(100vw - 24px)); z-index: 42; display: flex; flex-direction: column; background: #0a0c0e; color: #e6e9ed; border: 1px solid #ff9900; box-shadow: 0 12px 40px rgba(0,0,0,.6); font: 12px/1.35 "JetBrains Mono", "Cascadia Mono", Consolas, Menlo, monospace; font-variant-numeric: tabular-nums; }
+.dk-screen { position: fixed; top: 84px; right: 12px; bottom: 34px; width: min(860px, calc(100vw - 24px)); z-index: 42; display: flex; flex-direction: column; background: var(--bg); color: var(--text); border: 1px solid var(--ui); border-radius: var(--radius); box-shadow: 0 12px 40px rgba(0,0,0,.6); font: 12px/1.35 "JetBrains Mono", "Cascadia Mono", Consolas, Menlo, monospace; font-variant-numeric: tabular-nums; }
 .dk-screen[hidden] { display: none; }
-.dk-head { display: flex; align-items: stretch; gap: 2px; background: #ff9900; color: #0a0c0e; padding: 0 0 0 8px; height: 26px; }
+.dk-head { display: flex; align-items: stretch; gap: 2px; background: var(--ui); color: var(--on-ui); padding: 0 0 0 8px; height: 26px; }
 .dk-brand { align-self: center; font-weight: 800; letter-spacing: .12em; margin-right: 10px; }
-.dk-tab { font: inherit; border: 0; background: transparent; color: #0a0c0e; padding: 0 10px; cursor: pointer; }
-.dk-tab.on { background: #0a0c0e; color: #ff9900; }
+.dk-tab { font: inherit; border: 0; border-radius: 0; background: transparent; color: var(--on-ui); padding: 0 10px; cursor: pointer; }
+.dk-tab.on { background: var(--bg); color: var(--ui); }
 .dk-tab:hover:not(.on) { background: rgba(0,0,0,.12); }
 .dk-sp { flex: 1; }
 .dk-feed { align-self: center; font-size: 10.5px; padding: 0 10px; }
-.dk-feed.bad { color: #7a0000; font-weight: 700; }
-.dk-x { font: inherit; border: 0; background: #0a0c0e; color: #ff9900; padding: 0 10px; cursor: pointer; }
+.dk-feed.bad { color: var(--bg); background: var(--ask); font-weight: 700; }
+.dk-x { font: inherit; border: 0; border-radius: 0; background: var(--bg); color: var(--ui); padding: 0 10px; cursor: pointer; }
 .dk-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.dk-bar { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-bottom: 1px solid #262c34; color: #ff9900; }
-.dk-filter { font: inherit; flex: 1; max-width: 240px; height: 24px; padding: 0 8px; color: #e6e9ed; background: #101214; border: 1px solid #ff9900; border-radius: 0; text-transform: uppercase; }
+.dk-bar { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-bottom: 1px solid var(--line); color: var(--ui); }
+.dk-filter { font: inherit; flex: 1; max-width: 240px; height: 24px; padding: 0 8px; color: var(--field); background: var(--panel); border: 1px solid var(--ui); border-radius: var(--radius); text-transform: uppercase; }
 /* Directive 14 §1.1: the confluence screener's filters, presets, pinned benchmarks and GO keys. */
 .dk-bar > b { letter-spacing: .06em; }
-.dk-count { color: #8b949e; flex: 0 0 auto; }
-.dk-filters { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 6px 8px; border-bottom: 1px solid #262c34; color: #8b949e; }
+.dk-count { color: var(--muted); flex: 0 0 auto; }
+.dk-filters { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 6px 8px; border-bottom: 1px solid var(--line); color: var(--muted); }
 .dk-fg { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-.dk-fg > b { color: #ff9900; font-weight: 600; margin-right: 2px; }
-.dk-num { font: inherit; width: 52px; height: 22px; padding: 0 5px; color: #e6e9ed; background: #101214; border: 1px solid #39414b; border-radius: 0; text-align: right; }
-.dk-num:focus { outline: none; border-color: #ff9900; }
-.dk-num:not(:placeholder-shown) { border-color: #38bdf8; color: #38bdf8; }
-.dk-presets { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 5px 8px; border-bottom: 1px solid #262c34; }
-.dk-presets > b { color: #8b949e; font-weight: 600; margin-right: 4px; }
-.dk-preset { font: inherit; font-size: 11px; height: 22px; padding: 0 8px; color: #ff9900; background: #101214; border: 1px solid #4a3a1a; border-radius: 0; cursor: pointer; }
-.dk-preset:hover:not(:disabled) { border-color: #ff9900; color: #fff; }
+.dk-fg > b { color: var(--ui); font-weight: 600; margin-right: 2px; }
+.dk-num { font: inherit; width: 52px; height: 22px; padding: 0 5px; color: var(--field); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); text-align: right; }
+.dk-num:focus { outline: none; border-color: var(--ui); }
+.dk-num:not(:placeholder-shown) { border-color: var(--field); color: var(--field); }
+.dk-presets { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 5px 8px; border-bottom: 1px solid var(--line); background: var(--strip); }
+.dk-presets > b { color: var(--muted); font-weight: 600; margin-right: 4px; }
+.dk-preset { font: inherit; font-size: 11px; height: 22px; padding: 0 8px; color: var(--ui); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; }
+.dk-preset:hover:not(:disabled) { border-color: var(--ui); color: var(--text); }
 .dk-preset:disabled { opacity: .4; cursor: default; }
-.dk-table tr.dk-pin td { background: #12171d; }
-.dk-table tr.dk-pin td.dk-coin { color: #ff9900; }
-.dk-table tr.dk-pinlast td { border-bottom: 1px solid #ff9900; }
-.dk-table tr.dk-hit td.dk-coin::after { content: ' ●'; color: #38bdf8; }
+.dk-table tr.dk-pin td { background: color-mix(in srgb, var(--ui) 7%, var(--panel)); }
+.dk-table tr.dk-pin td.dk-coin { color: var(--ui); }
+.dk-table tr.dk-pinlast td { border-bottom: 1px solid var(--ui); }
+.dk-table tr.dk-hit td.dk-coin::after { content: ' ●'; color: var(--field); }
 .dk-table tr.dk-miss td { opacity: .45; }
 .dk-table th.dk-gohead { cursor: default; }
-.dk-go { width: 1%; }
-.dk-launch { font: inherit; font-size: 11px; height: 20px; padding: 0 7px; color: #0b0d10; background: #22c55e; border: 0; border-radius: 0; cursor: pointer; font-weight: 700; }
-.dk-launch:hover { background: #4ade80; }
+.dk-gocell { width: 1%; }
+.dk-launch { font: inherit; font-size: 11px; height: 20px; padding: 0 7px; color: var(--bg); background: var(--bid); border: 0; border-radius: var(--radius); cursor: pointer; font-weight: 700; }
+.dk-launch:hover { background: color-mix(in srgb, var(--bid) 80%, var(--text)); }
 .dk-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .dk-table { width: 100%; border-collapse: collapse; }
-.dk-table th { position: sticky; top: 0; background: #181c22; color: #ff9900; font-weight: 600; text-align: right; padding: 4px 8px; border-bottom: 1px solid #ff9900; cursor: pointer; white-space: nowrap; user-select: none; }
+.dk-table th { position: sticky; top: 0; background: var(--strip); color: var(--ui); font-weight: 600; text-align: right; padding: 4px 8px; border-bottom: 1px solid var(--ui); cursor: pointer; white-space: nowrap; user-select: none; }
 .dk-table th:first-child, .dk-table td:first-child { text-align: left; }
-.dk-table th.on { color: #fff; }
-.dk-table td { text-align: right; padding: 3px 8px; border-bottom: 1px solid #1a1f25; white-space: nowrap; }
-.dk-table tr:nth-child(even) td { background: #0d1013; }
+.dk-table th.on { color: var(--text); }
+.dk-table td { text-align: right; padding: 3px 8px; border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); white-space: nowrap; }
+.dk-table tr:nth-child(even) td { background: color-mix(in srgb, var(--text) 3%, var(--bg)); }
 .dk-table tr.go { cursor: pointer; }
-.dk-table tr.go:hover td { background: #0f2230; }
-.dk-coin { color: #38bdf8; font-weight: 700; }
+.dk-table tr.go:hover td { background: var(--row-on); }
+.dk-coin { color: var(--accent); font-weight: 700; }
 .dk-cal td { text-align: left; }
 .dk-cal th { text-align: left; cursor: default; }
-.dk-in { color: #ff9900; }
-.dk-venue { color: #8f98a6; }
-.dk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 1px; background: #262c34; overflow: auto; flex-direction: unset; }
-.dk-box { background: #0a0c0e; min-width: 0; }
-.dk-box h4 { margin: 0; padding: 5px 8px; font-size: 11px; letter-spacing: .06em; color: #0a0c0e; background: #ff9900; }
-.dk-note { color: #8f98a6; padding: 8px 10px; margin: 0; font-size: 11px; }
+.dk-in { color: var(--ui); }
+.dk-venue { color: var(--muted); }
+.dk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 1px; background: var(--line); overflow: auto; flex-direction: unset; }
+.dk-box { background: var(--bg); min-width: 0; }
+.dk-box h4 { margin: 0; padding: 5px 8px; font-size: 11px; letter-spacing: .06em; color: var(--on-ui); background: var(--ui); }
+.dk-note { color: var(--muted); padding: 8px 10px; margin: 0; font-size: 11px; }
 .dk-box.dk-note p { margin: 8px 0 0; line-height: 1.5; }
-.dk-foot { padding: 4px 8px; font-size: 10.5px; color: #8f98a6; border-top: 1px solid #262c34; }
+.dk-foot { padding: 4px 8px; font-size: 10.5px; color: var(--muted); border-top: 1px solid var(--line); }
 @media (max-width: 700px) { .dk-screen { top: 56px; right: 6px; left: 6px; width: auto; bottom: 6px; } }
 
 /* Ryuu Capital (Directive V4 §2): the compact right-hand header: Chart, News, Apps ▾, Ryuu ▾ (guide/menus.ts). */
@@ -2020,8 +2022,8 @@ html[data-layout^="phone"] .desk-strip { display: none !important; }
 .rm-pop .rm-item.rs-owner { color: #F5A623; }
 .rm-settings .rm-items { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 4px; }
 .rm-pop .led-btn.rm-item { padding-left: 22px; }
-:root[data-palette="desk"] .rm-pop { background: #0a0c0e; border-color: #FF9900; border-radius: 0; }
-:root[data-palette="desk"] .rm-sec h6 { color: #FF9900; }
+:root[data-palette="desk"] .rm-pop { background: var(--bg); border-color: var(--ui); }
+:root[data-palette="desk"] .rm-sec h6 { color: var(--ui); }
 /* The clean chart's liquidation key (guide/clean-chart.ts). */
 .cc-liqkey { position: fixed; left: 58px; bottom: 44px; z-index: 20; display: grid; gap: 4px; padding: 7px 9px; max-width: 230px; font-size: 11px; color: var(--text); background: color-mix(in srgb, var(--panel) 88%, transparent); border: 1px solid var(--line); border-radius: var(--radius, 6px); backdrop-filter: blur(4px); pointer-events: none; }
 .cc-liqkey[hidden] { display: none; }
@@ -2039,3 +2041,39 @@ html[data-layout^="phone"] .desk-strip { display: none !important; }
 /* Directive 11 §5: the live dot of News in the header sits beside the word with a 6px gap (it overlapped the N in some themes). */
 :root .toolbar .deck-row > .led-btn.led-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding-left: 9px; }
 :root .toolbar .deck-row > .led-btn.led-btn::before { position: static; flex: none; margin: 0; }
+
+/* Directive 15 §2.1 (2026-12-08): the terminal's own tab bar (guide/workspace-tabs.ts). Apps open as tabs inside the terminal; the views sit
+   below the bar, over the terminal, which keeps running underneath. Every colour is the theme's. */
+:root.ws-on:not([data-layout^="phone"]) #app { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+.ws-tabs { display: flex; align-items: stretch; gap: 2px; height: 26px; padding: 0 6px; background: var(--strip); border-bottom: 1px solid var(--line); font-size: 11.5px; overflow: hidden; }
+html[data-layout^="phone"] .ws-tabs { display: none; }
+.ws-list { display: flex; align-items: stretch; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.ws-tab { display: inline-flex; align-items: center; gap: 8px; height: 100%; padding: 0 10px; margin: 0; white-space: nowrap; color: var(--muted); background: transparent; border: 0; border-radius: var(--radius) var(--radius) 0 0; box-shadow: none; font: inherit; cursor: pointer; }
+.ws-tab:hover { color: var(--text); background: color-mix(in srgb, var(--text) 6%, transparent); }
+.ws-tab.on { color: var(--text); background: var(--bg); box-shadow: inset 0 2px 0 var(--ui); }
+.ws-x { font-style: normal; width: 14px; height: 14px; line-height: 13px; text-align: center; color: var(--muted); border-radius: var(--radius); }
+.ws-x:hover { color: var(--bg); background: var(--ask); }
+.ws-plus { align-self: center; height: 20px; min-width: 22px; padding: 0 6px; margin-left: 4px; font: 700 14px/1 inherit; color: var(--ui); background: transparent; border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; }
+.ws-plus:hover { border-color: var(--ui); }
+.ws-pop { position: fixed; z-index: 61; width: 290px; padding: 4px; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 10px 30px var(--shadow); }
+.ws-pop[hidden] { display: none; }
+.ws-pick { display: grid; gap: 1px; width: 100%; padding: 5px 8px; text-align: left; color: var(--text); background: transparent; border: 0; border-radius: var(--radius); box-shadow: none; cursor: pointer; }
+.ws-pick:hover { background: var(--row-on); }
+.ws-pick span { color: var(--muted); font-size: 11px; }
+.ws-view { position: fixed; z-index: 45; left: 0; right: 0; top: var(--ws-top, 30px); bottom: 0; background: var(--bg); }
+.ws-view[hidden], html[data-layout^="phone"] .ws-view { display: none; }
+.ws-frame { display: block; width: 100%; height: 100%; border: 0; background: var(--bg); }
+.dk-screen.in-tab { position: absolute; inset: 0; width: auto; top: 0 !important; border: 0; box-shadow: none; border-radius: 0; z-index: auto; }
+.dk-screen.in-tab .dk-x { display: none; }
+/* In a frame (a chart tab), no way out of the tab: the tab bar is the way. */
+:root.embedded .cc-back, :root.embedded .chart2-btn { display: none !important; }
+/* Desk: square everywhere, the tabs numbered in the desk's own type (directive 15 §2.3). */
+:root[data-palette="desk"] .ws-tabs { background: var(--strip); font-family: "JetBrains Mono", "Cascadia Mono", Consolas, Menlo, monospace; font-variant-numeric: tabular-nums; }
+:root[data-palette="desk"] .ws-tab.on { color: var(--on-ui); background: var(--ui); box-shadow: none; }
+:root[data-palette="desk"] .ws-tab.on .ws-x { color: var(--on-ui); }
+:root[data-palette="desk"] *, :root[data-palette="desk"] *::before, :root[data-palette="desk"] *::after { border-radius: 0 !important; }
+/* Directive 15 §2.3: the desk's colour discipline. Editable fields and the command prompt in amber-yellow, secondary header bars in the
+   institutional blue, panes square on pure black; green and red stay the prices' own (the palette's bid and ask). */
+:root[data-palette="desk"] :is(input[type="text"], input[type="search"], input[type="number"], input:not([type]), textarea) { color: var(--field); caret-color: var(--field); }
+:root[data-palette="desk"] :is(.pane-head, .panel-head) { background: var(--strip); }
+:root[data-palette="desk"] .pane-head strong, :root[data-palette="desk"] .panel-head h3 { color: var(--ui); }
