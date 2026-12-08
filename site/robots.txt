@@ -1,0 +1,6 @@
+# Ryuu Capital: every public page may be read by people, search engines and AI assistants (Google-Extended included).
+# Only the back office and the API are off limits.
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /office
