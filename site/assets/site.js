@@ -503,7 +503,9 @@
     if (EMBED) return;
     const cookieLink = () => { const a = document.createElement('a'); a.href = '#'; a.textContent = 'Cookie settings'; a.dataset.cookieSettings = ''; return a; };
     const grid = document.querySelector('footer .foot-grid');
-    if (grid) {   // the homepage's footer: a Legal column and the identity line
+    // Pages that carry the legal links in their own HTML (sprint 4 §1: readable without JavaScript): only the identity line is filled in.
+    if (document.querySelector('.legal-foot, footer [data-legal]')) document.querySelectorAll('.lf-id').forEach((el) => identity(b, el));
+    else if (grid) {   // the homepage's footer: a Legal column and the identity line
       const col = document.createElement('div'); const h = document.createElement('h4'); h.textContent = 'Legal'; const ul = document.createElement('ul');
       LEGAL.forEach(([t, href]) => { const li = document.createElement('li'); const a = document.createElement('a'); a.href = href; a.textContent = t; li.append(a); ul.append(li); });
       const li = document.createElement('li'); li.append(cookieLink()); ul.append(li); col.append(h, ul); grid.append(col);

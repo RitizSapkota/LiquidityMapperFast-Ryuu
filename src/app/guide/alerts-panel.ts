@@ -42,7 +42,7 @@ function build(w: AstraeusWatch, store: Store): HTMLElement {
       el('p', { textContent: `Watches this coin for walls appearing or pulled near price, bursts of taker flow, heavy candle delta, open interest jumps (with Highlights on) and liquidation cascades ($${CASCADE_PARAMS.usd / 1e6}M in ${CASCADE_PARAMS.windowMs / 1000} s, BTC-sized and scaled for other coins). When ${STATE_PARAMS.need} different kinds hit within ${STATE_PARAMS.windowMs / 60_000} minutes it flags an abnormal market state, at most once an hour.` }),
       el('div', { class: 'ask-row' }, toggle, el('span', { class: 'nw-sp' }), el('span', { class: 'al-hint', textContent: 'Sounds and Notify (phone, desktop) send the market-state alert too.' }))),
     body,
-    el('div', { class: 'nw-foot' }, 'Astraeus Alerts describe what the market is doing. They are not trade calls or financial advice. Runs in this browser while the terminal is open.'));
+    el('div', { class: 'nw-foot' }, 'Astraeus Alerts describe what the market is doing. They are not trade calls. Runs in this browser while the terminal is open. Data synthesis only · Not financial advice.'));
   document.body.append(p);
 
   const gate = (): HTMLElement => el('div', { class: 'ask-gate' },

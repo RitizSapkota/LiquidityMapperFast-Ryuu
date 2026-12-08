@@ -1,4 +1,5 @@
 import { EMBEDDED, SECOND_CHART, cleanSecondChart } from './ryuu-extras.ts';
+import { PREVIEW, previewCoinGate, startPreview } from './guide/preview.ts';
 import { Hub, TIMEFRAMES } from './hub.ts';
 import { ServerSource } from './server-source.ts';
 import { BrowserSource } from './browser-source.ts';
@@ -155,11 +156,16 @@ async function main(): Promise<void> {
   // Binance's market-data hosts where its usual ones refuse this visitor's country (shared/binance-routes.ts; the server never moves).
   useBinanceRoutes();
   const params = new URLSearchParams(location.search);
+  if (previewCoinGate(params)) return;   // sprint 4 §2.5: the visitors' live preview is BTC only
   // The coin first: everything after it is built for that coin (BTC needs no list, so a BTC page does not wait for one).
   const choice = await chooseCoin(params);
   // The person's own themes before the saved settings are read: a saved theme of their own must be one the page knows.
   registerCustomThemes(loadCustomThemes());
   const store = new Store(forCoin(initialState(), choice.coin, choice.from));
+  startPreview(store);
+  // Sprint 4 §3: the member's workspace (tabs, theme, candle colours) from their account, once the page is up.
+  // Only the terminal's own page: the second chart and framed pages keep their own settings and have no tab bar.
+  if (!SECOND_CHART && !EMBEDDED && !PREVIEW) setTimeout(() => { void import('./guide/workspace-sync.ts').then(m => m.syncWorkspace(store)); }, 1500);
   useMarkets(() => store.state.markets);
   setTimeZone(store.state.timeZone);
   setUnits(store.state.units);
@@ -196,7 +202,8 @@ async function main(): Promise<void> {
   const statusbar = new StatusBar(source.kind);
   app.append(toolbar.root, main, dock.root, statusbar.root);
   // Directive 15 §2.1: the terminal's tab bar (apps open as tabs inside it); a chart in such a tab takes the terminal's theme as it changes.
-  if (!SECOND_CHART && !EMBEDDED) void import('./guide/workspace-tabs.ts').then(m => m.mountWorkspaceTabs(app));
+  // The live preview (sprint 4 §2.5) is the terminal alone: no tabs (a member's saved tabs, or other pages, would step outside it).
+  if (!SECOND_CHART && !EMBEDDED && !PREVIEW) void import('./guide/workspace-tabs.ts').then(m => m.mountWorkspaceTabs(app));
   if (EMBEDDED) {
     document.documentElement.classList.add('embedded');
     addEventListener('message', e => {

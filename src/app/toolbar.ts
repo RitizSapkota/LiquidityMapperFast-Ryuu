@@ -196,6 +196,8 @@ export class Toolbar {
   #plus = el('button', { type: 'button', class: 'plus-btn', textContent: PLUS_NAME, tip: t('Plus: the liquidation levels\' whole history, the liquidations of HyperTracker\'s +PnL traders, and stop and take-profit levels, for a monthly price that pays for the servers behind this page. Everything else stays free.'), onclick: () => { pressPlus(this.#plus); } });
   /** Says when the site serves a newer build than this tab runs (update-notice.ts): in the status bar on a computer, under the bar otherwise. */
   readonly #update = new UpdateNotice();
+  // Sprint 4 §2.4: Log Setup (camera with a plus): snapshot, tag and save the setup to the member's Trade Journal.
+  #logSetup = el('button', { type: 'button', class: 'icon-btn ls-btn', onclick: () => { void import('./guide/log-setup.ts').then(m => m.logSetup()); } });
   #shot = el('button', { type: 'button', class: 'icon-btn', ariaLabel: t('Screenshot'), tip: t('Take a picture of the chart (keyboard: S): select an area or click a pane, draw on it, hide anything private with pixelate or blur, then copy or save it.'), onclick: () => { void lazy(() => import('./screenshot/editor.ts')).then(m => m?.startScreenshot()); } });
   #author = el('button', { type: 'button', class: 'author-btn', textContent: t('About'), tip: t('About') });
   /** Ryuu Capital: the five questions the terminal answers, each with the switch that shows its answer (guide/questions.ts). */
@@ -684,10 +686,17 @@ export class Toolbar {
     void import('./guide/desk.ts').then(m => m.mountDesk(this.store, this.root, this.venueControl, () => this.flow));
     // Directive 14 §1.2: the Flow Alignment badge beside the Ryuu Terminal title, in every theme (the RYUU DESK strip carries its own).
     void import('./guide/flow-align.ts').then(m => { this.#flowBadge = m.flowBadge(this.store, () => this.flow, 'fb-head'); this.root.querySelector('.ryuu-legend')?.append(this.#flowBadge); });
+    // Sprint 4 §2.1: OFI, VPIN and Liquidity Fragility (Kyle's lambda) beside it, for the coin on the map.
+    // Sprint 4 §2.2: the Tracked Wallets tab on the right edge (members; not in the live preview).
+    void import('./guide/wallets.ts').then(m => m.mountWallets());
+    void import('./guide/read-chart.ts').then(m => m.setReadSource(this.store, () => this.flow));
+    void import('./guide/micro.ts').then(m => this.root.querySelector('.ryuu-legend')?.append(m.microGauges(this.store, () => this.flow)));
     this.#simple.onclick = () => { setSimpleView(!simpleView()); lamp(this.#simple, simpleView()); };
     this.#heatShow.onclick = () => { setHeatOff(!heatOff()); lamp(this.#heatShow, !heatOff()); };
     lamp(this.#simple, simpleView()); lamp(this.#heatShow, !heatOff());
     this.#questions.onclick = () => { void lazy(() => import('./guide/questions.ts')).then(m => m?.toggleQuestions(this.#questions, this.store, () => this.onOpenScripts(this.#scriptsKey))); };
+    void import('./guide/log-setup.ts').then(m => m.dressLogSetup(this.#logSetup));   // its words live with Ryuu's English panels under guide/
+    this.#logSetup.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5h3l1.6-2.5h5.8"/><path d="M17 12v7H3V8.5"/><circle cx="10" cy="13.4" r="3"/><path d="M19 3v6M16 6h6"/></svg>';
     this.#shot.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5h3l1.6-2.5h6.8L17 8.5h3V19H4z"/><circle cx="12" cy="13.4" r="3.3"/></svg>';
     this.venueControl.watch?.(entries => { this.#entries = entries; this.#notice.update(entries); this.#showIdle(this.#drawn); });
     this.#openFeeds = () => void openVenueDialog(this.venueControl, () => this.#selectionProduct(), () => this.onVenuesApplied());
@@ -973,8 +982,8 @@ export class Toolbar {
       const unhosted = host ? [] : [this.#tab, this.#zone, this.#units, this.#language, this.#theme, this.#status];
       // Ryuu Capital (Directive V4 §2): four controls instead of fourteen; the rest live in the Apps ▾ and Ryuu ▾ menus (guide/menus.ts).
       const tools = PLUS_FREE
-        ? deck('tools', ryuuLegend(this.#flowBadge), [chartButton(), this.#news, appsMenu(this.store), ryuuMenu([this.#simple, this.#outlook, this.#ask, this.#alertsBtn, this.#chart2, this.#install.root, this.#shot], [this.#questions, this.#guide, this.#author], unhosted)])
-        : deck('tools', ryuuLegend(this.#flowBadge), [this.#plus, this.#questions, this.#guide], [this.#author, this.#simple, this.#chart2, this.#outlook, this.#news, this.#ask, this.#alertsBtn, this.#install.root, this.#shot, ...unhosted]);
+        ? deck('tools', ryuuLegend(this.#flowBadge), [chartButton(), this.#news, appsMenu(this.store), ryuuMenu([this.#simple, this.#outlook, this.#ask, this.#alertsBtn, this.#chart2, this.#install.root, this.#shot, this.#logSetup], [this.#questions, this.#guide, this.#author], unhosted)])
+        : deck('tools', ryuuLegend(this.#flowBadge), [this.#plus, this.#questions, this.#guide], [this.#author, this.#simple, this.#chart2, this.#outlook, this.#news, this.#ask, this.#alertsBtn, this.#install.root, this.#shot, this.#logSetup, ...unhosted]);
       tools.classList.toggle('deck-tools-plus', !PLUS_FREE);
       tools.append(this.#collapse);
       this.#deckBreaks = []; this.#fitted = null; this.#fittedOrder = '';
@@ -1126,7 +1135,7 @@ export class Toolbar {
     this.#sheet = openSheet(t('Settings'), body => {
       this.#heatctl.replaceChildren();
       body.append(
-        section(t('Tools'), [el('div', { class: 'sheet-tiles' }, ...(PLUS_FREE ? [] : [this.#plus]), this.#tour, this.#news, this.#ask, this.#alertsBtn, this.#questions, this.#outlook, this.#range, this.#guide, this.#shot, this.#author, this.#install.root, ...(isPhone() ? [backup] : []))]),
+        section(t('Tools'), [el('div', { class: 'sheet-tiles' }, ...(PLUS_FREE ? [] : [this.#plus]), this.#tour, this.#news, this.#ask, this.#alertsBtn, this.#questions, this.#outlook, this.#range, this.#guide, this.#shot, this.#logSetup, this.#author, this.#install.root, ...(isPhone() ? [backup] : []))]),
         section(t('Panels'), [this.#toggles, el('p', { class: 'sheet-note', textContent: t('Depth, OI, Delta, L/S and Stats each add a tab to the bar under the map.') })]),
         // A phone arranges its panes by tab; a touch tablet that keeps the desktop's arrangement has the layouts here, its map's corner being clear of buttons.
         ...(isPhone() ? [] : [section(t('Layouts'), [el('div', { class: 'sheet-tiles' }, button(t('Layouts'), () => { this.#sheet?.close(); this.#openLayouts(this.#more); }, t('Layouts: choose a ready-made arrangement of the panels, or save your own')), backup)])]),

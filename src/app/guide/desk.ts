@@ -50,8 +50,10 @@ export function movers(rows: readonly DeskRow[], n = 8): { up: DeskRow[]; down: 
 export interface Confluence {
   chgMin: number | null; chgMax: number | null; spikeMin: number | null;
   oiMin: number | null; oiMax: number | null; aprMin: number | null; aprMax: number | null; volMinM: number | null;
+  /** Sprint 4 §2.3: where the price sits in its 24 h range, % (0 the low, 100 the high; Binance USDT perpetuals' 24 h high and low). */
+  rangeMin: number | null; rangeMax: number | null;
 }
-export const NO_FILTERS: Confluence = { chgMin: null, chgMax: null, spikeMin: null, oiMin: null, oiMax: null, aprMin: null, aprMax: null, volMinM: null };
+export const NO_FILTERS: Confluence = { chgMin: null, chgMax: null, spikeMin: null, oiMin: null, oiMax: null, aprMin: null, aprMax: null, volMinM: null, rangeMin: null, rangeMax: null };
 /** Neutral starting points: each describes a condition, none is a call to trade. */
 export const PRESETS: readonly [string, Partial<Confluence>][] = [
   ['VOLUME SPIKE', { spikeMin: 2, volMinM: 1 }],
@@ -60,15 +62,15 @@ export const PRESETS: readonly [string, Partial<Confluence>][] = [
   ['DROP, LONGS PAY', { chgMax: -3, aprMin: 10, volMinM: 1 }],
   ['FUNDING EXTREMES', { aprMin: 50, volMinM: 1 }],
 ];
-export interface ScreenRow extends DeskRow { spike: number; oiChg: number | null }
+export interface ScreenRow extends DeskRow { spike: number; oiChg: number | null; range?: number | null }
 export const spikeOf = (r: DeskRow): number => r.oi > 0 ? r.vol / r.oi : 0;
-const inRange = (v: number | null, lo: number | null, hi: number | null): boolean => (lo === null || (v !== null && v >= lo)) && (hi === null || (v !== null && v <= hi));
+const inRange = (v: number | null, lo: number | null, hi: number | null): boolean => (lo == null || (v !== null && v >= lo)) && (hi == null || (v !== null && v <= hi));
 /** Does a market meet every filter that is on (exported for the tests)? */
 export function passes(r: ScreenRow, f: Confluence): boolean {
   return inRange(r.chg, f.chgMin, f.chgMax) && inRange(r.spike, f.spikeMin, null) && inRange(r.oiChg, f.oiMin, f.oiMax)
-    && inRange(r.apr, f.aprMin, f.aprMax) && inRange(r.vol / 1e6, f.volMinM, null);
+    && inRange(r.apr, f.aprMin, f.aprMax) && inRange(r.vol / 1e6, f.volMinM, null) && inRange(r.range ?? null, f.rangeMin, f.rangeMax);
 }
-export const filtersOn = (f: Confluence): number => Object.values(f).filter(v => v !== null).length;
+export const filtersOn = (f: Confluence): number => Object.values(f).filter(v => v != null).length;
 /** The screen: BTC, ETH, HYPE and SOL first whatever the filters (marked when they meet them), then every other market that meets them all. */
 export function confluence(rows: readonly ScreenRow[], f: Confluence): { pinned: { row: ScreenRow; hit: boolean }[]; list: ScreenRow[] } {
   const pinned = BENCHMARKS.map(c => rows.find(r => r.coin === c)).filter((r): r is ScreenRow => !!r).map(row => ({ row, hit: passes(row, f) }));
@@ -241,6 +243,43 @@ function paintScreen(): void {
   if (keepKey) { const f = screen.querySelector<HTMLInputElement>(`[data-k="${keepKey}"]`); if (f) { f.focus(); if (caret !== null) f.setSelectionRange(caret, caret); } }
 }
 
+// ---- Sprint 4 §2.3: the 24 h range, and the screener in plain English ----
+let ranges = new Map<string, { hi: number; lo: number }>(), rangesAt = 0, said = '';
+async function loadRanges(): Promise<void> {
+  if (Date.now() - rangesAt < 60_000) return;
+  rangesAt = Date.now();
+  try {
+    const r = await fetch('https://fapi.binance.com/fapi/v1/ticker/24hr', { signal: AbortSignal.timeout(8000) });
+    if (!r.ok) return;
+    const list = await r.json() as { symbol: string; highPrice: string; lowPrice: string }[];
+    ranges = new Map(list.filter(x => x.symbol.endsWith('USDT')).map(x => [x.symbol.slice(0, -4).replace(/^1000/, 'k'), { hi: Number(x.highPrice), lo: Number(x.lowPrice) }]));
+    paintScreen();
+  } catch { /* the range filter matches nothing until it loads */ }
+}
+function rangeOf(r: DeskRow): number | null {
+  const x = ranges.get(r.coin) ?? ranges.get(r.coin.replace(/^k/, ''));
+  if (!x || !(x.hi > x.lo) || !(r.last > 0)) return null;
+  const k = r.coin.startsWith('k') && !ranges.has(r.coin) ? 1000 : 1, last = r.last / k;   // Hyperliquid's kPEPE is 1000 PEPE; Binance lists 1000PEPE or PEPE
+  return Math.max(0, Math.min(100, (last - x.lo) / (x.hi - x.lo) * 100));
+}
+/** Applies a plain-English screen; returns what was understood and what was not, in words (Astraeus says it back). */
+export async function applyScreenText(text: string): Promise<string> {
+  const { parseScreen } = await import('./screen-words.ts');
+  const r = parseScreen(text);
+  if (!r.understood.length) { said = `Not understood: "${text}". Try e.g. "OI up >5%, negative funding, near session low".`; paintScreen(); return said; }
+  said = `Applied: ${r.understood.join(' · ')}${r.unknown.length ? ` · not understood: ${r.unknown.map(u => `"${u}"`).join(', ')}` : ''}`;
+  setFilters({ ...NO_FILTERS, ...r.filters });
+  return said;
+}
+function askBar(): HTMLElement {
+  const input = el('input', { type: 'search', class: 'dk-ask', placeholder: 'ASK  e.g. perps with OI up >5% in 1h, negative funding, near session low', spellcheck: false, autocomplete: 'off', ariaLabel: 'Describe a screen in plain English' });
+  input.dataset.k = 'ask';
+  const go = (): void => { const q = input.value.trim(); if (q) void applyScreenText(q); };
+  input.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') go(); };
+  return el('div', { class: 'dk-askbar' }, el('b', { textContent: 'ASK' }), input, el('button', { type: 'button', class: 'dk-preset', textContent: 'APPLY', onclick: go }),
+    said ? el('span', { class: 'dk-said', textContent: said }) : '');
+}
+
 function monitor(): HTMLElement {
   const now = Date.now(), oc = oiChanges(snaps, rows, now), mins = Math.round(oc.since / 60_000);
   const cols: [keyof ScreenRow, string, string][] = [
@@ -250,7 +289,8 @@ function monitor(): HTMLElement {
     ['oiChg', mins ? `OI Δ ${mins}M` : 'OI Δ', mins ? `Open interest in coins against ${mins} minutes ago (snapshots this browser keeps for an hour)` : 'Open interest change: needs a minute of snapshots, kept for an hour while the desk is open'],
     ['funding', 'FUND 1H', ''], ['apr', 'FUND APR', ''],
   ];
-  const all: ScreenRow[] = rows.map(r => ({ ...r, spike: spikeOf(r), oiChg: oc.pct.get(r.coin) ?? null }));
+  if (filters.rangeMin !== null || filters.rangeMax !== null) void loadRanges();
+  const all: ScreenRow[] = rows.map(r => ({ ...r, spike: spikeOf(r), oiChg: oc.pct.get(r.coin) ?? null, range: rangeOf(r) }));
   const q = filter.trim().toUpperCase(), seen = (r: DeskRow): boolean => !q || r.coin.toUpperCase().includes(q);
   const { pinned, list } = confluence(all, filters);
   const sorted = list.filter(seen).sort((a, b) => {
@@ -286,7 +326,8 @@ function monitor(): HTMLElement {
     group('VOL/OI', 'Volume spike: 24 h volume at least this many times the open interest', '≥', num('spikeMin', 'Volume to open interest at least')),
     group('OI Δ %', 'Open interest change in coins over the last hour, at least and at most', '≥', num('oiMin', 'Open interest change at least'), '≤', num('oiMax', 'Open interest change at most')),
     group('FUND APR %', 'Funding as a yearly rate: positive, longs pay shorts; negative, shorts pay longs', '≥', num('aprMin', 'Funding APR at least'), '≤', num('aprMax', 'Funding APR at most')),
-    group('24H VOL $M', 'Skip thin markets: 24 h volume at least this many million dollars', '≥', num('volMinM', '24 hour volume at least, in millions')));
+    group('24H VOL $M', 'Skip thin markets: 24 h volume at least this many million dollars', '≥', num('volMinM', '24 hour volume at least, in millions')),
+    group('24H RANGE %', 'Where the price sits in its 24 h range: 0 at the low, 100 at the high (24 h high and low from Binance USDT perpetuals)', '≥', num('rangeMin', 'Position in the 24 hour range at least'), '≤', num('rangeMax', 'Position in the 24 hour range at most')));
   const presets = el('div', { class: 'dk-presets' }, el('b', { textContent: 'PRESETS' }),
     ...PRESETS.map(([name, f]) => el('button', { type: 'button', class: 'dk-preset', textContent: name, onclick: () => setFilters({ ...NO_FILTERS, ...f }) })),
     el('button', { type: 'button', class: 'dk-preset dk-clear', textContent: 'CLEAR', disabled: !on, onclick: () => setFilters({ ...NO_FILTERS }) }));
@@ -297,7 +338,7 @@ function monitor(): HTMLElement {
   const count = on ? `${sorted.length} OF ${rows.length - pinned.length} MATCH ${on} FILTER${on > 1 ? 'S' : ''}` : `${rows.length} PERPS`;
   return el('div', { class: 'dk-body' },
     el('div', { class: 'dk-bar' }, el('b', { textContent: 'CONFLUENCE SCREENER' }), el('span', { class: 'dk-count', textContent: count }), input),
-    filtersBar, presets,
+    askBar(), filtersBar, presets,
     el('div', { class: 'dk-scroll' }, el('table', { class: 'dk-table' }, el('thead', {}, el('tr', {}, ...th)), el('tbody', {}, ...pins, ...sorted.slice(0, 200).map(r => line(r, '')))))
   );
 }

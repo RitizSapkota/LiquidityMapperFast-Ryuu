@@ -58,7 +58,8 @@
           <p class="lead">The order books of 11 markets on 7 exchanges (6 perpetual, 5 spot) on one live heatmap, with liquidation levels, order flow, open interest and a live news wire, in one terminal in your browser. Plus a private Discord and an academy that teaches you to read it.</p>
           <div class="hero-cta">
             <a class="btn btn-primary" href="#pricing">Become a member</a>
-            <a class="btn btn-ghost" href="terminal/">Open the terminal</a>
+            <a class="btn btn-ghost" href="/terminal/?preview=1">Try Live Preview</a>
+            <a class="btn btn-ghost" href="#markets">Explore free markets ↓</a>
           </div>
           <p class="hero-note">BTC <span class="price-chip"><b data-hero-price>—</b> USDT</span> &nbsp;Runs in your browser. Nothing to install.</p>
         </div>
@@ -141,7 +142,7 @@
         <div class="hp-tools">
           <a class="hp-tool" href="/calendar"><span class="hp-free">Free</span><h3>Economic calendar</h3><p>CPI, FOMC and the jobs report with a live countdown, previous and actual figures from the official sources.</p></a>
           <a class="hp-tool" href="/returns"><span class="hp-free">Free</span><h3>Historical returns</h3><p>Year by month returns for BTC, ETH, HYPE, SOL and more, with the average and median month.</p></a>
-          <a class="hp-tool" href="/etf"><span class="hp-free">Free preview</span><h3>Spot ETF flows</h3><p id="hp-etf">Daily net flows into the US spot Bitcoin and Ether ETFs. The last 3 sessions free.</p></a>
+          <a class="hp-tool" href="/etf"><span class="hp-free">Free preview</span><h3>Spot ETF flows</h3><p id="hp-etf">Daily net flows into the US spot BTC, ETH and SOL ETFs. The last 3 sessions free.</p></a>
           <a class="hp-tool" href="/flows"><span class="hp-free">Free</span><h3>Live money flow</h3><p>Every large trade on the big perpetual markets as it happens, buyers against sellers, live.</p></a>
           <a class="hp-tool" href="/tools"><span class="hp-free">Free</span><h3>Position calculator</h3><p>Position size from your risk, the margin at your leverage and the estimated liquidation price.</p></a>
           <a class="hp-tool" href="/markets"><span class="hp-free">Free</span><h3>Markets overview</h3><p>Open interest, funding, volume and market cap for every perpetual, with filters and favorites.</p></a>
@@ -229,19 +230,8 @@
             <h3>Replay and range</h3>
             <p>Jump to a moment and replay what was recorded at up to 300×, or drag over any stretch for a full summary of what traded there.</p>
           </article>
-          <article class="card reveal">
-            <span class="tag tag-dev">In development</span>
-            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M14 20c0-2.5 1.5-4.5 4-4.5s3 1.5 3 3"/></svg></div>
-            <h3>Cohort smart alerts</h3>
-            <p>A message in Discord when a group of wallets, whales or the most profitable traders, buys or sells far more than it usually does.</p>
-          </article>
-          <article class="card reveal">
-            <span class="tag tag-dev">In development</span>
-            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3l9 4v5c0 5-4 8-9 9-5-1-9-4-9-9V7z"/><path d="M9 12l2 2 4-4"/></svg></div>
-            <h3>Who gets liquidated</h3>
-            <p>Each liquidation level broken down by whose positions sit there: by account size and by how those traders have done.</p>
-          </article>
         </div>
+        <p class="coming-next reveal"><b>Coming next</b> · Cohort smart alerts (a Discord message when wallet groups buy or sell far more than usual) · Who gets liquidated (each liquidation level broken down by whose positions sit there)</p>
       </div>
     </section>
 
@@ -332,7 +322,7 @@
         </div>
         <div class="faq reveal">
           <details><summary>What do I need?</summary><p>A browser and a Discord account. The terminal is made for a desktop screen and also works on a phone and a tablet. There is nothing to install.</p></details>
-          <details><summary>Which coins and exchanges?</summary><p>BTC and about 150 other coins, across seven of the largest spot and perpetual exchanges. The liquidation levels cover BTC.</p></details>
+          <details><summary>Which coins and exchanges?</summary><p>BTC and about 150 other coins, across seven of the largest spot and perpetual exchanges. The liquidation levels cover BTC, ETH, HYPE and SOL.</p></details>
           <details><summary>Where does the data come from?</summary><p>Your browser reads the exchanges' public feeds itself, live. Liquidation levels and recorded history come from position and market-data providers, named on the chart where their data appears.</p></details>
           <details><summary>How do I get into the Discord?</summary><p>Right after you join, we email you a link to claim your Discord access. It is tied to your own Discord account, and it closes when your membership ends.</p></details>
           <details><summary>How do I cancel?</summary><p>Cancel from your account page. Your access runs to the end of the month you paid for, and then the terminal and the Discord close.</p></details>
@@ -354,10 +344,12 @@
         </div>
         <div><h4>Product</h4><ul><li><a href="#terminal">Terminal</a></li><li><a href="#membership">Membership</a></li><li><a href="#themes">Themes</a></li><li><a href="#pricing">Pricing</a></li><li><a href="/etf">Spot ETF Flows</a></li><li><a href="/screener">Market Screener</a></li><li><a href="/intelligence/cohorts">Smart Money &amp; Cohorts</a></li><li><a href="/whales">Whale Tracker</a></li><li><a href="/calendar">Economic Calendar</a></li><li><a href="/heatmap">Market Heatmap</a></li><li><a href="/compare">Asset Compare</a></li><li><a href="/returns">Historical Returns</a></li><li><a href="/flows">Live Money Flow</a></li><li><a href="/integrations">Integrations</a></li></ul></div>
         <div><h4>Members</h4><ul><li><a href="signin.html">Sign in</a></li><li><a href="members.html#academy">Academy</a></li><li><a href="members.html#discord">Discord</a></li><li><a href="#faq">Questions</a></li></ul></div>
+        <div data-legal><h4>Legal</h4><ul><li><a href="/terms">Terms of Service</a></li><li><a href="/privacy">Privacy Policy</a></li><li><a href="/refunds">Cancellation &amp; Refunds</a></li><li><a href="/disclaimer">Risk Disclaimer</a></li><li><a href="mailto:support@ryuucapital.xyz">support@ryuucapital.xyz</a></li><li><a href="#" data-cookie-settings>Cookie settings</a></li></ul></div>
       </div>
       <div class="credits">
-        © <span data-year>2026</span> Ryuu Capital. Not financial advice. · <a href="licenses.html">Licences</a>
+        © <span data-year>2026</span> Ryuu Capital. Market data, tools and education only: not financial advice. Cryptoassets are high risk. · <a href="licenses.html">Licences</a>
       </div>
+      <div class="lf-id">Ryuu Capital · United Kingdom · <a href="mailto:support@ryuucapital.xyz">support@ryuucapital.xyz</a></div>
     </div>
   </footer>
 

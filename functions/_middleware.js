@@ -18,8 +18,11 @@ export async function onRequest(context) {
   if (url.hostname.endsWith('.pages.dev') && (request.method === 'GET' || request.method === 'HEAD')) {
     return new Response(null, { status: 301, headers: { Location: `https://ryuucapital.xyz${url.pathname}${url.search}`, 'Cache-Control': 'public, max-age=3600' } });
   }
-  const office =OFFICE.some((r) => r.test(url.pathname));
-  const terminal = TERMINAL.test(url.pathname) && (env.TERMINAL_PAYWALL === 'on' || (await settings(env)).terminal_paywall === 'on');
+  const office = OFFICE.some((r) => r.test(url.pathname));
+  // Sprint 4 §2.5: with the paywall on, only the terminal's page is locked. Its code files (open source) load for everyone, and the page
+  // itself opens for visitors as the live preview (?preview=1: BTC only, members' tools off, nothing saved; src/app/guide/preview.ts).
+  const termPage = TERMINAL.test(url.pathname) && (/^\/terminal\/?$/.test(url.pathname) || url.pathname.endsWith('.html'));
+  const terminal = termPage && url.searchParams.get('preview') !== '1' && (env.TERMINAL_PAYWALL === 'on' || (await settings(env)).terminal_paywall === 'on');
   const locked = office || terminal || PROTECTED.some((r) => r.test(url.pathname));
   if (!locked) return next();
 

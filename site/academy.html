@@ -49,6 +49,9 @@
     .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     table.j { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 12px; }
     table.j th, table.j td { border-bottom: 1px solid var(--line); padding: 6px; text-align: left; }
+    .j-setups { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; margin-top: 12px; }
+    .j-card { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--panel); } .j-card img { width: 100%; display: block; border-bottom: 1px solid var(--line); }
+    .j-body { padding: 10px 12px; } .j-body p { margin: 6px 0; } .j-tag { display: inline-block; padding: 2px 8px; border-radius: 10px; border: 1px solid var(--accent); color: var(--accent); font-size: 12px; }
     dl.gl dt { font-weight: 700; margin-top: 12px; } dl.gl dd { margin: 2px 0 0; color: var(--muted); }
   </style>
 </head>

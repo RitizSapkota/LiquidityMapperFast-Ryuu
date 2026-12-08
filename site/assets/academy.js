@@ -1,4 +1,4 @@
-// Ryuu Academy page: lessons with progress, tools (calculators) and a trade journal kept in this browser. Ryuu Capital, 2026-12-05.
+// Ryuu Academy page: lessons with progress, tools (calculators) and a trade journal (in the member's account since sprint 4). Ryuu Capital, 2026-12-05.
 (function () {
   var L = window.RYUU_LESSONS || [], G = window.RYUU_GLOSSARY || [];
   var DONE = 'ryuu-academy-done', JOURNAL = 'ryuu-academy-journal';
@@ -118,9 +118,17 @@
     calc();
   }
 
+  // Sprint 4 §2.4: the journal lives in the member's account (RYUU_DB, /api/me/journal): trades in R, and the Log Setup snapshots the
+  // terminal saves (chart picture, price, funding, OI, flow, stress, tags, entry / SL / TP). Trades kept in this browser before are copied in
+  // once (the browser's copy stays). If the account cannot be reached, the journal works in this browser as before.
   function journal() {
     list.hidden = true;
-    var trades = load(JOURNAL, []);
+    var trades = [], setups = [], remote = false, IMPORTED = 'ryuu-academy-journal-imported';
+    var newKey = function (p) { return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); };
+    var api = function (method, key, value) {
+      return fetch('/api/me/journal' + (method === 'DELETE' ? '?key=' + encodeURIComponent(key) : ''), { method: method, credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' }, body: method === 'PUT' ? JSON.stringify({ key: key, value: value }) : undefined });
+    };
     var stats = function () {
       var n = trades.length; if (!n) return 'No trades yet.';
       var wins = trades.filter(function (t) { return t.r > 0; }), losses = trades.filter(function (t) { return t.r <= 0; });
@@ -128,31 +136,67 @@
       var total = trades.reduce(function (s, t) { return s + t.r; }, 0), kept = trades.filter(function (t) { return t.plan === 'yes'; }).length;
       return n + ' trades · win rate ' + (wins.length / n * 100).toFixed(0) + '% · avg win ' + avg(wins).toFixed(2) + 'R · avg loss ' + avg(losses).toFixed(2) + 'R · expectancy ' + (total / n).toFixed(2) + 'R · total ' + total.toFixed(1) + 'R · followed the plan ' + (kept / n * 100).toFixed(0) + '%';
     };
-    main.innerHTML = '<h1>Journal</h1><p class="lead">Every trade, in R. Kept in this browser only; export it to keep a copy.</p>' +
+    main.innerHTML = '<h1>Journal</h1><p class="lead" id="j-lead">Every trade, in R, and the setups you log from the terminal.</p>' +
       '<div class="tool"><div class="row2"><label>Date<input id="j-date" type="date"></label><label>Market<input id="j-mkt" value="BTC perp"></label></div>' +
       '<div class="row2"><label>Setup<input id="j-setup" placeholder="e.g. Value edge fade"></label><label>Side<select id="j-side"><option>Long</option><option>Short</option></select></label></div>' +
       '<div class="row2"><label>Result (R)<input id="j-r" type="number" step="0.1" placeholder="e.g. 2 or -1"></label><label>Followed the plan?<select id="j-plan"><option value="yes">Yes</option><option value="no">No</option></select></label></div>' +
       '<label>Notes<input id="j-note" placeholder="What did you see? What would you repeat or change?"></label>' +
       '<button class="btn btn-primary btn-sm" id="j-add" type="button">Add trade</button> <button class="btn btn-ghost btn-sm" id="j-export" type="button">Export CSV</button><p class="fine" id="j-stats" style="margin-top:12px"></p>' +
-      '<table class="j"><thead><tr><th>Date</th><th>Market</th><th>Setup</th><th>Side</th><th>R</th><th>Plan</th><th>Notes</th><th></th></tr></thead><tbody id="j-rows"></tbody></table></div>';
+      '<table class="j"><thead><tr><th>Date</th><th>Market</th><th>Setup</th><th>Side</th><th>R</th><th>Plan</th><th>Notes</th><th></th></tr></thead><tbody id="j-rows"></tbody></table></div>' +
+      '<h2 style="margin-top:28px">Setup snapshots</h2><p class="fine">Logged from the Ryuu Terminal with the camera button (Log Setup). Your own plans: data synthesis only, not financial advice.</p><div class="j-setups" id="j-setups"></div>';
     document.getElementById('j-date').valueAsDate = new Date();
+    var num = function (v, d, pct) { return v == null ? 'n/a' : (pct && v >= 0 ? '+' : '') + Number(v).toFixed(d) + (pct ? '%' : ''); };
     var draw = function () {
       document.getElementById('j-stats').textContent = stats();
       document.getElementById('j-rows').innerHTML = trades.map(function (t, i) {
-        return '<tr><td>' + esc(t.date) + '</td><td>' + esc(t.mkt) + '</td><td>' + esc(t.setup) + '</td><td>' + esc(t.side) + '</td><td>' + t.r + '</td><td>' + esc(t.plan) + '</td><td>' + esc(t.note) + '</td><td><button type="button" data-del="' + i + '" class="btn btn-ghost btn-sm">×</button></td></tr>';
+        return '<tr><td>' + esc(t.date) + '</td><td>' + esc(t.mkt) + '</td><td>' + esc(t.setup) + '</td><td>' + esc(t.side) + '</td><td>' + esc(t.r) + '</td><td>' + esc(t.plan) + '</td><td>' + esc(t.note) + '</td><td><button type="button" data-del="' + i + '" class="btn btn-ghost btn-sm" aria-label="Delete this trade">×</button></td></tr>';
       }).reverse().join('');
-      main.querySelectorAll('[data-del]').forEach(function (b) { b.onclick = function () { trades.splice(+b.dataset.del, 1); save(JOURNAL, trades); draw(); }; });
+      main.querySelectorAll('[data-del]').forEach(function (b) { b.onclick = function () {
+        var t = trades[+b.dataset.del];
+        if (remote && t._key) api('DELETE', t._key).catch(function () {});
+        trades.splice(+b.dataset.del, 1); if (!remote) save(JOURNAL, trades); draw();
+      }; });
+      var box = document.getElementById('j-setups');
+      box.innerHTML = setups.length ? setups.map(function (s, i) {
+        return '<article class="j-card">' + (s.image && /^data:image\/jpeg;base64,/.test(s.image) ? '<img src="' + s.image + '" alt="Chart snapshot">' : '') +
+          '<div class="j-body"><b>' + esc(s.coin) + ' · ' + esc(s.timeframe) + '</b> <small>' + esc(new Date(s.at).toISOString().slice(0, 16).replace('T', ' ')) + ' UTC</small>' +
+          '<p class="fine">Price ' + esc(s.price == null ? 'n/a' : s.price) + ' · Funding APR ' + num(s.fundingApr, 1, true) + ' · OI Δ 1h ' + num(s.oiPct1h, 2, true) + ' · ' + esc(s.flow || '') + ' · Stress ' + esc(s.stress == null ? 'n/a' : s.stress + '/100') + '</p>' +
+          (s.tags && s.tags.length ? '<p>' + s.tags.map(function (t) { return '<span class="j-tag">' + esc(t) + '</span>'; }).join(' ') + '</p>' : '') +
+          ((s.entry || s.sl || s.tp) ? '<p class="fine">Entry ' + esc(s.entry || '–') + ' · SL ' + esc(s.sl || '–') + ' · TP ' + esc(s.tp || '–') + '</p>' : '') +
+          (s.notes ? '<p>' + esc(s.notes) + '</p>' : '') +
+          '<button type="button" class="btn btn-ghost btn-sm" data-sdel="' + i + '">Delete</button></div></article>';
+      }).join('') : '<p class="fine">' + (remote ? 'No snapshots yet. In the terminal, press the camera-and-plus button (Log Setup).' : 'Snapshots are saved to your account: sign in as a member to see them.') + '</p>';
+      box.querySelectorAll('[data-sdel]').forEach(function (b) { b.onclick = function () {
+        var s = setups[+b.dataset.sdel]; api('DELETE', s._key).catch(function () {}); setups.splice(+b.dataset.sdel, 1); draw();
+      }; });
     };
     document.getElementById('j-add').onclick = function () {
       var r = parseFloat(document.getElementById('j-r').value); if (isNaN(r)) { document.getElementById('j-r').focus(); return; }
-      trades.push({ date: document.getElementById('j-date').value, mkt: document.getElementById('j-mkt').value, setup: document.getElementById('j-setup').value, side: document.getElementById('j-side').value, r: r, plan: document.getElementById('j-plan').value, note: document.getElementById('j-note').value });
-      save(JOURNAL, trades); document.getElementById('j-r').value = ''; document.getElementById('j-note').value = ''; draw();
+      var t = { type: 'trade', date: document.getElementById('j-date').value, mkt: document.getElementById('j-mkt').value, setup: document.getElementById('j-setup').value, side: document.getElementById('j-side').value, r: r, plan: document.getElementById('j-plan').value, note: document.getElementById('j-note').value };
+      if (remote) { t._key = newKey('t'); api('PUT', t._key, t).catch(function () {}); } else { trades.push(t); save(JOURNAL, trades); }
+      if (remote) trades.push(t);
+      document.getElementById('j-r').value = ''; document.getElementById('j-note').value = ''; draw();
     };
     document.getElementById('j-export').onclick = function () {
-      var csv = 'date,market,setup,side,R,followed_plan,notes\n' + trades.map(function (t) { return [t.date, t.mkt, t.setup, t.side, t.r, t.plan, t.note].map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(','); }).join('\n');
+      var csv = 'date,market,setup,side,R,followed_plan,notes\n' + trades.map(function (t) { return [t.date, t.mkt, t.setup, t.side, t.r, t.plan, t.note].map(function (v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }).join(','); }).join('\n');
       var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'ryuu-journal.csv'; a.click();
     };
-    draw();
+    trades = load(JOURNAL, []); draw();
+    fetch('/api/me/journal', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (!j || j.readOnly) { document.getElementById('j-lead').textContent = 'Every trade, in R. Kept in this browser; export it to keep a copy.'; return; }
+      remote = true;
+      var items = (j.items || []).slice().sort(function (x, y) { return x.updated - y.updated; });
+      var mine = items.filter(function (x) { return x.value && x.value.type !== 'setup'; }).map(function (x) { var v = x.value; v._key = x.key; return v; });
+      setups = items.filter(function (x) { return x.value && x.value.type === 'setup'; }).map(function (x) { var v = x.value; v._key = x.key; return v; }).reverse();
+      var local = load(JOURNAL, []);
+      if (local.length && !localStorage.getItem(IMPORTED)) {
+        local.forEach(function (t, i) { var v = Object.assign({ type: 'trade' }, t); v._key = 't0' + i.toString(36) + Date.now().toString(36); api('PUT', v._key, v).catch(function () {}); mine.push(v); });
+        try { localStorage.setItem(IMPORTED, '1'); } catch (e) { /* private mode */ }
+      }
+      trades = mine;
+      document.getElementById('j-lead').textContent = 'Every trade, in R, and the setups you log from the terminal. Saved to your Ryuu Capital account, so they follow you to any browser.';
+      draw();
+    }).catch(function () {});
   }
 
   function glossary() {

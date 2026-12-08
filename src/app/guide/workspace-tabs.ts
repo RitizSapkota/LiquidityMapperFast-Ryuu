@@ -74,7 +74,19 @@ const frames = new Set<HTMLIFrameElement>();
 /** Whether the tab bar is on this page (the terminal on a desktop; not in a frame, not the stand-alone clean chart, not on a phone). */
 export const tabsOn = (): boolean => !!bar && !document.documentElement.dataset.layout?.startsWith('phone');
 
-function save(): void { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* storage off */ } }
+let changed: (() => void) | null = null;
+function save(): void { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* storage off */ } changed?.(); }
+/** Sprint 4 §3: the saved workspace (workspace-sync.ts) reads the open tabs, hears when they change, and puts back the account's copy. */
+export const wsNow = (): WsState | null => state;
+export function onWsChange(listener: () => void): void { changed = listener; }
+export function restoreWs(saved: unknown): void {
+  const next = readWs(saved);
+  if (!bar || !state) { try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* storage off */ } return; }
+  for (const [id, v] of views) if (id !== 'terminal' && !next.tabs.some(t => t.id === id)) { v.querySelectorAll('iframe').forEach(f => frames.delete(f)); v.remove(); views.delete(id); }
+  state = next;
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* storage off */ }
+  show();
+}
 
 /** The theme as the frames need it: every custom property the terminal's theme sets, its corner radius, frame and palette name. */
 function themeMessage(): { type: 'ryuu-theme'; vars: Record<string, string>; palette: string; frame: string; dark: boolean } {

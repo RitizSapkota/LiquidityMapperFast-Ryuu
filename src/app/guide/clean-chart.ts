@@ -7,7 +7,7 @@ import { heatOff, setHeatOff, showAllTools, setShowAllTools } from '../ryuu-extr
 import { INDICATORS, indicatorId, withIndicator } from './indicators.ts';
 import { paletteOf } from '../theme.ts';
 import { toggleRiskCalc, type RiskChart } from './risk-calc.ts';
-import { CANDLE_COLORS_DEFAULT, type CandleColors } from '../candle-colours.ts';
+import { CANDLE_COLORS_DEFAULT, readCandleColors, type CandleColors } from '../candle-colours.ts';
 import { CHART_TYPES, type ChartType } from '../chart-type.ts';
 import { CROSS_STYLES, chartLook, setChartLook, type CrossStyle } from '../chart-look.ts';
 
@@ -252,6 +252,40 @@ export function mountCleanChart(app: HTMLElement, host: CleanHost): void {
       check('Flow history', 'Liquidations, open interest change and orders by size, per candle.', s.show.sizes, showFlip('sizes')));
   });
 
+  // Sprint 4 §3: one-click workflow presets. Scalp Footprint: footprint, absorption and CVD. AMT Session TPO: TPO, AMT VWAP value bands and
+  // monochrome hollow candles. Clean PA: candles, the drawing rail and key levels, nothing else. The member's own candle colours are kept
+  // aside while AMT's monochrome is on and come back with the other presets.
+  const presets = h('button', { type: 'button', class: 'cc-btn', title: 'Presets: switch workflow in one click' }, icon('<path d="M4 6h16M4 12h10M4 18h6"/><circle cx="18" cy="15" r="3"/>'), h('span', {}, 'Presets'));
+  presets.dataset.id = 'presets';
+  const MONO = { up: { border: '#d6dae2', wick: '#d6dae2' }, down: { border: '#7a808c', wick: '#7a808c' } }, KEPT = 'ryuu-cc-colours-before-amt';
+  const keepColours = (): void => { try { if (localStorage.getItem(KEPT) === null) localStorage.setItem(KEPT, JSON.stringify(store.state.candleColors)); } catch { /* storage off */ } };
+  const ownColours = (): Store['state']['candleColors'] | null => { try { const v = localStorage.getItem(KEPT); if (v === null) return null; localStorage.removeItem(KEPT); return readCandleColors(JSON.parse(v)); } catch { return null; } };
+  const applyPreset = (name: 'scalp' | 'amt' | 'pa'): void => {
+    const s = store.state;
+    let recs = host.scripts.records.filter(r => !r.id.startsWith('ryuu-ind-') || (name !== 'pa' && r.id !== indicatorId('amtvwap')));
+    if (name === 'amt') recs = withIndicator(recs, 'amtvwap', true);
+    host.scripts.setRecords(recs);
+    const colours = name === 'amt' ? (keepColours(), readCandleColors(MONO)) : ownColours();
+    store.set({
+      show: { ...s.show, candles: true, footprint: name === 'scalp', cvd: name === 'scalp' },
+      absorption: { ...s.absorption, on: name === 'scalp' },
+      tpo: { ...s.tpo, on: name === 'amt' },
+      keyLevels: { ...s.keyLevels, on: name === 'pa' ? true : s.keyLevels.on },
+      chartType: name === 'amt' ? 'outline' : 'candles',
+      ...(colours ? { candleColors: colours } : {}),
+    });
+    if (name === 'scalp' || name === 'amt') host.scripts.showScripts();
+    host.redraw(); paintCounts();
+  };
+  presets.onclick = () => menu(presets, (box, close) => {
+    box.append(h('div', { class: 'cc-head' }, 'Presets'));
+    for (const [key, title, sub] of [['scalp', 'Scalp Footprint', 'Bid × ask footprint, absorption and CVD'], ['amt', 'AMT Session TPO', 'Session TPO, AMT VWAP value bands, monochrome hollow candles'], ['pa', 'Clean PA', 'Candles, drawing tools and key levels only']] as const) {
+      const b = h('button', { type: 'button', class: 'cc-item' }, h('span', {}, title), h('small', {}, sub));
+      b.onclick = () => { applyPreset(key); close(); };
+      box.append(b);
+    }
+  });
+
   // Layouts: the chart's setup kept under a name, and back.
   const layouts = h('button', { type: 'button', class: 'cc-btn', title: 'Save this chart\'s setup, or load one saved' }, icon('<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>'), h('span', {}, 'Layout'));
   layouts.dataset.id = 'lay';
@@ -284,13 +318,16 @@ export function mountCleanChart(app: HTMLElement, host: CleanHost): void {
 
   const shot = h('button', { type: 'button', class: 'cc-icon', title: 'Screenshot (S): select an area, mark it up, copy or save' }, icon('<path d="M4 8.5h3l1.6-2.5h6.8L17 8.5h3V19H4z"/><circle cx="12" cy="13.4" r="3.3"/>'));
   shot.onclick = () => { void import('../screenshot/editor.ts').then(m => m.startScreenshot()); };
+  // Sprint 4 §2.4: Log Setup beside the screenshot button.
+  const logSetup = h('button', { type: 'button', class: 'cc-icon ls-btn', title: 'Log Setup: snapshot this chart with its numbers, tag it and save it to your Trade Journal' }, icon('<path d="M3 8.5h3l1.6-2.5h5.8"/><path d="M17 12v7H3V8.5"/><circle cx="10" cy="13.4" r="3"/><path d="M19 3v6M16 6h6"/>'));
+  logSetup.onclick = () => { void import('./log-setup.ts').then(m => m.logSetup()); };
   const gear = h('button', { type: 'button', class: 'cc-icon', title: 'All tools: show the full terminal toolbar under this bar' }, icon('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'));
   gear.onclick = () => { const all = !showAllTools(); setShowAllTools(all); document.documentElement.classList.toggle('clean-chart', !all); gear.setAttribute('aria-pressed', String(all)); dispatchEvent(new Event('resize')); };
   gear.setAttribute('aria-pressed', String(showAllTools()));
   const back = h('a', { class: 'cc-back', href: '/terminal/', textContent: '← Terminal', title: 'Back to the full Ryuu Terminal' });
   back.onclick = e => { try { if (window.opener && !window.opener.closed && window.opener.location.pathname.startsWith('/terminal')) { e.preventDefault(); window.opener.focus(); } } catch { /* another origin: follow the link */ } };
 
-  bar.append(symbol, tfs, h('span', { class: 'cc-sep' }), indicators, flow, overlays, look, h('span', { class: 'cc-fill' }), layouts, shot, gear, back);
+  bar.append(symbol, tfs, h('span', { class: 'cc-sep' }), indicators, flow, overlays, look, h('span', { class: 'cc-fill' }), presets, layouts, logSetup, shot, gear, back);
   app.prepend(bar);
 
   const paintCounts = (): void => {

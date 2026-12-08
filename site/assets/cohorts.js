@@ -68,6 +68,101 @@
     sock.onclose = () => { if (ws === sock) setTimeout(() => { if (ws === sock && document.visibilityState === 'visible') connect(); }, 3000); };
   }
 
+  // ---- Sprint 4 §2.2: position changes of the top-profit wallets (15m / 1h / 4h / 24h), and Track Wallet ----
+  // Hyperliquid's fills name the position each fill started from, so the position a window ago is the first fill's startPosition in it, and
+  // the position now is the account's live one. Read for the 30 largest accounts of the two most profitable tiers, every 3 minutes.
+  const SPANS = [['15m', 15], ['1h', 60], ['4h', 240], ['24h', 1440]], MIN_CHANGE = 25_000;
+  let span = 60, fills = new Map(), tracked = new Set(), member = null;
+  const shortAddr = (a) => `${a.slice(0, 4)}…${a.slice(-2)}`;
+  function topWallets() {
+    const out = [];
+    for (const g of data.groups.filter((x) => x.kind === 'profit').slice(0, 2)) for (const i of g.pos) { const a = `0x${data.wallets[i]}`; if (!out.includes(a)) out.push(a); }
+    return out.slice(0, 20);
+  }
+  let first = true, done = 0;
+  async function readFills() {
+    const since = Date.now() - 24 * 3600_000;
+    for (const a of topWallets()) {
+      const f = await info({ type: 'userFillsByTime', user: a, startTime: since, aggregateByTime: true }, 20);
+      if (Array.isArray(f)) { fills.set(a, f); await take(Math.min(40, Math.floor(f.length / 20))); }   // Hyperliquid charges 1 more weight per 20 fills returned
+      if (!positions.has(a) || first) { const st = await info({ type: 'clearinghouseState', user: a }, 2); if (st) positions.set(a, (st.assetPositions || []).map((p) => p.position)); }
+      done++; changes();
+    }
+    first = false; done = 0; changes();
+  }
+  /** The window's changes, largest first: { a, coin, prev, now (signed USD), kind, liq, time }. */
+  function changeList() {
+    const cut = Date.now() - span * 60_000, out = [];
+    for (const [a, list] of fills) {
+      if (!positions.has(a)) continue;
+      const by = new Map();
+      for (const f of list) {
+        if (f.time < cut || /^@|[/:]/.test(f.coin)) continue;   // spot pairs and builder-dex markets: their positions are not in the account read
+        const c = by.get(f.coin);
+        if (!c) by.set(f.coin, { first: f, last: f.time, liq: !!f.liquidation });
+        else { if (f.time < c.first.time) c.first = f; c.last = Math.max(c.last, f.time); c.liq = c.liq || !!f.liquidation; }
+      }
+      for (const [coinName, c] of by) {
+        const px = Number(mids[coinName]) || Number(c.first.px) || 0, pos = positions.get(a).find((p) => p.coin === coinName);
+        const prev = (Number(c.first.startPosition) || 0) * px, now = pos ? (Number(pos.szi) || 0) * px : 0;
+        const flip = prev && now && Math.sign(prev) !== Math.sign(now), delta = flip ? Math.abs(prev) + Math.abs(now) : Math.abs(now) - Math.abs(prev);
+        if (Math.abs(delta) < MIN_CHANGE && !c.liq) continue;
+        const kind = c.liq && !now ? 'liquidated' : !prev ? 'opened' : !now ? 'closed' : flip ? 'flipped' : delta > 0 ? 'added' : 'reduced';
+        out.push({ a, coin: coinName, prev, now, delta, kind, liq: c.liq, time: c.last });
+      }
+    }
+    return out.sort((x, y) => Math.abs(y.delta) - Math.abs(x.delta)).slice(0, 30);
+  }
+  function starBtn(a) {
+    const on = tracked.has(a), b = el('button', 'co-star' + (on ? ' on' : ''), on ? '★' : '☆');
+    b.type = 'button'; b.title = on ? 'Tracked: click to stop tracking' : 'Track this wallet (members, up to 10)';
+    b.setAttribute('aria-label', b.title); b.onclick = () => track(a); return b;
+  }
+  async function track(a) {
+    if (member === false) { location.href = '/join?from=track-wallet'; return; }
+    const on = tracked.has(a);
+    if (!on && tracked.size >= 10) { note('You track 10 wallets already. Remove one first.'); return; }
+    const r = await fetch(on ? `/api/me/wallets?key=${a}` : '/api/me/wallets', on ? { method: 'DELETE' } : { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: a, value: { label: '' } }) }).catch(() => null);
+    if (!r || !r.ok) { const e = r ? await r.json().catch(() => ({})) : {}; note(e.error || 'Could not save. Try again.'); return; }
+    if (on) tracked.delete(a); else tracked.add(a);
+    note(on ? `Stopped tracking ${shortAddr(a)}.` : `Tracking ${shortAddr(a)}: see it in the Ryuu Terminal's Wallets tab.`);
+    $('#co-tracked-h').textContent = `Your tracked wallets (${tracked.size}/10)`;
+    changes(); trackedCard();
+  }
+  function note(t) { const n = $('#co-note'); if (n) { n.textContent = t; clearTimeout(note.t); note.t = setTimeout(() => { n.textContent = ''; }, 6000); } }
+  function changes() {
+    const box = $('#co-changes'); if (!box || !data) return;
+    $('#co-spans').replaceChildren(...SPANS.map(([label, m]) => { const b = el('button', null, label); b.type = 'button'; b.setAttribute('aria-pressed', String(m === span)); b.onclick = () => { span = m; changes(); }; return b; }));
+    box.replaceChildren();
+    const list = changeList();
+    if (!fills.size || (first && !list.length)) { box.append(el('p', 'in-empty', `Reading the top wallets' fills… ${done} of ${topWallets().length}`)); return; }
+    if (!list.length) { box.append(el('p', 'in-empty', `No position change of $25k or more by the top-profit wallets in the last ${SPANS.find((x) => x[1] === span)[0]}.`)); return; }
+    for (const c of list) {
+      const side = (v) => v > 0 ? 'Long' : 'Short', dir = c.now ? side(c.now) : side(c.prev);
+      const what = c.kind === 'added' ? `added +${usd(c.delta)} ${c.coin} ${dir}` : c.kind === 'reduced' ? `reduced −${usd(-c.delta)} ${c.coin} ${dir}`
+        : c.kind === 'opened' ? `opened ${usd(c.now)} ${c.coin} ${dir}` : c.kind === 'closed' ? `closed ${usd(c.prev)} ${c.coin} ${side(c.prev)}`
+        : c.kind === 'flipped' ? `flipped ${c.coin} ${side(c.prev)} → ${side(c.now)}` : `was liquidated on ${c.coin} ${side(c.prev)}`;
+      const row = el('div', 'co-chg ' + (c.kind === 'liquidated' ? 'liq' : (c.kind === 'added' || c.kind === 'opened' ? c.now : c.kind === 'flipped' ? c.now : -c.prev) > 0 ? 'up' : 'down'));
+      const addr = el('code', null, shortAddr(c.a)); addr.title = c.a;
+      row.append(starBtn(c.a), addr, el('span', 'co-what', what), el('small', null, `Prev ${c.prev ? `${usd(c.prev)} ${side(c.prev)}` : '$0'} → Now ${c.now ? `${usd(c.now)} ${side(c.now)}` : '$0'} · ${ago(c.time)}`));
+      box.append(row);
+    }
+  }
+  const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${Math.round(m / 60)} h ago`; };
+  function trackedCard() {
+    const box = $('#co-tracked'); if (!box) return; box.replaceChildren();
+    if (member === false) { box.append(el('p', 'in-empty', 'Members can star up to 10 wallets here and follow their opens, closes and liquidations in the Ryuu Terminal.')); return; }
+    if (!tracked.size) { box.append(el('p', 'in-empty', 'No tracked wallets yet: press ☆ beside a wallet in the feed above.')); return; }
+    for (const a of tracked) { const r = el('div', 'co-chg'), code = el('code', null, a); r.append(starBtn(a), code); box.append(r); }
+  }
+  async function loadTracked() {
+    const r = await fetch('/api/me/wallets', { credentials: 'same-origin' }).catch(() => null);
+    member = !!(r && r.ok);
+    if (member) { const j = await r.json().catch(() => ({ items: [] })); tracked = new Set((j.items || []).map((x) => x.key)); if (j.readOnly) member = 'review'; }
+    $('#co-tracked-h').textContent = `Your tracked wallets${member === true ? ` (${tracked.size}/10)` : ''}`;
+    trackedCard(); changes();
+  }
+
   // ---- what the page shows ----
   function render() {
     if (!data) return;
@@ -182,7 +277,11 @@
     if (!data) { $('#co-status').textContent = 'The wallet groups could not be loaded. Try again in a minute.'; return; }
     data.groups.forEach((g, gi) => g.flow.forEach((i) => { const a = `0x${data.wallets[i]}`; const l = flowOf.get(a) || []; l.push(gi); flowOf.set(a, l); }));
     tabs(); render(); connect();
-    await readPositions(); readOrders();
+    loadTracked();
+    if (!mids.BTC) { const m = await info({ type: 'allMids' }, 2); if (m) mids = m; }
+    await readFills(); await readPositions(); readOrders();
+    setInterval(() => { if (document.visibilityState === 'visible') readFills(); }, 180_000);
+    setInterval(changes, 30_000);
     setInterval(() => { if (document.visibilityState === 'visible') readPositions(); }, 120_000);
     setInterval(() => { if (document.visibilityState === 'visible') readOrders(); }, 360_000);
     setInterval(render, 5000);

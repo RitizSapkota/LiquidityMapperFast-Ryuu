@@ -126,16 +126,17 @@ function build(): HTMLElement {
 
   const close = el('button', { type: 'button', class: 'nw-btn', textContent: '✕', ariaLabel: 'Close Astraeus', tip: 'Close Astraeus' });
   const clear = el('button', { type: 'button', class: 'nw-btn', textContent: 'New chat', tip: 'Start a new conversation.' });
+  const readBtn = el('button', { type: 'button', class: 'nw-btn ask-read', textContent: 'Read This Chart', tip: 'Three bullets from the live data: CVD, open interest, funding, liquidations, session TPO, OFI / VPIN and the largest walls. Data synthesis only, not financial advice.' });
   const left = el('span', { class: 'ask-left' });
   const log = el('div', { class: 'ask-log', role: 'log', ariaLive: 'polite', ariaLabel: 'Conversation' });
   const input = el('textarea', { class: 'ask-input', rows: 2, maxLength: 2000, placeholder: 'Ask Astraeus about your chart, a tool or the markets…', ariaLabel: 'Your question' });
   const send = el('button', { type: 'button', class: 'ask-send', textContent: 'Ask' });
   const chart = el('input', { type: 'checkbox', checked: true });
   const p = el('aside', { class: 'ask-panel', ariaLabel: 'Astraeus' },
-    el('div', { class: 'nw-head' }, el('b', { textContent: 'ASTRAEUS' }), el('span', { class: 'ask-tag', textContent: 'AI ANALYST' }), el('span', { class: 'nw-sp' }), left, clear, close),
+    el('div', { class: 'nw-head' }, el('b', { textContent: 'ASTRAEUS' }), el('span', { class: 'ask-tag', textContent: 'AI ANALYST' }), el('span', { class: 'nw-sp' }), left, readBtn, clear, close),
     log,
     el('div', { class: 'ask-compose' }, input, el('div', { class: 'ask-row' }, el('label', { class: 'ask-chart', tip: 'Send a picture of the chart and its numbers with the question, so Astraeus can read it. Untick for general questions.' }, chart, ' Include my chart'), el('span', { class: 'nw-sp' }), send)),
-    el('div', { class: 'nw-foot' }, 'Educational only. Astraeus explains what the chart shows; it does not tell you to buy or sell. Not financial advice. AI can be wrong: check what it says.'));
+    el('div', { class: 'nw-foot' }, 'Educational only. Astraeus explains what the chart shows; it does not tell you to buy or sell or give price targets. Data synthesis only · Not financial advice. AI can be wrong: check what it says.'));
   document.body.append(p);
 
   const save = (): void => { try { sessionStorage.setItem(KEY, JSON.stringify(turns.slice(-20))); } catch { /* kept for this view */ } };
@@ -156,7 +157,9 @@ function build(): HTMLElement {
   };
   /** Members only, or not launched yet: a card in place of the conversation, and the question box off. */
   const gate = (why: 'members' | 'soon'): void => {
-    gated = why; input.disabled = true; send.disabled = true;
+    // Before launch the box still takes screens (sprint 4 §2.3), worked out in the browser; questions wait for Astraeus.
+    gated = why; const screens = why === 'soon'; input.disabled = !screens; send.disabled = !screens;
+    if (screens) input.placeholder = 'Screens work now: e.g. perps with OI up >5%, negative funding, near session low';
     log.replaceChildren(el('div', { class: 'ask-gate' },
       el('div', { class: 'ask-gate-mark', textContent: '✦' }),
       el('h3', { textContent: why === 'soon' ? 'Astraeus is coming soon' : 'Astraeus is for members' }),
@@ -168,10 +171,38 @@ function build(): HTMLElement {
   };
   const note = (text: string): void => { log.append(el('div', { class: 'ask-note', textContent: text })); log.scrollTop = log.scrollHeight; };
 
-  async function ask(): Promise<void> {
-    const q = input.value.trim();
+  /** Sprint 4 §2.3: a screen asked in plain English is applied to the Confluence screener here, without the AI. */
+  async function screenHere(q: string): Promise<boolean> {
+    const words = await import('./screen-words.ts');
+    if (!words.looksLikeScreen(q) || !words.parseScreen(q).understood.length) return false;
+    if (!turns.length) log.replaceChildren();
+    const mine: Turn = { role: 'user', content: q }; turns.push(mine); bubble(mine);
+    void import('./workspace-tabs.ts').then(m => m.openApp('screener', 'MON'));
+    const desk = await import('./desk.ts'), said = await desk.applyScreenText(q);
+    const answer: Turn = { role: 'assistant', content: `Opened the Confluence screener with your filters.\n- ${said.replace(/^Applied: /, '').split(' · ').join('\n- ')}` };
+    turns.push(answer); bubble(answer); save(); input.value = '';
+    return true;
+  }
+  /** Sprint 4 §2.3: Read This Chart. Astraeus writes the three bullets when it is live; otherwise they are written here from the numbers. */
+  async function readNow(): Promise<void> {
+    if (busy || gated === 'members') return;
+    const rc = await import('./read-chart.ts'), data = await rc.readChart();
+    if (!data) { note('The chart is still loading. Try again in a moment.'); return; }
+    if (gated === 'soon') {
+      log.replaceChildren(); turns.length = 0;
+      const answer: Turn = { role: 'assistant', content: `**Read This Chart · ${data.coin} ${data.timeframe} · ${data.timeUtc} UTC**\n${rc.synthesize(data).map(b => `- ${b}`).join('\n')}` };
+      turns.push(answer); bubble(answer);
+      note('Written from the live numbers. Astraeus AI is coming soon.');
+      return;
+    }
+    await ask('Read This Chart', data);
+  }
+  async function ask(asked?: string, live?: unknown): Promise<void> {
+    const q = (asked ?? input.value).trim();
     if (!q || busy) return;
-    busy = true; send.textContent = 'Stop'; input.value = '';
+    if (!live && await screenHere(q)) return;
+    if (gated) { note('Astraeus AI is coming soon. Screens (e.g. "perps with negative funding") and Read This Chart work now.'); return; }
+    busy = true; send.textContent = 'Stop'; if (!asked) input.value = '';
     if (!turns.length) log.replaceChildren();
     const mine: Turn = { role: 'user', content: q };
     turns.push(mine); bubble(mine);
@@ -179,14 +210,16 @@ function build(): HTMLElement {
     const out = bubble(answer); out.classList.add('typing'); out.textContent = chart.checked ? 'Reading your chart…' : 'Thinking…';
     controller = new AbortController();
     try {
-      const [image, context] = chart.checked ? await Promise.all([chartPicture(), chartFacts()]) : [null, { coin: currentCoin().coin, timeframe: store!.state.timeframe }];
+      const [image, facts] = chart.checked || live ? await Promise.all([chartPicture(), chartFacts()]) : [null, { coin: currentCoin().coin, timeframe: store!.state.timeframe }];
+      const context = live ? { ...facts, live } : facts;
       const r = await fetch('/api/ai', { method: 'POST', credentials: 'same-origin', signal: controller.signal, headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: trimTurns(turns), context, image }) });
+        body: JSON.stringify({ messages: trimTurns(turns), context, image, mode: live ? 'read' : undefined }) });
       const n = r.headers.get('X-Questions-Left');
       if (n !== null) left.textContent = `${n} left today`;
       if (!r.ok || !r.body) {
         const err = await r.json().catch(() => ({})) as { error?: string; code?: string };
         out.remove(); turns.pop();
+        if (err.code === 'soon' && live) { gated = 'soon'; await readNow(); return; }
         if (err.code === 'members' || err.code === 'soon') { gate(err.code); return; }
         note(err.error ?? 'Astraeus could not answer just now. Try again.');
         return;
@@ -214,6 +247,7 @@ function build(): HTMLElement {
   }
 
   send.onclick = () => { if (busy) controller?.abort(); else void ask(); };
+  readBtn.onclick = () => void readNow();
   askNow = q => { input.value = q; if (!busy && !gated) void ask(); };
   input.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void ask(); } };
   close.onclick = () => toggleAsk(store!, false);

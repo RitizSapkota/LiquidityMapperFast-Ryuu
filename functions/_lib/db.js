@@ -34,6 +34,8 @@ const SCHEMA = [
   // renewal reminder, the cancellation confirmation and the end-of-contract notice), so none is sent twice.
   `CREATE TABLE IF NOT EXISTS subs (subscription TEXT PRIMARY KEY, customer TEXT, email TEXT, started INTEGER, status TEXT, reminded INTEGER,
     reminders INTEGER NOT NULL DEFAULT 0, cancel_mail INTEGER, end_mail INTEGER, updated INTEGER)`,
+  // A member's own saved things (sprint 4): tracked wallets, Trade Journal entries and the terminal workspace. `who` is readMember's id.
+  'CREATE TABLE IF NOT EXISTS member_data (who TEXT NOT NULL, kind TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL, updated INTEGER NOT NULL, PRIMARY KEY (who, kind, key))',
 ];
 // Columns added to tables that already exist (each fails harmlessly once it is there).
 const MIGRATE = [

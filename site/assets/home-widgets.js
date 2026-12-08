@@ -88,7 +88,7 @@
   const etf = () => json('/api/etf?asset=btc').then((r) => {
     const last = r.rows && r.rows[r.rows.length - 1]; if (!last || last.total == null) return;
     const day = new Date(`${last.d}T12:00:00Z`).toLocaleDateString(undefined, { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' });
-    const p = $('hp-etf'); p.textContent = 'Bitcoin ETFs, ' + day + ': ';
+    const p = $('hp-etf'); p.textContent = 'BTC, ETH and SOL ETFs. Bitcoin, ' + day + ': ';
     p.append(el('b', last.total >= 0 ? 'hp-up' : 'hp-dn', `${last.total >= 0 ? '+' : '−'}$${Math.abs(last.total).toLocaleString(undefined, { maximumFractionDigits: 1 })}m`), ' net. The last 3 sessions free. ', el('small', null, `Data: ${r.credit?.name || 'Farside Investors'}`));
   }).catch(() => {});
 
