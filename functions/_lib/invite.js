@@ -38,21 +38,66 @@ export async function useInvite(d, email, nonce) {
   return (r.meta?.changes ?? 0) > 0;
 }
 
-function inviteMail(link, expires) {
-  const day = new Date(expires).toUTCString().slice(0, 16);
+// Ryuu Capital (2026-12-08): the invite in the brand's dark look, matching the welcome email (logo, RYUU 竜 CAPITAL, numbered rows).
+// Gmail on phones in dark mode inverts an email's colours, which turned the dark card white with dark-green text. Two standard guards:
+// backgrounds are also set as background-image gradients (Gmail does not invert images), and the text sits in two blend-mode wrappers
+// that only Gmail sees (u + .body …) and that keep it light there. Apple Mail and Outlook read the color-scheme meta tags instead.
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const bg = (c) => `background-color:${c};background-image:linear-gradient(${c},${c});`;
+const keep = (html) => `<div class="gs"><div class="gd">${html}</div></div>`;
+
+export function inviteMail(link, expires, origin = 'https://ryuucapital.xyz') {
+  const day = new Date(expires).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const L = esc(link), site = esc(origin);
+  const row = (n, title, body) => `
+      <tr><td style="padding:0 0 10px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="${bg('#0e121b')}border:1px solid #1f2635;border-radius:12px;">
+          <tr>
+            <td width="50" valign="top" style="padding:14px 0 14px 14px;"><div style="width:32px;height:32px;line-height:32px;text-align:center;border-radius:8px;${bg('#0f2a22')}font:700 12px Consolas,monospace;color:#2bffb0;">${keep(n)}</div></td>
+            <td style="padding:13px 14px 13px 4px;font:15px/1.45 'Segoe UI',Arial,sans-serif;color:#e8edf7;">${keep(`<b>${title}</b><br><span style="color:#8f99ad;font-size:13.5px;">${body}</span>`)}</td>
+          </tr>
+        </table>
+      </td></tr>`;
+  const html = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"><title>You have access to Ryuu Capital</title>
+<style>:root{color-scheme:dark;supported-color-schemes:dark}u + .body .gs{background:#000;mix-blend-mode:screen}u + .body .gd{background:#000;mix-blend-mode:difference}</style></head>
+<body class="body" style="margin:0;padding:0;${bg('#07090e')}">
+  <div style="display:none;max-height:0;overflow:hidden;">Your Ryuu Capital access is ready: the terminal, Astraeus, the Academy and every member tool. Set up your account in one click.</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#07090e" style="${bg('#07090e')}"><tr><td align="center" style="padding:34px 14px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:540px;">
+      <tr><td align="center" style="padding:0 0 24px;">
+        <a href="${site}" style="text-decoration:none;"><img src="${site}/assets/logo-email.png" width="68" height="68" alt="Ryuu Capital" style="display:block;margin:0 auto 14px;border:0;border-radius:16px;"></a>
+        ${keep(`<div style="font:600 17px/1 'Segoe UI',Arial,sans-serif;letter-spacing:.32em;color:#e8edf7;">RYUU <span style="color:#2bffb0;letter-spacing:0;">竜</span></div>
+        <div style="font:500 10px/1 Consolas,monospace;letter-spacing:.62em;color:#8f99ad;margin-top:8px;">CAPITAL</div>`)}
+      </td></tr>
+      <tr><td style="${bg('#0b0e15')}border:1px solid #1c2230;border-radius:18px;padding:32px 26px;">
+        ${keep(`<div style="font:600 11px/1 Consolas,monospace;letter-spacing:.28em;color:#2bffb0;">// ACCESS GRANTED</div>
+        <h1 style="margin:14px 0 10px;font:700 27px/1.15 'Segoe UI',Arial,sans-serif;color:#e8edf7;">You're in.</h1>
+        <p style="margin:0 0 22px;font:16px/1.6 'Segoe UI',Arial,sans-serif;color:#aeb7c8;">You have been given access to Ryuu Capital. One click sets up your account; you choose your password on the next screen.</p>`)}
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+          ${row('01', 'The Ryuu Terminal', 'Live order-book heatmap, liquidations, order flow and the Clean Chart.')}
+          ${row('02', 'Astraeus', 'The AI analyst that reads the market with you.')}
+          ${row('03', 'Ryuu Academy', '20 lessons, from the order book to tested setups.')}
+        </table>
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:18px auto 0;"><tr>
+          <td align="center" bgcolor="#00a86b" style="border-radius:999px;background-color:#00a86b;background-image:linear-gradient(180deg,#14c98a,#00a86b);">
+            <a href="${L}" style="display:inline-block;padding:15px 34px;font:700 16px/1 'Segoe UI',Arial,sans-serif;color:#ffffff;text-decoration:none;border-radius:999px;">Set up my account &rarr;</a>
+          </td></tr></table>
+        ${keep(`<p style="margin:18px 0 0;text-align:center;font:13px/1.55 'Segoe UI',Arial,sans-serif;color:#8f99ad;">This link works once, until <b style="color:#e8edf7;">${esc(day)}</b>.</p>`)}
+        <div style="margin:22px 0 0;border-top:1px solid #1c2230;"></div>
+        ${keep(`<p style="margin:16px 0 0;font:12px/1.6 'Segoe UI',Arial,sans-serif;color:#6b7488;">Button not working? Copy this link into your browser:<br><a href="${L}" style="color:#3ad8ff;word-break:break-all;">${L}</a></p>`)}
+      </td></tr>
+      <tr><td align="center" style="padding:22px 10px 0;">
+        ${keep(`<div style="font:12px/1.7 'Segoe UI',Arial,sans-serif;color:#6b7488;">Not expecting this? You can ignore it; nothing happens unless the link is opened.<br>Ryuu Capital · Institutional-grade crypto analytics · Not financial advice</div>`)}
+      </td></tr>
+    </table>
+  </td></tr></table>
+</body></html>`;
   return {
     subject: 'You have access to Ryuu Capital',
-    text: `You have been given access to Ryuu Capital.\n\nSet up your account: ${link}\n\nThe link works once, until ${day}. After opening it you choose your password.\n\nRyuu Capital`,
-    html: `<!doctype html><html><body style="margin:0;background:#07090e;font-family:Segoe UI,Arial,sans-serif;color:#e8edf7">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#07090e;padding:32px 12px"><tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#0b0e15;border:1px solid #1c2230;border-radius:14px;padding:28px">
-<tr><td style="font:800 15px/1 Consolas,monospace;letter-spacing:.3em;color:#e8edf7">RYUU <span style="color:#2bffb0">■</span></td></tr>
-<tr><td style="padding-top:22px;font:700 22px/1.25 Segoe UI,Arial,sans-serif">You have access to Ryuu Capital</td></tr>
-<tr><td style="padding-top:10px;font-size:15px;line-height:1.55;color:#8f99ad">The terminal, Astraeus, the Academy and every member tool are open to you. Press the button to sign in and choose your password.</td></tr>
-<tr><td style="padding-top:22px"><a href="${link}" style="display:inline-block;background:#2bffb0;color:#07090e;font-weight:700;text-decoration:none;padding:12px 22px;border-radius:9px">Set up my account</a></td></tr>
-<tr><td style="padding-top:22px;font-size:13px;line-height:1.55;color:#8f99ad">The link works once, until ${day}. If you were not expecting this, ignore it.</td></tr>
-<tr><td style="padding-top:22px;border-top:1px solid #1c2230;font-size:12px;color:#5c6578">Ryuu Capital · Institutional-grade crypto analytics · Not financial advice</td></tr>
-</table></td></tr></table></body></html>`,
+    text: `You're in: you have been given access to Ryuu Capital.\n\nThe Ryuu Terminal, Astraeus (the AI analyst) and Ryuu Academy are open to you.\n\nSet up your account: ${link}\n\nThe link works once, until ${day}. You choose your password on the next screen.\nNot expecting this? Ignore it; nothing happens unless the link is opened.\n\nRyuu Capital · Not financial advice`,
+    html,
   };
 }
 
@@ -72,7 +117,7 @@ export async function sendInvite(env, d, email, origin) {
     res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from, to: [email], ...inviteMail(inv.link, inv.expires) }),
+      body: JSON.stringify({ from, to: [email], ...inviteMail(inv.link, inv.expires, origin) }),
     });
     body = await res.json().catch(() => ({}));
   } catch (e) { return done({ ok: false, reason: `could not reach Resend (${e.message})`, link: inv.link }); }
