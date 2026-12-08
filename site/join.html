@@ -109,14 +109,14 @@
             <dt>Price</dt><dd><span class="big">$75.99</span> per month (USD)</dd>
             <dt>Billing</dt><dd>Charged today, then automatically every month on the same date until you cancel</dd>
             <dt>Term</dt><dd>No minimum term and no lock-in</dd>
-            <dt>Cancel</dt><dd>Online any time, in one step: Member area → <b>Manage / Cancel Subscription</b>. Access runs to the end of the month you paid for; we confirm by email</dd>
+            <dt>Cancel</dt><dd>Online any time, in one step: Member area → <b>Manage / Cancel Subscription</b>. No further payment is taken and you keep access until your renewal date; we confirm by email</dd>
             <dt>Reminders</dt><dd>We email you a reminder of your plan, its price and how to cancel every 6 months</dd>
-            <dt>Cooling-off</dt><dd>14 days from today. Cancel within them for a refund, less a fair amount for the days you used (<a href="/refunds">how it works</a>)</dd>
+            <dt>Refunds</dt><dd>Access starts as soon as you pay, so payments already made are <b>not refunded</b> (<a href="/refunds">why</a>)</dd>
           </dl>
         </section>
         <label class="agree" for="agree">
           <input type="checkbox" id="agree">
-          <span>I understand this is a <b>paid subscription that renews automatically every month at $75.99</b> until I cancel, and that I will have to pay for it. I want access to start straight away, and I understand that if I cancel within the 14-day cooling-off period I am refunded less a proportionate amount for the time I had access, as set out in the <a href="/refunds">Cancellation and refunds policy</a>.</span>
+          <span>I understand this is a <b>paid subscription that renews automatically every month at $75.99</b> until I cancel, and that I will have to pay for it. I want access to start straight away, and I understand that I then <b>lose my 14-day right to cancel and get a refund</b>: payments already made are not refunded, and if I cancel I keep access until my renewal date, as set out in the <a href="/refunds">Cancellation and refunds policy</a>.</span>
         </label>
         <a class="btn btn-primary pay" id="pay" href="https://buy.stripe.com/8x28wO93D3dd49H6YFbjW00" rel="noopener" aria-disabled="true" role="button">Subscribe &amp; Pay $75.99/mo</a>
         <p class="fine msg" id="agree-msg" role="status" style="margin:0">Tick the box above to continue to Stripe's secure checkout.</p>
@@ -135,7 +135,7 @@
       var sync = function () { pay.setAttribute('aria-disabled', String(!box.checked)); msg.textContent = box.checked ? 'You will pay on Stripe\'s secure checkout page.' : 'Tick the box above to continue to Stripe\'s secure checkout.'; msg.className = 'fine msg'; };
       box.onchange = sync; sync();
       pay.onclick = function (e) {
-        if (!box.checked) { e.preventDefault(); msg.textContent = 'Please tick the box to confirm you understand the subscription and the cooling-off terms.'; msg.className = 'fine msg err'; box.focus(); return; }
+        if (!box.checked) { e.preventDefault(); msg.textContent = 'Please tick the box to confirm you understand the subscription and the refund terms.'; msg.className = 'fine msg err'; box.focus(); return; }
         try { var n = nameIn.value.trim().slice(0, 32); if (n) localStorage.setItem('ryuu-join-name', n); else localStorage.removeItem('ryuu-join-name'); } catch (err) { /* private mode */ }
       };
     })();

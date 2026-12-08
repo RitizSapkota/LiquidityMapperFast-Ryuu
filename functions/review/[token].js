@@ -50,9 +50,9 @@ ${group('Public tools', [
   ])}
 ${group('Joining and legal', [
     card('/join', 'Join (checkout)', 'Key facts box, unticked agreement box and "Subscribe & Pay" (UK DMCCA)'),
-    card('/terms', 'Terms of Service', 'Access, acceptable use, billing, cooling-off, liability'),
+    card('/terms', 'Terms of Service', 'Access, acceptable use, billing, refunds, liability'),
     card('/privacy', 'Privacy Policy', 'UK GDPR: data, processors, retention, rights, cookies'),
-    card('/refunds', 'Cancellation and refunds', 'One-step cancellation and the 14-day cooling-off'),
+    card('/refunds', 'Cancellation and refunds', 'One-step cancellation; access to the renewal date, no refunds once paid'),
     card('/disclaimer', 'Risk disclaimer', 'Market data and education only: not financial advice'),
     card('/licenses', 'Licences', 'Open-source and data credits'),
   ])}
