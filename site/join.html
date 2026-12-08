@@ -28,6 +28,20 @@
     .soon b { display: block; color: var(--text); font: 600 20px var(--font-display); margin: 14px 0 8px; }
     .soon b span { display: block; white-space: nowrap; color: var(--accent); margin-top: 4px; }
     .join-quick { display: none; }
+    /* Directive 16 §2.1 (UK DMCCA 2024): the key facts, set apart from the full terms, and an unticked box before the payment button. */
+    .checkout { padding: clamp(18px, 3vw, 30px); display: grid; gap: 16px; }
+    .checkout h2 { font: 600 20px var(--font-display); margin: 0; }
+    .kf { border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); background: color-mix(in srgb, var(--accent) 6%, transparent); border-radius: 14px; padding: 16px 18px; }
+    .kf h3 { margin: 0 0 10px; font: 700 11px var(--font-mono); letter-spacing: .2em; text-transform: uppercase; color: var(--accent); }
+    .kf dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 14px; margin: 0; font-size: 14.5px; }
+    .kf dt { color: var(--muted); } .kf dd { margin: 0; color: var(--text); }
+    .kf .big { font: 700 18px var(--font-mono); }
+    .agree { display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: start; font-size: 14px; line-height: 1.5; color: var(--text); cursor: pointer; }
+    .agree input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--accent); }
+    .pay { width: 100%; justify-content: center; font-size: 16px; padding: 14px 18px; }
+    .pay[aria-disabled="true"] { opacity: .45; cursor: not-allowed; filter: grayscale(.4); }
+    .who label { display: block; font-weight: 600; margin-bottom: 6px; }
+    .who input { width: 100%; box-sizing: border-box; font: inherit; padding: 11px 13px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--text); }
     @media (max-width: 900px) {
       .join { padding-top: 28px; gap: 20px; }
       .join-quick { display: flex; margin: 18px 0 4px; }
@@ -56,7 +70,7 @@
       <h1>Join Ryuu Capital</h1>
       <div class="price" style="margin:6px 0 4px"><b>$75.99</b><span>/ month</span></div>
       <p class="muted">Billed monthly. Cancel any time; access runs to the end of the month you paid for.</p>
-      <div class="join-quick"><a class="btn btn-primary" href="https://buy.stripe.com/8x28wO93D3dd49H6YFbjW00" rel="noopener">Join now</a></div>
+      <div class="join-quick"><a class="btn btn-primary" href="#checkout">Review and subscribe ↓</a></div>
       <ul class="perks" style="all:unset;display:grid;gap:12px;margin:26px 0;list-style:none">
         <li class="lesson perk" tabindex="0"><span class="n">01</span><div><h4>Ryuu Terminal</h4><p>Every feature, coin and timeframe</p></div>
           <div class="perk-more" role="tooltip"><b>What you get in the terminal</b><ul>
@@ -79,17 +93,53 @@
             <li>Questions after every lesson and drills to practise in the terminal</li>
             <li>Calculators (position size, liquidation price, funding) and a trade journal</li></ul></div></li>
       </ul>
-      <p class="fine">Payments are processed securely. Nothing on this site is financial advice. By joining you accept the <a href="terms.html">terms</a>.</p>
+      <p class="fine">Payments are processed securely by Stripe. Ryuu Capital provides market data, tools and general education only: nothing on this site is financial advice. Full terms: <a href="/terms">Terms of Service</a> · <a href="/refunds">Cancellation and refunds</a> · <a href="/privacy">Privacy</a> · <a href="/disclaimer">Risk disclaimer</a>.</p>
     </div>
-    <div class="checkout-box">
-      <div class="soon" style="min-height:400px"><div><img src="assets/logo-mark.svg" alt="" width="64" height="64" style="margin:0 auto">
-        <b>Ryuu Membership<span>$75.99 / month</span></b><p style="margin:0 0 18px">Terminal, private Discord and Academy. Cancel any time.</p>
-        <a class="btn btn-primary" href="https://buy.stripe.com/8x28wO93D3dd49H6YFbjW00" rel="noopener">Join now</a>
-        <p class="fine" style="margin-top:14px">Already a member? <a href="signin.html">Sign in</a></p></div></div>
+    <div class="checkout-box" id="checkout">
+      <form class="checkout" id="checkout-form" novalidate>
+        <h2>Subscribe to Ryuu Membership</h2>
+        <div class="who">
+          <label for="join-name">What should we call you?</label>
+          <input type="text" id="join-name" autocomplete="given-name" maxlength="32" placeholder="First name or the name you go by">
+          <p class="fine" style="margin:6px 0 0">We greet you by this name in the terminal and the member area. You can change it any time.</p>
+        </div>
+        <section class="kf" aria-labelledby="kf-h">
+          <h3 id="kf-h">Key facts before you pay</h3>
+          <dl>
+            <dt>Price</dt><dd><span class="big">$75.99</span> per month (USD)</dd>
+            <dt>Billing</dt><dd>Charged today, then automatically every month on the same date until you cancel</dd>
+            <dt>Term</dt><dd>No minimum term and no lock-in</dd>
+            <dt>Cancel</dt><dd>Online any time, in one step: Member area → <b>Manage / Cancel Subscription</b>. Access runs to the end of the month you paid for; we confirm by email</dd>
+            <dt>Reminders</dt><dd>We email you a reminder of your plan, its price and how to cancel every 6 months</dd>
+            <dt>Cooling-off</dt><dd>14 days from today. Cancel within them for a refund, less a fair amount for the days you used (<a href="/refunds">how it works</a>)</dd>
+          </dl>
+        </section>
+        <label class="agree" for="agree">
+          <input type="checkbox" id="agree">
+          <span>I understand this is a <b>paid subscription that renews automatically every month at $75.99</b> until I cancel, and that I will have to pay for it. I want access to start straight away, and I understand that if I cancel within the 14-day cooling-off period I am refunded less a proportionate amount for the time I had access, as set out in the <a href="/refunds">Cancellation and refunds policy</a>.</span>
+        </label>
+        <a class="btn btn-primary pay" id="pay" href="https://buy.stripe.com/8x28wO93D3dd49H6YFbjW00" rel="noopener" aria-disabled="true" role="button">Subscribe &amp; Pay $75.99/mo</a>
+        <p class="fine msg" id="agree-msg" role="status" style="margin:0">Tick the box above to continue to Stripe's secure checkout.</p>
+        <p class="fine" style="margin:0">Already a member? <a href="signin.html">Sign in</a></p>
+      </form>
     </div>
   </main>
 
   <script src="assets/config.js"></script>
+  <script>
+    // The payment button stays off until the box is ticked (never ticked for the buyer). The name is kept in this browser until the account
+    // exists, then saved to it on the welcome page (directive 16 §1).
+    (function () {
+      var box = document.getElementById('agree'), pay = document.getElementById('pay'), msg = document.getElementById('agree-msg'), nameIn = document.getElementById('join-name');
+      try { nameIn.value = localStorage.getItem('ryuu-join-name') || ''; } catch (e) { /* private mode */ }
+      var sync = function () { pay.setAttribute('aria-disabled', String(!box.checked)); msg.textContent = box.checked ? 'You will pay on Stripe\'s secure checkout page.' : 'Tick the box above to continue to Stripe\'s secure checkout.'; msg.className = 'fine msg'; };
+      box.onchange = sync; sync();
+      pay.onclick = function (e) {
+        if (!box.checked) { e.preventDefault(); msg.textContent = 'Please tick the box to confirm you understand the subscription and the cooling-off terms.'; msg.className = 'fine msg err'; box.focus(); return; }
+        try { var n = nameIn.value.trim().slice(0, 32); if (n) localStorage.setItem('ryuu-join-name', n); else localStorage.removeItem('ryuu-join-name'); } catch (err) { /* private mode */ }
+      };
+    })();
+  </script>
   <script src="assets/site.js" defer></script>
 </body>
 </html>

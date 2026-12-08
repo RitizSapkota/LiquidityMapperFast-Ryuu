@@ -297,7 +297,7 @@
     const btn = $('.bo-btn', form); btn.disabled = true;
     try { const j = await api('settings', body); current = j.settings; toast('Saved. Live within a minute.'); } catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
   }
-  async function loadSettings() { current = (await api('settings')).settings; $$('#ai-form, #paywall-form, #announce-form, #flags-form, #hero-form').forEach(fill); fillVideos(); preview(); etfStatus(); }
+  async function loadSettings() { current = (await api('settings')).settings; $$('#ai-form, #paywall-form, #announce-form, #flags-form, #hero-form, #biz-form, #review-form').forEach(fill); fillVideos(); preview(); etfStatus(); reviewLink(); }
   // ---- ETF flows pasted from Farside Investors ----
   async function etfStatus() {
     const s = $('#etf-status'); if (!s) return;
@@ -352,7 +352,21 @@
     try { const j = await api('settings', { academy_videos: JSON.stringify(v) }); current = j.settings; fillVideos(); toast(`Saved ✓ — ${Object.keys(v).length} video${Object.keys(v).length === 1 ? '' : 's'}. Live within a minute.`); }
     catch (err) { toast(`Not saved: ${err.message}`, true); } finally { btn.disabled = false; }
   };
-  ['#ai-form', '#paywall-form', '#announce-form', '#flags-form', '#hero-form'].forEach((s) => { $(s).onsubmit = (e) => { e.preventDefault(); saveForm(e.target); }; });
+  ['#ai-form', '#paywall-form', '#announce-form', '#flags-form', '#hero-form', '#biz-form'].forEach((s) => { $(s).onsubmit = (e) => { e.preventDefault(); saveForm(e.target); }; });
+  // Directive 16 §4: the product review link. A new link is 32 random characters made here; saving switches it on with its last day.
+  function reviewLink() {
+    const f = $('#review-form'), t = f.review_token.value;
+    $('#review-link').value = t ? `${location.origin}/review/${t}` : '';
+    if (!f.review_until.value) f.review_until.value = new Date(Date.now() + 14 * 86400_000).toISOString().slice(0, 10);
+  }
+  $('#review-form').onsubmit = (e) => { e.preventDefault(); const f = e.target; if (f.review_on.value === 'on' && !f.review_token.value) return toast('Make a link first.', true); saveForm(f).then(reviewLink); };
+  $('#review-new').onclick = () => {
+    const f = $('#review-form'), b = crypto.getRandomValues(new Uint8Array(24));
+    f.review_token.value = btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    $$('input[name="review_on"]', f).forEach((r) => { r.checked = r.value === 'on'; });
+    reviewLink(); toast('New link made: press Save to switch it on. The old link stops working.');
+  };
+  $('#review-copy').onclick = () => { const v = $('#review-link').value; if (!v) return toast('Make a link first.', true); navigator.clipboard.writeText(v).then(() => toast('Link copied.'), () => toast(v)); };
 
   load.astraeus = async () => {
     const [, u, o] = await Promise.all([loadSettings(), api('usage').catch((e) => ({ error: e.message, days: [], top: [] })), api('overview')]);

@@ -1,6 +1,6 @@
 // Ryuu Capital (2026-12-05): the terminal, the member area and the Academy are for paying members only. Everyone else is sent to sign in
 // (pages) or refused (files the pages load). The landing page, join, sign-in, welcome, terms and licences stay public.
-import { readMember, clearCookie } from './_lib/member.js';
+import { readMember, clearCookie, reviewCookie } from './_lib/member.js';
 import { settings } from './_lib/db.js';
 
 const TERMINAL = /^\/terminal(\/|$)/;
@@ -23,11 +23,19 @@ export async function onRequest(context) {
   const locked = office || terminal || PROTECTED.some((r) => r.test(url.pathname));
   if (!locked) return next();
 
-  const member = await readMember(request, env);
+  let member = await readMember(request, env);
+  // Directive 16 §4: ?review=<token> on a member page opens a read-only review session (the link from /review/<token> keeps it on every
+  // page, for a reviewer whose browser does not keep cookies). Never the back office: that needs the owner's own sign-in.
+  const rv = url.searchParams.get('review');
+  if (!member.ok && rv && !office) {
+    const cookie = await reviewCookie(env, rv).catch(() => null);
+    if (cookie) member = { ok: true, review: true, refresh: cookie };
+  }
   if (member.ok && (!office || member.owner)) {
     const served = await next();
     const res = new Response(served.body, served);
     res.headers.set('Cache-Control', 'private, no-store');
+    if (member.review) { res.headers.set('Referrer-Policy', 'no-referrer'); res.headers.set('X-Robots-Tag', 'noindex, nofollow'); }
     if (member.refresh) res.headers.append('Set-Cookie', member.refresh);
     return res;
   }

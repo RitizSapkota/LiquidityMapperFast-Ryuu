@@ -2,7 +2,7 @@
 // re-checked against Stripe once a day, so a cancelled membership loses access within a day of ending. The signing key is SESSION_SECRET when
 // set, else derived from STRIPE_SECRET_KEY, so nothing extra has to be configured. No key at all: nobody gets in (fail closed).
 import { stripe } from './stripe.js';
-import { db, grantCurrent } from './db.js';
+import { db, grantCurrent, sameText, settings } from './db.js';
 
 export const COOKIE = 'ryuu_member';
 const DAY = 86_400_000, COOKIE_DAYS = 30, RECHECK_MS = DAY;
@@ -60,6 +60,11 @@ export async function readMember(request, env) {
   // The owner: no subscription, valid while OWNER_PASSCODE is unchanged (changing it signs every owner cookie out).
   const login = data.l || data.v || 0;
   if (data.o) return { ok: !!env.OWNER_PASSCODE && data.p === (await passcodeTag(env.OWNER_PASSCODE)), owner: true, who: 'owner', login };
+  // A product-review session (directive 16 §4): member pages, read-only, while the review link is on and its token unchanged.
+  if (data.rv) {
+    const live = await reviewToken(env).catch(() => '');
+    return live && data.rv === (await reviewTag(live)) ? { ok: true, review: true, who: 'review', customer: null, login } : { ok: false, ended: true };
+  }
   // Free access the owner granted in the back office (an account in RYUU_DB): checked on every request, so taking it away is immediate.
   if (data.g) {
     try {
@@ -124,4 +129,30 @@ export async function activeByEmail(env, email) {
     if (sub) return { customer: c.id, subscription: sub.id };
   }
   return null;
+}
+
+// ---- the product review link (directive 16 §4) ----
+const REVIEW_DAYS = 7;
+/** When the review link stops working (ms), from the back office's review_until (YYYY-MM-DD, through that day, UTC); 0: no end date. */
+export const reviewUntil = (s) => (/^\d{4}-\d{2}-\d{2}$/.test(s?.review_until || '') ? Date.parse(`${s.review_until}T23:59:59Z`) : 0);
+/** The live review token, or '' when the link is off, expired, never made, or REVIEW_LINK = off in Cloudflare. */
+export async function reviewToken(env, now = Date.now()) {
+  if (String(env.REVIEW_LINK || '').toLowerCase() === 'off') return '';
+  const s = await settings(env);
+  if (s.review_on !== 'on' || !/^[A-Za-z0-9_-]{24,64}$/.test(s.review_token || '')) return '';
+  const until = reviewUntil(s);
+  return until && until <= now ? '' : s.review_token;
+}
+/** A fingerprint of the token kept in the review cookie: a new token (or the link switched off) ends every review session. */
+export async function reviewTag(token) {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`ryuu-review:${token}`));
+  return [...new Uint8Array(d)].slice(0, 12).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+/** The review cookie when `token` is the live one, else null. Lasts 7 days at most, and never past the link's end date. */
+export async function reviewCookie(env, token) {
+  const live = await reviewToken(env);
+  if (!live || !token || !(await sameText(String(token), live))) return null;
+  const now = Date.now(), until = reviewUntil(await settings(env)) || Infinity, e = Math.min(until, now + REVIEW_DAYS * DAY);
+  const signed = await sign(env, { rv: await reviewTag(live), v: now, l: now, e });
+  return `${COOKIE}=${signed}; Path=/; Max-Age=${Math.max(60, Math.floor((e - now) / 1000))}; HttpOnly; Secure; SameSite=Lax`;
 }

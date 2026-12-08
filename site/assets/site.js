@@ -331,11 +331,15 @@
   // Ryuu Capital (2026-12-06): on the member pages (body[data-member-bar]), a bar at the top right: who is signed in (MEMBER or OWNER),
   // Back Office for the owner, Open Terminal (same tab) and Sign out. The side panel's name card says the same.
   // Ryuu Capital (2026-12-06): usage pings for the back office (functions/api/ping.js). A visitor counts by a random id kept in this
-  // browser; nothing else about them is sent.
+  // browser; nothing else about them is sent. Directive 16 §2.2 (PECR): that id is optional storage, kept only after the cookie banner's
+  // Accept; without it a visitor is not counted (a signed-in member counts by their account, which is part of the service).
   window.ryuuPing = function (extra) {
     try {
-      let id = localStorage.getItem('ryuu-vid');
-      if (!id) { id = Math.random().toString(36).slice(2, 12) + Date.now().toString(36); localStorage.setItem('ryuu-vid', id); }
+      let id = '';
+      if (window.ryuuConsent && window.ryuuConsent.granted()) {
+        id = localStorage.getItem('ryuu-vid') || '';
+        if (!id) { id = Math.random().toString(36).slice(2, 12) + Date.now().toString(36); localStorage.setItem('ryuu-vid', id); }
+      }
       const device = matchMedia('(max-width: 640px)').matches ? 'phone' : matchMedia('(max-width: 1024px)').matches ? 'tablet' : 'desktop';
       fetch('/api/ping', { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ id, device }, extra)) }).catch(() => {});
     } catch (e) { /* private mode */ }
@@ -358,17 +362,20 @@
       if (off) { const load = () => { off.checked = !window.ryuuWelcomeIsOff(); off.onchange = () => window.ryuuWelcomeOff(!off.checked); }; if (window.ryuuWelcomeIsOff) load(); else { const t = document.createElement('script'); t.src = '/assets/welcome-wave.js'; t.onload = load; document.head.append(t); } }
       const bar = document.createElement('div'); bar.className = 'member-bar';
       const link = (text, href, cls) => { const a = document.createElement('a'); a.textContent = text; a.href = href; a.className = cls; return a; };
-      const badge = document.createElement('span'); badge.className = `mb-role ${s.owner ? 'owner' : ''}`; badge.textContent = s.owner ? 'OWNER' : 'MEMBER';
-      bar.append(badge);
+      const badge = document.createElement('span'); badge.className = `mb-role ${s.owner ? 'owner' : s.review ? 'review' : ''}`; badge.textContent = s.owner ? 'OWNER' : s.review ? 'REVIEW' : 'MEMBER';
+      // Directive 16 §1: the name the member chose, beside the role (members edit it in the member area's Account card).
+      const who = document.createElement('a'); who.className = 'mb-name'; who.href = '/members#account'; who.textContent = s.name || 'Trader'; who.title = 'Your name: change it in Account';
+      bar.append(badge, who);
       if (s.owner) { const bo = link('Back Office', '/office', 'mb-btn mb-office'); bo.dataset.short = 'Office'; bar.append(bo); }
       const term = link('Open Terminal', '/terminal/', 'mb-btn'); term.dataset.short = 'Terminal';
       bar.append(term, link('Sign out', '/api/signout', 'mb-btn mb-out'));
       // A page with its own top navigation (the Academy) takes the bar there, beside its "← Member area".
       const host = document.querySelector('.nav-cta');
       if (host) { host.querySelectorAll('a[href="/terminal/"]').forEach(x => x.remove()); bar.classList.add('inline'); host.append(bar); } else document.body.append(bar);
-      const me = document.querySelector('.me b'), sub = document.querySelector('.me .muted');
-      if (me) me.textContent = s.owner ? 'Owner' : 'Member';
-      if (sub && (s.email || s.owner)) sub.textContent = s.owner ? 'Ryuu Capital' : s.email;
+      const me = document.querySelector('.me b'), sub = document.querySelector('.me .muted'), av = document.querySelector('.me .avatar');
+      if (me) me.textContent = s.owner ? 'Owner' : s.name || 'Member';
+      if (av && s.name) av.textContent = s.name.charAt(0).toUpperCase();
+      if (sub && (s.email || s.owner || s.review)) sub.textContent = s.owner ? 'Ryuu Capital' : s.review ? 'Product review (read-only)' : s.email;
     }).catch(() => {});
   }
   // Ryuu Capital (2026-12-07, directive 10 / 0.2-0.3): Products ▾ in the top bar of every public page, and a header that knows who is
@@ -452,5 +459,84 @@
     paint({});
     fetch('/api/site').then((r) => (r.ok ? r.json() : {})).then((j) => paint(j.videos || {})).catch(() => {});
   })();
-  buildSwatches(); applyTheme(initialTheme()); buildBuilder(); liveMap(); deskSide(); reveal(); announce(); memberBar();
+  // ---- Directive 16 §2.2: cookie consent (PECR) ----
+  // Strictly necessary storage (the sign-in cookie, theme, layouts, the choice itself) is always on. Optional analytics and marketing tags
+  // wait for Accept: put them in a page as <script type="text/plain" data-consent="analytics" src="…"> and they load only once accepted.
+  const CONSENT = 'ryuu-consent';
+  window.ryuuConsent = {
+    get() { try { return localStorage.getItem(CONSENT) || ''; } catch (e) { return ''; } },
+    granted() { return this.get() === 'all'; },
+    set(v) {
+      try { localStorage.setItem(CONSENT, v); if (v !== 'all') localStorage.removeItem('ryuu-vid'); } catch (e) { /* private mode */ }
+      if (v === 'all') loadOptional();
+    },
+    open() { cookieBanner(true); },
+  };
+  function loadOptional() {
+    document.querySelectorAll('script[type="text/plain"][data-consent]').forEach((old) => {
+      const s = document.createElement('script');
+      [...old.attributes].forEach((a) => { if (a.name !== 'type' && a.name !== 'data-consent') s.setAttribute(a.name, a.value); });
+      s.text = old.text; old.replaceWith(s);
+    });
+  }
+  function cookieBanner(force) {
+    if (EMBED || (!force && window.ryuuConsent.get())) { if (window.ryuuConsent.granted()) loadOptional(); return; }
+    document.querySelector('.cookie-banner')?.remove();
+    const box = document.createElement('div'); box.className = 'cookie-banner'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Cookie choices');
+    const p = document.createElement('p');
+    p.append('We use strictly necessary cookies and browser storage to keep you signed in and remember your settings. With your consent we also use optional analytics and marketing cookies to count visitors and improve the site. ');
+    const more = document.createElement('a'); more.href = '/privacy#cookies'; more.textContent = 'Privacy and cookies'; p.append(more, '.');
+    const row = document.createElement('div'); row.className = 'cb-row';
+    const btn = (text, cls, v) => { const b = document.createElement('button'); b.type = 'button'; b.className = `btn btn-sm ${cls}`; b.textContent = text; b.onclick = () => { window.ryuuConsent.set(v); box.remove(); }; return b; };
+    row.append(btn('Reject optional', 'btn-ghost', 'essential'), btn('Accept', 'btn-primary', 'all'));
+    box.append(p, row); document.body.append(box);
+  }
+
+  // ---- Directive 16 §2.2: the legal pages and who runs the site (UK E-Commerce Regulations), in every page's footer ----
+  const LEGAL = [['Terms of Service', '/terms'], ['Privacy', '/privacy'], ['Cancellation and refunds', '/refunds'], ['Risk disclaimer', '/disclaimer'], ['Licences', '/licenses']];
+  function identity(b, host) {
+    const email = b.email || 'support@ryuucapital.xyz';
+    host.replaceChildren(...[b.name || 'Ryuu Capital', b.number ? `Company no. ${b.number}` : '', b.address, 'United Kingdom'].filter(Boolean).flatMap((t, i) => (i ? [' · ', t] : [t])));
+    const a = document.createElement('a'); a.href = `mailto:${email}`; a.textContent = email; host.append(' · ', a);
+  }
+  function legalFooter(b) {
+    if (EMBED) return;
+    const cookieLink = () => { const a = document.createElement('a'); a.href = '#'; a.textContent = 'Cookie settings'; a.dataset.cookieSettings = ''; return a; };
+    const grid = document.querySelector('footer .foot-grid');
+    if (grid) {   // the homepage's footer: a Legal column and the identity line
+      const col = document.createElement('div'); const h = document.createElement('h4'); h.textContent = 'Legal'; const ul = document.createElement('ul');
+      LEGAL.forEach(([t, href]) => { const li = document.createElement('li'); const a = document.createElement('a'); a.href = href; a.textContent = t; li.append(a); ul.append(li); });
+      const li = document.createElement('li'); li.append(cookieLink()); ul.append(li); col.append(h, ul); grid.append(col);
+      const id = document.createElement('div'); id.className = 'lf-id'; identity(b, id); document.querySelector('footer .credits')?.after(id);
+    } else {
+      const f = document.createElement('footer'); f.className = 'legal-foot';
+      const links = document.createElement('nav'); links.setAttribute('aria-label', 'Legal');
+      LEGAL.forEach(([t, href]) => { const a = document.createElement('a'); a.href = href; a.textContent = t; links.append(a); });
+      links.append(cookieLink());
+      const id = document.createElement('p'); id.className = 'lf-id'; identity(b, id);
+      const nfa = document.createElement('p'); nfa.className = 'lf-nfa'; nfa.textContent = `© ${new Date().getFullYear()} Ryuu Capital. Market data, tools and education only: not financial advice. Cryptoassets are high risk.`;
+      f.append(links, id, nfa);
+      (document.querySelector('.app .main') || document.body).append(f);
+    }
+    // The legal pages' own "who we are" details.
+    document.querySelectorAll('[data-biz]').forEach((el) => {
+      const k = el.dataset.biz;
+      if (k === 'name' && b.name) el.textContent = b.name;
+      else if (k === 'number') el.textContent = b.number || '';
+      else if (k === 'address') el.textContent = b.address || '';
+      else if (k === 'number-wrap') el.hidden = !b.number;
+      else if (k === 'address-wrap') el.hidden = !b.address;
+      else if (k === 'email') { const e = b.email || 'support@ryuucapital.xyz'; el.textContent = e; el.href = `mailto:${e}`; }
+      else if (k === 'line') identity(b, el);
+    });
+  }
+  document.addEventListener('click', (e) => { const t = e.target.closest && e.target.closest('[data-cookie-settings]'); if (t) { e.preventDefault(); window.ryuuConsent.open(); } });
+  function legal() {
+    let done = false;
+    const run = (b) => { if (done) return; done = true; legalFooter(b || {}); };
+    fetch('/api/site').then((r) => (r.ok ? r.json() : null)).then((s) => run(s && s.business)).catch(() => run({}));
+    setTimeout(() => run({}), 4000);   // the footer never waits on a slow answer
+  }
+
+  buildSwatches(); applyTheme(initialTheme()); buildBuilder(); liveMap(); deskSide(); reveal(); announce(); memberBar(); legal(); cookieBanner(false);
 })();

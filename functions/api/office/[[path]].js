@@ -227,6 +227,13 @@ async function saveSettingsRoute(env, request) {
   pick('academy_videos', (v) => { try { const o = JSON.parse(v); return v.length <= 4000 && o && typeof o === 'object' && !Array.isArray(o) && Object.entries(o).every(([k, u]) => /^[a-z0-9-]{1,40}$/.test(k) && typeof u === 'string' && (u === '' || (/^https:\/\/[^\s"'<>]+$/.test(u) && u.length <= 400))); } catch { return false; } });
   pick('hero_video', (v) => v === '' || (/^(https:\/\/|\/)[^\s"'<>]+$/.test(v) && v.length <= 400));
   pick('announce_link', (v) => v === '' || (/^(https:\/\/|\/)[^\s"'<>]*$/.test(v) && v.length <= 300));
+  // Directive 16 §2.2: the business identity in every footer; §4: the product review link (on/off, its token, its last day).
+  const plain = (n) => (v) => v.length <= n && !/[<>]/.test(v);
+  pick('biz_name', plain(120)); pick('biz_number', plain(40)); pick('biz_address', plain(240));
+  pick('support_email', (v) => v === '' || (/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(v) && v.length <= 120));
+  pick('review_on', (v) => ['on', 'off'].includes(v));
+  pick('review_token', (v) => v === '' || /^[A-Za-z0-9_-]{24,64}$/.test(v));
+  pick('review_until', (v) => v === '' || /^\d{4}-\d{2}-\d{2}$/.test(v));
   for (const k of Object.keys(DEFAULTS).filter((x) => x.startsWith('flag_'))) pick(k, (v) => ['everyone', 'members', 'owner', 'off'].includes(v));
   if (!Object.keys(patch).length) return json({ error: 'Nothing to save.' }, 400);
   await saveSettings(env, patch);

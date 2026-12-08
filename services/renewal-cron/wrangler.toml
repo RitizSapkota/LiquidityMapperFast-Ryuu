@@ -1,0 +1,11 @@
+# Ryuu Capital: the daily 6-month renewal-reminder trigger (directive 16 §2.1). Free plan: one cron trigger, no routes, no public address.
+name = "ryuu-renewal-cron"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = false
+
+[triggers]
+crons = ["15 9 * * *"]   # every day at 09:15 UTC
+
+[vars]
+SITE_URL = "https://ryuucapital.xyz"

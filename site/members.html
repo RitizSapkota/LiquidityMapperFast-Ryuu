@@ -39,8 +39,8 @@
     <main class="main">
       
       <div class="page-head" id="overview">
-        <span class="eyebrow">Welcome back</span>
-        <h1>Your desk</h1>
+        <span class="eyebrow" id="greet">Welcome back</span>
+        <h1 id="greet-h">Your desk</h1>
         <p>The terminal, the academy and the Discord, in one place.</p>
       </div>
 
@@ -59,6 +59,7 @@
             <dt>Status</dt><dd><span class="tag">Active</span></dd>
             <dt>Includes</dt><dd>Terminal · Discord · Academy</dd>
           </dl>
+          <button class="btn btn-ghost btn-sm" type="button" data-billing style="margin-top:14px">Manage / Cancel Subscription</button>
         </div>
       </div>
 
@@ -106,10 +107,19 @@
 
       <div class="card" id="account">
         <span class="eyebrow">Account</span>
-        <h3>Billing, password and access</h3>
-        <p>Change your card, see invoices or cancel on Stripe's secure billing page. Access runs to the end of the month you paid for.</p><p class="fine" id="billing-note"></p>
-        <div class="row" style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap">
-          <button class="btn btn-ghost btn-sm" type="button" id="billing">Manage billing</button>
+        <h3>Your subscription</h3>
+        <p id="billing-lead">Ryuu Membership: $75.99 a month, renewing monthly until you cancel. No minimum term. Cancel in one step on Stripe's secure billing page: access runs to the end of the period you have paid for and no further payment is taken. We email you a confirmation.</p>
+        <div class="row" style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;align-items:center">
+          <button class="btn btn-primary" type="button" id="billing" data-billing>Manage / Cancel Subscription</button>
+          <a class="btn btn-ghost btn-sm" href="/refunds">Cancellation and refunds</a>
+        </div>
+        <p class="fine" id="billing-note" role="status"></p>
+        <form class="name-form" id="name-form" novalidate>
+          <label class="lbl" for="dname">What should we call you?</label>
+          <div class="name-row"><input type="text" id="dname" autocomplete="nickname" maxlength="32" placeholder="First name or the name you go by"><button class="btn btn-ghost btn-sm" type="submit">Save name</button></div>
+          <p class="fine" id="name-msg" role="status">Shown in the member area and the terminal's welcome.</p>
+        </form>
+        <div class="row" style="display:flex;gap:10px;margin-top:6px;flex-wrap:wrap">
           <a class="btn btn-ghost btn-sm" href="account.html">Password</a>
           <a class="btn btn-ghost btn-sm" href="index.html#faq">Questions</a>
           <a class="btn btn-ghost btn-sm" href="/api/signout">Sign out</a>
@@ -121,12 +131,46 @@
   </div>
   <div class="dock" data-dock aria-label="Quick themes"></div>
   <script>
-    document.getElementById('billing').onclick = function () {
-      var note = document.getElementById('billing-note'); note.textContent = 'Opening billing…';
-      fetch('/api/billing-portal', { method: 'POST' }).then(function (r) { return r.json(); })
-        .then(function (j) { if (j.url) location.href = j.url; else note.textContent = j.error || 'Billing could not be opened.'; })
-        .catch(function () { note.textContent = 'Billing could not be reached.'; });
-    };
+    // Directive 16 §1 and §2.1: the member's name (greeting, side card, editable here) and one-step Manage / Cancel Subscription (Stripe's portal).
+    (function () {
+      var note = document.getElementById('billing-note'), acct = null, nameIn = document.getElementById('dname'), nmsg = document.getElementById('name-msg');
+      var buttons = document.querySelectorAll('[data-billing]');
+      var open = function () {
+        if (acct && acct.billing && acct.billing !== 'stripe') return;
+        note.textContent = 'Opening billing…';
+        fetch('/api/billing-portal', { method: 'POST' }).then(function (r) { return r.json(); })
+          .then(function (j) { if (j.url) location.href = j.url; else note.textContent = j.error || 'Billing could not be opened.'; })
+          .catch(function () { note.textContent = 'Billing could not be reached.'; });
+      };
+      buttons.forEach(function (b) { b.onclick = open; });
+      var greet = function (name) {
+        document.getElementById('greet').textContent = 'Welcome back, ' + name;
+        var me = document.querySelector('.me b'), av = document.querySelector('.me .avatar');
+        if (me) me.textContent = name; if (av) av.textContent = name.charAt(0).toUpperCase();
+      };
+      fetch('/api/account', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (a) {
+        if (!a || !a.signedIn) return;
+        acct = a; greet(a.name || 'Trader'); nameIn.value = a.displayName || '';
+        var off = function (text, lead) { buttons.forEach(function (b) { b.disabled = true; }); note.textContent = text; if (lead) document.getElementById('billing-lead').textContent = lead; };
+        if (a.billing === 'granted') off('', 'You have free access given by Ryuu Capital: there is no subscription and nothing to pay or cancel.');
+        else if (a.billing === 'owner') off('Signed in as the owner: there is no subscription to manage.');
+        else if (a.billing === 'review') off('Read-only review session: billing is not available.');
+        if (a.owner || a.review) { nameIn.disabled = true; document.querySelector('#name-form button').disabled = true; }
+      }).catch(function () {});
+      document.getElementById('name-form').onsubmit = function (e) {
+        e.preventDefault();
+        var name = nameIn.value.trim();
+        if (!name) { nmsg.textContent = 'Type the name we should call you.'; nameIn.focus(); return; }
+        nmsg.textContent = 'Saving…';
+        fetch('/api/account', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ displayName: name }) })
+          .then(function (r) { return r.json(); })
+          .then(function (j) {
+            nmsg.textContent = j.message || j.error || 'Please try again.';
+            if (j.ok) { var n = j.displayName || name; nameIn.value = n; greet(n); document.querySelectorAll('.member-bar .mb-name').forEach(function (x) { x.textContent = n; }); }
+          })
+          .catch(function () { nmsg.textContent = 'Could not reach the server.'; });
+      };
+    })();
   </script>
   <script src="assets/sims.js" defer></script>
   <script src="assets/flow.js" defer></script>

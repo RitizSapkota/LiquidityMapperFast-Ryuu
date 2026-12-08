@@ -74,7 +74,7 @@ export function inviteMail(link, expires, origin = 'https://ryuucapital.xyz') {
       <tr><td style="${bg('#0b0e15')}border:1px solid #1c2230;border-radius:18px;padding:32px 26px;">
         ${keep(`<div style="font:600 11px/1 Consolas,monospace;letter-spacing:.28em;color:#2bffb0;">// ACCESS GRANTED</div>
         <h1 style="margin:14px 0 10px;font:700 27px/1.15 'Segoe UI',Arial,sans-serif;color:#e8edf7;">You're in.</h1>
-        <p style="margin:0 0 22px;font:16px/1.6 'Segoe UI',Arial,sans-serif;color:#aeb7c8;">You have been given access to Ryuu Capital. One click sets up your account; you choose your password on the next screen.</p>`)}
+        <p style="margin:0 0 22px;font:16px/1.6 'Segoe UI',Arial,sans-serif;color:#aeb7c8;">You have been given access to Ryuu Capital. One click sets up your account: on the next screen you tell us what to call you and choose your password.</p>`)}
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
           ${row('01', 'The Ryuu Terminal', 'Live order-book heatmap, liquidations, order flow and the Clean Chart.')}
           ${row('02', 'Astraeus', 'The AI analyst that reads the market with you.')}
@@ -96,7 +96,7 @@ export function inviteMail(link, expires, origin = 'https://ryuucapital.xyz') {
 </body></html>`;
   return {
     subject: 'You have access to Ryuu Capital',
-    text: `You're in: you have been given access to Ryuu Capital.\n\nThe Ryuu Terminal, Astraeus (the AI analyst) and Ryuu Academy are open to you.\n\nSet up your account: ${link}\n\nThe link works once, until ${day}. You choose your password on the next screen.\nNot expecting this? Ignore it; nothing happens unless the link is opened.\n\nRyuu Capital · Not financial advice`,
+    text: `You're in: you have been given access to Ryuu Capital.\n\nThe Ryuu Terminal, Astraeus (the AI analyst) and Ryuu Academy are open to you.\n\nSet up your account: ${link}\n\nThe link works once, until ${day}. On the next screen you tell us what to call you and choose your password.\nNot expecting this? Ignore it; nothing happens unless the link is opened.\n\nRyuu Capital · Not financial advice`,
     html,
   };
 }

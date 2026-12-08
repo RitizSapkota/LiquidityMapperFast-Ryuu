@@ -33,7 +33,10 @@ function heartbeat(store: Store): void {
   const send = (): void => {
     if (document.hidden) return;
     let id = '';
-    try { id = localStorage.getItem('ryuu-vid') ?? ''; if (!id) { id = Math.random().toString(36).slice(2, 12) + Date.now().toString(36); localStorage.setItem('ryuu-vid', id); } } catch { /* private mode */ }
+    // Directive 16 §2.2 (PECR): a visitor's random id is optional storage, kept only after they accept optional cookies on the site's banner.
+    try {
+      if (localStorage.getItem('ryuu-consent') === 'all') { id = localStorage.getItem('ryuu-vid') ?? ''; if (!id) { id = Math.random().toString(36).slice(2, 12) + Date.now().toString(36); localStorage.setItem('ryuu-vid', id); } }
+    } catch { /* private mode */ }
     const device = matchMedia('(max-width: 640px)').matches ? 'phone' : matchMedia('(max-width: 1024px)').matches ? 'tablet' : 'desktop';
     const panels = panelsInUse(store.state.show as unknown as Record<string, boolean>, {
       news: !!document.querySelector('.nw-panel:not([hidden]):not(.ask-panel)'), ai: !!document.querySelector('.ask-panel:not(.al-panel):not([hidden])'),

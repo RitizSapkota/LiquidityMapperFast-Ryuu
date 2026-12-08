@@ -21,6 +21,11 @@
     .done p { color: var(--muted); font-size: 17px; }
     .steps { display: grid; gap: 12px; text-align: left; margin: 30px 0; }
     .actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 10px; }
+    .callme { margin: 26px auto 0; max-width: 460px; text-align: left; padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+    .callme label { display: block; font-weight: 600; margin-bottom: 8px; color: var(--text); }
+    .callme .row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .callme input { flex: 1 1 200px; font: inherit; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--text); }
+    .callme p { font-size: 13px; margin: 8px 0 0; }
   </style>
 </head>
 <body data-member-bar>
@@ -31,6 +36,11 @@
       <span class="eyebrow">Membership active</span>
       <h1>Welcome to Ryuu Capital.</h1>
       <p>Your membership is confirmed. We have emailed you everything you need to get started.</p>
+      <form class="callme" id="callme" novalidate>
+        <label for="callme-name">What should we call you?</label>
+        <div class="row"><input type="text" id="callme-name" autocomplete="given-name" maxlength="32" placeholder="First name or the name you go by"><button class="btn btn-primary btn-sm" type="submit">Save</button></div>
+        <p class="fine" id="callme-msg" role="status">We greet you by this name in the terminal and the member area.</p>
+      </form>
       <div class="steps">
         <div class="lesson"><span class="n">01</span><div><h4>Set your password</h4><p>So you can sign in on any device with your email and password. <a href="account.html?first=1">Set it now →</a></p></div></div>
         <div class="lesson"><span class="n">02</span><div><h4>Check your email</h4><p>Your welcome email has your Discord access link. It can take a minute to arrive.</p></div></div>
@@ -71,7 +81,28 @@
       document.getElementById(face).hidden = false;
       var cfg = window.RYUU || {}, t = document.querySelector('[data-terminal]');
       if (t && cfg.terminalUrl) t.href = cfg.terminalUrl;
+      if (face === 'succeeded') callMe();
     })();
+    // Directive 16 §1: the name typed on the join page (kept in this browser until now) is saved to the new account; it can be changed here.
+    function callMe() {
+      var f = document.getElementById('callme'), input = document.getElementById('callme-name'), msg = document.getElementById('callme-msg'), kept = '';
+      try { kept = localStorage.getItem('ryuu-join-name') || ''; } catch (e) { /* private mode */ }
+      var save = function (name, quiet) {
+        if (!quiet) msg.textContent = 'Saving…';
+        return fetch('/api/account', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ displayName: name }) })
+          .then(function (r) { return r.json(); })
+          .then(function (j) {
+            msg.textContent = j.ok ? 'Saved. We will call you ' + (j.displayName || name) + '.' : (j.error || 'Not saved. Try again from your Account page.');
+            if (j.ok) { input.value = j.displayName || name; try { localStorage.removeItem('ryuu-join-name'); } catch (e) { /* private mode */ } }
+          }).catch(function () { msg.textContent = 'Could not reach the server. You can set your name later in Account.'; });
+      };
+      fetch('/api/account', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (a) {
+        if (!a || !a.signedIn || a.owner || a.review) { f.hidden = true; return; }
+        input.value = a.displayName || kept;
+        if (!a.displayName && kept) save(kept, true);
+      }).catch(function () {});
+      f.onsubmit = function (e) { e.preventDefault(); var n = input.value.trim(); if (!n) { msg.textContent = 'Type the name we should call you.'; input.focus(); return; } save(n); };
+    }
   </script>
   <script src="assets/site.js" defer></script>
 </body>

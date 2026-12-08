@@ -247,10 +247,11 @@ window.RYUU_LESSONS = [
 <p>Each setup in your playbook should state: the <b>context</b> (trend or balance, which session), the <b>location</b> (which level: value edge, LVN, wall, anchored VWAP, liquidation cluster), the <b>trigger</b> (what you must see: absorption on the footprint, a reclaim, a divergence at the level), the <b>invalidation</b> (the price where the idea is wrong, which is your stop), and the <b>target</b> (the next HVN, the far side of value, the next cluster).</p>
 <h3>Three examples to adapt</h3>
 <ul>
-<li><b>Value edge fade (balance):</b> price tests the VAH of a balanced range, the tape shows heavy buying absorbed by a resting ask, CVD diverges. Short with a stop above the high; target the POC, then the VAL.</li>
-<li><b>Acceptance breakout (imbalance):</b> price breaks out of value and builds time above it; pullback to the old VAH holds with responsive buying. Long with a stop back inside value; target the next HVN.</li>
-<li><b>Cascade exhaustion:</b> a liquidation cascade runs into a large resting bid wall; liquidations dry up, delta flips, price reclaims the level. Long with a stop under the wick; target the start of the cascade or the nearest LVN above.</li>
+<li><b>Value edge fade (balance):</b> price tests the VAH of a balanced range, the tape shows heavy buying absorbed by a resting ask, CVD diverges. The plan: a short, invalidated above the high, with the POC and then the VAL as targets.</li>
+<li><b>Acceptance breakout (imbalance):</b> price breaks out of value and builds time above it; pullback to the old VAH holds with responsive buying. The plan: a long, invalidated back inside value, with the next HVN as the target.</li>
+<li><b>Cascade exhaustion:</b> a liquidation cascade runs into a large resting bid wall; liquidations dry up, delta flips, price reclaims the level. The plan: a long, invalidated under the wick, with the start of the cascade or the nearest LVN above as the target.</li>
 </ul>
+<p class="note">These are teaching examples of how a plan is written down, not recommendations or trade signals. Test any setup yourself before you rely on it, and size it so that being wrong is affordable.</p>
 <h3>A routine</h3>
 <ol>
 <li><b>Before:</b> mark yesterday's value area, POC and key levels; note funding, OI trend and the economic calendar; look where the big liquidation clusters and walls are (Outlook helps).</li>
@@ -355,7 +356,7 @@ window.RYUU_LESSONS = [
 </ul>
 <h3>Two playbooks</h3>
 <p><b>Rotation (balance):</b> VWAP flat, price tagging +1σ and failing (a rejection candle, delta fading). Target VWAP; stop beyond the band's extreme. Do not take it when VWAP is sloping hard: that is a trend day, and the band is where trends pause, not end.</p>
-<p><b>Acceptance (imbalance):</b> price breaks +1σ, holds above it for several candles with volume, and VWAP starts to slope up. Buy the first pullback that holds the band (the old edge of value is now support); stop back inside value; target +2σ or the prior day's levels.</p>
+<p><b>Acceptance (imbalance):</b> price breaks +1σ, holds above it for several candles with volume, and VWAP starts to slope up. The plan: a long on the first pullback that holds the band (the old edge of value is now support), invalidated back inside value, with +2σ or the prior day's levels as targets.</p>
 <p class="note">The AMT VWAP indicator in the Clean Chart draws exactly this: VWAP as an orange POC line, the ±1σ value area shaded with its VAH and VAL. Change the width in its settings if you want 0.5σ or 2σ.</p>`,
   quiz: [
     { q: 'VWAP is flat and price has spent three hours between the ±1σ bands. Which kind of trade is the base case?', a: 'Responsive: fade the edges of value back toward VWAP. The market is in balance.' },

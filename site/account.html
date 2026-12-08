@@ -38,21 +38,29 @@
       <h1 id="title">Your password</h1>
       <p class="muted" id="intro">Loading your account…</p>
       <input type="email" id="email" autocomplete="username" readonly hidden>
-      <label class="lbl" for="pass">New password</label>
+      <label class="lbl" for="dname">What should we call you?</label>
+      <input type="text" id="dname" autocomplete="nickname" maxlength="32" placeholder="First name or the name you go by">
+      <p class="fine" id="name-hint">Used to greet you in the terminal and the member area. Change it any time.</p>
+      <div id="pw-block">
+      <label class="lbl" for="pass" id="pass-lbl">New password</label>
       <div class="pw"><input type="password" id="pass" autocomplete="new-password" placeholder="At least 10 characters" minlength="10"><button class="eye" type="button" aria-pressed="false" aria-controls="pass">Show</button></div>
       <div class="meter" aria-hidden="true"><i></i></div>
       <label class="lbl" for="pass2">Type it again</label>
       <div class="pw"><input type="password" id="pass2" autocomplete="new-password" placeholder="The same password"><button class="eye" type="button" aria-pressed="false" aria-controls="pass2">Show</button></div>
       <p class="fine">Use 10 or more characters, mixing letters with numbers or symbols. A password manager can make one for you.</p>
-      <button class="btn btn-primary" type="submit" id="go">Save password</button>
+      </div>
+      <button class="btn btn-primary" type="submit" id="go">Save</button>
       <p class="fine msg" id="msg" role="status"></p>
       <p class="fine"><a href="members.html">Back to the member area</a> · <a href="/api/signout">Sign out</a></p>
     </form>
     <p class="fine" style="margin-top:18px"><label><input type="checkbox" id="welcome-off" checked> Show the welcome greeting after I sign in (this browser)</label></p>
   </main>
   <script>
+    // Directive 16 §1: the setup page (an invite link or a first sign-in opens it with ?first=1) also asks what we should call the member.
+    // The name and the password save together; changing only the name leaves the password fields empty.
     (function () {
       var q = new URLSearchParams(location.search), msg = document.getElementById('msg'), p1 = document.getElementById('pass'), p2 = document.getElementById('pass2'), go = document.getElementById('go');
+      var nameIn = document.getElementById('dname'), acct = null;
       var say = function (text, kind) { msg.textContent = text; msg.className = 'fine msg' + (kind ? ' ' + kind : ''); };
       document.querySelectorAll('.eye').forEach(function (b) {
         b.onclick = function () { var f = document.getElementById(b.getAttribute('aria-controls')), show = f.type === 'password'; f.type = show ? 'text' : 'password'; b.textContent = show ? 'Hide' : 'Show'; b.setAttribute('aria-pressed', String(show)); };
@@ -61,23 +69,46 @@
         var v = p1.value, score = (v.length >= 10) + (v.length >= 14) + (/[A-Za-z]/.test(v) && /[^A-Za-z]/.test(v)) + (/[^A-Za-z0-9]/.test(v));
         var bar = document.querySelector('.meter i'); bar.style.width = (score * 25) + '%'; bar.style.background = score >= 3 ? 'var(--accent)' : score === 2 ? 'var(--gold)' : 'var(--ask)';
       };
+      var lock = function () { go.disabled = true; [nameIn, p1, p2].forEach(function (f) { f.disabled = true; }); };
       fetch('/api/account', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (a) {
-        var intro = document.getElementById('intro');
+        var intro = document.getElementById('intro'); acct = a;
         if (!a.signedIn) { location.href = '/signin?next=/account'; return; }
-        if (a.owner) { intro.textContent = 'You are signed in as the owner. The owner password is the OWNER_PASSCODE secret in Cloudflare Pages: change it there.'; go.disabled = true; p1.disabled = p2.disabled = true; return; }
-        if (!a.passwords) { intro.textContent = 'Passwords are being switched on. Until then, sign in with an emailed link.'; go.disabled = true; return; }
+        if (a.owner) { intro.textContent = 'You are signed in as the owner. The owner password is the OWNER_PASSCODE secret in Cloudflare Pages: change it there.'; nameIn.value = 'Ryuu'; lock(); return; }
+        if (a.review) { intro.textContent = 'This is a read-only review session: names and passwords cannot be changed here.'; nameIn.value = 'Reviewer'; lock(); return; }
+        if (!a.passwords) { intro.textContent = 'Accounts are being switched on. Until then, sign in with an emailed link.'; lock(); return; }
         document.getElementById('email').value = a.email || '';
-        document.getElementById('title').textContent = q.get('reset') ? 'Choose a new password' : a.hasPassword ? 'Change your password' : 'Set your password';
+        nameIn.value = a.displayName || '';
+        var first = q.get('first') || !a.hasPassword;
+        document.getElementById('title').textContent = q.get('reset') ? 'Choose a new password' : first ? 'Set up your account' : 'Your account';
+        document.getElementById('pass-lbl').textContent = a.hasPassword ? 'New password (leave empty to keep yours)' : 'Choose a password';
+        go.textContent = first ? 'Save and continue' : 'Save';
         if (q.get('reset')) { intro.textContent = 'Signed in as ' + (a.email || 'you') + '. Choose a new password below; your old one stops working once you save.'; return; }
-        intro.textContent = (q.get('first') || !a.hasPassword ? 'Welcome in. Set a password so next time you can sign in with ' : 'Signed in as ') + (a.email || 'your email') + (a.hasPassword ? '.' : ' and this password.');
+        intro.textContent = first ? 'Welcome in. Tell us what to call you, then set a password so next time you can sign in with ' + (a.email || 'your email') + ' and this password.'
+          : 'Signed in as ' + (a.email || 'your email') + '. Change your name or your password.';
+        if (first && !a.displayName) nameIn.focus();
       }).catch(function () { document.getElementById('intro').textContent = 'Could not load your account. Refresh to try again.'; });
       document.getElementById('form').onsubmit = function (e) {
         e.preventDefault();
-        if (p1.value !== p2.value) { say('The two passwords are not the same.', 'err'); return; }
+        if (!acct || !acct.signedIn) return;
+        var body = {}, name = nameIn.value.trim(), first = q.get('first') || !acct.hasPassword;
+        if (!name && (first || acct.displayName)) { say('Tell us what to call you.', 'err'); nameIn.focus(); return; }
+        if (name && name !== acct.displayName) body.displayName = name;
+        if (p1.value || p2.value || !acct.hasPassword) {
+          if (!p1.value) { say('Choose a password.', 'err'); p1.focus(); return; }
+          if (p1.value !== p2.value) { say('The two passwords are not the same.', 'err'); return; }
+          body.password = p1.value;
+        }
+        if (!Object.keys(body).length) { say('Nothing has changed.', 'ok'); return; }
         go.disabled = true; say('Saving…');
-        fetch('/api/account', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: p1.value }) })
+        fetch('/api/account', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
           .then(function (r) { return r.json(); })
-          .then(function (j) { say(j.message || j.error || 'Please try again.', j.ok ? 'ok' : 'err'); go.disabled = false; if (j.ok) { p1.value = p2.value = ''; p1.oninput(); } })
+          .then(function (j) {
+            say(j.message || j.error || 'Please try again.', j.ok ? 'ok' : 'err'); go.disabled = false;
+            if (!j.ok) return;
+            if (body.displayName) acct.displayName = j.displayName || body.displayName;
+            if (body.password) { acct.hasPassword = true; p1.value = p2.value = ''; p1.oninput(); document.getElementById('pass-lbl').textContent = 'New password (leave empty to keep yours)'; }
+            if (first) setTimeout(function () { location.href = '/members'; }, 1400);
+          })
           .catch(function () { say('Could not reach the server. Check your connection.', 'err'); go.disabled = false; });
       };
     })();

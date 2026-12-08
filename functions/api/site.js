@@ -10,6 +10,8 @@ export async function onRequestGet({ env }) {
     alerts: s.alerts_access === 'everyone' ? 'everyone' : 'members',
     heroVideo: s.hero_video || '',
     videos: (() => { try { return Object.fromEntries(Object.entries(JSON.parse(s.academy_videos || '{}')).filter(([, u]) => u)); } catch { return {}; } })(),
+    // Directive 16 §2.2: who runs the site (UK E-Commerce Regulations), for every page's footer. Empty fields are left out.
+    business: { name: s.biz_name || '', number: s.biz_number || '', address: s.biz_address || '', email: s.support_email || 'support@ryuucapital.xyz' },
     flags: Object.fromEntries(Object.keys(s).filter((k) => k.startsWith('flag_')).map((k) => [k.slice(5), s[k]])),
   };
   return new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=60' } });

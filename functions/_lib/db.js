@@ -30,13 +30,23 @@ const SCHEMA = [
   // Last good answers from rate-limited public sources (BLS figures for the calendar), served when the source refuses.
   'CREATE TABLE IF NOT EXISTS cache (key TEXT PRIMARY KEY, at INTEGER NOT NULL, value TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS liq_state (coin TEXT PRIMARY KEY, newest INTEGER NOT NULL DEFAULT 0, since INTEGER NOT NULL DEFAULT 0, lock INTEGER NOT NULL DEFAULT 0)',
+  // Subscriptions (2026-12-08, directive 16 §2.1): each Stripe subscription's start date, and which compliance emails went out (the 6-monthly
+  // renewal reminder, the cancellation confirmation and the end-of-contract notice), so none is sent twice.
+  `CREATE TABLE IF NOT EXISTS subs (subscription TEXT PRIMARY KEY, customer TEXT, email TEXT, started INTEGER, status TEXT, reminded INTEGER,
+    reminders INTEGER NOT NULL DEFAULT 0, cancel_mail INTEGER, end_mail INTEGER, updated INTEGER)`,
+];
+// Columns added to tables that already exist (each fails harmlessly once it is there).
+const MIGRATE = [
+  'ALTER TABLE users ADD COLUMN display_name TEXT',   // directive 16 §1: "What should we call you?"
 ];
 
 let ready = null;
 /** The database with its tables made, or null when RYUU_DB is not bound. */
 export async function db(env) {
   if (!env.RYUU_DB) return null;
-  ready ??= env.RYUU_DB.batch(SCHEMA.map((s) => env.RYUU_DB.prepare(s))).catch((e) => { ready = null; throw e; });
+  ready ??= env.RYUU_DB.batch(SCHEMA.map((s) => env.RYUU_DB.prepare(s)))
+    .then(() => Promise.all(MIGRATE.map((s) => env.RYUU_DB.prepare(s).run().catch(() => null))))
+    .catch((e) => { ready = null; throw e; });
   await ready;
   return env.RYUU_DB;
 }
@@ -49,7 +59,12 @@ export const DEFAULTS = {
   terminal_paywall: 'off',    // 'on' makes the terminal members-only
   alerts_access: 'members',   // Astraeus Alerts in the terminal: 'members' or 'everyone'
   announce_on: 'off', announce_text: '', announce_level: 'info', announce_link: '',
-  hero_video: '',          // directive 15 §1.1: the homepage's demo video (MP4/WebM, https:// or a /path on this site); empty: the live desk
+  hero_video: '',
+  // Directive 16 §2.2: who runs the site, shown in every page's footer (UK E-Commerce Regulations). Empty fields are left out.
+  biz_name: '', biz_number: '', biz_address: '', support_email: 'support@ryuucapital.xyz',
+  // Directive 16 §4: the product review link (/review/<token>): a read-only member view for an outside reviewer. Off, or past review_until,
+  // and the link and every session it opened stop working at once. REVIEW_LINK = off in Cloudflare is a kill switch over all of it.
+  review_on: 'off', review_token: '', review_until: '',          // directive 15 §1.1: the homepage's demo video (MP4/WebM, https:// or a /path on this site); empty: the live desk
   academy_videos: '{}',     // Academy video per module or lesson id: JSON { foundations: 'https://…', … } (MP4, YouTube, Loom, Cloudflare Stream)
   // Feature switches (V5 §6): who sees each module: 'everyone' | 'members' | 'owner' (testing) | 'off'. No VIP tier: membership has it all.
   flag_news: 'everyone', flag_flows: 'everyone', flag_desk: 'everyone', flag_outlook: 'everyone', flag_chart2: 'everyone', flag_etf: 'everyone', flag_cohorts: 'everyone',
@@ -128,6 +143,11 @@ export async function sameText(a, b) {
   let diff = 0;
   for (let i = 0; i < x.length; i++) diff |= x[i] ^ y[i];
   return diff === 0;
+}
+
+/** A display name as typed ("What should we call you?"), tidied: letters, digits, spaces and . ' - only, at most 32 characters; '' when none. */
+export function cleanName(v) {
+  return String(v ?? '').normalize('NFC').replace(/[^\p{L}\p{M}\p{N} .'\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 32).trim();
 }
 
 export const normEmail = (e) => String(e || '').trim().toLowerCase();

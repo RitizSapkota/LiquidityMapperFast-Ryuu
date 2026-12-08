@@ -72,10 +72,11 @@
     set(SEEN, a.session);
     css();
     var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var owner = !!a.owner, name = String(a.name || '').trim().split(/\s+/)[0].toUpperCase().slice(0, 24), inTerminal = /^\/terminal/.test(location.pathname);
+    // Directive 16 §1: the name the member chose ("What should we call you?"); older accounts get their first name or email's, else TRADER.
+    var owner = !!a.owner, name = String(a.name || '').trim().replace(/\s+/g, ' ').toUpperCase().slice(0, 24) || 'TRADER', inTerminal = /^\/terminal/.test(location.pathname);
     var rgb = accent(), prim = rgb.join(','), sec = '56,189,248';
-    var eyebrow = owner ? 'SYSTEM OVERRIDE // FOUNDER DESK' : inTerminal ? 'RYUU CAPITAL // TERMINAL ACCESS GRANTED' : 'RYUU CAPITAL // MEMBER ACCESS GRANTED';
-    var headline = owner ? 'WELCOME BACK, RYUU' : inTerminal ? (name ? 'WELCOME TO THE TERMINAL, ' + name : 'WELCOME TO THE TERMINAL') : (name ? 'WELCOME BACK, ' + name : 'WELCOME BACK');
+    var eyebrow = owner ? 'SYSTEM OVERRIDE // FOUNDER DESK' : a.review ? 'RYUU CAPITAL // PRODUCT REVIEW ACCESS' : inTerminal ? 'RYUU CAPITAL // TERMINAL ACCESS GRANTED' : 'RYUU CAPITAL // MEMBER ACCESS GRANTED';
+    var headline = owner ? 'WELCOME BACK, RYUU' : inTerminal ? 'WELCOME TO THE TERMINAL, ' + name : 'WELCOME BACK, ' + name;
     var strip = STRIP + (owner ? ' · BACK OFFICE ARMED' : ' · LIQUIDITY ENGINE ONLINE');
 
     var wrap = document.createElement('div'); wrap.className = 'ryuu-ww'; wrap.setAttribute('role', 'status'); wrap.setAttribute('aria-live', 'polite');

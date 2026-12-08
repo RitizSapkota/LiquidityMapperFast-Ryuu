@@ -116,6 +116,26 @@
           <button class="bo-btn" type="submit">Save</button>
         </form>
       </div>
+      <div class="bo-grid2">
+        <form class="bo-card" id="biz-form">
+          <h2>Business identity (footer)</h2>
+          <p class="bo-fine">UK law (E-Commerce Regulations) asks every page to say who runs the site. Shown in every page's footer and on the legal pages; empty fields are left out.</p>
+          <label class="bo-label">Legal business name <input class="bo-input" name="biz_name" maxlength="120" placeholder="e.g. Ryuu Capital Ltd"></label>
+          <label class="bo-label">Company number <input class="bo-input" name="biz_number" maxlength="40" placeholder="Companies House number, if a company"></label>
+          <label class="bo-label">Registered / business address <input class="bo-input" name="biz_address" maxlength="240" placeholder="Street, town, postcode, United Kingdom"></label>
+          <label class="bo-label">Support email <input class="bo-input" name="support_email" maxlength="120" placeholder="support@ryuucapital.xyz"></label>
+          <button class="bo-btn" type="submit">Save</button>
+        </form>
+        <form class="bo-card" id="review-form">
+          <h2>Product review link</h2>
+          <p class="bo-fine">One link that opens a read-only member view of the whole product (member area, terminal, Academy) for an outside reviewer. It never opens the back office or billing and cannot change any account. Switch it off, or make a new link, and every session it opened ends at once.</p>
+          <div class="bo-switch"><label><input type="radio" name="review_on" value="off"> Off</label><label><input type="radio" name="review_on" value="on"> On</label></div>
+          <label class="bo-label">Works until (last day, UTC) <input class="bo-input" type="date" name="review_until"></label>
+          <input type="hidden" name="review_token">
+          <label class="bo-label">Link <input class="bo-input" id="review-link" readonly placeholder="Make a link first"></label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="bo-btn" type="submit">Save</button><button class="bo-ghost" type="button" id="review-new">Make a new link</button><button class="bo-ghost" type="button" id="review-copy">Copy link</button></div>
+        </form>
+      </div>
       <form class="bo-card" id="hero-form">
           <h2>Homepage demo video</h2>
           <p class="bo-fine">Plays in the homepage's hero, muted and on a loop, with Unmute and Fullscreen buttons. An MP4 or WebM link (https://…, e.g. Cloudflare R2 or a Stream MP4 download), or /media/demo.mp4 for a file put in the site's media folder. Leave empty to show the live order-book desk instead.</p>
