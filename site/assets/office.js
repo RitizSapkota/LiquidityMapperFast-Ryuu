@@ -84,8 +84,9 @@
     }
     tiles.push(kpi('News wire', o.news?.health || 'DOWN', o.news?.items ? `${o.news.items} headlines` : '', o.news?.health === 'LIVE' ? 'good' : o.news?.health === 'DEGRADED' ? 'warn' : 'bad'));
     tiles.push(kpi('Astraeus', o.settings.astraeus === 'on' && o.setup.astraeusKey ? 'Live' : 'Soon', o.setup.astraeusKey ? 'key set' : 'no key yet', o.settings.astraeus === 'on' && o.setup.astraeusKey ? 'good' : 'warn'));
-    tiles.push(kpi('Terminal', 'Member Only', 'who can open it'));
-    showAccess('on');
+    const paid = o.settings.terminal_paywall !== 'off';
+    tiles.push(kpi('Terminal', paid ? 'Member Only' : 'Public', 'who can open it'));
+    if (!$('#access-form')?.classList.contains('dirty')) showAccess(paid ? 'on' : 'off');
     tiles.push(kpi('Alerts', o.settings.alerts_access === 'everyone' ? 'Everyone' : 'Members', 'Astraeus Alerts'));
     $('#kpis').replaceChildren(...tiles);
 
@@ -297,7 +298,7 @@
     const btn = $('.bo-btn', form); btn.disabled = true;
     try { const j = await api('settings', body); current = j.settings; toast('Saved. Live within a minute.'); } catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
   }
-  async function loadSettings() { current = (await api('settings')).settings; $$('#ai-form, #paywall-form, #announce-form, #flags-form, #hero-form, #biz-form, #review-form').forEach(fill); fillVideos(); preview(); etfStatus(); reviewLink(); }
+  async function loadSettings() { current = (await api('settings')).settings; $$('#ai-form, #paywall-form, #announce-form, #flags-form, #hero-form, #biz-form, #discord-form, #review-form').forEach(fill); fillVideos(); preview(); etfStatus(); reviewLink(); }
   // ---- ETF flows pasted from Farside Investors ----
   async function etfStatus() {
     const s = $('#etf-status'); if (!s) return;
@@ -313,11 +314,33 @@
   };
   // ---- terminal access (Overview): an explicit Save Changes, a confirmed result, never a silent save ----
   const ACCESS = { on: 'Member Only', off: 'Public' };
-  function showAccess() {   // directive 18 §2: the terminal is members-only, always (no switch)
-    const pill = $('#access-now'); if (!pill) return;
-    pill.textContent = `Now: ${ACCESS.on}`; pill.className = 'bo-pill good';
+  function showAccess(v) {
+    const f = $('#access-form'); if (!f) return;
+    $$('input[name=terminal_paywall]', f).forEach((i) => { i.checked = i.value === v; });
+    const pill = $('#access-now'); pill.textContent = `Now: ${ACCESS[v] || ACCESS.on}`; pill.className = `bo-pill ${v === 'off' ? 'warn' : 'good'}`;
+    f.classList.remove('dirty'); f.dataset.saved = v;
+    $('#access-note').textContent = 'Nothing changes until you press Save Changes. Member Only sends signed-out visitors of /terminal/ and /chart to sign in; you always keep access. The free tools stay public either way.';
   }
-  $('#access-form').onsubmit = (e) => e.preventDefault();
+  $('#access-form').onchange = (e) => {
+    const f = e.currentTarget, v = $('input[name=terminal_paywall]:checked', f)?.value;
+    f.classList.toggle('dirty', v !== f.dataset.saved);
+    if (v !== f.dataset.saved) $('#access-note').textContent = `Not saved yet: press Save Changes to make the terminal ${ACCESS[v]}.`;
+  };
+  $('#access-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.currentTarget, v = $('input[name=terminal_paywall]:checked', f)?.value, btn = $('.bo-btn', f);
+    if (!v) return toast('Pick Public or Member Only first.', true);
+    btn.disabled = true; btn.textContent = 'Saving…';
+    try {
+      await api('settings', { terminal_paywall: v });
+      const check = (await api('settings')).settings;   // read it back: only a stored value counts as saved
+      current = check;
+      if (check.terminal_paywall !== v) throw new Error('the server did not keep the change');
+      showAccess(v);
+      toast(`Saved ✓ — Terminal is now ${ACCESS[v]}. Live within a minute.`);
+      load.overview().catch(() => {});
+    } catch (err) { toast(`Not saved: ${err.message}`, true); } finally { btn.disabled = false; btn.textContent = 'Save Changes'; }
+  };
 
   // Academy videos (directive 11 §4): six links kept as one setting.
   function fillVideos() { let v = {}; try { v = JSON.parse(current.academy_videos || '{}'); } catch { /* none */ } $$('#videos-form [data-video]').forEach((i) => { i.value = v[i.dataset.video] || ''; }); }
@@ -330,7 +353,7 @@
     try { const j = await api('settings', { academy_videos: JSON.stringify(v) }); current = j.settings; fillVideos(); toast(`Saved ✓ — ${Object.keys(v).length} video${Object.keys(v).length === 1 ? '' : 's'}. Live within a minute.`); }
     catch (err) { toast(`Not saved: ${err.message}`, true); } finally { btn.disabled = false; }
   };
-  ['#ai-form', '#paywall-form', '#announce-form', '#flags-form', '#hero-form', '#biz-form'].forEach((s) => { $(s).onsubmit = (e) => { e.preventDefault(); saveForm(e.target); }; });
+  ['#ai-form', '#paywall-form', '#announce-form', '#flags-form', '#hero-form', '#biz-form', '#discord-form'].forEach((s) => { $(s).onsubmit = (e) => { e.preventDefault(); saveForm(e.target); }; });
   // Directive 16 §4: the product review link. A new link is 32 random characters made here; saving switches it on with its last day.
   function reviewLink() {
     const f = $('#review-form'), t = f.review_token.value;

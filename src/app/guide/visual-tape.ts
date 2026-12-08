@@ -1,4 +1,5 @@
 import { switchRow } from '../ui.ts';
+import { switchedOff } from './announce.ts';
 
 /**
  * Ryuu Capital (sprint 5, directive 19 §2): Visual Market Tape. A switch on the Live Tape panel that draws each executed order as a bar
@@ -12,13 +13,15 @@ let on: boolean | null = null;
 
 export function visualTape(): boolean {
   if (on === null) { try { on = localStorage.getItem(KEY) === '1'; } catch { on = false; } }
-  return on;
+  return on && !switchedOff('vtape');   // the back office's Visual Tape switch
 }
 
 /** The panel's switch; `changed` repaints the tape. */
 export function visualTapeRow(changed: () => void): HTMLElement {
-  return switchRow('Visual tape', 'Each trade as a bar sized by its dollars, without the text: $250K+ sweeps stand out, with their amount.', visualTape(), v => {
+  const row = switchRow('Visual tape', 'Each trade as a bar sized by its dollars, without the text: $250K+ sweeps stand out, with their amount.', visualTape(), v => {
     on = v; try { localStorage.setItem(KEY, v ? '1' : '0'); } catch { /* storage unavailable */ }
     changed();
   });
+  row.classList.add('ryuu-flag-vtape'); row.hidden = switchedOff('vtape');
+  return row;
 }

@@ -27,12 +27,22 @@
   </footer>
   <script src="assets/config.js"></script>
   <script>
-    // One address for Discord access in every email and page (this site's), forwarding to where a member claims it.
+    // One address for Discord access in every email and page (this site's). The invite is set in the back office and given only to
+    // signed-in members (/api/discord); signed-out visitors never reach this page (the middleware sends them to sign in).
     (function () {
-      var url = (window.RYUU || {}).discordClaimUrl;
-      if (url) { document.getElementById('go').href = url; location.replace(url); return; }
-      document.getElementById('title').textContent = 'Discord access opens soon';
-      document.getElementById('note').textContent = 'The members-only server is being set up. Your welcome email will have the link.';
+      var title = document.getElementById('title'), note = document.getElementById('note'), go = document.getElementById('go');
+      function soon() { title.textContent = 'Discord access opens soon'; note.textContent = 'The members-only server is being set up. Your welcome email will have the link.'; }
+      fetch('/api/discord', { credentials: 'same-origin' }).then(function (r) {
+        if (r.status === 401) { location.replace('/signin?next=/discord'); return null; }
+        return r.json().then(function (j) { return { ok: r.ok, j: j }; });
+      }).then(function (res) {
+        if (!res) return;
+        if (!res.ok) { title.textContent = 'Discord access is for members'; note.textContent = res.j.error || 'Sign in with your membership to join the server.'; go.href = '/members'; go.textContent = 'Member page'; return; }
+        var url = res.j.url || (window.RYUU || {}).discordClaimUrl;
+        if (!url) return soon();
+        go.href = url; go.textContent = 'Open Discord'; title.textContent = 'Taking you to the Ryuu Capital Discord…';
+        location.replace(url);
+      }).catch(soon);
     })();
   </script>
 </body>

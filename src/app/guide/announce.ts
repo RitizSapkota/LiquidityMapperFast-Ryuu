@@ -23,6 +23,13 @@ export function allowed(value: string | undefined, who: Role): boolean {
   return true;
 }
 
+/** Whether the back office switched module `id` off for this person: the terminal's root, or the page that frames this one (the Clean Chart). */
+export function switchedOff(id: string): boolean {
+  const has = (d: Document): boolean => (d.documentElement.dataset.ryuuOff ?? '').split(' ').includes(id);
+  if (has(document)) return true;
+  try { return window.parent !== window && has(window.parent.document); } catch { return false; }
+}
+
 function applyFlags(flags: Record<string, string> | undefined): void {
   const off = Object.entries(flags ?? {}).filter(([, v]) => !allowed(v, role)).map(([k]) => k);
   if (off.length) document.documentElement.dataset.ryuuOff = off.join(' ');

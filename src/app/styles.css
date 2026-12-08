@@ -2044,7 +2044,8 @@ html[data-layout^="phone"] .desk-strip { display: none !important; }
 
 /* Ryuu Capital: the back office's feature switches (guide/announce.ts lists the modules this person may not see). */
 :root[data-ryuu-off~="news"] .news-btn, :root[data-ryuu-off~="news"] .nw-panel, :root[data-ryuu-off~="flows"] .rm-flag-flows, :root[data-ryuu-off~="etf"] .rm-flag-etf, :root[data-ryuu-off~="cohorts"] .rm-flag-cohorts, :root[data-ryuu-off~="desk"] .desk-strip,
-:root[data-ryuu-off~="outlook"] .outlook-btn, :root[data-ryuu-off~="chart2"] .chart2-btn { display: none !important; }
+:root[data-ryuu-off~="outlook"] .outlook-btn, :root[data-ryuu-off~="chart2"] .chart2-btn,
+:root[data-ryuu-off~="mixer"] .deck-mix, :root[data-ryuu-off~="vtape"] .ryuu-flag-vtape, :root[data-ryuu-off~="fpvenues"] .ryuu-flag-fpvenues { display: none !important; }
 /* Directive 11 §5: the live dot of News in the header sits beside the word with a 6px gap (it overlapped the N in some themes). */
 :root .toolbar .deck-row > .led-btn.led-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding-left: 9px; }
 :root .toolbar .deck-row > .led-btn.led-btn::before { position: static; flex: none; margin: 0; }

@@ -58,10 +58,12 @@ export const DEFAULTS = {
   astraeus: 'soon',           // 'on' | 'soon': with 'soon' members see "coming soon"; the owner can always use it (to try it before launch)
   ai_daily_limit: '30',
   ai_effort: 'medium',        // 'medium' | 'high'
-  terminal_paywall: 'off',    // 'on' makes the terminal members-only
+  terminal_paywall: 'on',     // 'on': the terminal is members-only (directive 18 default); 'off': anyone can open it. Back office, Overview.
   alerts_access: 'members',   // Astraeus Alerts in the terminal: 'members' or 'everyone'
   announce_on: 'off', announce_text: '', announce_level: 'info', announce_link: '',
   hero_video: '',
+  // The members' Discord invite (2026-12-08). Given only to signed-in members (/api/discord, /discord); set in the back office, Site tab.
+  discord_invite: 'https://discord.gg/TxYD69Pvt',
   // Directive 16 §2.2: who runs the site, shown in every page's footer (UK E-Commerce Regulations). Empty fields are left out.
   biz_name: '', biz_number: '', biz_address: '', support_email: 'support@ryuucapital.xyz',
   // Directive 16 §4: the product review link (/review/<token>): a read-only member view for an outside reviewer. Off, or past review_until,
@@ -70,6 +72,9 @@ export const DEFAULTS = {
   academy_videos: '{}',     // Academy video per module or lesson id: JSON { foundations: 'https://…', … } (MP4, YouTube, Loom, Cloudflare Stream)
   // Feature switches (V5 §6): who sees each module: 'everyone' | 'members' | 'owner' (testing) | 'off'. No VIP tier: membership has it all.
   flag_news: 'everyone', flag_flows: 'everyone', flag_desk: 'everyone', flag_outlook: 'everyone', flag_chart2: 'everyone', flag_etf: 'everyone', flag_cohorts: 'everyone',
+  // Directives 18/19 (2026-12-08): the homepage tour video, the cohorts page's Hyperliquid open-data card, and the terminal's Venue Mixer,
+  // Visual Tape and footprint Per-Venue / Aggregate switch.
+  flag_tour: 'everyone', flag_hlopen: 'everyone', flag_mixer: 'everyone', flag_vtape: 'everyone', flag_fpvenues: 'everyone',
 };
 let cached = null, cachedAt = 0;
 /** All settings (defaults filled in), cached for 30 seconds per worker. */
