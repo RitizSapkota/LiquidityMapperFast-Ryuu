@@ -9,7 +9,7 @@
   var done = load(DONE, {});
   // Directive 11 §4: each module's walkthrough (walkthroughs.js) and the owner's video for it, set in the back office (Site tab) and read
   // from /api/site. A lesson with no video shows only the walkthrough: nothing is shown as coming that is not there.
-  var MOD = { 'Foundations': 'foundations', 'Reading the terminal': 'terminal', 'Auction theory': 'auction', 'Indicators': 'indicators', 'Risk and process': 'risk' };
+  var MOD = { 'Foundations': 'foundations', 'Reading the terminal': 'terminal', 'Auction theory': 'auction', 'Indicators': 'indicators', 'Risk and process': 'risk', 'Setups and playbooks': 'setups' };
   var videos = {};
   var videoSite = fetch('/api/site').then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) { videos = j.videos || {}; }).catch(function () {});
   /** An embeddable player for an MP4, YouTube, Loom or Cloudflare Stream link; '' for anything else. */
@@ -32,7 +32,7 @@
   }
   function mountMedia() { if (window.RyuuWalk) window.RyuuWalk.scan(main); }
   // Ryuu Capital (2026-12-06): the animated illustration at the top of each lesson (sims.js), and a usage ping per lesson opened or studied.
-  var SIM = { market: 'book', perps: 'book', liquidations: 'risk', heatmap: 'heatmap', orderflow: 'heatmap', profile: 'profile', auction: 'profile', vwap: 'rsi', sessions: 'profile', indicators: 'rsi', sizing: 'risk', expectancy: 'replay', playbook: 'replay' };
+  var SIM = { market: 'book', perps: 'book', liquidations: 'risk', heatmap: 'heatmap', orderflow: 'heatmap', profile: 'profile', auction: 'profile', vwap: 'rsi', sessions: 'profile', indicators: 'rsi', sizing: 'risk', expectancy: 'replay', playbook: 'replay', lob: 'heatmap', amtvwap: 'profile', sfp: 'replay', sfpfvg: 'replay', structure: 'replay' };
   var ping = function (lessonId, studied) {
     var send = function () { if (window.ryuuPing) window.ryuuPing({ page: 'academy', lesson: lessonId, done: !!studied }); };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', send); else send();   // site.js (deferred) defines ryuuPing

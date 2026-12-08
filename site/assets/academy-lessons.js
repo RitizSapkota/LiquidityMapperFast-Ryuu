@@ -308,6 +308,143 @@ window.RYUU_LESSONS = [
     { q: 'Name two habits that improve the odds.', a: 'Any two of: lower costs, small fixed risk with a daily limit, a tested narrow playbook, honest journaling.' },
     { q: 'How many past examples should you test before trusting a setup?', a: 'At least 50–100, including failures, with costs included.' }],
   terminal: 'Use Go to and Replay at 300× to collect past examples of one setup quickly.' },
+
+// Directive 15 §4 (2026-12-08): Setups and playbooks. Five setups written as rules a member can test. Each one is a convention traders
+// use, not a law of the market: the lessons say what to look for, where the trade is wrong, and how to test it before risking money.
+{ id: 'lob', module: 'Setups and playbooks', title: 'Reading the order book (LOB / DOM) and spotting spoofing', minutes: 9,
+  lead: 'The book shows intentions; the tape shows what actually traded. Trust the second.',
+  body: `
+<h3>The limit order book and the DOM</h3>
+<p>The <b>limit order book (LOB)</b> is every resting bid and ask at each price. A <b>DOM</b> (depth of market, or price ladder) shows the same thing as a vertical ladder: prices down the middle, resting size on each side, and often the volume that traded at each price. The heatmap in the terminal is the book drawn over time: each horizontal band is size resting at a price, brighter for more.</p>
+<h3>What a large resting order can mean</h3>
+<p>A large bid below the price can be a real buyer who wants to fill there, a market maker's quote, a hedge, or an order placed to be seen and pulled. The book alone cannot tell you which. What tells you is <b>what happens when price reaches it</b>:</p>
+<ul>
+<li><b>It fills and holds:</b> aggressive sellers trade into it, the size shrinks on the tape, and price does not go through. That is <b>absorption</b>: a real buyer.</li>
+<li><b>It is pulled</b> just before price arrives: the band vanishes on the heatmap with little or no volume traded at that price. The order was never meant to fill.</li>
+<li><b>It moves with price</b>, staying a fixed distance away: a quote or a deterrent, not a level.</li>
+</ul>
+<h3>Spoofing</h3>
+<p><b>Spoofing</b> is placing orders you intend to cancel before they fill, to make others believe there is more supply or demand than there is. In US futures markets it is illegal under the Dodd-Frank Act (2010), which added it to the Commodity Exchange Act; the best-known case is Navinder Sarao, who pleaded guilty in 2016 to spoofing E-mini S&amp;P 500 futures around the 2010 Flash Crash. Crypto venues differ in how they police it, so assume you will see it.</p>
+<p>The pattern on the heatmap: a large wall appears a little away from the price, price drifts away from it (others front-run it), and the wall disappears as price comes back. Repeated appear-and-pull at the same distance is the signature. The defence is simple: <b>never treat a wall as support or resistance until it has traded</b>.</p>
+<h3>A playbook: the held wall</h3>
+<ol>
+<li>Mark a large wall that has stayed in the book for several minutes without moving with price.</li>
+<li>Wait for price to reach it. Watch the tape and delta at that price: heavy aggressive selling into a bid that does not shrink is absorption.</li>
+<li>Enter only after the reaction: a candle that closes back away from the wall with delta turning the other way.</li>
+<li>Stop just beyond the wall. If it is pulled or traded through, the idea is wrong; get out.</li>
+</ol>
+<p class="note">Walls pulled before price arrives are information too: the side that pulled did not want to trade there. Do not fade a move just because a wall was in the way a minute ago.</p>`,
+  quiz: [
+    { q: 'A 500 BTC bid sits 0.5% below the price. Price falls to it and the bid disappears with almost no volume traded at that price. What happened?', a: 'The order was pulled before it could fill. It was not real support, and price is now free to trade lower.' },
+    { q: 'How do you tell absorption from a pulled order on the heatmap?', a: 'Absorption: the band stays while aggressive volume trades into it at that price (high volume, price holds). A pull: the band vanishes before or as price arrives, with little traded there.' },
+    { q: 'Where does the stop go on a held-wall trade, and why?', a: 'Just beyond the wall: if price trades through it or the wall is pulled, the reason for the trade no longer exists.' }],
+  terminal: 'On the heatmap, find a wall that has rested for 10 minutes. Replay the moment price reaches it with the footprint on and watch whether it fills or vanishes.' },
+
+{ id: 'amtvwap', module: 'Setups and playbooks', title: 'VWAP through an Auction Market Theory lens', minutes: 8,
+  lead: 'VWAP is where the day has done its business. Distance from it is a question: is the market accepting new prices or rejecting them?',
+  body: `
+<h3>VWAP as the fair price of the session</h3>
+<p>The <b>VWAP</b> is the average price of every unit traded since the anchor (the session open), weighted by volume: <code>Σ(price × volume) ÷ Σ volume</code>, using the typical price (high + low + close) ÷ 3 of each candle. It is where the average participant of the day is positioned, which is why many funds benchmark their fills against it.</p>
+<h3>The auction view</h3>
+<p>Auction Market Theory (from J. Peter Steidlmayer's work at the CBOT and James Dalton's <i>Mind Over Markets</i>) says a market moves to find the price that trades the most volume, then rotates around it until new information pushes it away. Read that way:</p>
+<ul>
+<li><b>VWAP is the session's centre of value</b>: the volume-weighted average of where business was done, the role the POC plays in a profile.</li>
+<li><b>The standard deviation bands</b> around VWAP (the volume-weighted spread of prices) mark the edges of value. ±1σ plays the role of the value area high and low (VAH, VAL).</li>
+<li><b>Inside ±1σ</b> the market is in balance: responsive trade, fading the edges back to VWAP, is the base case.</li>
+<li><b>Outside ±1σ with acceptance</b> (time and volume building there, VWAP turning toward price) the market is in imbalance: initiative trade, going with the move, is the base case.</li>
+</ul>
+<h3>Two playbooks</h3>
+<p><b>Rotation (balance):</b> VWAP flat, price tagging +1σ and failing (a rejection candle, delta fading). Target VWAP; stop beyond the band's extreme. Do not take it when VWAP is sloping hard: that is a trend day, and the band is where trends pause, not end.</p>
+<p><b>Acceptance (imbalance):</b> price breaks +1σ, holds above it for several candles with volume, and VWAP starts to slope up. Buy the first pullback that holds the band (the old edge of value is now support); stop back inside value; target +2σ or the prior day's levels.</p>
+<p class="note">The AMT VWAP indicator in the Clean Chart draws exactly this: VWAP as an orange POC line, the ±1σ value area shaded with its VAH and VAL. Change the width in its settings if you want 0.5σ or 2σ.</p>`,
+  quiz: [
+    { q: 'VWAP is flat and price has spent three hours between the ±1σ bands. Which kind of trade is the base case?', a: 'Responsive: fade the edges of value back toward VWAP. The market is in balance.' },
+    { q: 'What turns a break above +1σ from a likely fade into a likely continuation?', a: 'Acceptance: time and volume building above the band, a successful retest that holds, and VWAP turning up toward price.' },
+    { q: 'How is VWAP calculated?', a: 'The sum of typical price × volume divided by the sum of volume, from the anchor (here the 00:00 UTC session open).' }],
+  terminal: 'In the Clean Chart, open Order Flow and switch on AMT VWAP. Find one balance day and one trend day this month and compare how price used the bands.' },
+
+{ id: 'sfp', module: 'Setups and playbooks', title: 'The swing failure pattern (SFP)', minutes: 7,
+  lead: 'A break of a high that cannot hold above it often tells you who was trapped.',
+  body: `
+<h3>What it is</h3>
+<p>A <b>swing failure pattern</b> is a candle that trades beyond a clear prior swing high (or low) and then <b>closes back inside</b> it. The wick takes out the level; the close says the market could not stay there.</p>
+<h3>Why it can work</h3>
+<p>Above an obvious swing high rest buy-stop orders: stops of shorts and breakout buy orders. When price trades through, those orders fill as market buys, and that liquidity lets larger sellers fill their size. If no new buyers keep price above the level, it falls back, and the breakout buyers are now trapped long with their stops below. That is the fuel for the move back.</p>
+<h3>The rules (a bearish SFP; flip them for a bullish one)</h3>
+<ol>
+<li><b>The level:</b> a clear swing high that others can see, ideally one that has held for some time or is a prior day's or week's high. Equal highs are better: more stops sit above them.</li>
+<li><b>The sweep:</b> a candle trades above the high.</li>
+<li><b>The failure:</b> the same candle closes back below the high. On your trading timeframe, wait for the close; a wick that is still forming is not an SFP.</li>
+<li><b>Confirmation (optional but useful):</b> negative delta or CVD turning down on the sweep candle, open interest rising into the sweep (new longs that are now trapped), or absorption of the buying on the footprint.</li>
+<li><b>Entry:</b> at the close of the SFP candle, or on a retest of the swept level from below.</li>
+<li><b>Stop:</b> above the wick's high. If price trades there again, the failure failed.</li>
+<li><b>Target:</b> the middle of the range, then the opposite swing; at least 2R, or skip it.</li>
+</ol>
+<p class="note">An SFP against a strong trend on a higher timeframe fails often. They work best at the edges of a range, or at a higher-timeframe level, when the sweep happens on falling momentum.</p>`,
+  quiz: [
+    { q: 'Price trades above yesterday\'s high and the 1h candle closes above it. Is that an SFP?', a: 'No. An SFP needs the candle to close back inside, below the swept high. A close above is a breakout that has held so far.' },
+    { q: 'Where is the stop on a bearish SFP?', a: 'Above the high of the sweep wick.' },
+    { q: 'Why are equal highs a better SFP level than a single high?', a: 'More traders see them and place stops and breakout orders above them, so the sweep releases more liquidity and traps more people.' }],
+  terminal: 'Replay the last month on the 1h chart. Mark every sweep of a prior day high or low and note which closed back inside and what happened next. Draw each with the Long/Short box to measure R.' },
+
+{ id: 'sfpfvg', module: 'Setups and playbooks', title: 'SFP plus FVG: entering from an inefficient area', minutes: 9,
+  lead: 'A sweep tells you who is trapped. The gap the reversal leaves tells you where to get in.',
+  body: `
+<h3>Fair value gaps</h3>
+<p>A <b>fair value gap (FVG)</b>, also called an imbalance or inefficiency, is a three-candle pattern in a fast move. In a move up, it is the space between the <b>high of candle 1</b> and the <b>low of candle 3</b>, which candle 2 crossed so quickly that the two never overlapped. Price traded there in one direction only; little two-sided business was done. In a move down it is the space between candle 1's low and candle 3's high.</p>
+<p>Price often returns into such gaps before continuing; often is not always. Treat an FVG as an area to look for an entry, not as a level that must hold. The midpoint of the gap (its 0.5, sometimes called consequent encroachment) is a common reference: a gap that is filled past its 0.5 on a closing basis is weakening.</p>
+<h3>Putting the two together</h3>
+<ol>
+<li><b>Context:</b> a higher-timeframe level (prior day or week high or low, a range edge, an HTF FVG or order block).</li>
+<li><b>Sweep:</b> an SFP at that level on your timeframe (previous lesson).</li>
+<li><b>Displacement:</b> the reversal from the sweep is fast and leaves an FVG on the way back. That gap is evidence the other side stepped in with size.</li>
+<li><b>Entry:</b> a limit order in the FVG left by the displacement, at its near edge or its 0.5.</li>
+<li><b>Stop:</b> beyond the sweep's wick. Not inside the gap: a gap can be filled completely and still hold.</li>
+<li><b>Target:</b> the opposite liquidity, such as the other side of the range or the next swing. Check that it is at least 2R from your entry before you place the order.</li>
+</ol>
+<h3>When to stand aside</h3>
+<ul>
+<li>The move away from the sweep is slow and overlapping (no FVG): no displacement, no evidence.</li>
+<li>Price closes through the far side of the gap before your entry fills: the gap failed.</li>
+<li>The higher timeframe is trending hard through the level you are fading.</li>
+</ul>
+<p class="note">In the Clean Chart, draw a Zone over the gap, turn on its 0.5 midpoint and label it FVG. The Long/Short box shows your R before you commit.</p>`,
+  quiz: [
+    { q: 'In a move up, which two prices bound the fair value gap?', a: 'The high of the first candle and the low of the third candle.' },
+    { q: 'Why does the stop go beyond the sweep wick and not just beyond the FVG?', a: 'Because a gap can be filled fully and still hold. The trade is only wrong if the sweep itself fails, that is, if price takes out the wick.' },
+    { q: 'The reversal from the sweep is slow and every candle overlaps the last. Take the trade?', a: 'No. There is no displacement and no FVG, so no evidence that size stepped in. Stand aside.' }],
+  terminal: 'Find three sweeps of a prior day high or low this month on the 15m chart. Mark the FVG each reversal left with a Zone (0.5 midpoint on, label FVG) and record whether price came back into it.' },
+
+{ id: 'structure', module: 'Setups and playbooks', title: 'Market structure: BOS, MSB, order blocks and the golden pocket', minutes: 10,
+  lead: 'Structure tells you the direction; the retracement levels tell you where the risk is small.',
+  body: `
+<h3>Structure</h3>
+<p>An uptrend makes <b>higher highs and higher lows</b>; a downtrend makes lower lows and lower highs. A <b>break of structure (BOS)</b> is price closing beyond the last swing in the direction of the trend: a new higher high in an uptrend. A <b>market structure break (MSB)</b>, also called a change of character, is a close beyond the last swing <b>against</b> the trend: in an uptrend, a close below the last higher low. A BOS says the trend continues; an MSB is the first sign it may be ending.</p>
+<h3>Points of interest and order blocks</h3>
+<p>A <b>point of interest (POI)</b> is an area on a higher timeframe where you expect a reaction: a prior high or low, an HTF FVG, a volume node, or an order block. An <b>order block</b>, as the term is used by many traders, is the last opposite-colour candle before the displacement that broke structure: for a bullish one, the last down candle before the strong move up. The idea is that it marks where large buying started; price returning to it can find the same buyers. It is a convention, so test it like any other.</p>
+<h3>The fib levels</h3>
+<p>Draw a Fibonacci retracement over the impulse that made the BOS, from the swing low to the new high for a move up:</p>
+<ul>
+<li><b>0.5, equilibrium:</b> the midpoint. Above it is premium, below it is discount. In an uptrend, buy in discount, not in premium.</li>
+<li><b>0.618 to 0.718, the golden pocket:</b> a deep retracement that still leaves the impulse intact. Entries here keep the stop (below the swing low) close.</li>
+</ul>
+<p>The numbers matter less than the logic: you want to buy a pullback deep enough that the risk to the swing low is small, in a trend that is still intact.</p>
+<h3>The playbook (bullish; flip it for bearish)</h3>
+<ol>
+<li><b>HTF direction:</b> on the 4h or daily, the last BOS was up, or price is at an HTF POI in discount.</li>
+<li><b>LTF shift:</b> on the 15m or 1h, an MSB up away from the POI, with displacement.</li>
+<li><b>Map the leg:</b> fib from the swing low to the high that made the MSB. Mark the order block or FVG the move left.</li>
+<li><b>Entry:</b> where the order block or FVG overlaps the 0.5 to 0.718 zone. An overlap of two reasons is the point.</li>
+<li><b>Stop:</b> below the swing low of the leg (the 1.0).</li>
+<li><b>Targets:</b> the high of the leg (0.0) first, then the next HTF liquidity. Skip trades under 2R.</li>
+<li><b>Invalidation:</b> a close below the swing low, or below the order block, ends the idea.</li>
+</ol>
+<p class="note">In the Clean Chart, the fib tool has presets for 0.5 EQ only and for the Golden pocket (0.5, 0.618, 0.718, shaded). The Zone tool marks the order block with its 0.5 midpoint and an OB, POI or BOS label.</p>`,
+  quiz: [
+    { q: 'In an uptrend, price closes below the last higher low. Is that a BOS or an MSB?', a: 'An MSB (change of character): a break against the trend, the first sign it may be ending.' },
+    { q: 'You draw a fib from a swing low of 100 to a high of 120. Where are the 0.5 and the golden pocket?', a: '0.5 is 110. The golden pocket 0.618 to 0.718 is about 107.64 to 105.64 (120 − 20 × 0.618 and 120 − 20 × 0.718).' },
+    { q: 'Why look for an order block inside the golden pocket rather than either alone?', a: 'Two independent reasons at one price make the level more meaningful, and the deep retracement keeps the stop below the swing low small relative to the target.' }],
+  terminal: 'On the 1h chart, find the last MSB. Draw the fib with the Golden pocket preset over the leg and a Zone (label OB, 0.5 on) on the order block. Use Replay to see how price treated the overlap.' },
 ];
 
 window.RYUU_GLOSSARY = [
