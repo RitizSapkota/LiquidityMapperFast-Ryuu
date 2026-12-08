@@ -13,7 +13,12 @@ const OFFICE = [/^\/office(\.html)?\/?$/, /^\/assets\/office\.js$/];
 export async function onRequest(context) {
   const { request, env, next } = context;
   const url = new URL(request.url);
-  const office = OFFICE.some((r) => r.test(url.pathname));
+  // Ryuu Capital (2026-12-08): the site lives on ryuucapital.xyz only. Cloudflare's own addresses (ryuu-capital.pages.dev and each
+  // deployment's <hash>.ryuu-capital.pages.dev) send every page visit there. Only GET and HEAD: a webhook posting to an old address still lands.
+  if (url.hostname.endsWith('.pages.dev') && (request.method === 'GET' || request.method === 'HEAD')) {
+    return new Response(null, { status: 301, headers: { Location: `https://ryuucapital.xyz${url.pathname}${url.search}`, 'Cache-Control': 'public, max-age=3600' } });
+  }
+  const office =OFFICE.some((r) => r.test(url.pathname));
   const terminal = TERMINAL.test(url.pathname) && (env.TERMINAL_PAYWALL === 'on' || (await settings(env)).terminal_paywall === 'on');
   const locked = office || terminal || PROTECTED.some((r) => r.test(url.pathname));
   if (!locked) return next();
