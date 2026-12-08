@@ -294,6 +294,22 @@ async function etfSave(env, request) {
   return json({ message: `Saved ${rows.length} ${asset.toUpperCase()} days (${rows[0].d} to ${last.d}). Latest total: ${last.total == null ? 'no figure yet' : `${last.total} $m`}.`, funds: p.tickers.length });
 }
 
+// Directive 20 §6 (2026-12-08): the Bot cockpit's data: the latest report in full and up to 600 points of the series (equity and prices),
+// thinned evenly, from the last 7 days. connected: a report within the last 2 minutes. setup: whether BOT_WEBHOOK_SECRET is set.
+async function botTelemetry(env) {
+  const d = await db(env); if (!d) return json({ setup: !!env.BOT_WEBHOOK_SECRET, connected: false, latest: null, series: [] });
+  const rows = (await d.prepare('SELECT at, body FROM bot_telemetry ORDER BY at').all()).results ?? [];
+  const parse = (r) => { try { return JSON.parse(r.body); } catch { return null; } };
+  const every = Math.max(1, Math.ceil(rows.length / 600)), series = [];
+  rows.forEach((r, i) => {
+    if (i % every && i !== rows.length - 1) return;
+    const b = parse(r); if (!b) return;
+    series.push({ at: r.at, equity: Number(b.equity) || null, prices: b.prices && typeof b.prices === 'object' ? b.prices : {} });
+  });
+  const last = rows[rows.length - 1];
+  return json({ setup: !!env.BOT_WEBHOOK_SECRET, connected: !!last && Date.now() - last.at < 120_000, lastAt: last?.at ?? null, latest: last ? parse(last) : null, series });
+}
+
 export async function onRequest({ request, env, params }) {
   const m = await readMember(request, env);
   if (!m.ok || !m.owner) return json({ error: 'The back office is for the owner. Sign in with the owner email and password.' }, 401);
@@ -309,6 +325,7 @@ export async function onRequest({ request, env, params }) {
     if (route === 'engagement' && method === 'GET') return await engagement(env);
     if (route === 'etf' && method === 'GET') return await etfStatus(env);
     if (route === 'etf' && method === 'POST') return await etfSave(env, request);
+    if (route === 'bot' && method === 'GET') return await botTelemetry(env);
     return json({ error: 'Not found.' }, 404);
   } catch (err) {
     console.error('office', route, err);

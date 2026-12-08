@@ -2,6 +2,10 @@ import { el } from '../dom.ts';
 import { currentCoin } from '../coin.ts';
 import { heatOff } from '../ryuu-extras.ts';
 import type { Store } from '../store.ts';
+import { makeOrb } from './orb.ts';
+import { microNow } from './micro.ts';
+import { stressScore } from './log-setup.ts';
+import { switchedOff } from './announce.ts';
 
 /**
  * Ryuu Capital (2026-12-06): Astraeus, Ryuu's AI analyst (members). A panel docked at the side of the terminal: the member asks a question,
@@ -120,20 +124,53 @@ function render(into: HTMLElement, text: string): void {
   }
 }
 
+/**
+ * Directive 20 §5.2: a committee answer (### Orderflow Agent … ### Committee) drawn as three agent cards and the committee's summary. While it
+ * streams, the agent being written shows as working and the ones after it as waiting.
+ */
+const isCommittee = (text: string): boolean => /^\s*###\s*Orderflow Agent/.test(text);
+function renderCommittee(into: HTMLElement, text: string, streaming: boolean): void {
+  const parts = text.split(/^###\s*/m).filter(x => x.trim()).map(x => { const i = x.indexOf('\n'); return { title: (i < 0 ? x : x.slice(0, i)).trim(), body: i < 0 ? '' : x.slice(i + 1) }; });
+  into.replaceChildren();
+  into.classList.add('ask-committee');
+  const names = ['Orderflow Agent', 'Cohorts Agent', 'Structure Agent'], about: Record<string, string> = { 'Orderflow Agent': 'CVD · OFI · VPIN · walls', 'Cohorts Agent': 'Hyperliquid wallet groups', 'Structure Agent': 'TPO · funding · open interest' };
+  const grid = el('div', { class: 'cm-agents' });
+  names.forEach(name => {
+    const part = parts.find(x => x.title.startsWith(name)), lastIdx = parts.length - 1, at = part ? parts.indexOf(part) : -1;
+    const state = !part ? (streaming ? 'waiting' : 'done') : streaming && at === lastIdx ? 'working' : 'done';
+    const body = el('div', { class: 'cm-body' });
+    if (part) render(body, part.body); else body.append(el('p', { class: 'cm-wait', textContent: streaming ? 'Waiting for the desk…' : 'n/a' }));
+    grid.append(el('section', { class: `cm-agent ${state}` }, el('header', {}, el('i', { class: 'cm-dot' }), el('b', { textContent: name }), el('small', { textContent: about[name] ?? '' })), body));
+  });
+  into.append(grid);
+  const sum = parts.find(x => x.title.startsWith('Committee'));
+  if (sum) { const box = el('section', { class: 'cm-sum' }, el('header', {}, el('b', { textContent: 'Committee synthesis' }))); const b = el('div'); render(b, sum.body); box.append(b); into.append(box); }
+}
+
 function build(): HTMLElement {
   const turns: Turn[] = (() => { try { return JSON.parse(sessionStorage.getItem(KEY) ?? '[]') as Turn[]; } catch { return []; } })();
   let busy = false, controller: AbortController | null = null, gated: 'members' | 'soon' | null = null;
 
   const close = el('button', { type: 'button', class: 'nw-btn', textContent: '✕', ariaLabel: 'Close Astraeus', tip: 'Close Astraeus' });
   const clear = el('button', { type: 'button', class: 'nw-btn', textContent: 'New chat', tip: 'Start a new conversation.' });
-  const readBtn = el('button', { type: 'button', class: 'nw-btn ask-read', textContent: 'Read This Chart', tip: 'Three bullets from the live data: CVD, open interest, funding, liquidations, session TPO, OFI / VPIN and the largest walls. Data synthesis only, not financial advice.' });
+  const readBtn = el('button', { type: 'button', class: 'nw-btn ask-read', textContent: 'Read This Chart', tip: 'Three agents read the live data (Orderflow: CVD, OFI, VPIN, walls · Cohorts: the Hyperliquid wallet groups · Structure: session TPO, funding, open interest) and a committee sums it up in three bullets. Data synthesis only, not financial advice.' });
   const left = el('span', { class: 'ask-left' });
   const log = el('div', { class: 'ask-log', role: 'log', ariaLive: 'polite', ariaLabel: 'Conversation' });
   const input = el('textarea', { class: 'ask-input', rows: 2, maxLength: 2000, placeholder: 'Ask Astraeus about your chart, a tool or the markets…', ariaLabel: 'Your question' });
   const send = el('button', { type: 'button', class: 'ask-send', textContent: 'Ask' });
   const chart = el('input', { type: 'checkbox', checked: true });
+  // Directive 20 §5.1: the Neural Core. Its pace follows the live Market Stress score (VPIN, Kyle's lambda, OFI) and quickens while answering.
+  const orb = makeOrb(104), coreText = el('small', { class: 'ask-core-text' });
+  const core = el('div', { class: 'ask-core ryuu-flag-orb' }, orb.el, el('div', {}, el('b', { textContent: 'Neural Core' }), coreText));
+  const paintCore = (): void => {
+    const m = microNow(), sc = stressScore(m);
+    orb.setStress(sc);
+    coreText.textContent = sc === null ? 'Market Stress: reading the flow…' : `Market Stress ${sc}/100 · VPIN ${m.vpin === null ? 'n/a' : m.vpin.toFixed(2)} · liquidity ${m.fragility ?? 'n/a'}`;
+  };
+  setInterval(() => { if (!p.hidden && !switchedOff('orb')) paintCore(); }, 2000);
   const p = el('aside', { class: 'ask-panel', ariaLabel: 'Astraeus' },
     el('div', { class: 'nw-head' }, el('b', { textContent: 'ASTRAEUS' }), el('span', { class: 'ask-tag', textContent: 'AI ANALYST' }), el('span', { class: 'nw-sp' }), left, readBtn, clear, close),
+    core,
     log,
     el('div', { class: 'ask-compose' }, input, el('div', { class: 'ask-row' }, el('label', { class: 'ask-chart', tip: 'Send a picture of the chart and its numbers with the question, so Astraeus can read it. Untick for general questions.' }, chart, ' Include my chart'), el('span', { class: 'nw-sp' }), send)),
     el('div', { class: 'nw-foot' }, 'Educational only. Astraeus explains what the chart shows; it does not tell you to buy or sell or give price targets. Data synthesis only · Not financial advice. AI can be wrong: check what it says.'));
@@ -142,7 +179,7 @@ function build(): HTMLElement {
   const save = (): void => { try { sessionStorage.setItem(KEY, JSON.stringify(turns.slice(-20))); } catch { /* kept for this view */ } };
   const bubble = (t: Turn): HTMLElement => {
     const b = el('div', { class: `ask-msg ${t.role}` });
-    if (t.role === 'user') b.textContent = t.content; else render(b, t.content);
+    if (t.role === 'user') b.textContent = t.content; else if (isCommittee(t.content)) renderCommittee(b, t.content, false); else render(b, t.content);
     log.append(b); log.scrollTop = log.scrollHeight;
     return b;
   };
@@ -188,6 +225,24 @@ function build(): HTMLElement {
     if (busy || gated === 'members') return;
     const rc = await import('./read-chart.ts'), data = await rc.readChart();
     if (!data) { note('The chart is still loading. Try again in a moment.'); return; }
+    // Directive 20 §5.2: three agents and a committee, unless the owner has switched the committee off (then the three bullets as before).
+    if (!switchedOff('committee')) {
+      const feed = await import('./cohort-feed.ts');
+      feed.setCohortCoin(data.coin);
+      const done = feed.useCohorts(() => {});
+      setTimeout(done, 300_000);   // keep reading the groups a few minutes, for the next question
+      for (let i = 0; i < 12 && !(feed.cohortView()?.accountsRead); i++) await new Promise(r => setTimeout(r, 500));
+      const cohorts = feed.cohortSummary();
+      if (gated === 'soon') {
+        log.replaceChildren(); turns.length = 0;
+        const answer: Turn = { role: 'assistant', content: rc.committeeOffline(data, cohorts) };
+        turns.push(answer); bubble(answer);
+        note('Written from the live numbers. Astraeus AI is coming soon.');
+        return;
+      }
+      await ask('Read This Chart', { ...data, cohorts }, 'committee');
+      return;
+    }
     if (gated === 'soon') {
       log.replaceChildren(); turns.length = 0;
       const answer: Turn = { role: 'assistant', content: `**Read This Chart · ${data.coin} ${data.timeframe} · ${data.timeUtc} UTC**\n${rc.synthesize(data).map(b => `- ${b}`).join('\n')}` };
@@ -197,12 +252,12 @@ function build(): HTMLElement {
     }
     await ask('Read This Chart', data);
   }
-  async function ask(asked?: string, live?: unknown): Promise<void> {
+  async function ask(asked?: string, live?: unknown, mode: 'read' | 'committee' = 'read'): Promise<void> {
     const q = (asked ?? input.value).trim();
     if (!q || busy) return;
     if (!live && await screenHere(q)) return;
     if (gated) { note('Astraeus AI is coming soon. Screens (e.g. "perps with negative funding") and Read This Chart work now.'); return; }
-    busy = true; send.textContent = 'Stop'; if (!asked) input.value = '';
+    busy = true; orb.setBusy(true); send.textContent = 'Stop'; if (!asked) input.value = '';
     if (!turns.length) log.replaceChildren();
     const mine: Turn = { role: 'user', content: q };
     turns.push(mine); bubble(mine);
@@ -213,7 +268,7 @@ function build(): HTMLElement {
       const [image, facts] = chart.checked || live ? await Promise.all([chartPicture(), chartFacts()]) : [null, { coin: currentCoin().coin, timeframe: store!.state.timeframe }];
       const context = live ? { ...facts, live } : facts;
       const r = await fetch('/api/ai', { method: 'POST', credentials: 'same-origin', signal: controller.signal, headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: trimTurns(turns), context, image, mode: live ? 'read' : undefined }) });
+        body: JSON.stringify({ messages: trimTurns(turns), context, image, mode: live ? mode : undefined }) });
       const n = r.headers.get('X-Questions-Left');
       if (n !== null) left.textContent = `${n} left today`;
       if (!r.ok || !r.body) {
@@ -232,17 +287,17 @@ function build(): HTMLElement {
         const { events, rest } = readEvents(buf + value); buf = rest;
         for (const ev of events) {
           const d = ev.data as { t?: string; left?: number; error?: string };
-          if (ev.event === 'text' && d.t) { if (!started) { started = true; out.classList.remove('typing'); } answer.content += d.t; render(out, answer.content); log.scrollTop = log.scrollHeight; }
+          if (ev.event === 'text' && d.t) { if (!started) { started = true; out.classList.remove('typing'); } answer.content += d.t; if (isCommittee(answer.content)) renderCommittee(out, answer.content, true); else render(out, answer.content); log.scrollTop = log.scrollHeight; }
           else if (ev.event === 'done' && typeof d.left === 'number') left.textContent = `${d.left} left today`;
           else if (ev.event === 'error') note(d.error ?? 'Astraeus could not answer just now.');
         }
       }
-      if (!answer.content) { out.remove(); turns.pop(); } else { turns.push(answer); save(); }
+      if (!answer.content) { out.remove(); turns.pop(); } else { if (isCommittee(answer.content)) renderCommittee(out, answer.content, false); turns.push(answer); save(); }
     } catch (error) {
       if ((error as Error).name === 'AbortError') { if (answer.content) { turns.push(answer); save(); } else { out.remove(); turns.pop(); } note('Stopped.'); }
       else { out.remove(); turns.pop(); note('Astraeus could not be reached. Check the connection and try again.'); }
     } finally {
-      busy = false; controller = null; send.textContent = 'Ask'; out.classList.remove('typing');
+      busy = false; orb.setBusy(false); controller = null; send.textContent = 'Ask'; out.classList.remove('typing');
     }
   }
 
@@ -253,7 +308,7 @@ function build(): HTMLElement {
   close.onclick = () => toggleAsk(store!, false);
   clear.onclick = () => { if (busy) controller?.abort(); turns.length = 0; save(); paint(); };
   addEventListener('resize', () => { if (open && panel) place(panel); });
-  paint();
+  paint(); paintCore();
   void fetch('/api/ai', { credentials: 'same-origin' }).then(r => r.ok ? r.json() as Promise<{ member: boolean; live: boolean }> : null)
     .then(st => { if (st && !st.live) gate(st.member ? 'soon' : 'members'); }).catch(() => {});
   return p;

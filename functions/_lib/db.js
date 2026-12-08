@@ -36,6 +36,8 @@ const SCHEMA = [
     reminders INTEGER NOT NULL DEFAULT 0, cancel_mail INTEGER, end_mail INTEGER, updated INTEGER)`,
   // A member's own saved things (sprint 4): tracked wallets, Trade Journal entries and the terminal workspace. `who` is readMember's id.
   'CREATE TABLE IF NOT EXISTS member_data (who TEXT NOT NULL, kind TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL, updated INTEGER NOT NULL, PRIMARY KEY (who, kind, key))',
+  // Directive 20 §6 (2026-12-08): the owner's bot telemetry (functions/api/bot/telemetry.js), one JSON report per row, 7 days kept.
+  'CREATE TABLE IF NOT EXISTS bot_telemetry (at INTEGER PRIMARY KEY, body TEXT NOT NULL)',
 ];
 // Columns added to tables that already exist (each fails harmlessly once it is there).
 const MIGRATE = [
@@ -75,6 +77,9 @@ export const DEFAULTS = {
   // Directives 18/19 (2026-12-08): the homepage tour video, the cohorts page's Hyperliquid open-data card, and the terminal's Venue Mixer,
   // Visual Tape and footprint Per-Venue / Aggregate switch.
   flag_tour: 'everyone', flag_hlopen: 'everyone', flag_mixer: 'everyone', flag_vtape: 'everyone', flag_fpvenues: 'everyone',
+  // Directive 20 (2026-12-08): the Clean Chart's cohort layers, Astraeus's Neural Core, the Read This Chart committee and the Academy's
+  // Socratic drill.
+  flag_cohortchart: 'everyone', flag_orb: 'everyone', flag_committee: 'everyone', flag_drill: 'everyone',
 };
 let cached = null, cachedAt = 0;
 /** All settings (defaults filled in), cached for 30 seconds per worker. */

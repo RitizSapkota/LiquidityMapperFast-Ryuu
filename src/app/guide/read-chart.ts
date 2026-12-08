@@ -131,3 +131,36 @@ export function synthesize(r: ChartRead): string[] {
   const b3 = `**Liquidity:** largest resting walls within 3%: ${wall(walls.bid, 'bid')}, ${wall(walls.ask, 'ask')}. ${ofi}; ${vp}; liquidity ${micro.fragility ?? 'n/a'}.`;
   return [b1, b2, b3];
 }
+
+/**
+ * Directive 20 §5.2 (2026-12-08): the "Investment Committee" form of Read This Chart. Three agents each read their part of the live state
+ * (Orderflow: CVD, OFI, VPIN, walls; Cohorts: the Hyperliquid wallet groups, cohort-feed.ts; Structure: TPO, funding, open interest) and a
+ * Committee section sums them up in three bullets. Astraeus writes it in one answer with these headings (functions/api/ai.js, mode
+ * "committee"); when Astraeus is not live it is written here from the numbers alone. Descriptions, never calls.
+ */
+export const AGENTS = ['Orderflow Agent', 'Cohorts Agent', 'Structure Agent'] as const;
+export const COMMITTEE = 'Committee';
+
+export function committeeOffline(r: ChartRead, cohorts: Record<string, unknown> | null): string {
+  const [flow, structure, liquidity] = synthesize(r);
+  const strip = (b: string): string => b.replace(/^\*\*[^*]+\*\*\s*/, '');
+  const c = cohorts as null | { winners: { long: number; short: number }; rekt: { long: number; short: number }; netFlow15m: { winners: number; rekt: number; countingSinceMin: number }; within3pctAbove: string | null; within3pctBelow: string | null; source: string };
+  const pct = (s: { long: number; short: number }): string => s.long + s.short ? `${Math.round(s.long / (s.long + s.short) * 100)}% long (${amt(s.long)} long, ${amt(s.short)} short)` : 'no positions read';
+  const cohortLines = c ? [
+    `Winners (Money Printer, Smart Money): ${pct(c.winners)}; Rekt (Full Rekt, Giga-Rekt): ${pct(c.rekt)}.`,
+    `Net market flow over 15 min (counting for ${c.netFlow15m.countingSinceMin} min): winners ${usd(c.netFlow15m.winners)}, rekt ${usd(c.netFlow15m.rekt)}.`,
+    `Within 3% above: ${c.within3pctAbove ?? 'n/a'}. Within 3% below: ${c.within3pctBelow ?? 'n/a'}.`,
+  ] : ['The wallet groups are still being read from Hyperliquid. Ask again in a minute for their positioning, flow and the liquidations near the price.'];
+  const net = r.cvd.spot1h + r.cvd.perp1h;
+  const where = r.price && r.tpo ? (r.price > r.tpo.vah ? 'above the session value area' : r.price < r.tpo.val ? 'below the session value area' : 'inside the session value area') : 'with no session TPO yet';
+  const pos = c && c.winners.long + c.winners.short ? `winners ${Math.round(c.winners.long / (c.winners.long + c.winners.short) * 100)}% long${c.rekt.long + c.rekt.short ? ` against rekt ${Math.round(c.rekt.long / (c.rekt.long + c.rekt.short) * 100)}% long` : ''}` : 'wallet-group positioning not read yet';
+  return [
+    `### ${AGENTS[0]}`, `- ${strip(flow)}`, `- ${strip(liquidity)}`,
+    `### ${AGENTS[1]}`, ...cohortLines.map(l => `- ${l}`),
+    `### ${AGENTS[2]}`, `- ${strip(structure)}`,
+    `### ${COMMITTEE}`,
+    `- **Flow:** ${net >= 0 ? 'net taker buying' : 'net taker selling'} over the last hour (${usd(net)}).`,
+    `- **Positioning:** ${pos}.`,
+    `- **Structure:** price ${r.price ? px(r.price) : 'n/a'} ${where}.`,
+  ].join('\n');
+}

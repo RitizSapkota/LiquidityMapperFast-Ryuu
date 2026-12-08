@@ -11,7 +11,8 @@
   // from /api/site. A lesson with no video shows only the walkthrough: nothing is shown as coming that is not there.
   var MOD = { 'Foundations': 'foundations', 'Reading the terminal': 'terminal', 'Auction theory': 'auction', 'Indicators': 'indicators', 'Risk and process': 'risk', 'Setups and playbooks': 'setups' };
   var videos = {};
-  var videoSite = fetch('/api/site').then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) { videos = j.videos || {}; }).catch(function () {});
+  var siteFlags = {};
+  var videoSite = fetch('/api/site').then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) { videos = j.videos || {}; siteFlags = j.flags || {}; }).catch(function () {});
   /** An embeddable player for an MP4, YouTube, Loom or Cloudflare Stream link; '' for anything else. */
   function player(url) {
     var u; try { u = new URL(url); } catch (e) { return ''; }
@@ -38,6 +39,81 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', send); else send();   // site.js (deferred) defines ryuuPing
   };
 
+
+  // Directive 20 §5.3 (2026-12-08): the Socratic drill. Astraeus asks about the open lesson one question at a time and helps the member reason
+  // to the answer (functions/api/ai.js, mode "tutor"). Each reply counts toward the member's Astraeus questions for the day. The owner turns
+  // it on or off in the back office (Site tab, "Socratic drill"); before Astraeus launches only the owner can use it.
+  var aiState = fetch('/api/ai', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; });
+  function lessonText(l) {
+    var d = document.createElement('div'); d.innerHTML = l.body;
+    return l.lead + '\n\n' + d.textContent.replace(/\n{3,}/g, '\n\n').trim() + '\n\nCheck questions:\n' + l.quiz.map(function (q, i) { return (i + 1) + '. ' + q.q + '\n   Answer: ' + q.a; }).join('\n');
+  }
+  function said(text) {   // **bold** and bullets, from text nodes only
+    var box = document.createElement('div'), ul = null;
+    text.split('\n').forEach(function (raw) {
+      var line = raw.trim(); if (!line) { ul = null; return; }
+      var bullet = /^[-*•]\s+/.test(line), node = document.createElement(bullet ? 'li' : 'p');
+      line.replace(/^[-*•]\s+/, '').replace(/^#+\s*/, '').split(/(\*\*[^*]+\*\*)/).forEach(function (bit) {
+        if (/^\*\*[^*]+\*\*$/.test(bit)) { var b = document.createElement('b'); b.textContent = bit.slice(2, -2); node.appendChild(b); } else node.appendChild(document.createTextNode(bit));
+      });
+      if (bullet) { if (!ul) { ul = document.createElement('ul'); box.appendChild(ul); } ul.appendChild(node); } else { ul = null; box.appendChild(node); }
+    });
+    return box;
+  }
+  function drill(l) {
+    var box = document.getElementById('drill'); if (!box) return;
+    Promise.all([videoSite, aiState]).then(function (r) {
+      var st = r[1] || {}, flag = siteFlags.drill || 'everyone';
+      if (flag === 'off' || (flag === 'owner' && !st.owner) || !document.getElementById('drill')) return;
+      var turns = [], busy = false;
+      box.hidden = false;
+      box.innerHTML = '<span class="eyebrow">Socratic drill</span><h3>Drill this lesson with Astraeus</h3>' +
+        '<p class="fine">Astraeus asks one question at a time and helps you reason your way to the answer, from the idea to reading it on a chart. Each reply counts toward your Astraeus questions for the day.</p>' +
+        '<div class="drill-log" role="log" aria-live="polite"></div>' +
+        '<form class="drill-form" hidden><textarea rows="2" maxlength="2000" placeholder="Your answer…" aria-label="Your answer"></textarea><button class="btn btn-primary btn-sm" type="submit">Answer</button></form>' +
+        '<p class="drill-row"><button class="btn btn-primary btn-sm" type="button" data-go>Start the drill</button> <span class="fine drill-note"></span></p>';
+      var log = box.querySelector('.drill-log'), form = box.querySelector('form'), input = form.querySelector('textarea'), go = box.querySelector('[data-go]'), noteEl = box.querySelector('.drill-note');
+      var note = function (t) { noteEl.textContent = t || ''; };
+      if (!st.live) { go.disabled = true; note(st.member ? 'Opens when Astraeus launches.' : 'For members: sign in to drill.'); return; }
+      var bubble = function (role, text) { var m = document.createElement('div'); m.className = 'drill-msg ' + role; if (role === 'user') m.textContent = text; else m.appendChild(said(text)); log.appendChild(m); m.scrollIntoView({ block: 'nearest' }); return m; };
+      function send(text) {
+        if (busy) return; busy = true; note('Astraeus is thinking…');
+        turns.push({ role: 'user', content: text });
+        if (text !== 'Start the drill.') bubble('user', text);
+        var out = bubble('assistant', '…'), answer = '';
+        fetch('/api/ai', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ messages: turns.slice(-10), mode: 'tutor', lesson: { id: l.id, title: l.title, text: lessonText(l) } }) })
+          .then(function (res) {
+            if (!res.ok || !res.body) return res.json().catch(function () { return {}; }).then(function (e) { throw new Error(e.error || 'Astraeus could not answer just now. Try again.'); });
+            var reader = res.body.getReader(), dec = new TextDecoder(), buf = '';
+            var pump = function () {
+              return reader.read().then(function (x) {
+                if (x.done) return;
+                buf += dec.decode(x.value, { stream: true });
+                var parts = buf.split('\n\n'); buf = parts.pop();
+                parts.forEach(function (part) {
+                  var ev = 'message', data = '';
+                  part.split('\n').forEach(function (line) { if (line.indexOf('event:') === 0) ev = line.slice(6).trim(); else if (line.indexOf('data:') === 0) data += line.slice(5).trim(); });
+                  var d; try { d = JSON.parse(data); } catch (e) { return; }
+                  if (ev === 'text' && d.t) { answer += d.t; out.replaceChildren(said(answer)); }
+                  else if (ev === 'done' && typeof d.left === 'number') note(d.left + ' Astraeus questions left today.');
+                  else if (ev === 'error') note(d.error || 'Astraeus could not answer just now.');
+                });
+                return pump();
+              });
+            };
+            return pump();
+          })
+          .then(function () { if (answer) turns.push({ role: 'assistant', content: answer }); else { out.remove(); turns.pop(); } if (noteEl.textContent === 'Astraeus is thinking…') note(''); })
+          .catch(function (e) { out.remove(); turns.pop(); note(e.message); })
+          .then(function () { busy = false; form.hidden = false; go.textContent = 'Start again'; input.focus(); });
+      }
+      go.onclick = function () { turns = []; log.innerHTML = ''; send('Start the drill.'); };
+      form.onsubmit = function (e) { e.preventDefault(); var t = input.value.trim(); if (!t) return; input.value = ''; send(t); };
+      input.onkeydown = function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } };
+    });
+  }
+
   function progress() {
     var n = L.filter(function (l) { return done[l.id]; }).length;
     document.getElementById('bar').style.width = (L.length ? n / L.length * 100 : 0) + '%';
@@ -60,11 +136,13 @@
     main.innerHTML = '<article data-id="' + l.id + '">' + media(MOD[l.module] || 'foundations', l.id) + '<span class="eyebrow">' + esc(l.module) + ' · ' + l.minutes + ' min</span><h1>' + esc(l.title) + '</h1><p class="lead">' + esc(l.lead) + '</p>' + l.body +
       '<div class="practise"><b>Practise in the terminal.</b> ' + esc(l.terminal) + '</div>' +
       '<h3>Check yourself</h3><div class="quiz">' + l.quiz.map(function (q) { return '<details><summary>' + esc(q.q) + '</summary><p>' + esc(q.a) + '</p></details>'; }).join('') + '</div>' +
+      '<section class="drill" id="drill" hidden></section>' +
       '<div class="ac-nav"><label><input type="checkbox" id="done"' + (done[l.id] ? ' checked' : '') + '> Studied</label><span>' +
       (i > 0 ? '<a class="btn btn-ghost btn-sm" href="#learn/' + L[i - 1].id + '">← Previous</a> ' : '') +
       (i < L.length - 1 ? '<a class="btn btn-primary btn-sm" href="#learn/' + L[i + 1].id + '">Next →</a>' : '<a class="btn btn-primary btn-sm" href="#tools">Open the tools →</a>') + '</span></div></article>';
     document.getElementById('done').onchange = function (e) { done[l.id] = e.target.checked; save(DONE, done); progress(); renderList(l.id); if (e.target.checked) ping(l.id, true); };
     if (window.RyuuSim) window.RyuuSim.scan(main);
+    drill(l);
     mountMedia();
     // The owner's video arrives a moment later: put it in when it does (only if this lesson is still open and had none).
     videoSite.then(function () { var art = main.querySelector('article'); if (art && art.dataset.id === l.id && !art.querySelector('.vid-block')) { var v = player(videos[l.id] || videos[MOD[l.module]] || ''); if (v) art.insertAdjacentHTML('afterbegin', '<div class="vid-block"><span class="eyebrow">Video lesson</span>' + v + '</div>'); } });

@@ -1,0 +1,245 @@
+import type { Store } from '../store.ts';
+import type { RiskChart } from './risk-calc.ts';
+import { paletteOf } from '../theme.ts';
+import { pixelRatio } from '../pixel-ratio.ts';
+import { switchedOff } from './announce.ts';
+import { useCohorts, cohortView, cohortVersion, setCohortCoin, mostly, groupIndex, usd, type CohortView, type Exposure, type Trigger } from './cohort-feed.ts';
+
+/**
+ * Ryuu Capital (2026-12-08, directive 20 §3.2, built on free Hyperliquid data): the Clean Chart's cohort layers, each switched from its
+ * Cohorts menu and all off at first.
+ * - If Price Gets Here: a floating table from +10 % to −15 %: the liquidations, stops and take-profits of the tracked accounts that the move
+ *   would set off, which group they mostly belong to, the ratio of forced flow (liquidations + stops) to take-profits, and a badge where the
+ *   dollars bunch up (Overweight: twice the average per 1 % of move on that side; Extreme: four times and $1M or more).
+ * - Cohort liquidity bars: horizontal bars on the right of the price axis, coloured Liq | Stops | TP, the largest labelled with their size
+ *   and the group most behind them.
+ * - Winners vs Rekt: net market buying of the winning groups (Money Printer, Smart Money) minus the losing ones (Full Rekt, Giga-Rekt), by
+ *   minute over the last hour, with Winners buy / Winners sell markers where it runs well above its average.
+ * - Cohort positioning: a strip under the chart with the long / short split of five groups and how many dollars of liquidations sit 2 % above
+ *   and below the price.
+ * Every number covers the 30 largest accounts of each group (cohort-feed.ts), says so, and describes; none of it is a call to buy or sell.
+ */
+
+export type Part = 'matrix' | 'bars' | 'winners' | 'sentiment';
+export const PARTS: readonly { key: Part; title: string; sub: string }[] = [
+  { key: 'matrix', title: 'If Price Gets Here', sub: 'What a move of +10 % to −15 % would set off: liquidations, stops and take-profits, by group.' },
+  { key: 'bars', title: 'Cohort liquidity bars', sub: 'Liq, stops and take-profits by price on the right, labelled with size and the group behind them.' },
+  { key: 'winners', title: 'Winners vs Rekt flow', sub: 'Winning groups\' net buying minus the losing groups\', by minute over the last hour.' },
+  { key: 'sentiment', title: 'Cohort positioning strip', sub: 'Long / short split of five groups and the liquidations 2 % either side, under the chart.' },
+];
+const KEY = 'ryuu-cc-cohorts-v1';
+type Saved = Record<Part, boolean> & { mx?: number; my?: number };
+const STEPS = [10, 7.5, 5, 3, 2, 1, -1, -2, -3, -5, -7.5, -10, -12.5, -15];
+const STRIP = ['printer', 'smart', 'leviathan', 'tidal', 'giga'];
+const LIQ = '#e0a526';
+
+function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e;
+}
+const fmtPx = (x: number): string => x.toLocaleString('en-US', { maximumFractionDigits: x >= 1000 ? 0 : x >= 1 ? 2 : 5 });
+const sum = (a: readonly { usd: number }[]): number => a.reduce((t, x) => t + x.usd, 0);
+const ago = (t: number): string => { if (!t) return 'reading…'; const m = Math.round((Date.now() - t) / 60_000); return m < 1 ? 'just now' : `${m} min ago`; };
+
+export interface MatrixRow { step: number; price: number; liq: number; coin: number; mostly: { name: string; pct: number } | null; stops: number; tp: number; ratio: number | null; badge: '' | 'Overweight' | 'Extreme' }
+
+/** The If Price Gets Here rows: everything between the price and each level, on that side (exported for the tests). */
+export function matrixRows(v: Pick<CohortView, 'price' | 'liqs' | 'triggers'> & Partial<CohortView>, steps: readonly number[] = STEPS): MatrixRow[] {
+  const px = v.price, rows: MatrixRow[] = [];
+  for (const s of steps) {
+    const level = px * (1 + s / 100);
+    const inRange = (p: number): boolean => s > 0 ? p > px && p <= level : p < px && p >= level;
+    const l: Exposure[] = v.liqs.filter(x => inRange(x.price)), t: Trigger[] = v.triggers.filter(x => inRange(x.price));
+    const liq = sum(l), stops = sum(t.filter(x => x.kind === 'stop')), tp = sum(t.filter(x => x.kind === 'tp'));
+    rows.push({ step: s, price: level, liq, coin: level ? liq / level : 0, mostly: v.groups ? mostly(v as CohortView, l) : null, stops, tp, ratio: tp ? (liq + stops) / tp : null, badge: '' });
+  }
+  // Density of forced flow per 1 % of move, step by step from the price outwards on each side; badges against that side's average.
+  for (const dir of [1, -1]) {
+    const side = rows.filter(r => Math.sign(r.step) === dir).sort((a, b) => Math.abs(a.step) - Math.abs(b.step));
+    let prevStep = 0, prevFuel = 0;
+    const dens = side.map(r => { const fuel = r.liq + r.stops, d = (fuel - prevFuel) / Math.max(0.5, Math.abs(r.step) - prevStep); const inc = fuel - prevFuel; prevStep = Math.abs(r.step); prevFuel = fuel; return { r, d, inc }; });
+    const live = dens.filter(x => x.d > 0), mean = live.length ? live.reduce((a, x) => a + x.d, 0) / live.length : 0;
+    for (const x of dens) if (mean && x.d >= 4 * mean && x.inc >= 1e6) x.r.badge = 'Extreme'; else if (mean && x.d >= 2 * mean && x.inc >= 250_000) x.r.badge = 'Overweight';
+  }
+  return rows;
+}
+
+export interface CohortLayers { on(part: Part): boolean; set(part: Part, on: boolean): void }
+
+export function mountCohortLayers(store: Store, chart: RiskChart): CohortLayers {
+  const saved: Saved = (() => { try { return { matrix: false, bars: false, winners: false, sentiment: false, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') } as Saved; } catch { return { matrix: false, bars: false, winners: false, sentiment: false }; } })();
+  const write = (): void => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch { /* storage off */ } };
+
+  const root = h('div', 'co-layers ryuu-flag-cohortchart');
+  const bars = h('canvas', 'co-bars'), legend = h('div', 'co-legend');
+  const matrix = h('section', 'co-matrix'), mHead = h('header', 'co-mhead'), mTitle = h('b'), mClose = h('button', 'co-x', '×'), mBody = h('div', 'co-mbody'), mFoot = h('p', 'co-foot');
+  mClose.type = 'button'; mClose.title = 'Hide If Price Gets Here'; mClose.onclick = () => set('matrix', false);
+  mHead.append(mTitle, mClose); matrix.append(mHead, mBody, mFoot);
+  const win = h('section', 'co-win'), wHead = h('header', 'co-whead'), wCanvas = h('canvas', 'co-wchart'), wFoot = h('p', 'co-foot');
+  win.append(wHead, wCanvas, wFoot);
+  const strip = h('section', 'co-strip');
+  root.append(bars, legend, matrix, win, strip);
+  document.body.append(root);
+
+  // The matrix moves by its header; where it was left is kept.
+  mHead.onpointerdown = e => {
+    if ((e.target as HTMLElement).closest('button')) return;
+    const r = matrix.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+    mHead.setPointerCapture(e.pointerId);
+    const move = (ev: PointerEvent): void => { saved.mx = ev.clientX - dx - chart.plotBox().left; saved.my = ev.clientY - dy - chart.plotBox().top; place(); };
+    const up = (): void => { mHead.removeEventListener('pointermove', move); mHead.removeEventListener('pointerup', up); write(); };
+    mHead.addEventListener('pointermove', move); mHead.addEventListener('pointerup', up);
+  };
+
+  let stopFeed: (() => void) | null = null, raf = 0, lastKey = '', lastTable = 0, lastVersion = -1;
+  const any = (): boolean => saved.matrix || saved.bars || saved.winners || saved.sentiment;
+  const live = (): boolean => any() && !switchedOff('cohortchart');
+
+  function place(): void {
+    const b = chart.plotBox();
+    root.style.left = `${b.left}px`; root.style.top = `${b.top}px`; root.style.width = `${b.width}px`; root.style.height = `${b.height}px`;
+    const mw = matrix.offsetWidth || 470, mh = matrix.offsetHeight || 300;
+    const x = Math.max(0, Math.min(b.width - mw, saved.mx ?? 12)), y = Math.max(0, Math.min(b.height - mh, saved.my ?? 40));
+    matrix.style.left = `${x}px`; matrix.style.top = `${y}px`;
+    win.style.bottom = `${saved.sentiment ? 44 : 10}px`;
+  }
+
+  function paintBars(v: CohortView | null, b: ReturnType<RiskChart['plotBox']>): void {
+    const dpr = pixelRatio(), W = Math.round(b.width), H = Math.round(b.height);
+    if (bars.width !== W * dpr || bars.height !== H * dpr) { bars.width = W * dpr; bars.height = H * dpr; bars.style.width = `${W}px`; bars.style.height = `${H}px`; }
+    const c = bars.getContext('2d')!; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+    if (!v || !v.price) return;
+    const p = paletteOf(store.state.theme), px = v.price, raw = px * 0.0025, mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw) ?? raw;
+    type Bucket = { lo: number; liq: number; stop: number; tp: number; items: { usd: number; groups: number[] }[] };
+    const buckets = new Map<number, Bucket>();
+    const add = (price: number, kind: 'liq' | 'stop' | 'tp', amount: number, groups: number[]): void => {
+      if (price < px * 0.85 || price > px * 1.15 || !amount) return;
+      const k = Math.floor(price / step), bk = buckets.get(k) ?? { lo: k * step, liq: 0, stop: 0, tp: 0, items: [] };
+      bk[kind] += amount; bk.items.push({ usd: amount, groups }); buckets.set(k, bk);
+    };
+    for (const l of v.liqs) add(l.price, 'liq', l.usd, l.groups);
+    for (const t of v.triggers) add(t.price, t.kind, t.usd, t.groups);
+    const top = b.top;
+    const seen = [...buckets.values()].map(bk => ({ bk, y0: chart.yOfPrice(bk.lo + step) - top, y1: chart.yOfPrice(bk.lo) - top, total: bk.liq + bk.stop + bk.tp })).filter(x => x.y1 >= 0 && x.y0 <= H);
+    if (!seen.length) return;
+    const max = Math.max(...seen.map(x => x.total)), room = Math.min(220, W * 0.22);
+    for (const x of seen) {
+      const hgt = Math.max(2, Math.abs(x.y1 - x.y0) - 1), y = Math.min(x.y0, x.y1) + 0.5;
+      let right = W - 2;
+      for (const [v2, col] of [[x.bk.liq, LIQ], [x.bk.stop, p.candleDown], [x.bk.tp, p.candleUp]] as const) {
+        if (!v2) continue;
+        const w = Math.max(1.5, v2 / max * room);
+        c.globalAlpha = 0.78; c.fillStyle = col; c.fillRect(right - w, y, w, hgt); right -= w;
+      }
+      c.globalAlpha = 1;
+    }
+    // Labels on the five largest in view, left of their bar.
+    c.font = '600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace'; c.textAlign = 'right'; c.textBaseline = 'middle';
+    const used: number[] = [];
+    for (const x of [...seen].sort((a, b2) => b2.total - a.total).slice(0, 5)) {
+      const yMid = (x.y0 + x.y1) / 2;
+      if (used.some(u => Math.abs(u - yMid) < 13)) continue;
+      used.push(yMid);
+      const m = mostly(v, x.bk.items), text = `${usd(x.total)}${m ? ` · ${m.name} ${m.pct}%` : ''}`, xr = W - 6 - x.total / max * room;
+      const tw = c.measureText(text).width;
+      c.fillStyle = p.panel; c.globalAlpha = 0.82; c.fillRect(xr - tw - 5, yMid - 8, tw + 8, 16); c.globalAlpha = 1;
+      c.fillStyle = p.text; c.fillText(text, xr, yMid);
+    }
+  }
+
+  function paintMatrix(v: CohortView | null): void {
+    mTitle.textContent = `If price gets here · ${v?.coin ?? ''}`;
+    if (!v || !v.price) { mBody.replaceChildren(h('p', 'co-empty', 'Loading the wallet groups…')); mFoot.textContent = ''; return; }
+    const rows = matrixRows(v);
+    const t = h('table', 'co-table'), head = h('tr');
+    for (const c of ['Level', 'Price', 'Liq $', 'Liq coin', 'Mostly', 'Stops', 'TP', 'Ratio', '']) head.append(h('th', '', c));
+    t.append(head);
+    const coinFmt = (n: number): string => n >= 100 ? n.toLocaleString('en-US', { maximumFractionDigits: 0 }) : n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+    rows.forEach((r, i) => {
+      if (i > 0 && rows[i - 1]!.step > 0 && r.step < 0) { const now = h('tr', 'co-now'), td = h('td', '', `Price now ${fmtPx(v.price)}`); td.colSpan = 9; now.append(td); t.append(now); }
+      const tr = h('tr', r.step > 0 ? 'up' : 'down');
+      tr.append(h('td', 'co-lvl', `${r.step > 0 ? '+' : '−'}${Math.abs(r.step)}%`), h('td', '', fmtPx(r.price)), h('td', 'co-liq', r.liq ? usd(r.liq) : '–'), h('td', '', r.liq ? coinFmt(r.coin) : '–'),
+        h('td', 'co-who', r.mostly ? `${r.mostly.name} ${r.mostly.pct}%` : '–'), h('td', 'co-stop', r.stops ? usd(r.stops) : '–'), h('td', 'co-tp', r.tp ? usd(r.tp) : '–'),
+        h('td', '', r.ratio == null ? (r.liq + r.stops ? 'no TP' : '–') : `${r.ratio.toFixed(1)}×`));
+      const badge = h('td'); if (r.badge) badge.append(h('span', `co-badge ${r.badge.toLowerCase()}`, r.badge)); tr.append(badge);
+      t.append(tr);
+    });
+    mBody.replaceChildren(t);
+    mFoot.textContent = `Running totals from the price to each level. Ratio: (liquidations + stops) ÷ take-profits. Overweight / Extreme: 2× / 4× the average dollars per 1 % of move on that side. `
+      + `The 30 largest accounts of each Hyperliquid wallet group (${v.accountsRead} of ${v.accountsTotal} read, ${ago(v.positionsAt)}; stops and take-profits ${ago(v.ordersAt)}). Hyperliquid public data. Not financial advice.`;
+  }
+
+  function paintWinners(v: CohortView | null): void {
+    const dpr = pixelRatio(), W = 300, H = 74;
+    if (wCanvas.width !== W * dpr) { wCanvas.width = W * dpr; wCanvas.height = H * dpr; wCanvas.style.width = `${W}px`; wCanvas.style.height = `${H}px`; }
+    const c = wCanvas.getContext('2d')!; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+    if (!v) { wHead.textContent = 'Winners vs Rekt · loading…'; return; }
+    const W1 = [groupIndex(v, 'printer'), groupIndex(v, 'smart')], R1 = [groupIndex(v, 'full'), groupIndex(v, 'giga')];
+    const a = v.flowSeries(W1, 60), r = v.flowSeries(R1, 60), net = a.map((x, i) => x - r[i]!);
+    const p = paletteOf(store.state.theme), max = Math.max(1, ...net.map(Math.abs)), mid = H / 2, bw = W / 60;
+    c.strokeStyle = p.line; c.beginPath(); c.moveTo(0, mid + 0.5); c.lineTo(W, mid + 0.5); c.stroke();
+    const meanAbs = net.reduce((t, x) => t + Math.abs(x), 0) / Math.max(1, net.filter(Boolean).length);
+    net.forEach((x, i) => {
+      if (!x) return;
+      const hh = Math.max(1, Math.abs(x) / max * (mid - 8));
+      c.fillStyle = x > 0 ? p.candleUp : p.candleDown; c.fillRect(i * bw + 0.5, x > 0 ? mid - hh : mid, bw - 1, hh);
+      if (Math.abs(x) >= 2 * meanAbs && Math.abs(x) >= 50_000) {   // a marker where the gap runs well above its average
+        const y = x > 0 ? mid - hh - 4 : mid + hh + 4, cx = i * bw + bw / 2;
+        c.beginPath(); c.moveTo(cx - 3, y); c.lineTo(cx + 3, y); c.lineTo(cx, x > 0 ? y - 4 : y + 4); c.closePath(); c.fill();
+      }
+    });
+    const last15 = net.slice(-15).reduce((t, x) => t + x, 0), minutes = Math.min(60, Math.round((Date.now() - v.flowSince) / 60_000));
+    wHead.replaceChildren(h('b', '', `Winners vs Rekt · ${v.coin}`), h('span', last15 > 0 ? 'co-up' : last15 < 0 ? 'co-down' : '', last15 ? `${last15 > 0 ? 'Winners buy' : 'Winners sell'} ${usd(last15)} (15m)` : 'No net flow yet'));
+    wFoot.textContent = `Net market buying of Money Printer + Smart Money minus Full Rekt + Giga-Rekt, by minute. Counting for ${minutes} min (up to 60). ▲▼ marks a minute at 2× the average or more.`;
+  }
+
+  function paintStrip(v: CohortView | null): void {
+    strip.replaceChildren();
+    if (!v) { strip.append(h('span', 'co-empty', 'Loading the wallet groups…')); return; }
+    for (const id of STRIP) {
+      const g = groupIndex(v, id); if (g < 0) continue;
+      const hd = v.holdings[g]!, tot = hd.long + hd.short, pct = tot ? Math.round(hd.long / tot * 100) : null;
+      const chip = h('span', 'co-chip'), bar = h('i', 'co-mini'), l = h('i', 'l');
+      l.style.width = `${pct ?? 0}%`; bar.append(l); if (pct === null) bar.classList.add('none');
+      chip.title = tot ? `${v.groups[g]!.name}: ${usd(hd.long)} long, ${usd(hd.short)} short in ${v.coin}` : `${v.groups[g]!.name}: no ${v.coin} positions among the accounts read`;
+      chip.append(h('b', '', v.groups[g]!.name), bar, h('span', pct === null ? '' : pct >= 50 ? 'co-up' : 'co-down', pct === null ? '–' : pct >= 50 ? `${pct}% L` : `${100 - pct}% S`));
+      strip.append(chip);
+    }
+    if (v.price) {
+      const up = sum(v.liqs.filter(x => x.price > v.price && x.price <= v.price * 1.02)), dn = sum(v.liqs.filter(x => x.price < v.price && x.price >= v.price * 0.98));
+      strip.append(h('span', 'co-sum', `If price gets here: +2% ${usd(up)} shorts | −2% ${usd(dn)} longs`));
+    }
+    strip.append(h('small', 'co-src', `Now · largest 30 accounts per group · ${ago(v.positionsAt)}`));
+  }
+
+  function frame(): void {
+    raf = 0;
+    if (!live()) { root.hidden = true; return; }
+    root.hidden = false;
+    setCohortCoin(chart.coin(), chart.mark);
+    const b = chart.plotBox(), v = cohortView(), ver = cohortVersion();
+    place();
+    bars.hidden = !saved.bars; legend.hidden = !saved.bars; matrix.hidden = !saved.matrix; win.hidden = !saved.winners; strip.hidden = !saved.sentiment;
+    if (saved.bars) {
+      const key = `${b.left}|${b.top}|${b.width}|${b.height}|${Math.round(chart.yOfPrice(v?.price || 1))}|${Math.round(chart.yOfPrice((v?.price || 1) * 1.01))}|${ver}|${store.state.theme}`;
+      if (key !== lastKey) { lastKey = key; paintBars(v, b); }
+    }
+    if (ver !== lastVersion || Date.now() - lastTable > 5000) {
+      lastVersion = ver; lastTable = Date.now();
+      if (saved.bars) legend.replaceChildren(h('b', '', 'Cohort liquidity'), h('span', 'k-liq', 'Liq'), h('span', 'k-stop', 'Stops'), h('span', 'k-tp', 'TP'), h('small', '', 'Largest 30 accounts per group · Hyperliquid'));
+      if (saved.matrix) paintMatrix(v);
+      if (saved.winners) paintWinners(v);
+      if (saved.sentiment) paintStrip(v);
+    }
+    raf = requestAnimationFrame(frame);
+  }
+  const run = (): void => {
+    if (live()) { stopFeed ??= useCohorts(() => { /* painted on the next frame */ }); if (!raf) raf = requestAnimationFrame(frame); }
+    else { if (stopFeed) { stopFeed(); stopFeed = null; } root.hidden = true; }
+    lastKey = ''; lastVersion = -1;
+  };
+  function set(part: Part, on: boolean): void { saved[part] = on; write(); run(); }
+  // The owner's switch can arrive after the chart opens: look again now and then.
+  setInterval(() => { if (any() && (live() !== !!stopFeed)) run(); }, 3000);
+  run();
+  return { on: part => saved[part], set };
+}

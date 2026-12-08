@@ -91,6 +91,28 @@ const READ = 'Read This Chart. Using only the <chart> data (its "live" object ho
   + '3) **Liquidity:** the largest resting bid and ask walls, OFI, VPIN and liquidity fragility. Plain English with the actual numbers, one or two sentences each. '
   + 'Describe what the data shows and what each reading usually indicates. No buy or sell recommendation, no entries, stops or price targets, no prediction. Say "n/a" for anything missing.';
 
+// Directive 20 §5.2 (2026-12-08): Read This Chart as an investment committee: three agents, then a summary, in fixed headings the terminal
+// draws as cards (src/app/guide/ai.ts). One request, not three: the same picture for members at a third of the cost.
+const COMMITTEE = 'Read This Chart as a three-agent committee. Use only the <chart> data (its "live" object holds the live readings; "live.cohorts" the Hyperliquid wallet groups) and the picture. '
+  + 'Write exactly these four headings, each on its own line, in this order, and nothing before the first:\n'
+  + '### Orderflow Agent\n(2 bullets: spot against perp CVD over 5 min and 1 h, OFI, VPIN, liquidity fragility, the largest resting bid and ask walls)\n'
+  + '### Cohorts Agent\n(2 bullets: winners against rekt positioning and their 15-minute net flow, and the liquidations, stops and take-profits within 3% above and below, with the group behind them; if live.cohorts is null say the groups are still loading)\n'
+  + '### Structure Agent\n(2 bullets: price against the session TPO POC, VAH and VAL; funding and the open interest change; the nearest liquidation reading)\n'
+  + '### Committee\n(exactly 3 bullets starting **Flow:**, **Positioning:** and **Structure:**, one sentence each, stating where the readings agree or conflict)\n'
+  + 'Plain English with the actual numbers. Describe what the data shows and what each reading usually indicates. No buy or sell recommendation, no entries, stops or price targets, no prediction of where price goes. Say "n/a" for anything missing. Do not add a disclaimer: the terminal adds it.';
+
+// Directive 20 §5.3: the Academy's Socratic drill. The lesson travels with every turn (clipped); Astraeus asks, the member answers.
+const TUTOR = (lesson) => `You are running a Socratic drill on one Ryuu Academy lesson, as a patient trading tutor. The lesson is in <lesson>.
+- Ask ONE question at a time, then stop and wait for the member's answer. Start with the first question straight away, no preamble beyond one short line.
+- Build the questions from the lesson and its check questions, moving from the idea to applying it on a chart (for example footprint absorption, swing failure patterns and sweeps, TPO failed auctions and value area, liquidation clusters) as the lesson covers.
+- After each answer: say in a sentence what was right, correct anything wrong, and ask a follow-up that makes the member reason one step further. Give the full answer only after two tries.
+- After five questions, finish with a short summary: what they have down and what to re-read. Offer to start again.
+- Short messages. Never tell anyone to buy or sell, never give entries, stops or targets as instructions.
+
+<lesson>
+${lesson}
+</lesson>`;
+
 export async function onRequestPost(ctx) {
   const { request, env } = ctx;
   const member = await readMember(request, env);
@@ -102,7 +124,10 @@ export async function onRequestPost(ctx) {
   try { body = await request.json(); } catch { return json({ error: 'Bad request.' }, 400); }
   const turns = Array.isArray(body.messages) ? body.messages.slice(-MAX_TURNS) : [];
   if (!turns.length || turns[turns.length - 1].role !== 'user') return json({ error: 'No question.' }, 400);
-  const question = body.mode === 'read' ? READ : clip(turns[turns.length - 1].content, 2000).trim();
+  const tutor = body.mode === 'tutor' && body.lesson && typeof body.lesson === 'object';
+  const asked = clip(turns[turns.length - 1].content, 2000).trim();
+  const question = body.mode === 'committee' ? COMMITTEE : body.mode === 'read' ? READ
+    : tutor ? `${TUTOR(`${clip(body.lesson.title, 200)}\n\n${clip(body.lesson.text, 9000)}`)}\n\nThe member says: ${asked}` : asked;
   if (!question) return json({ error: 'No question.' }, 400);
 
   const limit = Math.max(1, Number(st.s._db ? st.s.ai_daily_limit : env.AI_DAILY_LIMIT) || 30);
@@ -120,7 +145,7 @@ export async function onRequestPost(ctx) {
   const image = typeof body.image === 'string' && /^[A-Za-z0-9+/=]+$/.test(body.image.slice(0, 200)) && body.image.length <= MAX_IMAGE_B64 ? body.image : null;
   if (image) content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: image } });
   const chart = body.context && typeof body.context === 'object' ? JSON.stringify(body.context).slice(0, 12000) : '{}';
-  content.push({ type: 'text', text: `<chart>\n${chart}\n</chart>\n\n${question}` });
+  content.push({ type: 'text', text: tutor ? question : `<chart>\n${chart}\n</chart>\n\n${question}` });
   messages.push({ role: 'user', content });
 
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });

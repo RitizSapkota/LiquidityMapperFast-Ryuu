@@ -398,7 +398,137 @@
       : [h('tr', {}, h('td', { colSpan: 4, className: 'bo-empty', textContent: 'Nothing yet.' }))]));
   };
 
-  const TABS = ['overview', 'members', 'engagement', 'astraeus', 'site', 'activity'];
+
+  // ---- bot (directive 20 §6, 2026-12-08) ----
+  // The owner's private bot cockpit: what the bot reports to /api/bot/telemetry, read from /api/office/bot. Until a report arrives it shows a
+  // clearly marked sample so the layout can be seen. Display only: nothing here sends anything to the bot or places orders.
+  const bot = { data: null, mode: 'eq', span: 0, timer: 0 };
+  const fx = (v, d = 2) => (v === null || v === undefined || !Number.isFinite(Number(v)) ? '–' : Number(v).toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: d }));
+  const money = (v) => (v === null || v === undefined || !Number.isFinite(Number(v)) ? '–' : `${Number(v) < 0 ? '−' : ''}$${Math.abs(Number(v)).toLocaleString(undefined, { maximumFractionDigits: Math.abs(Number(v)) >= 1000 ? 0 : 2 })}`);
+  const ago = (ms) => { const s = Math.max(0, (Date.now() - ms) / 1000); return s < 60 ? `${s.toFixed(1)}s ago` : s < 3600 ? `${Math.round(s / 60)} min ago` : `${Math.round(s / 3600)} h ago`; };
+  function botSample() {
+    let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    const now = Date.now(), series = [], p = { BTC: 90_000, ETH: 3_100, HYPE: 30 }; let eq = 100_000;
+    for (let i = 360; i >= 0; i--) {
+      eq *= 1 + (rnd() - 0.48) * 0.0012; p.BTC *= 1 + (rnd() - 0.5) * 0.002; p.ETH *= 1 + (rnd() - 0.5) * 0.0028; p.HYPE *= 1 + (rnd() - 0.5) * 0.004;
+      series.push({ at: now - i * 60_000, equity: eq, prices: { ...p } });
+    }
+    const inst = (symbol, px, l2) => ({ symbol, feed: { ok: true, ageMs: 200, l2 }, bid: px * 0.99995, ask: px * 1.00005, spreadBp: 1, basisBp: 2.4, fundHrBp: 0.12, impact1mBp: 3.1, vol60Bp: 18, markout15mBp: -0.4, l5: { bid: 1_800_000, ask: 1_350_000 }, exposure: { target: 25_000, actual: 23_400 } });
+    return { setup: false, connected: false, sample: true, lastAt: now, series,
+      latest: { mode: 'shadow', instruments: [inst('BTC-PERP', p.BTC, 142), inst('ETH-PERP', p.ETH, 118), inst('HYPE-PERP', p.HYPE, 64)], equity: eq,
+        pnl: { net: eq - 100_000, long: (eq - 100_000) * 0.6, short: (eq - 100_000) * 0.4 }, costs: { gross: eq - 100_000 + 61, fees: 38, funding: 9, slippage: 14 },
+        maker: { qualityPct: 71, crossingsPct: 4.2 }, leverage: { gross: 0.53, cap: 2.5 }, dd: { dailyPct: 0, railPct: 3 }, integrity: { ok: true, driftBp: 0.3, note: 'Positions match the venue' }, prices: { ...p } } };
+  }
+  /** Wall-clock time in a time zone to epoch ms (DST included), without a library. */
+  function zoned(y, mo, d, hh, mm, tz) {
+    const guess = Date.UTC(y, mo, d, hh, mm);
+    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' }).formatToParts(new Date(guess)).map((x) => [x.type, x.value]));
+    const asTz = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute);
+    return guess - (asTz - guess);
+  }
+  function nextSession() {
+    const now = Date.now(), list = [];
+    for (let day = 0; day < 3; day++) {
+      const t = new Date(now + day * 86_400_000), y = t.getUTCFullYear(), mo = t.getUTCMonth(), d = t.getUTCDate();
+      list.push(['Asia (Tokyo) open', zoned(y, mo, d, 9, 0, 'Asia/Tokyo')], ['London open', zoned(y, mo, d, 8, 0, 'Europe/London')], ['US open', zoned(y, mo, d, 9, 30, 'America/New_York')], ['US close', zoned(y, mo, d, 16, 0, 'America/New_York')]);
+    }
+    const [name, at] = list.filter(([, at]) => at > now).sort((a, b) => a[1] - b[1])[0];
+    const mins = Math.round((at - now) / 60_000);
+    return { name, utc: new Date(at).toISOString().slice(11, 16), left: `${Math.floor(mins / 60)}h ${mins % 60}m` };
+  }
+  function botInst(i) {
+    const f = i.feed || {}, l5 = i.l5 || {}, tot = (Number(l5.bid) || 0) + (Number(l5.ask) || 0), bidPct = tot ? (Number(l5.bid) || 0) / tot * 100 : 50;
+    const ex = i.exposure || {}, tgt = Number(ex.target) || 0, act = Number(ex.actual) || 0, scale = Math.max(Math.abs(tgt), Math.abs(act), 1);
+    const row = (k, v) => h('div', { className: 'bot-row' }, h('span', { textContent: k }), h('b', { textContent: v }));
+    const gauge = h('div', { className: 'bot-gauge', title: `Bid ${money(l5.bid)} · Ask ${money(l5.ask)}` }, h('i', { className: 'b', style: `width:${bidPct}%` }), h('i', { className: 'a', style: `width:${100 - bidPct}%` }));
+    const expo = h('div', { className: 'bot-expo' }, h('i', { className: 't', style: `width:${Math.abs(tgt) / scale * 100}%` }), h('i', { className: 'x', style: `width:${Math.abs(act) / scale * 100}%` }));
+    return h('div', { className: 'bot-inst' },
+      h('div', { className: 'bot-inst-head' }, h('b', { textContent: i.symbol || '–' }), h('span', { className: `bot-feed ${f.ok === false ? 'bad' : 'ok'}`, textContent: `${f.ok === false ? 'DOWN' : 'OK'} ${f.ageMs != null ? `${(Number(f.ageMs) / 1000).toFixed(1)}s ago` : ''}${f.l2 != null ? ` | l2:${f.l2}` : ''}` })),
+      row('Bid / Ask', `${fx(i.bid, i.bid >= 100 ? 1 : 4)} / ${fx(i.ask, i.ask >= 100 ? 1 : 4)}`),
+      row('Spread / Basis (bp)', `${fx(i.spreadBp, 1)} / ${fx(i.basisBp, 1)}`),
+      row('Fund/Hr · $1M impact (bp)', `${fx(i.fundHrBp, 2)} · ${fx(i.impact1mBp, 1)}`),
+      row('Vol60 / 15m markout (bp)', `${fx(i.vol60Bp, 1)} / ${fx(i.markout15mBp, 1)}`),
+      h('div', { className: 'bot-lbl', textContent: `L5 book pressure · bid ${Math.round(bidPct)}% / ask ${Math.round(100 - bidPct)}%` }), gauge,
+      h('div', { className: 'bot-lbl', textContent: `Shadow exposure · target ${money(tgt)} · actual ${money(act)}` }), expo);
+  }
+  function botKpis(b) {
+    const k = (label, value, sub, cls = '') => h('div', { className: `bo-kpi ${cls}` }, h('span', { textContent: label }), h('b', { textContent: value }), h('small', { textContent: sub }));
+    const lev = b.leverage || {}, dd = b.dd || {}, c = b.costs || {}, pnl = b.pnl || {}, mk = b.maker || {}, ig = b.integrity || {}, s = nextSession();
+    const levPct = lev.cap ? lev.gross / lev.cap : 0, ddPct = dd.railPct ? Math.abs(dd.dailyPct) / dd.railPct : 0;
+    return [
+      k('Shadow equity (MTM)', money(b.equity), (b.mode || 'shadow').toUpperCase()),
+      k('Net PnL · L / S', money(pnl.net), `Long ${money(pnl.long)} · Short ${money(pnl.short)}`, Number(pnl.net) >= 0 ? 'good' : 'bad'),
+      k('Gross / costs', money(c.gross), `Fees ${money(c.fees)} · Funding ${money(c.funding)} · Slippage ${money(c.slippage)}`),
+      k('Maker quality', mk.qualityPct == null ? '–' : `${fx(mk.qualityPct, 0)}%`, `Crossings ${mk.crossingsPct == null ? '–' : `${fx(mk.crossingsPct, 1)}%`}`),
+      k('Gross leverage / cap', `${fx(lev.gross)}x / ${fx(lev.cap)}x`, levPct >= 0.8 ? 'Near the cap' : 'Within the cap', levPct >= 0.8 ? 'warn' : ''),
+      k('Daily DD / rail', `${fx(dd.dailyPct)}% / ${fx(dd.railPct)}%`, ddPct >= 0.66 ? 'Close to the catastrophe rail' : 'Catastrophe rail', ddPct >= 0.66 ? 'bad' : ''),
+      k('Session clock (UTC)', `${s.name} ${s.utc}`, `in ${s.left}`),
+      k('Accounting & drift', ig.ok === false ? 'CHECK' : ig.ok ? 'OK' : '–', `${ig.driftBp != null ? `Drift ${fx(ig.driftBp, 1)} bp · ` : ''}${ig.note || ''}`, ig.ok === false ? 'bad' : ig.ok ? 'good' : ''),
+    ];
+  }
+  function botLine(canvas, sets, opts = {}) {
+    const dpr = devicePixelRatio || 1, W = canvas.clientWidth || 500, H = canvas.clientHeight || 220;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    const c = canvas.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+    const css = getComputedStyle(document.documentElement), muted = css.getPropertyValue('--muted').trim() || '#888', line = css.getPropertyValue('--line').trim() || '#333';
+    const pts = sets.flatMap((s) => s.points);
+    if (pts.length < 2) { c.fillStyle = muted; c.font = '12px system-ui'; c.fillText('Waiting for reports…', 12, 24); return; }
+    const x0 = Math.min(...pts.map((p) => p[0])), x1 = Math.max(...pts.map((p) => p[0])), y0 = Math.min(...pts.map((p) => p[1])), y1 = Math.max(...pts.map((p) => p[1]));
+    const pad = { l: 64, r: 10, t: 10, b: 22 }, ys = (y1 - y0) || 1, X = (x) => pad.l + (x - x0) / ((x1 - x0) || 1) * (W - pad.l - pad.r), Y = (y) => pad.t + (1 - (y - y0) / ys) * (H - pad.t - pad.b);
+    c.strokeStyle = line; c.fillStyle = muted; c.font = '10.5px ui-monospace, monospace'; c.lineWidth = 1;
+    for (let i = 0; i <= 4; i++) { const v = y0 + ys * i / 4, y = Y(v); c.beginPath(); c.moveTo(pad.l, y + 0.5); c.lineTo(W - pad.r, y + 0.5); c.stroke(); c.fillText(opts.fmt ? opts.fmt(v) : fx(v), 4, y + 3); }
+    c.fillText(new Date(x0).toISOString().slice(11, 16), pad.l, H - 6); c.textAlign = 'right'; c.fillText(new Date(x1).toISOString().slice(11, 16) + ' UTC', W - pad.r, H - 6); c.textAlign = 'left';
+    for (const s of sets) {
+      if (s.points.length < 2) continue;
+      if (opts.fill) {   // green above the window's start, red below
+        const base = Y(opts.fill);
+        for (const [col, above] of [[opts.up, true], [opts.down, false]]) {
+          c.save(); c.beginPath(); c.rect(pad.l, above ? 0 : base, W, above ? base : H); c.clip();
+          c.beginPath(); c.moveTo(X(s.points[0][0]), base); s.points.forEach((p) => c.lineTo(X(p[0]), Y(p[1]))); c.lineTo(X(s.points[s.points.length - 1][0]), base); c.closePath();
+          c.globalAlpha = 0.18; c.fillStyle = col; c.fill(); c.restore();
+        }
+      }
+      c.globalAlpha = 1; c.strokeStyle = s.color; c.lineWidth = 1.6; c.beginPath();
+      s.points.forEach((p, i) => (i ? c.lineTo(X(p[0]), Y(p[1])) : c.moveTo(X(p[0]), Y(p[1])))); c.stroke();
+    }
+  }
+  function botCharts() {
+    const d = bot.data; if (!d) return;
+    const css = getComputedStyle(document.documentElement), up = css.getPropertyValue('--accent').trim() || '#20e3a2', down = css.getPropertyValue('--ask').trim() || '#ff4d6d';
+    const cut = bot.span ? Date.now() - bot.span * 3_600_000 : 0, s = d.series.filter((p) => p.at >= cut && p.equity);
+    let peak = -Infinity;
+    const eq = s.map((p) => { peak = Math.max(peak, p.equity); return [p.at, bot.mode === 'eq' ? p.equity : (p.equity / peak - 1) * 100]; });
+    botLine($('#bot-eq'), [{ points: eq, color: bot.mode === 'eq' ? up : down }], bot.mode === 'eq' ? { fmt: (v) => money(v), fill: eq.length ? eq[0][1] : 0, up, down } : { fmt: (v) => `${fx(v)}%` });
+    const cols = { BTC: '#f7931a', ETH: '#8c8cff', HYPE: up }, sets = [];
+    for (const k of Object.keys(cols)) {
+      const pts = d.series.filter((p) => p.at >= cut && Number(p.prices?.[k]) > 0), first = pts.length ? Number(pts[0].prices[k]) : 0;
+      if (first) sets.push({ points: pts.map((p) => [p.at, (Number(p.prices[k]) / first - 1) * 100]), color: cols[k] });
+    }
+    botLine($('#bot-traj'), sets, { fmt: (v) => `${fx(v)}%` });
+    $('#bot-traj-key').replaceChildren(...Object.entries(cols).map(([k, col]) => h('span', { style: `color:${col}`, textContent: `■ ${k}` })));
+  }
+  function paintBot() {
+    const d = bot.data, b = d.latest || {};
+    $('#bot-state').textContent = d.sample ? 'NOT CONNECTED · SAMPLE DATA' : d.connected ? `CONNECTED · ${(b.mode || 'shadow').toUpperCase()}` : 'DISCONNECTED';
+    $('#bot-state').className = `bo-pill ${d.sample ? 'warn' : d.connected ? 'good' : 'bad'}`;
+    $('#bot-when').textContent = d.sample ? (d.setup ? 'The secret is set: waiting for the first report.' : 'Not set up yet: see Connect the bot below. The numbers shown are made up, to show the layout.') : `Last report ${ago(d.lastAt)}.`;
+    $('#bot-setup').open = !!d.sample;
+    $('#bot-insts').replaceChildren(...(Array.isArray(b.instruments) && b.instruments.length ? b.instruments.slice(0, 6).map(botInst) : [h('div', { className: 'bo-empty', textContent: 'No instruments in the last report.' })]));
+    $('#bot-kpis').replaceChildren(...botKpis(b));
+    botCharts();
+  }
+  load.bot = async () => {
+    const j = await api('bot');
+    bot.data = j.latest ? j : { ...botSample(), setup: j.setup };
+    paintBot();
+    clearInterval(bot.timer);
+    bot.timer = setInterval(() => { if (!$('[data-pane="bot"]').hidden) api('bot').then((x) => { bot.data = x.latest ? x : { ...botSample(), setup: x.setup }; paintBot(); }).catch(() => {}); }, 15_000);
+  };
+  const seg = (id, key) => $$(`#${id} button`).forEach((btn) => { btn.onclick = () => { bot[key] = key === 'span' ? Number(btn.dataset.v) : btn.dataset.v; $$(`#${id} button`).forEach((x) => x.setAttribute('aria-pressed', String(x === btn))); botCharts(); }; });
+  seg('bot-eq-mode', 'mode'); seg('bot-eq-span', 'span');
+  addEventListener('resize', () => { if (bot.data && !$('[data-pane="bot"]').hidden) botCharts(); });
+
+  const TABS = ['overview', 'members', 'engagement', 'astraeus', 'site', 'activity', 'bot'];
   addEventListener('hashchange', () => { if (TABS.includes(location.hash.slice(1))) show(location.hash.slice(1)); });
   show(TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'overview');
 })();
