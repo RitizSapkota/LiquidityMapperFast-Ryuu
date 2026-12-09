@@ -78,7 +78,7 @@ import { buildNotifyPanel } from './notify/panel.ts';
 import type { AstraeusWatch } from './astraeus/watch.ts';
 import type { DrawController } from './draw/controller.ts';
 import { gridStepFor } from '../shared/grid.ts';
-import { appsMenu, chartButton, ryuuMenu } from './guide/menus.ts';
+import { appsMenu, chartButton, dropMenu, ryuuMenu } from './guide/menus.ts';
 
 /** How a timeframe is said in a tooltip. */
 const TIMEFRAME_NAMES: Readonly<Record<string, string>> = { '1m': t('1-minute'), '5m': t('5-minute'), '15m': t('15-minute'), '30m': t('30-minute'), '1h': t('1-hour'), '4h': t('4-hour'), '1d': t('Daily') };
@@ -231,6 +231,10 @@ export class Toolbar {
     b.onpointerleave = () => { this.onPreviewTheme(null); };
     return b;
   });
+  /** The Ryuu deck's Theme drop-down: the eight looks, each previewed while pointed at (2026-12-09). */
+  #themeMenu(): HTMLElement { return dropMenu(t('Theme'), [{ title: t('Theme'), items: this.#designs }], 'rm-theme', t('The look of the terminal: point at one to preview it')); }
+  /** The Ryuu deck's Mix drop-down: the venue mixer (point at a venue to hear it alone, click to switch it). Hidden by the back office's mixer switch. */
+  #mixMenu(): HTMLElement { this.#mixer.root.classList.add('rm-keep'); return dropMenu(t('Mix'), [{ title: t('Venue mix'), items: [this.#mixer.root] }], 'rm-mix deck-mix', t('Venue mix: switch each exchange in or out of the map, the book and the flow')); }
   #scope = el('div', { class: 'seg scope', tip: t('Which markets the liquidity views draw. A filter on the enabled venues: it never switches a venue on or off.') });
   #soundButton = el('button', { class: 'led-btn sound-btn', textContent: t('Sounds'), tip: t('Sound notifications') });
   #soundPanel: Panel | null = null;
@@ -990,14 +994,14 @@ export class Toolbar {
       const unhosted = host ? [] : [this.#tab, this.#zone, this.#units, this.#language, this.#theme, this.#status];
       // Ryuu Capital (Directive V4 §2): four controls instead of fourteen; the rest live in the Apps ▾ and Ryuu ▾ menus (guide/menus.ts).
       const tools = PLUS_FREE
-        ? deck('tools', ryuuLegend(this.#flowBadge), [chartButton(), this.#news, appsMenu(this.store), ryuuMenu([this.#simple, this.#outlook, this.#ask, this.#alertsBtn, this.#chart2, this.#install.root, this.#shot, this.#logSetup], [this.#questions, this.#guide, this.#author], unhosted)])
+        // 2026-12-09: Theme and the venue mix are two drop-downs here, not decks of their own, so the bar is one clean row (as LiquidityMapper's).
+        ? deck('tools', ryuuLegend(this.#flowBadge), [chartButton(), this.#news, this.#themeMenu(), appsMenu(this.store), ryuuMenu([this.#simple, this.#outlook, this.#ask, this.#alertsBtn, this.#chart2, this.#install.root, this.#shot, this.#logSetup], [this.#questions, this.#guide, this.#author], unhosted), this.#mixMenu()])
         : deck('tools', ryuuLegend(this.#flowBadge), [this.#plus, this.#questions, this.#guide], [this.#author, this.#simple, this.#chart2, this.#outlook, this.#news, this.#ask, this.#alertsBtn, this.#install.root, this.#shot, this.#logSetup, ...unhosted]);
       tools.classList.toggle('deck-tools-plus', !PLUS_FREE);
       tools.append(this.#collapse);
       this.#deckBreaks = []; this.#fitted = null; this.#fittedOrder = '';
       this.#decks = [
         ...(this.#marketHost ? [] : [deck('market', t('Market'), [this.#coin, this.#market], [this.#scope, this.#venuesButton!])]),
-        deck('mix', t('Venues'), [this.#mixer.root]),
         deck('time', t('Time'), [this.#timeframes], inCorner ? [] : [this.#recenter]),
         deck('heat', t('Heatmap'), [this.#heatShow, this.#source, ...(LAYER_CHOICE ? [this.#layer] : []), this.#heat.style], [this.#heatSplit]),
         deck('panels', t('Panels'), [this.#toggles]),
@@ -1006,7 +1010,6 @@ export class Toolbar {
         // Waves beside Sounds (Karl, 2026-10-30, from the status bar's corner): with Highlights, the three ways the page says that something large
         // happened, marked, heard and seen across the screen.
         deck('alerts', t('Alerts'), [this.#alertSplits!.highlights, this.#notifyBell], [this.#alertSplits!.sound, this.#alertSplits!.waves]),
-        deck('design', t('Theme'), this.#designs.slice(0, 3), this.#designs.slice(3)),
         tools];
       // The update notice is a line of the status bar, where it covers nothing (under the bar it would lie over the map's own buttons);
       // without a status bar it waits under the bar with the others.

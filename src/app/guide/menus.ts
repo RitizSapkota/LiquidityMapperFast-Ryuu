@@ -28,7 +28,7 @@ export function dropMenu(label: string, sections: MenuSection[], cls: string, ti
   fill();
   pop.addEventListener('click', e => {
     const hit = (e.target as HTMLElement).closest('button, a');
-    if (hit && !hit.closest('select') && !hit.classList.contains('rm-keep')) setTimeout(closeAll, 0);
+    if (hit && !hit.closest('select') && !hit.closest('.rm-keep')) setTimeout(closeAll, 0);
   });
   btn.onclick = () => {
     if (openPop === pop) { closeAll(); return; }
