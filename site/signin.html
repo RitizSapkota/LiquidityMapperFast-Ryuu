@@ -81,7 +81,7 @@
         if (!email.value.trim() || !pass.value) { say('Enter your email and password.', 'err'); return; }
         var btn = document.getElementById('go'); btn.disabled = true; say('Signing in…');
         fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email.value, password: pass.value, next: next }) })
-          .then(function (r) { return r.json(); })
+          .then(function (r) { return r.json().catch(function () { return { error: 'The server had a problem signing you in (' + r.status + '). Please try again in a minute, or use "Email me a sign-in link".' }; }); })
           .then(function (j) { if (j.ok) { say('Signed in.', 'ok'); location.href = j.next || '/members'; } else { say(j.error || 'Please try again.', 'err'); btn.disabled = false; } })
           .catch(function () { say('Could not reach the server. Check your connection.', 'err'); btn.disabled = false; });
       };

@@ -93,7 +93,8 @@
 
     const s = o.setup, items = [
       [s.ownerPassword, 'Owner password', 'OWNER_PASSCODE secret (12+ characters)'],
-      [s.stripe, 'Stripe', 'STRIPE_SECRET_KEY secret'],
+      [s.sessionKey, 'Sign-in key', 'SESSION_SECRET secret (any long random text): signs every sign-in; without it nobody can sign in unless STRIPE_SECRET_KEY is set'],
+      [s.stripe, 'Stripe', 'STRIPE_SECRET_KEY secret: needed to confirm payments and activate members'],
       [s.webhook, 'Stripe webhook', 'STRIPE_WEBHOOK_SECRET secret'],
       [s.database, 'Database', 'D1 database bound as RYUU_DB: passwords, free access, settings, Astraeus usage'],
       [s.email, 'Email', 'RESEND_API_KEY secret: sign-in links and welcome emails'],

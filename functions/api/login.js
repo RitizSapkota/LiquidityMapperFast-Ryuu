@@ -29,6 +29,13 @@ export async function onRequestPost({ request, env }) {
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
   if ((await fails(`e:${email}`)) >= 8 || (await fails(`i:${ip}`)) >= 30) return json({ error: 'Too many tries. Wait 15 minutes, or use "Email me a sign-in link".' }, 429);
   const wrong = async () => { await Promise.all([addFail(`e:${email}`), addFail(`i:${ip}`)]); await nap(800); return json({ error: WRONG }, 401); };
+  // Directive 25 §1.2 (2026-12-09): signing a sign-in needs SESSION_SECRET (or STRIPE_SECRET_KEY). Without either, a right password used
+  // to crash the function, and the page said "Could not reach the server". Say what is missing instead.
+  const noKey = () => json({ error: 'Sign-in is not switched on yet: the SESSION_SECRET secret is missing in Cloudflare. The owner can see this in Back office > Health.' }, 503);
+  if (!env.SESSION_SECRET && !env.STRIPE_SECRET_KEY) {
+    const right = (await isOwnerEmail(env, email)) ? env.OWNER_PASSCODE && await sameText(password, env.OWNER_PASSCODE) : false;
+    if (right) return noKey();
+  }
   const ok = (cookie, to) => new Response(JSON.stringify({ ok: true, next: to }), { status: 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Set-Cookie': cookie } });
 
   // The owner.
