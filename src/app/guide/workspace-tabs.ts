@@ -29,7 +29,7 @@ export const APP_ORDER: readonly AppKind[] = ['chart', 'screener', 'flows', 'etf
 export interface WsTab { id: string; kind: AppKind | 'terminal'; name?: string }
 /** A tab's own name (double-click a tab to rename it): printable, at most 24 characters, or none. */
 export const cleanName = (v: unknown): string | undefined => { const n = typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 24) : ''; return n || undefined; };
-export interface WsState { tabs: WsTab[]; active: string }
+export interface WsState { tabs: WsTab[]; active: string; /** Directive 22 §3.3: the app tab shown on the right half beside the active one. */ split?: string }
 const KEY = 'ryuu-ws-tabs-v1', TERMINAL: WsTab = { id: 'terminal', kind: 'terminal' }, MAX_TABS = 12;
 
 /** The saved tabs, cleaned (exported for the tests): the terminal first and once, known apps only, single apps once, an active tab that exists. */
@@ -45,7 +45,8 @@ export function readWs(saved: unknown): WsState {
     seen.add(t.id); const name = cleanName(t.name); tabs.push(name ? { id: t.id, kind: t.kind, name } : { id: t.id, kind: t.kind });
   }
   const active = tabs.some(t => t.id === s.active) ? s.active! : 'terminal';
-  return { tabs, active };
+  const split = typeof s.split === 'string' && s.split !== active && tabs.some(t => t.id === s.split && t.kind !== 'terminal') ? s.split : undefined;
+  return split ? { tabs, active, split } : { tabs, active };
 }
 /** Add (or, for a single app already open, find) a tab of `kind`; returns the state and the tab to show (exported for the tests). */
 export function addTab(s: WsState, kind: AppKind, id: string): { state: WsState; tab: string } {
@@ -94,7 +95,7 @@ export function restoreWs(saved: unknown): void {
 }
 
 /** The theme as the frames need it: every custom property the terminal's theme sets, its corner radius, frame and palette name. */
-function themeMessage(): { type: 'ryuu-theme'; vars: Record<string, string>; palette: string; frame: string; dark: boolean } {
+export function themeMessage(): { type: 'ryuu-theme'; vars: Record<string, string>; palette: string; frame: string; dark: boolean } {
   const root = document.documentElement, vars: Record<string, string> = {};
   for (let i = 0; i < root.style.length; i++) { const k = root.style.item(i); if (k.startsWith('--')) vars[k] = root.style.getPropertyValue(k).trim(); }
   const cs = getComputedStyle(root);
@@ -134,21 +135,82 @@ let pendingScreen: 'MON' | 'MOV' | 'CAL' | null = null;
 function show(): void {
   if (!state || !list) return;
   const active = state.tabs.find(t => t.id === state!.active) ?? state.tabs[0]!;
-  for (const t of state.tabs) if (t.kind !== 'terminal') { const v = t.id === active.id ? viewOf(t) : views.get(t.id); if (v) v.hidden = t.id !== active.id; }
-  document.documentElement.classList.toggle('ws-app', active.kind !== 'terminal');
+  if (state.split && (state.split === active.id || !state.tabs.some(t => t.id === state!.split))) state = { tabs: state.tabs, active: state.active };
+  const right = state.split ? state.tabs.find(t => t.id === state!.split) : undefined;
+  for (const t of state.tabs) if (t.kind !== 'terminal') {
+    const on = t.id === active.id || t.id === right?.id, v = on ? viewOf(t) : views.get(t.id);
+    if (v) { v.hidden = !on; v.classList.toggle('ws-left', !!right && t.id === active.id); v.classList.toggle('ws-right', !!right && t.id === right.id); }
+  }
+  document.documentElement.classList.toggle('ws-app', active.kind !== 'terminal' && !right);
+  document.documentElement.classList.toggle('ws-split', !!right);
+  document.documentElement.classList.toggle('ws-split-term', !!right && active.kind === 'terminal');
+  splitBtn?.setAttribute('aria-pressed', String(!!right));
   list.replaceChildren(...state.tabs.map(t => {
     const b = el('button', { type: 'button', class: `ws-tab${t.id === active.id ? ' on' : ''}`, role: 'tab', ariaSelected: String(t.id === active.id), onclick: () => activate(t.id) },
       el('span', { class: 'ws-name', textContent: tabLabel(state!, t) }));
     b.dataset.kind = t.kind;
     if (t.kind !== 'terminal') b.append(el('i', { class: 'ws-x', textContent: '×', ariaLabel: `Close ${APPS[t.kind].name}`, onclick: (e: MouseEvent) => { e.stopPropagation(); close(t.id); } }));
     b.addEventListener('auxclick', e => { if (e.button === 1 && t.kind !== 'terminal') close(t.id); });
-    b.title = 'Double-click to rename';
+    b.title = 'Double-click to rename · drag to reorder · drag out of the window to pop it out';
     b.addEventListener('dblclick', e => { e.preventDefault(); rename(t, b); });
+    // Directive 22 §3.3: pop the tab out to a window of its own (a second monitor), and drag tabs to reorder them or out to pop them out.
+    b.append(el('i', { class: 'ws-out', textContent: '↗', title: `Pop out ${tabLabel(state!, t).replace(/^\d+\) /, '')} to a new window`, ariaLabel: 'Pop out', onclick: (e: MouseEvent) => { e.stopPropagation(); popOut(t); } }));
+    b.draggable = true;
+    b.addEventListener('dragstart', e => { dragging = t.id; e.dataTransfer?.setData('text/plain', t.id); if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'; });
+    b.addEventListener('dragover', e => { if (dragging && dragging !== t.id) { e.preventDefault(); b.classList.add('ws-drop'); } });
+    b.addEventListener('dragleave', () => b.classList.remove('ws-drop'));
+    b.addEventListener('drop', e => { e.preventDefault(); b.classList.remove('ws-drop'); if (dragging) moveTab(dragging, t.id); dragging = null; });
+    b.addEventListener('dragend', e => {
+      const outside = e.screenX < screenX || e.screenX > screenX + outerWidth || e.screenY < screenY || e.screenY > screenY + outerHeight;
+      if (dragging === t.id && outside && (e.screenX || e.screenY)) popOut(t);
+      dragging = null;
+    });
     return b;
   }));
   placeViews();
   save();
   dispatchEvent(new Event('resize'));
+}
+let dragging: string | null = null;
+let splitBtn: HTMLButtonElement | null = null;
+/** Move tab `id` to where tab `to` stands (exported for the tests through `reorder`). */
+export function reorder(s: WsState, id: string, to: string): WsState {
+  const from = s.tabs.findIndex(t => t.id === id), at = s.tabs.findIndex(t => t.id === to);
+  if (from < 0 || at < 0 || from === at) return s;
+  const tabs = [...s.tabs], [moved] = tabs.splice(from, 1); tabs.splice(at, 0, moved!);
+  return { ...s, tabs };
+}
+function moveTab(id: string, to: string): void { if (state) { state = reorder(state, id, to); show(); } }
+/** The page a tab opens in a window of its own: chromeless (`popout=1`), the coin and theme following the window it came from. */
+export function popOutUrl(kind: AppKind | 'terminal'): string {
+  const path = kind === 'terminal' ? '/terminal/' : kind === 'chart' ? '/terminal/?chart=2' : kind === 'screener' ? '/screener' : APPS[kind].path!;
+  const url = new URL(path, location.origin); url.searchParams.set('popout', '1');
+  return url.pathname + url.search;
+}
+function popOut(t: WsTab): void {
+  const w = open(popOutUrl(t.kind), `ryuu-${t.id}`, 'popup,width=1400,height=860');
+  if (w && t.kind !== 'terminal') close(t.id);
+}
+/** Split view: the active tab on the left half and `id` (an app tab) on the right; none to go back to one. */
+export function splitWith(id: string | null): void {
+  if (!state) return;
+  const other = id ?? state.tabs.find(t => t.kind !== 'terminal' && t.id !== state!.active)?.id;
+  state = id === null || !other ? { tabs: state.tabs, active: state.active } : { ...state, split: other };
+  show();
+}
+/** Directive 22 §3.2: Auto-Build Wall St: a GP chart tab (Wall St GP preset), the market matrix and the top trades, chart and matrix side by side. */
+export function autoBuildWallSt(): void {
+  if (!state) return;
+  try { localStorage.setItem('ryuu-cc-next-preset', 'gp'); } catch { /* storage off */ }
+  const add = (kind: AppKind, name: string): string => {
+    const have = state!.tabs.find(t => t.kind === kind && (kind !== 'chart' || t.name === name));
+    if (have) { have.name = name; return have.id; }
+    const r = addTab(state!, kind, `${kind}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`); state = r.state;
+    const tab = state.tabs.find(t => t.id === r.tab)!; tab.name = name; return tab.id;
+  };
+  const chart = add('chart', 'GP Chart'), matrix = add('screener', 'Matrix'); add('whales', 'Top Trades');
+  state = { ...state, active: chart, split: matrix };
+  show();
 }
 /** Rename a tab in place: Enter or leaving the box keeps the name, Escape keeps the old one, an empty box goes back to the usual name. */
 function rename(t: WsTab, b: HTMLElement): void {
@@ -216,7 +278,10 @@ export function mountWorkspaceTabs(app: HTMLElement): void {
   };
   addEventListener('mousedown', e => { if (!pop.hidden && !pop.contains(e.target as Node) && e.target !== plus) pop.hidden = true; });
   addEventListener('keydown', e => { if (e.key === 'Escape') pop.hidden = true; });
-  bar = el('nav', { class: 'ws-tabs', ariaLabel: 'Ryuu Terminal workspace' }, list, plus);
+  pop.prepend(el('button', { type: 'button', class: 'ws-pick ws-wallst', role: 'menuitem', onclick: () => { pop.hidden = true; dispatchEvent(new Event('ryuu-wallst')); } },
+    el('b', { textContent: 'Auto-Build: Wall St' }), el('span', { textContent: 'Wall St theme, a GP chart beside the market matrix, and the top trades' })));
+  splitBtn = el('button', { type: 'button', class: 'ws-split-btn', textContent: '◫', title: 'Split view: the active tab on the left, another app tab on the right', ariaLabel: 'Split view', onclick: () => splitWith(state?.split ? null : '') } as Partial<HTMLButtonElement>);
+  bar = el('nav', { class: 'ws-tabs', ariaLabel: 'Ryuu Terminal workspace' }, list, plus, splitBtn);
   document.body.append(pop);
   app.prepend(bar);
   document.documentElement.classList.add('ws-on');

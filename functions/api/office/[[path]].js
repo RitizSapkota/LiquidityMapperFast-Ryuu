@@ -230,6 +230,10 @@ async function saveSettingsRoute(env, request) {
     return v.length <= 60000 && o && typeof o === 'object' && !Array.isArray(o) && Object.entries(o).every(([k, c]) => /^[a-z0-9-]{1,40}$/.test(k) && c && typeof c === 'object'
       && (c.title ?? '').length <= 120 && (c.note ?? '').length <= 1500 && !/[<>]/.test((c.title ?? '') + (c.note ?? '')) && url(c.video ?? '') && url(c.vtt ?? '') && ['published', 'draft'].includes(c.status ?? 'published'));
   } catch { return false; } });
+  // Directive 22 §8: the bot's controls (functions/api/bot/control.js reads them for the bot, signed).
+  pick('bot_control', (v) => { try { const o = JSON.parse(v); return v.length <= 2000 && o && typeof o === 'object' && !Array.isArray(o)
+    && ['shadow', 'live', 'paused'].includes(o.mode) && +o.leverageCap >= 0 && +o.leverageCap <= 10 && +o.dailyDdRailPct >= 0.5 && +o.dailyDdRailPct <= 20
+    && o.sleeves && typeof o.sleeves === 'object' && Object.keys(o.sleeves).every((k) => ['hull', 'walls', 'cohort', 'maker'].includes(k) && typeof o.sleeves[k] === 'boolean'); } catch { return false; } });
   // Directive 21 §6.1: one access switch per product.
   for (const g of ['gate_cohorts', 'gate_academy', 'gate_etf', 'gate_screener', 'gate_whales', 'gate_markets', 'gate_flows']) pick(g, (v) => ['everyone', 'full', 'preview', 'members', 'hidden'].includes(v));
   pick('alerts_access', (v) => ['members', 'everyone'].includes(v));
@@ -344,7 +348,7 @@ async function botTelemetry(env) {
 async function systemHealth(env) {
   const t = async (fn) => { const t0 = Date.now(); try { const v = await fn(); return { ok: true, ms: Date.now() - t0, ...v }; } catch (e) { return { ok: false, ms: Date.now() - t0, error: e.message }; } };
   const s = await settings(env), d = await db(env).catch(() => null);
-  const [stripeCheck, cohort, members, checkout, webhookSeen] = await Promise.all([
+  const [stripeCheck, cohort, members, checkout, webhookSeen, heat] = await Promise.all([
     t(async () => { const r = await stripe(env, 'GET', '/balance', null, { version: '' }); if (r.error) throw new Error(r.error.message || 'Stripe refused the key'); return {}; }),
     t(async () => { if (!d) throw new Error('no database'); const m = Object.fromEntries(((await d.prepare('SELECT k, v FROM cohort_meta').all()).results ?? []).map((r) => [r.k, Number(r.v)]));
       const held = (await d.prepare('SELECT COUNT(*) n FROM cohort_pos WHERE at > ?').bind(Date.now() - 2 * 3600_000).first())?.n ?? 0; return { lastRun: m.last_run || 0, held, total: m.total || 0 }; }),
@@ -354,8 +358,12 @@ async function systemHealth(env) {
       return { price: s.price_usd, life: s.price_id_life || s.pay_link_life ? s.price_life_usd : '', via: s.price_id_month ? 'Checkout Sessions' : 'Payment Links' }; }),
     // Directive 22 §1.1: the last Stripe event whose signature checked out (stripe-webhook.js keeps it), so a green row means verified, not just set.
     t(async () => { if (!d) return { lastAt: 0 }; const r = await d.prepare("SELECT at, value FROM cache WHERE key = 'webhook_ok'").first(); return { lastAt: r?.at ?? 0, type: r?.value ?? '' }; }),
+    // Directive 22 §2.3: heatmap continuity, today: minutes of open screens with no gap, with short gaps carried over, with a longer gap.
+    t(async () => { if (!d) throw new Error('no database'); const day = new Date().toISOString().slice(0, 10);
+      const n = Object.fromEntries(((await d.prepare("SELECT key, n FROM tally WHERE day = ? AND kind = 'heat'").bind(day).all()).results ?? []).map((r) => [r.key, Number(r.n)]));
+      return { continuous: n.continuous || 0, stitched: n.stitched || 0, gap: n.gap || 0 }; }),
   ]);
-  return json({ at: Date.now(), stripe: stripeCheck, checkout, webhookSeen, webhook: !!env.STRIPE_WEBHOOK_SECRET, cohorts: cohort, members, ai: !!env.ANTHROPIC_API_KEY,
+  return json({ at: Date.now(), stripe: stripeCheck, checkout, webhookSeen, heat, webhook: !!env.STRIPE_WEBHOOK_SECRET, cohorts: cohort, members, ai: !!env.ANTHROPIC_API_KEY,
     review: { on: s.review_on === 'on', until: s.review_until || '' }, database: !!d });
 }
 

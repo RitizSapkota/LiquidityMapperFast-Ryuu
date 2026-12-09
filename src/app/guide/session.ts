@@ -1,3 +1,4 @@
+import { takeContinuity } from '../heatmap/stitch.ts';
 import { el } from '../dom.ts';
 import type { Store } from '../store.ts';
 import { currentCoin } from '../coin.ts';
@@ -43,7 +44,7 @@ function heartbeat(store: Store): void {
       alerts: !!document.querySelector('.al-panel:not([hidden])'), desk: document.documentElement.dataset.palette === 'desk',
     });
     void fetch('/api/ping', { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id, device, page: location.pathname.startsWith('/chart') ? 'chart' : 'terminal', coin: currentCoin().coin, panels }) }).catch(() => {});
+      body: JSON.stringify({ id, device, page: location.pathname.startsWith('/chart') ? 'chart' : 'terminal', coin: currentCoin().coin, panels, heat: takeContinuity() || undefined }) }).catch(() => {});
   };
   setTimeout(send, 20_000);   // after the first look around, so the panels opened count
   setInterval(send, 10 * 60_000);

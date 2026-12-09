@@ -26,6 +26,8 @@ export async function onRequestPost({ request, env }) {
     const counts = [['page', page]];
     if (typeof b.coin === 'string' && WORD.test(b.coin)) counts.push(['coin', b.coin.toUpperCase()]);
     if (Array.isArray(b.panels)) for (const p of b.panels.slice(0, 16)) if (typeof p === 'string' && WORD.test(p)) counts.push(['panel', p]);
+    // Directive 22 §2.3: the heatmap's continuity on this screen over the last minute (src/app/heatmap/stitch.ts).
+    if (b.heat === 'gap' || b.heat === 'stitched' || b.heat === 'continuous') counts.push(['heat', b.heat]);
     if (typeof b.lesson === 'string' && /^[a-z]{2,20}$/.test(b.lesson)) counts.push([b.done ? 'done' : 'lesson', b.lesson]);
     await d.batch([
       d.prepare(`INSERT INTO pings (day, who, n, last, device, member) VALUES (?, ?, 1, ?, ?, ?)

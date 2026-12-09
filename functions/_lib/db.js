@@ -86,7 +86,7 @@ export const DEFAULTS = {
   flag_cohortchart: 'everyone', flag_orb: 'everyone', flag_committee: 'everyone', flag_drill: 'everyone',
   // Directive 21 §6.1: the access switch per product (everyone, members, hidden), read by functions/_middleware.js.
   // Directive 21 §6.2-6.3: the homepage's media and text, its section switches, and the Academy editor (lesson id -> {title, note, video, vtt, status}).
-  tour_poster: '', hero_title: '', hero_lead: '', academy_cms: '{}', flag_home_desk: 'everyone', flag_home_membership: 'everyone', flag_home_faq: 'everyone',
+  tour_poster: '', hero_title: '', hero_lead: '', academy_cms: '{}', bot_control: '{}', flag_home_desk: 'everyone', flag_home_membership: 'everyone', flag_home_faq: 'everyone',
   // Directive 22 §1.1 (2026-12-09): the membership price shown on every page (US dollars) and the Stripe Payment Link the join page's Pay
   // button opens. Set together in the back office (Site tab): saving checks with Stripe that the link charges exactly this price each month.
   price_usd: '45', pay_link: 'https://buy.stripe.com/aFa6oG3Jj6pp49H3MtbjW02',

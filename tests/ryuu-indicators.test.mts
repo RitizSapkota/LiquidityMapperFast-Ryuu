@@ -34,6 +34,8 @@ test('Ryuu indicators: each reads, runs without a warning and draws sensible val
     if (ind.key === 'macd') assert.ok(Number.isFinite(last(r as never, 'MACD')) && Number.isFinite(last(r as never, 'Signal')));
     if (ind.key === 'amtvwap') { const v = last(r as never, 'POC (VWAP)'); assert.ok(Math.abs(v / close - 1) < 0.1, `AMT VWAP near price: ${v}`); }
     if (ind.key === 'rvwap') { const v = last(r as never, 'Rolling VWAP'); assert.ok(Math.abs(v / close - 1) < 0.1, `Rolling VWAP near price: ${v}`); }
+    if (ind.key === 'hull') { const v = last(r as never, 'MHULL'); assert.ok(Math.abs(v / close - 1) < 0.1, `Hull near price: ${v}`); }
+    if (ind.key === 'leledc') assert.ok(r.plots.some(p => p.title === 'Major top'), 'Leledc marks');
     if (ind.key === 'stochrsi') { const k = last(r as never, '%K'); assert.ok(k >= 0 && k <= 100, `Stoch RSI %K ${k}`); }
   }
 });
@@ -42,4 +44,13 @@ test('Ryuu indicators: switched on once, off again', () => {
   const on = withIndicator(withIndicator([], 'ema', true), 'ema', true);
   assert.equal(on.length, 1); assert.equal(on[0]!.id, indicatorId('ema'));
   assert.equal(withIndicator(on, 'ema', false).length, 0);
+});
+
+test('Hull Suite: the HMA and THMA are the weighted averages they are defined as', () => {
+  const inp = inputs(), c = [...inp.close], n = c.length - 1, ind = INDICATORS.find(i => i.key === 'hull')!;
+  const wma = (a: number[], k: number, i: number): number => { k = Math.max(1, Math.round(k)); let s = 0, d = 0; for (let j = 0; j < k && i - j >= 0; j++) { s += (k - j) * a[i - j]!; d += k - j; } return s / d; };
+  const L = 55, P = L / 2, raw = c.map((_, i) => 2 * wma(c, L / 2, i) - wma(c, L, i)), rawT = c.map((_, i) => 3 * wma(c, P / 3, i) - wma(c, P / 2, i) - wma(c, P, i));
+  const hma = runScript('x', ind.source, {}, inp), thma = runScript('x', ind.source, { mode: 'THMA' }, inp);
+  assert.ok(Math.abs(last(hma as never, 'MHULL') - wma(raw, Math.sqrt(L), n)) < 1e-6);
+  assert.ok(Math.abs(last(thma as never, 'MHULL') - wma(rawT, P, n)) < 1e-6);
 });

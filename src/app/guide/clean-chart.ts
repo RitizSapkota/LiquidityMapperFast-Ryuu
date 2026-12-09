@@ -136,7 +136,9 @@ export function mountCleanChart(app: HTMLElement, host: CleanHost): void {
         check('CVD on every exchange', 'Cumulative taker delta of each venue, in the flow column left of the chart.', s.show.cvd, showOn('cvd')),
         check('Delta on every exchange', 'Taker delta and CVD by candle, in a pane under the chart.', s.show.delta, showOn('delta')),
         check('CVD by order size', 'Market orders by size, liquidations and open interest change per candle (Flow history).', s.show.sizes, showOn('sizes'))),
-      cat('Averages', ind('ema'), ind('sma'), ind('vwap'), ind('rvwap'), ind('bb'), ind('amtvwap')),
+      cat('Averages', ind('ema'), ind('sma'), ind('vwap'), ind('rvwap'), ind('bb'), ind('amtvwap'), ind('hull')),
+      cat('Reversals', ind('leledc')),
+      cat('Wall St', ind('gp'), ind('gpvol')),
       cat('Oscillators', ind('rsi'), ind('stochrsi'), ind('macd')),
       cat('Profiles',
         check('Volume Profile', 'Volume traded at each price, beside the price scale.', s.show.profile, showOn('profile')),
@@ -265,9 +267,19 @@ export function mountCleanChart(app: HTMLElement, host: CleanHost): void {
   const MONO = { up: { border: '#d6dae2', wick: '#d6dae2' }, down: { border: '#7a808c', wick: '#7a808c' } }, KEPT = 'ryuu-cc-colours-before-amt';
   const keepColours = (): void => { try { if (localStorage.getItem(KEPT) === null) localStorage.setItem(KEPT, JSON.stringify(store.state.candleColors)); } catch { /* storage off */ } };
   const ownColours = (): Store['state']['candleColors'] | null => { try { const v = localStorage.getItem(KEPT); if (v === null) return null; localStorage.removeItem(KEPT); return readCandleColors(JSON.parse(v)); } catch { return null; } };
-  const applyPreset = (name: 'scalp' | 'amt' | 'pa'): void => {
+  const GP = [indicatorId('gp'), indicatorId('gpvol')];
+  const applyPreset = (name: 'scalp' | 'amt' | 'pa' | 'gp'): void => {
     const s = store.state;
-    let recs = host.scripts.records.filter(r => !r.id.startsWith('ryuu-ind-') || (name !== 'pa' && r.id !== indicatorId('amtvwap')));
+    let recs = host.scripts.records.filter(r => (!r.id.startsWith('ryuu-ind-') || (name !== 'pa' && r.id !== indicatorId('amtvwap'))) && !GP.includes(r.id));
+    if (name === 'gp') {
+      // Directive 22 §3.1: Wall St GP: the price as a white line over navy, volume with SMAVG (15) under it, the Day Session box, the Wall St
+      // theme; candles, heatmap and the flow columns step aside (each comes back from its own menu, or with another preset).
+      host.scripts.setRecords(withIndicator(withIndicator(recs, 'gp', true), 'gpvol', true));
+      setHeatOff(true);
+      store.set({ theme: 'desk', show: { ...s.show, candles: false, volume: false, footprint: false, cvd: false, bubbles: false }, tpo: { ...s.tpo, on: false }, absorption: { ...s.absorption, on: false } });
+      host.scripts.showScripts(); host.redraw(); paintCounts();
+      return;
+    }
     if (name === 'amt') recs = withIndicator(recs, 'amtvwap', true);
     host.scripts.setRecords(recs);
     const colours = name === 'amt' ? (keepColours(), readCandleColors(MONO)) : ownColours();
@@ -284,12 +296,15 @@ export function mountCleanChart(app: HTMLElement, host: CleanHost): void {
   };
   presets.onclick = () => menu(presets, (box, close) => {
     box.append(h('div', { class: 'cc-head' }, 'Presets'));
-    for (const [key, title, sub] of [['scalp', 'Scalp Footprint', 'Bid × ask footprint, absorption and CVD'], ['amt', 'AMT Session TPO', 'Session TPO, AMT VWAP value bands, monochrome hollow candles'], ['pa', 'Clean PA', 'Candles, drawing tools and key levels only']] as const) {
+    for (const [key, title, sub] of [['gp', 'Wall St GP', 'White price line over navy, volume with SMAVG (15), Day Session box'], ['scalp', 'Scalp Footprint', 'Bid × ask footprint, absorption and CVD'], ['amt', 'AMT Session TPO', 'Session TPO, AMT VWAP value bands, monochrome hollow candles'], ['pa', 'Clean PA', 'Candles, drawing tools and key levels only']] as const) {
       const b = h('button', { type: 'button', class: 'cc-item' }, h('span', {}, title), h('small', {}, sub));
       b.onclick = () => { applyPreset(key); close(); };
       box.append(b);
     }
   });
+
+  // Directive 22 §3.2: Auto-Build Wall St opens this chart with the Wall St GP preset (once).
+  try { if (localStorage.getItem('ryuu-cc-next-preset') === 'gp') { localStorage.removeItem('ryuu-cc-next-preset'); setTimeout(() => applyPreset('gp'), 400); } } catch { /* storage off */ }
 
   // Layouts: the chart's setup kept under a name, and back.
   const layouts = h('button', { type: 'button', class: 'cc-btn', title: 'Save this chart\'s setup, or load one saved' }, icon('<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>'), h('span', {}, 'Layout'));
@@ -344,6 +359,7 @@ export function mountCleanChart(app: HTMLElement, host: CleanHost): void {
       h('p', { class: 'cc-note' }, 'The 30 largest accounts of each group (Money Printer to Giga-Rekt, Leviathan to Shrimp), read live from the Hyperliquid public API. Describes positioning; not a signal. Not financial advice.'));
   });
   paintCohorts();
+  daySession(store, host, () => active().has(indicatorId('gp')));
   bar.append(symbol, tfs, h('span', { class: 'cc-sep' }), indicators, flow, overlays, cohorts, look, h('span', { class: 'cc-fill' }), presets, layouts, logSetup, shot, gear, back);
   app.prepend(bar);
 
@@ -384,6 +400,39 @@ export function mountCleanChart(app: HTMLElement, host: CleanHost): void {
   host.rail.insertBefore(measure, sep); host.rail.insertBefore(risk, sep); host.rail.insertBefore(clear, sep);
   host.openDraw();
   host.fit();
+}
+
+/**
+ * Directive 22 §3.1: the Day Session box of the GP chart: the last price, the day's high, average (volume-weighted) and low, from the
+ * chart's own candles since 00:00 UTC, floating over the top left of the plot while the GP line is on.
+ */
+function daySession(store: Store, host: CleanHost, on: () => boolean): void {
+  const box = h('aside', { class: 'cc-gpbox', ariaLabel: 'Day session' });
+  document.body.append(box);
+  const fmt = (v: number): string => !Number.isFinite(v) ? '-' : v.toLocaleString('en-US', { maximumFractionDigits: v >= 1000 ? 1 : v >= 1 ? 3 : 6 });
+  let last = '';
+  const paint = (): void => {
+    const rows = store.state.candles, shown = on() && rows.length > 0;
+    box.hidden = !shown;
+    if (!shown) return;
+    const day = Math.floor(Date.now() / 86_400_000) * 86_400_000;
+    let hi = -Infinity, lo = Infinity, pv = 0, vv = 0;
+    for (let i = rows.length - 1; i >= 0; i--) {
+      const r = rows[i]!; if (r[0] < day && i < rows.length - 1) break;
+      hi = Math.max(hi, r[2]); lo = Math.min(lo, r[3]); const v = Number(r[5]) || 0; pv += (r[2] + r[3] + r[4]) / 3 * v; vv += v;
+    }
+    const lastPx = rows[rows.length - 1]![4], key = `${lastPx}|${hi}|${lo}|${pv}`;
+    if (key !== last) {
+      last = key;
+      box.replaceChildren(h('b', {}, 'Day Session'), ...([['Last Price', lastPx], ['High', hi], ['Average', vv > 0 ? pv / vv : NaN], ['Low', lo]] as const)
+        .map(([k, v]) => h('div', { class: 'gp-row' }, h('span', {}, k), h('em', {}, fmt(v)))));
+    }
+    const p = host.chart.plotBox();
+    box.style.left = `${Math.round(p.left + 12)}px`; box.style.top = `${Math.round(p.top + 66)}px`;
+  };
+  paint();
+  store.subscribe(paint);
+  addEventListener('resize', paint);
 }
 
 /**

@@ -74,17 +74,21 @@
     const r = await fetch(`/api/etf?asset=${asset}&days=60`).then((x) => x.ok ? x.json() : null).catch(() => null);
     const tabs = $('#etf-tabs'), tiles = $('#etf-tiles'), have = new Set((r?.have || []).map((h) => h.asset));
     tabs.replaceChildren(...Object.keys(NAMES).map((a) => {
-      const b = el('button', null, a.toUpperCase()); b.type = 'button'; b.setAttribute('aria-pressed', String(a === asset)); b.disabled = !have.has(a) && a !== asset;
-      b.title = have.has(a) ? NAMES[a] : `${NAMES[a]}: no data yet`; b.onclick = () => { asset = a; window.history.replaceState(null, '', `?asset=${a}`); load(); }; return b;
+      const b = el('button', null, a.toUpperCase()); b.type = 'button'; b.setAttribute('aria-pressed', String(a === asset)); // Directive 22 §5.2: every tab can be opened (an asset with no session yet says so in place).
+      b.classList.toggle('etf-nodata', !have.has(a));
+      b.title = have.has(a) ? NAMES[a] : `${NAMES[a]}: no sessions published yet`; b.onclick = () => { asset = a; window.history.replaceState(null, '', `?asset=${a}`); load(); }; return b;
     }));
     const rows = (r?.rows || []).filter((x) => x.total != null);
     const session = $('#etf-session');
     if (!rows.length) {
       tiles.replaceChildren(); $('#etf-chart').replaceChildren(); $('#etf-history').replaceChildren(); session.textContent = '';
-      tiles.append(el('p', 'in-empty', `No ${NAMES[asset]} ETF flows published here yet.`)); return;
+      tiles.append(el('p', 'in-empty', `No ${NAMES[asset]} ETF sessions published here yet. They appear here as soon as they are added.`)); return;
     }
     const last = rows[rows.length - 1], recent = rows.slice(-30);
     session.textContent = `Latest completed US session: ${long(last.d)}. Flows publish after the US close (4pm New York); on weekends and holidays this stays on the last trading day.`;
+    // Directive 22 §5.2: a page more than one trading day behind says so (the owner adds the newer sessions in Back office > Site).
+    const behind = Math.floor((Date.now() - Date.parse(last.d + 'T21:00:00Z')) / 86400000), wkday = new Date().getUTCDay();
+    if (behind > (wkday === 1 ? 3 : wkday === 0 ? 2 : 1)) session.textContent += ` Newer sessions are on the way; this page shows ${long(last.d)} until they are added.`;
     const cum = r.cumulative, sm = r.summary || {};
     tiles.replaceChildren(
       tile(`Latest session · ${date(last.d, { weekday: 'short', day: 'numeric', month: 'short' })}`, last.total, NAMES[asset]),

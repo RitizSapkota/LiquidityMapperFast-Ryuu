@@ -108,6 +108,95 @@ line(d, title="%D", color="#F5A623", lineWidth=2)
 line(80, title="Upper", color="rgba(128,128,128,0.6)", lineStyle=2)
 line(20, title="Lower", color="rgba(128,128,128,0.6)", lineStyle=2)
 ` },
+  // Directive 22 §4 (2026-12-09): the two InSilico indicators, written in the script language (checked against a direct computation in tests).
+  { key: 'hull', name: 'Hull Suite', about: 'The Hull moving average (HMA, EHMA or THMA, 55) with its ribbon against itself two candles back: green while rising, red while falling. 180-200 makes it a floating support and resistance.', place: 'map', source: `// Hull Suite: the Hull moving average in three forms (HMA, EHMA, THMA), its ribbon against itself two candles back, coloured by direction.
+mode = option(type=list, default="HMA", options=["HMA", "EHMA", "THMA"], label="Variation")
+len = option(type=number, default=55, min=2, step=1, label="Length (55 swing, 180-200 for floating support and resistance)")
+mult = option(type=number, default=1, min=0.1, step=0.1, label="Length multiplier")
+htf = option(type=number, default=1, min=1, step=1, label="Higher timeframe (times the chart's, approximated by length)")
+ribbon = option(type=checkbox, default=true, label="Show ribbon fill")
+paint = option(type=checkbox, default=false, label="Colour candles by Hull")
+flips = option(type=checkbox, default=false, label="Trend flip alerts")
+up = option(type=color, default="#00e676", label="Rising colour")
+down = option(type=color, default="#ff3b30", label="Falling colour")
+var L = Math.max(2, Math.round(len * mult * htf))
+s = $price.close
+function wS(k) { k = Math.max(1, Math.round(k)); var a = 0, d = 0; for (var i = 0; i < k && i < renderer.length; i++) { a += (k - i) * s[i]; d += k - i } return a / d }
+function wR(k) { k = Math.max(1, Math.round(k)); var a = 0, d = 0; for (var i = 0; i < k && i < renderer.length; i++) { a += (k - i) * raw[i]; d += k - i } return a / d }
+var P = L / 2
+// HMA: WMA(2 WMA(L/2) - WMA(L), sqrt L). THMA (length L/2 = P): WMA(3 WMA(P/3) - WMA(P/2) - WMA(P), P). EHMA: the same as HMA with EMAs.
+raw = mode == "THMA" ? 3 * wS(P / 3) - wS(P / 2) - wS(P) : 2 * wS(L / 2) - wS(L)
+var eh = ema(2 * ema(s, Math.max(1, Math.round(L / 2))) - ema(s, L), Math.max(1, Math.round(Math.sqrt(L))))
+hull = mode == "EHMA" ? eh : mode == "THMA" ? wR(P) : wR(Math.sqrt(L))
+var rising = hull > hull[2]
+var c = rising ? up : down
+if (ribbon) cloudarea(hull[2], hull, title="Hull ribbon", positiveColor=rgba(0, 230, 118, 0.22), negativeColor=rgba(255, 59, 48, 0.22), higherLineWidth=1, lowerLineWidth=1)
+line({value: hull, color: c}, title="MHULL", lineWidth=2)
+line({value: hull[2], color: c}, title="SHULL", lineWidth=1)
+if (paint) $price.color = c
+trend = rising ? 1 : -1
+if (flips && renderer.length > L && trend != trend[1]) alert(rising ? "Hull Suite turned up" : "Hull Suite turned down", sound=rising ? "rise" : "fall")
+` },
+  { key: 'leledc', name: 'Leledc Levels', about: 'Exhaustion marks: a long run of higher (lower) closes ending on a reversal candle at the extreme of the window. Major and minor marks, and dashed levels at major ones until price closes through them. Closed candles only, so they do not repaint.', place: 'map', source: `// Leledc exhaustion levels: a run of closes above (below) the close four candles back that ends on a candle closing against it at the
+// highest high (lowest low) of the window marks an exhausted move. Signals are taken on closed candles only, so they do not repaint.
+majQ = option(type=number, default=6, min=1, step=1, label="Major qualifier")
+majL = option(type=number, default=30, min=2, step=1, label="Major length")
+minQ = option(type=number, default=5, min=1, step=1, label="Minor qualifier")
+minL = option(type=number, default=5, min=2, step=1, label="Minor length")
+showMaj = option(type=checkbox, default=true, label="Major marks")
+showMin = option(type=checkbox, default=true, label="Minor marks")
+project = option(type=checkbox, default=true, label="Project exhaustion levels until mitigated")
+top = option(type=color, default="#ff3b30", label="Top exhaustion colour")
+bot = option(type=color, default="#00e676", label="Bottom exhaustion colour")
+c = $price.close
+t = time
+var o = $price.open, h = $price.high, l = $price.low, done = !renderer.forming
+var hiM = highest(h, majL), loM = lowest(l, majL), hiN = highest(h, minL), loN = lowest(l, minL)
+if (c > c[4]) { bM = bM + 1; bN = bN + 1 }
+if (c < c[4]) { sM = sM + 1; sN = sN + 1 }
+var majTop = done && bM > majQ && c < o && h >= hiM, majBot = done && sM > majQ && c > o && l <= loM
+var minTop = done && bN > minQ && c < o && h >= hiN, minBot = done && sN > minQ && c > o && l <= loN
+if (majTop) bM = 0
+if (majBot) sM = 0
+if (minTop) bN = 0
+if (minBot) sN = 0
+mark(showMaj && majTop ? h : NaN, "", "Major exhaustion of an up-move", top, title="Major top", shape="triangleDown", position="above", size=1.4)
+mark(showMaj && majBot ? l : NaN, "", "Major exhaustion of a down-move", bot, title="Major bottom", shape="triangleUp", position="below", size=1.4)
+mark(showMin && minTop ? h : NaN, "", "Minor exhaustion of an up-move", top, title="Minor top", shape="dot", position="above", size=0.7)
+mark(showMin && minBot ? l : NaN, "", "Minor exhaustion of a down-move", bot, title="Minor bottom", shape="dot", position="below", size=0.7)
+// The four newest unmitigated major levels a side, dashed to the right edge; a close through one ends it there.
+function lv(v, from, to, col) { level(v, from, to, "", col, title="Exhaustion levels", lineStyle=2, lineWidth=1, endShape="cross") }
+if (project) {
+  if (r1 > 0 && c > r1) { lv(r1, r1t, t, top); r1 = NaN }
+  if (r2 > 0 && c > r2) { lv(r2, r2t, t, top); r2 = NaN }
+  if (r3 > 0 && c > r3) { lv(r3, r3t, t, top); r3 = NaN }
+  if (r4 > 0 && c > r4) { lv(r4, r4t, t, top); r4 = NaN }
+  if (s1 > 0 && c < s1) { lv(s1, s1t, t, bot); s1 = NaN }
+  if (s2 > 0 && c < s2) { lv(s2, s2t, t, bot); s2 = NaN }
+  if (s3 > 0 && c < s3) { lv(s3, s3t, t, bot); s3 = NaN }
+  if (s4 > 0 && c < s4) { lv(s4, s4t, t, bot); s4 = NaN }
+  if (majTop) {
+    if (r4 > 0) lv(NaN, r4t)
+    r4 = r3; r4t = r3t; r3 = r2; r3t = r2t; r2 = r1; r2t = r1t; r1 = h; r1t = t
+    lv(h, t, undefined, top)
+  }
+  if (majBot) {
+    if (s4 > 0) lv(NaN, s4t)
+    s4 = s3; s4t = s3t; s3 = s2; s3t = s2t; s2 = s1; s2t = s1t; s1 = l; s1t = t
+    lv(l, t, undefined, bot)
+  }
+}
+` },
+  // Directive 22 §3.1 (2026-12-09): the classic GP line chart of Wall St mode: a white price line over a deep navy fill, and the volume
+  // histogram with its 15-candle average (SMAVG) in green. Switched on together by Presets > Wall St GP, or one by one here.
+  { key: 'gp', name: 'GP Line', about: 'The closes as a crisp white line over a deep navy gradient: the classic Wall St price chart. Best with the candles hidden (Presets > Wall St GP).', place: 'map', source: `// GP line: the closes as a white line over a navy gradient fill.
+area($price.close, title="Last Price", color="#ffffff", lineWidth=2, topColor="rgba(0,51,102,0.85)", bottomColor="rgba(0,11,26,0.15)")
+` },
+  { key: 'gpvol', name: 'Volume + SMAVG', about: 'Volume bars in grey with their 15-candle average (SMAVG 15) as a green line, in a row under the chart.', place: 'pane', source: `// Volume with its simple moving average (SMAVG).
+len = option(type=number, default=15, min=2, step=1, label="SMAVG length")
+histogram($price.volume, title="Volume", color="rgba(200,205,214,0.55)")
+line(sma($price.volume, len), title="SMAVG", color="#00cc00", lineWidth=2)
+` },
 ];
 
 export const indicatorId = (key: string): string => `ryuu-ind-${key}`;

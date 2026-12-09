@@ -17,7 +17,7 @@ const TIMEFRAMES = ['1m', '5m', '15m', '30m', '1h', '4h', '1d'];
 const tab = (kind: AppKind, screen?: 'MON' | 'MOV' | 'CAL') => (): void => { void import('./workspace-tabs.ts').then(m => m.openApp(kind, screen)); };
 /** What a coin can be followed by (`BTC GP`), and what each does after the coin is open. */
 export const COIN_FUNCTIONS: readonly { fn: string; hint: string }[] = [
-  { fn: 'GP', hint: 'price graph' }, { fn: 'OB', hint: 'order book' }, { fn: 'FLOW', hint: 'flow history' },
+  { fn: 'GP', hint: 'price graph' }, { fn: 'HEAT', hint: 'liquidity heatmap' }, { fn: 'OB', hint: 'order book' }, { fn: 'FLOW', hint: 'flow history' },
 ];
 const COMMANDS: readonly Command[] = [
   { word: 'CHART', hint: 'Open a clean chart tab', run: tab('chart') },
@@ -30,7 +30,11 @@ const COMMANDS: readonly Command[] = [
   { word: 'AI', hint: 'Ask Astraeus, the AI analyst', run: s => { void import('./ai.ts').then(m => m.toggleAsk(s, true)); } },
   { word: 'WALLS', hint: 'Order book statistics: imbalance, nearest walls, placed vs pulled', run: () => { (document.querySelector('.walls-btn') as HTMLButtonElement | null)?.click(); } },
   { word: 'ALERTS', hint: 'Open Astraeus Alerts', run: () => { (document.querySelector('.al-btn') as HTMLButtonElement | null)?.click(); } },
-  { word: 'DESK', hint: 'Switch to the RYUU DESK theme', run: s => s.set({ theme: 'desk', themePicked: true }) },
+  { word: 'DESK', hint: 'Switch to the Wall St theme', run: s => s.set({ theme: 'desk', themePicked: true }) },
+  { word: 'WALLST', hint: 'Auto-Build: Wall St desk: theme, GP chart beside the market matrix, top trades', run: s => { s.set({ theme: 'desk', themePicked: true }); void import('./workspace-tabs.ts').then(m => m.autoBuildWallSt()); } },
+  { word: 'SPLIT', hint: 'Split view on or off: the active tab beside another app tab', run: () => { void import('./workspace-tabs.ts').then(m => m.splitWith(document.documentElement.classList.contains('ws-split') ? null : '')); } },
+  { word: 'LINK', hint: 'Link or unlink this browser\'s Ryuu windows (theme and coin follow across monitors)', run: () => { void import('./cross-window.ts').then(m => { m.setLinked(!m.linked()); }); } },
+  { word: 'PRIVACY', hint: 'Streamer mode on or off: hides the account links and tracked wallets while you record', run: () => { togglePrivacy(); } },
   { word: 'SCR', hint: 'Confluence screener', run: tab('screener', 'MON') },
   { word: 'ETF', hint: 'US spot ETF flows', run: tab('etf') },
   { word: 'COH', hint: 'Wallet cohorts: how the biggest Hyperliquid traders are positioned', run: tab('cohorts') },
@@ -57,7 +61,7 @@ export function parseCommand(line: string, coins: readonly string[]): { kind: 'c
   if (COMMANDS.some(c => c.word === up)) return { kind: 'command', word: up };
   if (up === 'ASK' || up === 'ASTRAEUS') return { kind: 'command', word: 'AI' };
   if (up === 'HOME' || up === 'DASHBOARD') return { kind: 'command', word: 'MEMBER' };
-  const alias: Record<string, string> = { MONITOR: 'MON', MOVERS: 'MOV', ECO: 'CAL', CALENDAR: 'CAL', EXP: 'CAL', ALRT: 'ALERTS', SCREENER: 'SCR', WHALES: 'WHAL', WHALE: 'WHAL', HEATMAP: 'HEAT', COMPARE: 'CMP', RETURNS: 'RET', OBS: 'WALLS', WALL: 'WALLS' };
+  const alias: Record<string, string> = { 'WALL ST': 'WALLST', BLOOMBERG: 'WALLST', AUTOBUILD: 'WALLST', STREAMER: 'PRIVACY', STREAM: 'PRIVACY', COHORT: 'COH', COHORTS: 'COH', MONITOR: 'MON', MOVERS: 'MOV', ECO: 'CAL', CALENDAR: 'CAL', EXP: 'CAL', ALRT: 'ALERTS', SCREENER: 'SCR', WHALES: 'WHAL', WHALE: 'WHAL', HEATMAP: 'HEAT', COMPARE: 'CMP', RETURNS: 'RET', OBS: 'WALLS', WALL: 'WALLS' };
   if (alias[up]) return { kind: 'command', word: alias[up] };
   const tf = TIMEFRAMES.find(t => t === w.toLowerCase());
   if (tf) return { kind: 'timeframe', tf };
@@ -101,6 +105,7 @@ export function openCommand(store: Store): void {
       close();
       if (hit.fn === 'OB') store.set({ show: { ...store.state.show, book: true } });
       if (hit.fn === 'FLOW') store.set({ show: { ...store.state.show, sizes: true } });
+      if (hit.fn === 'HEAT') void import('../ryuu-extras.ts').then(m => { m.setHeatOff(false); void import('./workspace-tabs.ts').then(w => w.showTerminal()); });
       if (hit.coin !== currentCoin().coin) switchCoin(hit.coin);
       return;
     }
@@ -125,8 +130,19 @@ export function runCommand(store: Store, word: string): void {
   COMMANDS.find(c => c.word === word)?.run(store);
 }
 
+const PRIVATE = 'ryuu-privacy';
+/** Directive 22 §3.2: streamer / privacy mode: account links, tracked wallets and the risk calculator's sizes are hidden while on. */
+export function togglePrivacy(on?: boolean): void {
+  const next = on ?? !document.documentElement.classList.contains(PRIVATE);
+  document.documentElement.classList.toggle(PRIVATE, next);
+  try { if (next) localStorage.setItem(PRIVATE, '1'); else localStorage.removeItem(PRIVATE); } catch { /* storage off */ }
+}
+
 /** "/" (not while typing) or Ctrl/Cmd+K opens the bar (toolbar.ts calls this once). */
 export function listenForCommand(store: Store): void {
+  try { if (localStorage.getItem(PRIVATE)) togglePrivacy(true); } catch { /* storage off */ }
+  addEventListener('ryuu-wallst', () => runCommand(store, 'WALLST'));
+  void import('./cross-window.ts').then(m => m.linkWindows(store));
   addEventListener('keydown', e => {
     const target = e.target as HTMLElement | null, typing = !!target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
     const slash = e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !typing && !document.querySelector('dialog[open]');

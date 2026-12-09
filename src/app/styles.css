@@ -2238,3 +2238,23 @@ html[data-layout^="phone"] .ry-announce button { min-width: 44px; min-height: 44
 
 /* Ryuu (2026-12-09): renaming a tab in place (double-click). */
 .ws-rename { width: 12ch; font: inherit; color: inherit; background: var(--field, transparent); border: 1px solid var(--accent, currentColor); border-radius: 3px; padding: 0 4px; }
+
+/* Ryuu (2026-12-09, directive 22 §3.1): the GP chart's Day Session box. */
+.cc-gpbox { position: fixed; z-index: 19; display: grid; gap: 2px; min-width: 150px; padding: 6px 9px; font: 11px/1.35 var(--mono, ui-monospace, monospace); font-variant-numeric: tabular-nums; color: #e6e9ed; background: rgba(0, 11, 26, 0.72); border: 1px solid rgba(255, 153, 0, 0.55); border-radius: 2px; pointer-events: none; }
+.cc-gpbox b { color: #ff9900; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; font-size: 10px; }
+.cc-gpbox .gp-row { display: flex; justify-content: space-between; gap: 14px; }
+.cc-gpbox .gp-row em { font-style: normal; color: #fff; }
+
+/* Ryuu (2026-12-09, directive 22 §3.3): split view, pop-out and drag on the workspace tabs, the Auto-Build entry, streamer mode. */
+html.ws-split .ws-view.ws-left { right: 50%; border-right: 1px solid var(--line); }
+html.ws-split .ws-view.ws-right { left: 50%; }
+html.ws-split-term #app { width: 50vw; }
+.ws-tab .ws-out { font-style: normal; font-size: 11px; opacity: 0; color: var(--muted); padding: 0 2px; }
+.ws-tab:hover .ws-out, .ws-tab.on .ws-out { opacity: .8; }
+.ws-tab .ws-out:hover { color: var(--accent); opacity: 1; }
+.ws-tab.ws-drop { box-shadow: inset 2px 0 0 var(--accent); }
+.ws-split-btn { height: 100%; padding: 0 9px; border: 0; background: transparent; color: var(--muted); font: inherit; cursor: pointer; }
+.ws-split-btn[aria-pressed="true"] { color: var(--accent); }
+.ws-pick.ws-wallst b { color: #ff9900; }
+html.ryuu-privacy .ryuu-session, html.ryuu-privacy [class^="tw-"], html.ryuu-privacy .risk-calc, html.ryuu-privacy [data-private] { visibility: hidden !important; }
+html.popout .ws-tabs { display: none; }

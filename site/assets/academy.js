@@ -9,7 +9,7 @@
   var done = load(DONE, {});
   // Directive 11 §4: each module's walkthrough (walkthroughs.js) and the owner's video for it, set in the back office (Site tab) and read
   // from /api/site. A lesson with no video shows only the walkthrough: nothing is shown as coming that is not there.
-  var MOD = { 'Foundations': 'foundations', 'Reading the terminal': 'terminal', 'Auction theory': 'auction', 'Indicators': 'indicators', 'Risk and process': 'risk', 'Setups and playbooks': 'setups' };
+  var MOD = { 'Foundations': 'foundations', 'Reading the terminal': 'terminal', 'Auction theory': 'auction', 'Indicators': 'indicators', 'Risk and process': 'risk', 'Setups and playbooks': 'setups', 'Institutional indicators': 'institutional', 'Systematic trading': 'systematic' };
   var videos = {};
   var siteFlags = {};
   // Directive 21 §6.3: the owner's Academy editor (Back Office, Academy): per lesson a title, a plain-English note, a narrated video with its

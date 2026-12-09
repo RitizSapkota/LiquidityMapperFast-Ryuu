@@ -126,3 +126,19 @@
 /* Directive 25 §2: the shared preview lock (window.ryuuLock): the placeholder takes the column count it is given. */
 .in-lock-ghost[style*="--cols"] div { grid-template-columns: 1.3fr repeat(calc(var(--cols) - 1), 1fr); }
 .pv-note { margin: 10px 0 0; font-size: 12.5px; color: var(--muted); }
+
+/* Directive 22 §5.3 (2026-12-09): the heatmap's colour legend and docked inspector strip. */
+.pr-legend { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; font-size: 12px; color: var(--muted); }
+.pr-legend em { font-style: normal; font-variant-numeric: tabular-nums; color: var(--text); }
+.pr-legend .pr-ramp { display: inline-block; width: min(320px, 50vw); height: 10px; border-radius: 3px; border: 1px solid var(--line); }
+.pr-inspect { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; min-height: 40px; margin: 0 0 8px; padding: 8px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; font-size: 13px; }
+.pr-inspect b { color: var(--text); } .pr-inspect small { color: var(--muted); } .pr-inspect em { font-style: normal; }
+.pr-inspect .up { color: var(--up); } .pr-inspect .dn { color: var(--down); }
+
+/* Directive 22 §5.4 (2026-12-09): the returns workbench. */
+.pr-search { height: 30px; padding: 0 10px; width: 150px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; font: inherit; }
+.pr-cmp { height: 30px; padding: 0 12px; color: var(--muted); background: transparent; border: 1px solid var(--line); border-radius: 8px; font: inherit; cursor: pointer; }
+.pr-cmp[aria-pressed="true"] { color: var(--text); border-color: var(--accent); }
+.pr-table td[tabindex] { cursor: pointer; } .pr-table td[tabindex]:hover, .pr-table td[tabindex]:focus { outline: 1px solid var(--accent); outline-offset: -1px; }
+.pr-statchart { margin: 6px 0 12px; color: var(--muted); } .pr-bars { width: 100%; height: auto; display: block; }
+.pr-key { display: flex; gap: 14px; font-size: 12px; margin-top: 4px; } .pr-key i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }

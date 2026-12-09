@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readWs, addTab, closeTab, tabLabel, APPS, APP_ORDER } from '../src/app/guide/workspace-tabs.ts';
+import { readWs, addTab, closeTab, tabLabel, reorder, APPS, APP_ORDER } from '../src/app/guide/workspace-tabs.ts';
 
 test('workspace tabs (directive 15 §2.1): the terminal always first, apps added once unless a chart, closing shows the tab to the left', () => {
   let s = readWs(null);
@@ -30,4 +30,12 @@ test('workspace tabs: saved tabs are cleaned (unknown kinds, duplicates, a secon
 test('a tab keeps the name it was given (double-click to rename); a bad name is dropped', () => {
   const s = readWs({ tabs: [{ id: 'terminal', kind: 'terminal', name: 'Main' }, { id: 'a', kind: 'chart', name: '  Scalp BTC  ' }, { id: 'b', kind: 'chart', name: '\u0001' }], active: 'a' });
   assert.deepEqual(s.tabs.map(t => tabLabel(s, t)), ['1) Main', '2) Scalp BTC', '3) Chart 2']);
+});
+
+test('tabs reorder by dragging, and a split partner is kept only while it is an open app tab', () => {
+  const s = readWs({ tabs: [{ id: 'terminal', kind: 'terminal' }, { id: 'a', kind: 'chart' }, { id: 'b', kind: 'whales' }], active: 'a', split: 'b' });
+  assert.equal(s.split, 'b');
+  assert.deepEqual(reorder(s, 'b', 'a').tabs.map(t => t.id), ['terminal', 'b', 'a']);
+  assert.equal(readWs({ tabs: [{ id: 'a', kind: 'chart' }], active: 'a', split: 'a' }).split, undefined);
+  assert.equal(readWs({ tabs: [{ id: 'a', kind: 'chart' }], active: 'a', split: 'terminal' }).split, undefined);
 });

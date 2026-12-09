@@ -105,6 +105,7 @@ import { candleHolding, newestCandle, sameButLast, zoomedCandles } from '../zoom
 import { EXTREME_TAG_H, extremeTagPlace, viewExtremes } from '../chart-extremes.ts';
 import { candlesAt, formingCandle, pageNow, replaying, replayView } from '../replay/clock.ts';
 import { TapeGL, type DustStyle } from '../tape/gl.ts';
+import { stitchShortGaps } from '../heatmap/stitch.ts';
 import { TraceIndex, gapMarks, secondsPath, traceGapColumns } from '../tape/trace.ts';
 import { curveColors } from './ladder-curves.ts';
 import { PRICE_TIMEFRAMES, priceInstrument, priceTarget, type PriceHistoryAnswer, type PriceTarget } from '../../shared/price-history.ts';
@@ -404,6 +405,8 @@ interface VolumeAnalysis { candles: AppState['candles']; key: string; found: Ano
 interface StripState { bars: StripBar[]; rows: TimeRows | null; ids: string[]; tf: number; top: number; market: string; tfName: string; reports: boolean; total: number }
 
 export class HeatPane {
+  /** Directive 22 §2.2: the newest raster's carried-over columns and the gaps too long to carry (heatmap/stitch.ts). */
+  continuity = { stitched: 0, open: 0 };
   readonly root = document.createElement('section');
   readonly gl: HeatRenderer;
   readonly overlay = document.createElement('canvas');
@@ -1268,6 +1271,8 @@ export class HeatPane {
     this.#updateBaseline(result.coins, floor);
     // The grid drawn is in the page's units from now on: the window it had in the units left goes.
     this.#outgoing = null;
+    // Directive 22 §2.2: a short break in the recorded book is carried over, fainter, instead of a black stripe (heatmap/stitch.ts).
+    this.continuity = stitchShortGaps(result.data, result.w, result.h, result.bounds);
     this.#grid = { data: result.data, w: result.w, h: result.h, bounds: result.bounds, coins: result.coins, floor };
     this.gl.upload(result.data, result.w, result.h, result.bounds);
     this.#wasLoaded = true;

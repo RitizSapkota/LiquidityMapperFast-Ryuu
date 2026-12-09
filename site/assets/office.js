@@ -145,7 +145,7 @@
       row('Database (RYUU_DB)', lastOverview?.setup?.database ? 'good' : 'bad', lastOverview?.setup?.database ? 'connected' : 'not bound')];
     const cells = FEEDS.map(([name]) => row(name, '', 'checking…'));
     // Directive 21 §6.4: the server's checks (Stripe, webhook, members, the cohorts cache, review link) and the tour video, each a row.
-    const srv = ['Stripe checkout', 'Stripe webhook', 'Accounts with access', 'Smart Money & Cohorts cache', 'Review link', 'Astraeus AI key', 'Tour video (range + audio)', 'Checkout prices (Stripe)'].map((n) => row(n, '', 'checking…'));
+    const srv = ['Stripe checkout', 'Stripe webhook', 'Accounts with access', 'Smart Money & Cohorts cache', 'Review link', 'Astraeus AI key', 'Tour video (range + audio)', 'Checkout prices (Stripe)', 'Heatmap continuity (today)'].map((n) => row(n, '', 'checking…'));
     ul.replaceChildren(...cells, ...site, ...srv);
     const set = (i, state, note) => { srv[i].lastChild.className = `bo-pill ${state}`; srv[i].lastChild.textContent = note; };
     api('health').then((x) => {
@@ -154,6 +154,9 @@
       const seen = x.webhookSeen && x.webhookSeen.lastAt, ago = seen ? Math.round((Date.now() - seen) / 60000) : 0;
       set(1, !x.webhook ? 'bad' : seen ? 'good' : 'warn', !x.webhook ? 'STRIPE_WEBHOOK_SECRET missing' : seen ? `OK · last verified event ${ago < 60 ? `${ago} min` : ago < 2880 ? `${Math.round(ago / 60)} h` : `${Math.round(ago / 1440)} days`} ago` : 'secret set · no signed event yet (Stripe → Webhooks → Send test event)');
       const ck = x.checkout || {}; set(7, ck.ok ? 'good' : 'bad', ck.ok ? `OK · $${ck.price}/mo${ck.life ? ` · Lifetime $${ck.life}` : ''} · ${ck.via}` : `MISMATCH: ${ck.error || 'not checked'}`);
+      // Directive 22 §2.3: share of screen-minutes today whose heatmap had no hard gap (short ones are carried over, fainter).
+      const hc = x.heat || {}, all = (hc.continuous || 0) + (hc.stitched || 0) + (hc.gap || 0), whole = all ? Math.round(((hc.continuous || 0) + (hc.stitched || 0)) / all * 1000) / 10 : null;
+      set(8, !hc.ok ? 'bad' : whole == null ? 'warn' : whole >= 99 ? 'good' : whole >= 95 ? 'warn' : 'bad', !hc.ok ? (hc.error || 'not read') : whole == null ? 'no screens open today yet' : `${whole}% gap-free · ${hc.stitched} min bridged · ${hc.gap} min with a gap`);
       set(2, x.members.ok ? 'good' : 'bad', x.members.ok ? `${x.members.active}` : x.members.error);
       const c = x.cohorts, age = c.ok && c.lastRun ? Math.round((Date.now() - c.lastRun) / 1000) : null;
       set(3, !c.ok || age == null ? 'bad' : age > 300 ? 'bad' : c.held < c.total * 0.9 ? 'warn' : 'good',
@@ -493,9 +496,10 @@
       eq *= 1 + (rnd() - 0.48) * 0.0012; p.BTC *= 1 + (rnd() - 0.5) * 0.002; p.ETH *= 1 + (rnd() - 0.5) * 0.0028; p.HYPE *= 1 + (rnd() - 0.5) * 0.004;
       series.push({ at: now - i * 60_000, equity: eq, prices: { ...p } });
     }
-    const inst = (symbol, px, l2) => ({ symbol, feed: { ok: true, ageMs: 200, l2 }, bid: px * 0.99995, ask: px * 1.00005, spreadBp: 1, basisBp: 2.4, fundHrBp: 0.12, impact1mBp: 3.1, vol60Bp: 18, markout15mBp: -0.4, l5: { bid: 1_800_000, ask: 1_350_000 }, exposure: { target: 25_000, actual: 23_400 } });
+    // Directive 22 §8: each instrument its own sample figures (they were all the same).
+    const inst = (symbol, px, l2, x) => ({ symbol, feed: { ok: true, ageMs: x.age, l2 }, bid: px * (1 - x.spread / 20000), ask: px * (1 + x.spread / 20000), spreadBp: x.spread, basisBp: x.basis, fundHrBp: x.fund, impact1mBp: x.impact, vol60Bp: x.vol, markout15mBp: x.mark, l5: { bid: x.l5b, ask: x.l5a }, exposure: { target: x.target, actual: x.actual } });
     return { setup: false, connected: false, sample: true, lastAt: now, series,
-      latest: { mode: 'shadow', instruments: [inst('BTC-PERP', p.BTC, 142), inst('ETH-PERP', p.ETH, 118), inst('HYPE-PERP', p.HYPE, 64)], equity: eq,
+      latest: { mode: 'shadow', instruments: [inst('BTC-PERP', p.BTC, 142, { age: 180, spread: 0.6, basis: 2.4, fund: 0.11, impact: 2.1, vol: 14, mark: -0.3, l5b: 4_200_000, l5a: 3_650_000, target: 30_000, actual: 28_900 }), inst('ETH-PERP', p.ETH, 118, { age: 240, spread: 1.1, basis: 3.1, fund: 0.14, impact: 3.4, vol: 21, mark: -0.6, l5b: 1_900_000, l5a: 2_250_000, target: 18_000, actual: 17_200 }), inst('HYPE-PERP', p.HYPE, 64, { age: 410, spread: 3.2, basis: 6.8, fund: 0.31, impact: 9.7, vol: 46, mark: -1.8, l5b: 420_000, l5a: 385_000, target: 7_000, actual: 7_400 })], equity: eq,
         pnl: { net: eq - 100_000, long: (eq - 100_000) * 0.6, short: (eq - 100_000) * 0.4 }, costs: { gross: eq - 100_000 + 61, fees: 38, funding: 9, slippage: 14 },
         maker: { qualityPct: 71, crossingsPct: 4.2 }, leverage: { gross: 0.53, cap: 2.5 }, dd: { dailyPct: 0, railPct: 3 }, integrity: { ok: true, driftBp: 0.3, note: 'Positions match the venue' }, prices: { ...p } } };
   }
@@ -598,6 +602,8 @@
     botCharts();
   }
   load.bot = async () => {
+    if (!Object.keys(current).length) current = (await api('settings')).settings;
+    paintControl();
     const j = await api('bot');
     bot.data = j.latest ? j : { ...botSample(), setup: j.setup };
     paintBot();
@@ -607,6 +613,122 @@
   const seg = (id, key) => $$(`#${id} button`).forEach((btn) => { btn.onclick = () => { bot[key] = key === 'span' ? Number(btn.dataset.v) : btn.dataset.v; $$(`#${id} button`).forEach((x) => x.setAttribute('aria-pressed', String(x === btn))); botCharts(); }; });
   seg('bot-eq-mode', 'mode'); seg('bot-eq-span', 'span');
   addEventListener('resize', () => { if (bot.data && !$('[data-pane="bot"]').hidden) botCharts(); });
+
+
+  // ---- bot controls and backtest (directive 22 §8, 2026-12-09) ----
+  const ctl = { v: null };
+  function paintControl() {
+    let o = {}; try { o = JSON.parse(current.bot_control || '{}') || {}; } catch { o = {}; }
+    const c = { mode: ['shadow', 'live', 'paused'].includes(o.mode) ? o.mode : 'shadow', sleeves: { hull: o.sleeves?.hull !== false, walls: !!o.sleeves?.walls, cohort: !!o.sleeves?.cohort, maker: !!o.sleeves?.maker },
+      leverageCap: Number.isFinite(+o.leverageCap) ? +o.leverageCap : 2.5, dailyDdRailPct: Number.isFinite(+o.dailyDdRailPct) ? +o.dailyDdRailPct : 3, killAt: +o.killAt || 0 };
+    ctl.v = c;
+    $$('#bot-ctl-mode button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === c.mode)));
+    $$('#bot-control [data-sleeve]').forEach((i) => { i.checked = !!c.sleeves[i.dataset.sleeve]; });
+    $('#bot-ctl-lev').value = c.leverageCap; $('#bot-ctl-dd').value = c.dailyDdRailPct;
+    $('#bot-ctl-state').textContent = c.mode.toUpperCase(); $('#bot-ctl-state').className = `bo-pill ${c.mode === 'live' ? 'bad' : c.mode === 'paused' ? 'warn' : 'good'}`;
+    $('#bot-ctl-msg').textContent = c.killAt ? `Last Flatten all & kill: ${new Date(c.killAt).toLocaleString()}.` : '';
+  }
+  async function saveControl(patch, note) {
+    const next = { ...ctl.v, ...patch, updatedAt: Date.now() };
+    try {
+      const j = await api('settings', { bot_control: JSON.stringify(next) });
+      current = j.settings || current; paintControl(); $('#bot-ctl-msg').textContent = note || 'Saved. The bot picks it up on its next poll.';
+    } catch (e) { $('#bot-ctl-msg').textContent = `Not saved: ${e.message}`; }
+  }
+  $$('#bot-ctl-mode button').forEach((b) => { b.onclick = () => {
+    if (b.dataset.v === 'live' && !confirm('Live mode: the bot will trade real money on its next poll, within the leverage cap and drawdown rail. Switch to Live?')) return;
+    saveControl({ mode: b.dataset.v });
+  }; });
+  $('#bot-ctl-save').onclick = () => {
+    const sleeves = {}; $$('#bot-control [data-sleeve]').forEach((i) => { sleeves[i.dataset.sleeve] = i.checked; });
+    const lev = Math.min(10, Math.max(0, +$('#bot-ctl-lev').value || 0)), dd = Math.min(20, Math.max(0.5, +$('#bot-ctl-dd').value || 3));
+    saveControl({ sleeves, leverageCap: lev, dailyDdRailPct: dd });
+  };
+  $('#bot-ctl-kill').onclick = () => {
+    if (!confirm('Flatten all & kill: the bot closes every position at market and pauses on its next poll. Continue?')) return;
+    saveControl({ mode: 'paused', killAt: Date.now() }, 'Kill sent: the bot flattens and pauses on its next poll. Switch the mode back when you are ready.');
+  };
+
+  // The backtest: Binance spot candles, Hull Suite (HMA) and Leledc major exhaustion, computed here.
+  const bt = { trades: [], filter: 'all' };
+  const iso = (t) => new Date(t).toISOString().slice(0, 10);
+  $('#bt-to').value = iso(Date.now()); $('#bt-from').value = iso(Date.now() - 365 * 86_400_000);
+  async function btCandles(sym, tf, from, to) {
+    const out = []; let start = from;
+    while (start < to && out.length < 6000) {
+      const r = await fetch(`https://data-api.binance.vision/api/v3/klines?symbol=${sym}USDT&interval=${tf}&startTime=${start}&endTime=${to}&limit=1000`);
+      if (!r.ok) throw new Error(`Binance answered ${r.status}`);
+      const k = await r.json(); if (!k.length) break;
+      k.forEach((x) => out.push({ t: x[0], o: +x[1], h: +x[2], l: +x[3], c: +x[4] }));
+      start = k[k.length - 1][0] + 1; if (k.length < 1000) break;
+    }
+    return out;
+  }
+  const wmaAt = (a, k, i) => { k = Math.max(1, Math.round(k)); let s = 0, d = 0; for (let j = 0; j < k && i - j >= 0; j++) { s += (k - j) * a[i - j]; d += k - j; } return s / d; };
+  function hma(c, L) { const raw = c.map((_, i) => 2 * wmaAt(c, L / 2, i) - wmaAt(c, L, i)); return raw.map((_, i) => wmaAt(raw, Math.sqrt(L), i)); }
+  function leledcMajor(b, qual = 6, len = 30) {
+    let up = 0, dn = 0; const top = [], bot = [];
+    b.forEach((x, i) => {
+      const c4 = b[Math.max(0, i - 4)].c; if (x.c > c4) up++; if (x.c < c4) dn++;
+      let hi = -Infinity, lo = Infinity; for (let j = Math.max(0, i - len + 1); j <= i; j++) { hi = Math.max(hi, b[j].h); lo = Math.min(lo, b[j].l); }
+      top[i] = up > qual && x.c < x.o && x.h >= hi; bot[i] = dn > qual && x.c > x.o && x.l <= lo;
+      if (top[i]) up = 0; if (bot[i]) dn = 0;
+    });
+    return { top, bot };
+  }
+  function runBacktest(b, o) {
+    const c = b.map((x) => x.c), hull = hma(c, o.len), ex = leledcMajor(b), cost = (o.fee + o.slip) / 10_000;
+    const trades = [], eq = [[b[0].t, 1]]; let pos = 0, entry = 0, entryT = 0, equity = 1;
+    const close = (i, why) => { const px = b[i].o, r = pos * (px / entry - 1) - 2 * cost; equity *= 1 + r; trades.push({ side: pos > 0 ? 'long' : 'short', t0: entryT, t1: b[i].t, p0: entry, p1: px, r, why }); pos = 0; };
+    for (let i = 3; i < b.length - 1; i++) {
+      const upNow = hull[i] > hull[i - 2], upBefore = hull[i - 1] > hull[i - 3];
+      let want = pos;
+      if (upNow && !upBefore) want = 1; else if (!upNow && upBefore) want = o.shorts ? -1 : 0;
+      let why = 'Hull flip';
+      if (pos > 0 && ex.top[i] && want === pos) { want = 0; why = 'Leledc top'; }
+      if (pos < 0 && ex.bot[i] && want === pos) { want = 0; why = 'Leledc bottom'; }
+      if (want !== pos) { if (pos) close(i + 1, why); if (want) { pos = want; entry = b[i + 1].o; entryT = b[i + 1].t; } }
+      eq.push([b[i + 1].t, pos ? equity * (1 + pos * (b[i + 1].c / entry - 1) - cost) : equity]);
+    }
+    if (pos) close(b.length - 1, 'End of test');
+    return { trades, eq };
+  }
+  function btStats(eq, trades, tf) {
+    const rets = []; for (let i = 1; i < eq.length; i++) rets.push(eq[i][1] / eq[i - 1][1] - 1);
+    const per = { '1h': 24 * 365, '4h': 6 * 365, '1d': 365 }[tf], mean = rets.reduce((a, r) => a + r, 0) / (rets.length || 1);
+    const sd = Math.sqrt(rets.reduce((a, r) => a + (r - mean) ** 2, 0) / Math.max(1, rets.length - 1)), down = Math.sqrt(rets.reduce((a, r) => a + Math.min(0, r) ** 2, 0) / Math.max(1, rets.length - 1));
+    let peak = -Infinity, mdd = 0; const dd = eq.map(([t, v]) => { peak = Math.max(peak, v); const d = (v / peak - 1) * 100; mdd = Math.min(mdd, d); return [t, d]; });
+    const wins = trades.filter((x) => x.r > 0), gains = wins.reduce((a, x) => a + x.r, 0), losses = -trades.filter((x) => x.r <= 0).reduce((a, x) => a + x.r, 0);
+    return { total: (eq[eq.length - 1][1] - 1) * 100, sharpe: sd ? mean / sd * Math.sqrt(per) : 0, sortino: down ? mean / down * Math.sqrt(per) : 0, mdd, dd,
+      win: trades.length ? wins.length / trades.length * 100 : 0, pf: losses ? gains / losses : gains ? Infinity : 0, n: trades.length };
+  }
+  function paintTrades() {
+    const f = bt.filter, rows = bt.trades.filter((x) => f === 'all' || x.side === f || (f === 'win' && x.r > 0) || (f === 'loss' && x.r <= 0)).slice(-300).reverse();
+    const d = (t) => new Date(t).toISOString().slice(0, 16).replace('T', ' ');
+    $('#bt-log tbody').replaceChildren(...rows.map((x) => h('tr', {}, h('td', { textContent: x.side }), h('td', { textContent: d(x.t0) }), h('td', { textContent: d(x.t1) }), h('td', { textContent: fx(x.p0) }), h('td', { textContent: fx(x.p1) }),
+      h('td', { className: x.r > 0 ? 'up' : 'dn', textContent: `${x.r > 0 ? '+' : ''}${fx(x.r * 100)}%` }), h('td', { textContent: x.why }))));
+  }
+  $$('#bt-filter button').forEach((b) => { b.onclick = () => { bt.filter = b.dataset.v; $$('#bt-filter button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); paintTrades(); }; });
+  $('#bt-run').onclick = async () => {
+    const sym = $('#bt-sym').value, tf = $('#bt-tf').value, from = Date.parse($('#bt-from').value), to = Date.parse($('#bt-to').value) + 86_399_999;
+    const o = { len: Math.min(400, Math.max(5, +$('#bt-len').value || 55)), fee: Math.max(0, +$('#bt-fee').value || 0), slip: Math.max(0, +$('#bt-slip').value || 0), shorts: $('#bt-short').checked };
+    if (!(to > from)) { $('#bt-msg').textContent = 'Pick a From date before the To date.'; return; }
+    $('#bt-msg').textContent = `Reading ${sym}/USDT ${tf} candles…`; $('#bt-run').disabled = true;
+    try {
+      const b = await btCandles(sym, tf, from, to);
+      if (b.length < o.len * 2) throw new Error(`only ${b.length} candles in that range: widen it`);
+      const r = runBacktest(b, o), s = btStats(r.eq, r.trades, tf), hold = (b[b.length - 1].c / b[0].o - 1) * 100;
+      bt.trades = r.trades; paintTrades();
+      const k = (label, v, cls) => h('div', { className: `bo-kpi ${cls || ''}` }, h('small', { textContent: label }), h('b', { textContent: v }));
+      $('#bt-kpis').replaceChildren(k('Return', `${s.total >= 0 ? '+' : ''}${fx(s.total)}%`, s.total >= 0 ? 'good' : 'bad'), k('Buy & hold', `${hold >= 0 ? '+' : ''}${fx(hold)}%`), k('Sharpe', fx(s.sharpe)), k('Sortino', fx(s.sortino)),
+        k('Win rate', `${fx(s.win, 1)}%`), k('Profit factor', Number.isFinite(s.pf) ? fx(s.pf) : '∞'), k('Max drawdown', `${fx(s.mdd)}%`, 'bad'), k('Trades', String(s.n)));
+      const up = getComputedStyle(document.documentElement).getPropertyValue('--up').trim() || '#26b57a', down = getComputedStyle(document.documentElement).getPropertyValue('--down').trim() || '#e05252';
+      botLine($('#bt-eq'), [{ points: r.eq.map(([t, v]) => [t, (v - 1) * 100]), color: s.total >= 0 ? up : down }], { fmt: (v) => `${fx(v)}%` });
+      botLine($('#bt-dd'), [{ points: s.dd, color: down }], { fmt: (v) => `${fx(v)}%` });
+      $('#bt-msg').textContent = `${sym}/USDT ${tf}, ${b.length} candles (${iso(b[0].t)} to ${iso(b[b.length - 1].t)}), Hull ${o.len}, ${o.fee} + ${o.slip} bp a side${o.shorts ? ', longs and shorts' : ', longs only'}. Funding is not included.`;
+    } catch (e) { $('#bt-msg').textContent = `Could not run: ${e.message}`; }
+    $('#bt-run').disabled = false;
+  };
 
   const TABS = ['overview', 'members', 'engagement', 'astraeus', 'access', 'media', 'academy', 'health', 'site', 'activity', 'bot'];
   addEventListener('hashchange', () => { if (TABS.includes(location.hash.slice(1))) show(location.hash.slice(1)); });

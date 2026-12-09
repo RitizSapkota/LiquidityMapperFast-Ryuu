@@ -262,6 +262,45 @@
         <div class="bo-card"><div class="bo-head bo-head-sm"><h2>Shadow equity (MTM)</h2><span class="bot-seg" id="bot-eq-mode"><button type="button" data-v="eq" aria-pressed="true">Equity $</button><button type="button" data-v="dd" aria-pressed="false">Drawdown %</button></span><span class="bot-seg" id="bot-eq-span"><button type="button" data-v="1" aria-pressed="false">1h</button><button type="button" data-v="6" aria-pressed="false">6h</button><button type="button" data-v="0" aria-pressed="true">ALL</button></span></div><canvas class="bot-chart" id="bot-eq" height="220"></canvas></div>
         <div class="bo-card"><div class="bo-head bo-head-sm"><h2>Asset trajectory (% vs window start)</h2><span class="bot-key" id="bot-traj-key"></span></div><canvas class="bot-chart" id="bot-traj" height="220"></canvas></div>
       </div>
+      <!-- Directive 22 §8 (2026-12-09): controls the bot reads (signed, /api/bot/control) and a backtest runner in the browser. -->
+      <div class="bo-grid2">
+        <div class="bo-card" id="bot-control">
+          <div class="bo-head bo-head-sm"><h2>Strategy &amp; risk controls</h2><span class="bo-pill" id="bot-ctl-state">…</span></div>
+          <p class="bo-fine">The bot reads these every time it polls <code>/api/bot/control</code> (signed with your bot secret) and acts on them itself. The site places no orders.</p>
+          <div class="bot-ctl-row"><span>Mode</span><span class="bot-seg" id="bot-ctl-mode"><button type="button" data-v="shadow">Shadow paper</button><button type="button" data-v="live">Live</button><button type="button" data-v="paused">Paused</button></span></div>
+          <fieldset class="bot-sleeves"><legend>Strategy sleeves</legend>
+            <label><input type="checkbox" data-sleeve="hull"> Hull Suite + Leledc exhaustion</label>
+            <label><input type="checkbox" data-sleeve="walls"> Liquidity wall absorption + CVD</label>
+            <label><input type="checkbox" data-sleeve="cohort"> Hyperliquid smart-money cohort flow</label>
+            <label><input type="checkbox" data-sleeve="maker"> Passive maker / funding carry</label>
+          </fieldset>
+          <div class="bot-ctl-row"><label for="bot-ctl-lev">Max gross leverage</label><input id="bot-ctl-lev" type="number" min="0" max="10" step="0.1"> <small>× equity</small></div>
+          <div class="bot-ctl-row"><label for="bot-ctl-dd">Daily drawdown rail</label><input id="bot-ctl-dd" type="number" min="0.5" max="20" step="0.1"> <small>% (the bot flattens and pauses past it)</small></div>
+          <div class="bot-ctl-row"><button type="button" class="bo-btn" id="bot-ctl-save">Save controls</button><button type="button" class="bo-btn bot-kill" id="bot-ctl-kill">Flatten all &amp; kill</button></div>
+          <p class="bo-fine" id="bot-ctl-msg"></p>
+        </div>
+        <div class="bo-card" id="bot-bt">
+          <div class="bo-head bo-head-sm"><h2>Backtest</h2><span class="bo-fine">Binance candles, in your browser</span></div>
+          <div class="bot-bt-form">
+            <label>Symbol <select id="bt-sym"><option>BTC</option><option>ETH</option><option>HYPE</option><option>SOL</option></select></label>
+            <label>Candles <select id="bt-tf"><option value="1h">1h</option><option value="4h" selected>4h</option><option value="1d">1d</option></select></label>
+            <label>From <input id="bt-from" type="date"></label><label>To <input id="bt-to" type="date"></label>
+            <label>Sleeve <select id="bt-sleeve"><option value="hull">Hull Suite + Leledc</option><option value="walls" disabled>Wall absorption + CVD (Python engine)</option><option value="cohort" disabled>Cohort flow (Python engine)</option><option value="maker" disabled>Maker / funding (Python engine)</option></select></label>
+            <label>Hull length <input id="bt-len" type="number" min="5" max="400" value="55"></label>
+            <label>Fee (bp/side) <input id="bt-fee" type="number" min="0" max="50" step="0.1" value="4.5"></label>
+            <label>Slippage (bp/side) <input id="bt-slip" type="number" min="0" max="50" step="0.1" value="2"></label>
+            <label><input id="bt-short" type="checkbox" checked> Shorts too</label>
+            <button type="button" class="bo-btn" id="bt-run">Run backtest</button>
+          </div>
+          <p class="bo-fine" id="bt-msg">Rules: long when the Hull turns up, short when it turns down (if shorts are on); a Leledc major exhaustion against the position closes it. Signals on a candle's close fill at the next candle's open, with the fee and slippage on each side.</p>
+          <div class="bot-kpis" id="bt-kpis"></div>
+          <canvas class="bot-chart" id="bt-eq" height="200"></canvas>
+          <canvas class="bot-chart" id="bt-dd" height="120"></canvas>
+          <div class="bo-head bo-head-sm"><h2>Trade log</h2><span class="bot-seg" id="bt-filter"><button type="button" data-v="all" aria-pressed="true">All</button><button type="button" data-v="long">Long</button><button type="button" data-v="short">Short</button><button type="button" data-v="win">Wins</button><button type="button" data-v="loss">Losses</button></span></div>
+          <div class="bo-tablewrap"><table class="bo-table" id="bt-log"><thead><tr><th>Side</th><th>Entry</th><th>Exit</th><th>Entry $</th><th>Exit $</th><th>Return</th><th>Why out</th></tr></thead><tbody></tbody></table></div>
+          <p class="bo-fine">A backtest is a hypothesis, not a forecast: past results do not guarantee future ones. Check it walk-forward in the Python engine (F:\Ryuu Capital\algo) before trusting it.</p>
+        </div>
+      </div>
       <details class="bo-card bot-setup" id="bot-setup"><summary><h2>Connect the bot</h2></summary>
         <ol class="bo-fine">
           <li>In Cloudflare Pages (Settings, Variables and Secrets) add a secret <code>BOT_WEBHOOK_SECRET</code>: any long random text. Redeploy.</li>

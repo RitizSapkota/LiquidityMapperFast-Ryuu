@@ -147,6 +147,8 @@ export function forCoin<S extends Pick<AppState, 'heatmapSource' | 'ladderVenue'
 /** Open the page on another coin (the page loads again; see the top of this file). */
 export function switchCoin(coin: string): void {
   if (coin === chosen.coin.coin) return;
+  // Directive 22 §3.3: the linked windows follow (guide/cross-window.ts).
+  if (typeof dispatchEvent === 'function' && typeof CustomEvent === 'function') dispatchEvent(new CustomEvent('ryuu-coin', { detail: coin }));
   writeJson(LAST_KEY, coin);
   const url = new URL(location.href);
   if (coin === 'BTC') url.searchParams.delete('coin'); else url.searchParams.set('coin', coin);

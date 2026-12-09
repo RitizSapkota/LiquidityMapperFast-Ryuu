@@ -446,6 +446,119 @@ window.RYUU_LESSONS = [
     { q: 'You draw a fib from a swing low of 100 to a high of 120. Where are the 0.5 and the golden pocket?', a: '0.5 is 110. The golden pocket 0.618 to 0.718 is about 107.64 to 105.64 (120 − 20 × 0.618 and 120 − 20 × 0.718).' },
     { q: 'Why look for an order block inside the golden pocket rather than either alone?', a: 'Two independent reasons at one price make the level more meaningful, and the deep retracement keeps the stop below the swing low small relative to the target.' }],
   terminal: 'On the 1h chart, find the last MSB. Draw the fib with the Golden pocket preset over the leg and a Zone (label OB, 0.5 on) on the order block. Use Replay to see how price treated the overlap.' },
+// Directive 22 §7 (2026-12-09): Module 7, institutional indicators and reversals, and Module 8, systematic trading foundations.
+{ id: 'hull', module: 'Institutional indicators', title: 'Hull Suite (HMA, EHMA, THMA): trend and dynamic support without lag', minutes: 8,
+  lead: 'A moving average that keeps up with price, and what it can and cannot tell you.',
+  body: `
+<h3>The problem it solves</h3>
+<p>A simple moving average of 55 candles reacts to a turn about 27 candles late: it is centred on the middle of its window. Alan Hull's moving average (2005) cuts most of that delay while staying smooth.</p>
+<h3>How it is built</h3>
+<ul>
+<li><b>HMA:</b> WMA(2 × WMA(price, L/2) − WMA(price, L), √L). The difference of a fast and a slow weighted average pushes the line towards the newest prices; the last, short WMA smooths it again.</li>
+<li><b>EHMA:</b> the same recipe with exponential averages. A little smoother, a little slower.</li>
+<li><b>THMA:</b> three weighted averages (L/3, L/2 and L, with L taken as half the length): the fastest of the three and the noisiest.</li>
+</ul>
+<h3>Reading it in the terminal</h3>
+<p>Chart › Indicators › Averages › <b>Hull Suite</b>. The line is green while it is above where it stood two candles ago and red while it is below; the ribbon between the two shows the slope at a glance. Length 55 suits swings on the 1h to 4h; 180 to 200 makes a slow line that price often reacts to, a "floating" support or resistance.</p>
+<p class="note">A colour flip is a change in slope, not a signal to trade. In a range the line flips often and each flip arrives after the move it describes. Use it to say which side the trend favours, then look for a reason to act at a level.</p>`,
+  quiz: [
+    { q: 'Why does a 55-candle SMA turn late?', a: 'It weighs every candle in its window equally, so it is centred about 27 candles in the past.' },
+    { q: 'What does the Hull Suite colour mean?', a: 'Whether the Hull line is above (green) or below (red) its own value two candles earlier: its slope, not a forecast.' },
+    { q: 'Which of the three variations reacts fastest?', a: 'THMA, at the cost of more noise.' }],
+  terminal: 'Add Hull Suite on the 1h, length 55. Scroll back two weeks and count the flips inside ranges against those in trends. Then try length 180 and mark where price reacted to the line.' },
+
+{ id: 'leledc', module: 'Institutional indicators', title: 'Leledc exhaustion levels: climaxes and unmitigated reversal zones', minutes: 8,
+  lead: 'A long run in one direction that ends on a reversal candle at the extreme often marks tired participants.',
+  body: `
+<h3>The rule</h3>
+<p>Count the closes above the close four candles back. Once the count passes the <b>qualifier</b> (6 for major, 5 for minor), a candle that closes <b>down</b> while making the <b>highest high</b> of the last <b>length</b> candles (30 for major, 5 for minor) is an exhaustion of the up-move; the count then starts again. Flip every word for the down-move.</p>
+<h3>Why it can matter</h3>
+<p>Late in a run, the buyers left are often the ones chasing. A new high that closes lower says the chase met supply. It is the same idea as a buying climax in Wyckoff's work: the last burst before a pause.</p>
+<h3>Levels</h3>
+<p>Chart › Indicators › Reversals › <b>Leledc Levels</b>. Major marks are triangles, minor ones dots. With projection on, a dashed level runs right from each major mark's high (or low) until a close goes through it; it ends there with a small cross. A level still open is a zone the market has not yet taken back.</p>
+<p class="note">The marks are taken on closed candles only: a mark you see will not disappear. They are still many and often early in a strong trend; treat each as a place to look for confirmation, not an entry.</p>`,
+  quiz: [
+    { q: 'What three things make a major top exhaustion?', a: 'More than 6 closes above the close four candles back, a down close, and the highest high of the last 30 candles.' },
+    { q: 'When does a projected level end?', a: 'When a candle closes through it.' },
+    { q: 'Why are the marks taken on closed candles only?', a: 'So they do not repaint: a mark that appears stays.' }],
+  terminal: 'Add Leledc Levels on the 4h. For the last ten major marks, note whether price reached the level again within 20 candles and whether a close went through it.' },
+
+{ id: 'confluence', module: 'Institutional indicators', title: 'Confluence: Hull plus Leledc with footprint absorption', minutes: 9,
+  lead: 'One reason is a guess; three independent reasons at one place is a plan.',
+  body: `
+<h3>Three questions, three tools</h3>
+<ol>
+<li><b>Which way is the slope?</b> Hull Suite (length 55) on the timeframe above the one you trade.</li>
+<li><b>Is the move tired?</b> A Leledc major mark, or an open Leledc level price returns to.</li>
+<li><b>Is someone absorbing?</b> On the footprint: heavy aggressive buying at the high with price unable to move up, or a large resting wall on the heatmap that is hit and holds.</li>
+</ol>
+<h3>A worked example (short)</h3>
+<p>The 4h Hull has turned red. On the 1h, price rallies into an open Leledc top level. On the footprint, the candle into the level prints strong positive delta but closes at its low, and the heatmap shows a wall above that is not pulled. Entry on the close, stop above the wall and the wick, first target the middle of the range, at least 2R or no trade.</p>
+<h3>What breaks it</h3>
+<p>The wall is pulled, the delta keeps rising while price rises, or the higher-timeframe Hull turns back up. Any one of them is a reason to stand aside or exit.</p>
+<p class="note">Confluence raises the odds of a setup; it does not make one certain. Record every attempt, winners and losers, so your own numbers tell you whether it works for you. Not financial advice.</p>`,
+  quiz: [
+    { q: 'Why should the three reasons be independent?', a: 'Three tools that read the same thing (say three moving averages) add no new information; trend, exhaustion and order flow look at different things.' },
+    { q: 'Name one sign that the setup has failed.', a: 'The wall is pulled, delta keeps rising with price, or the higher-timeframe Hull turns back.' }],
+  terminal: 'Build a layout: Hull Suite and Leledc Levels on the chart, footprint and heatmap on. Save it as "Confluence". Mark every time all three lined up last week and journal what followed.' },
+
+{ id: 'quant', module: 'Systematic trading', title: 'Thinking like a quant: backtesting, walk-forward and overfitting', minutes: 10,
+  lead: 'A backtest is a hypothesis test, and most backtests fail it once they meet new data.',
+  body: `
+<h3>The honest backtest</h3>
+<ul>
+<li><b>Rules written first.</b> Entry, exit, size and costs fixed before you look at the result.</li>
+<li><b>Costs in.</b> Fees, spread and slippage on every fill; funding on perpetuals held over a funding time.</li>
+<li><b>No look-ahead.</b> A signal on a candle's close fills at the next price, not at that close.</li>
+</ul>
+<h3>Overfitting</h3>
+<p>Try enough settings and one will look excellent by luck alone. Bailey, Borwein, López de Prado and Zhu (2014) call this backtest overfitting and show how quickly the best of many trials stops meaning anything. The fewer settings you tried and the simpler the rules, the more the result is worth.</p>
+<h3>Walk-forward</h3>
+<p>Split history into windows. Choose settings on one window (in-sample), test them untouched on the next (out-of-sample), roll forward and repeat. Judge the strategy only by the stitched out-of-sample results.</p>
+<p class="note">Out-of-sample results that are much worse than in-sample ones are the normal outcome, not bad luck. Past results do not guarantee future ones.</p>`,
+  quiz: [
+    { q: 'What is look-ahead bias?', a: 'Using information in a test that was not known at the time of the decision, such as filling at the close that produced the signal.' },
+    { q: 'In walk-forward testing, which results do you judge the strategy by?', a: 'Only the out-of-sample windows, stitched together.' }],
+  terminal: 'Pick one rule from your playbook. Write it down exactly, then replay three months on the chart and record each trade with costs. Then replay the next month without changing anything.' },
+
+{ id: 'microstructure', module: 'Systematic trading', title: 'Execution: spread, market impact, maker quality and markouts', minutes: 9,
+  lead: 'Two traders with the same signal can earn very different results from how they fill.',
+  body: `
+<h3>The costs you do not see on the chart</h3>
+<ul>
+<li><b>Spread:</b> crossing it costs half the spread each way against the mid price.</li>
+<li><b>Market impact:</b> a large market order walks the book. A common rule of thumb (the square-root law) has impact growing with the square root of the size relative to daily volume.</li>
+<li><b>Fees:</b> maker fees are lower than taker fees, sometimes negative.</li>
+</ul>
+<h3>Maker quality and markouts</h3>
+<p>A passive (maker) fill saves the spread, but you are filled most often when price is about to move through you: adverse selection. To measure it, record each fill's price and the mid price 1, 5 and 15 minutes later: the <b>markout</b>. Positive markouts mean your fills were well placed; consistently negative 15-minute markouts mean the market is picking you off.</p>
+<h3>In the terminal</h3>
+<p>The order book and heatmap show depth and how fast it is pulled; Book stats show the spread and imbalance. Before a large order, read how much size sits within 0.1% of the price.</p>
+<p class="note">Execution cannot rescue a strategy with no edge, but poor execution can erase a small real one.</p>`,
+  quiz: [
+    { q: 'What is a 15-minute markout?', a: 'The move of the mid price 15 minutes after a fill, measured in your favour or against you.' },
+    { q: 'Why do maker fills suffer adverse selection?', a: 'Resting orders tend to be filled when price is moving through them, so a fill is more likely just before a move against you.' }],
+  terminal: 'For your next ten fills, note the price and read the mid price 1, 5 and 15 minutes later on the 1m chart. Average the markouts for market and limit fills separately.' },
+
+{ id: 'riskrails', module: 'Systematic trading', title: 'Risk rails and Socratic review: drawdown caps, leverage limits, drills', minutes: 8,
+  lead: 'Rules you set while calm protect you from decisions you would make while not.',
+  body: `
+<h3>Rails, set in advance</h3>
+<ul>
+<li><b>Risk per trade:</b> a fixed fraction of the account at the stop, commonly 0.25% to 1%.</li>
+<li><b>Daily loss cap:</b> stop trading for the day after a set loss, for example 3R.</li>
+<li><b>Gross leverage cap:</b> the total notional of all positions against the account, kept below a number you choose.</li>
+<li><b>Drawdown review:</b> after a set fall from the account's high, cut size and review before trading normally again.</li>
+</ul>
+<h3>Socratic review</h3>
+<p>Review each trade by questions, not by the result: What was the plan? Which condition was met? What would have made me skip it? Did I follow the size rule? Questions find process errors that a winning trade hides and a losing one exaggerates.</p>
+<h3>Drills in the terminal</h3>
+<p>Replay a day you have not seen, call each setup out loud before the next candle, then check. Use the Risk & margin tool on the chart to size every drill trade from the stop.</p>
+<p class="note">No rail removes risk. Trading leveraged products can lose more than the margin put up. Not financial advice.</p>`,
+  quiz: [
+    { q: 'Why review a trade by questions rather than by its result?', a: 'A good result can come from a bad process and the reverse; questions test whether the plan was followed.' },
+    { q: 'What does a daily loss cap protect against?', a: 'Compounding losses from trading on after a bad run, when judgment is worst.' }],
+  terminal: 'Write your four rails on one line in your journal. Run three replay drills this week, sizing each with Risk & margin, and answer the review questions after each.' },
 ];
 
 window.RYUU_GLOSSARY = [

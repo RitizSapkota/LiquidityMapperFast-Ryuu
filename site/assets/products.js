@@ -34,22 +34,31 @@
     bar.append(h('span', { className: 'pr-lab', textContent: 'Size' }), sizeG, h('span', { className: 'pr-lab', textContent: 'Colour' }), colG);
     var pills = function (g, map, get, set) { g.replaceChildren.apply(g, Object.keys(map).map(function (k) { return h('button', { type: 'button', textContent: map[k], ariaPressed: String(get() === k), onclick: function () { set(k); pills(g, map, get, set); paint(); } }); })); };
     pills(sizeG, SIZE, function () { return sizeBy; }, function (k) { sizeBy = k; }); pills(colG, COLOUR, function () { return colourBy; }, function (k) { colourBy = k; });
-    var note = status('Loading market data…'), top = h('div', { className: 'pr-tier1' }), box = h('div', { className: 'pr-heat' }), tip = h('div', { className: 'pr-tip', hidden: true });
-    root.append(bar, note, top, box, tip, h('p', { className: 'in-credit', textContent: 'Tiles: 41 large coins; BTC, ETH, HYPE and SOL always shown on top. Size: 24-hour spot volume (Binance) or open interest (Bybit USDT perpetuals), on a square-root scale so small coins stay readable. Colour: price change over 1h, 4h or 24h (Binance spot), or the current funding rate scaled to 8 hours (Bybit). Click a tile to open it in the terminal. Data: Binance and Bybit public market data, refreshed every minute. Not financial advice.' }));
+    // Directive 22 §5.3 (2026-12-09): a colour-scale legend for the pill chosen, and a docked inspector strip above the map in place of the
+    // floating box that covered the tiles around it and the menus.
+    var legend = h('div', { className: 'pr-legend', ariaLive: 'polite' });
+    var hint = function () { tip.replaceChildren(h('small', { textContent: 'Hover or tab to a tile to read it here · click to open it in the terminal' })); };
+    var note = status('Loading market data…'), top = h('div', { className: 'pr-tier1' }), box = h('div', { className: 'pr-heat' }), tip = h('div', { className: 'pr-inspect', role: 'status' });
+    hint();
+    root.append(bar, legend, note, tip, top, box, h('p', { className: 'in-credit', textContent: 'Tiles: 41 large coins; BTC, ETH, HYPE and SOL always shown on top. Size: 24-hour spot volume (Binance) or open interest (Bybit USDT perpetuals), on a square-root scale so small coins stay readable. Colour: price change over 1h, 4h or 24h (Binance spot), or the current funding rate scaled to 8 hours (Bybit). Click a tile to open it in the terminal. Data: Binance and Bybit public market data, refreshed every minute. Not financial advice.' }));
     var val = function (it) { return colourBy === 'fund' ? it.f : it['c' + colourBy]; };
     var colour = function (it) { var v = val(it); return v == null ? cssv('--panel', '#1a1f24') : tone(v, colourBy === 'fund' ? 0.0005 : colourBy === '1h' ? 2 : colourBy === '4h' ? 5 : 10); };
     var label = function (it) { var v = val(it); return v == null ? '—' : colourBy === 'fund' ? fund(v) : pct(v, 2); };
+    var span = function () { return colourBy === 'fund' ? 0.0005 : colourBy === '1h' ? 2 : colourBy === '4h' ? 5 : 10; };
+    var paintLegend = function () {
+      var m = span(), lab = function (v) { return colourBy === 'fund' ? fund(v) : pct(v, 0); };
+      var ramp = h('i', { className: 'pr-ramp' }); ramp.style.background = 'linear-gradient(90deg, ' + tone(-m, m) + ', ' + tone(-m / 2, m) + ', ' + cssv('--panel', '#1a1f24') + ', ' + tone(m / 2, m) + ', ' + tone(m, m) + ')';
+      legend.replaceChildren(h('span', { className: 'pr-lab', textContent: colourBy === 'fund' ? 'Funding (8h)' : colourBy + ' change' }), h('em', { textContent: lab(-m) }), ramp, h('em', { textContent: '+' === lab(m)[0] ? lab(m) : '+' + lab(m).replace(/^\+/, '') }));
+    };
     var go = function (c) { location.href = '/terminal/?coin=' + encodeURIComponent(c); };
     var showTip = function (e, it) {
       tip.replaceChildren(h('b', { textContent: it.name + ' · ' + price(it.px) }),
         h('span', {}, '1h ', h('em', { className: it.c1h >= 0 ? 'up' : 'dn', textContent: it.c1h == null ? '—' : pct(it.c1h, 2) }), ' · 4h ', h('em', { className: it.c4h >= 0 ? 'up' : 'dn', textContent: it.c4h == null ? '—' : pct(it.c4h, 2) }), ' · 24h ', h('em', { className: it.c24h >= 0 ? 'up' : 'dn', textContent: pct(it.c24h, 2) })),
         h('span', { textContent: '24h volume (spot) ' + usd(it.vol) }), h('span', { textContent: 'Open interest ' + (it.oi == null ? '—' : usd(it.oi)) }), h('span', { textContent: 'Funding (8h) ' + fund(it.f) }), h('small', { textContent: 'Click to open in the terminal' }));
-      tip.hidden = false; var r = tip.getBoundingClientRect(), x = e.clientX + 14, y = e.clientY + 14;
-      if (x + r.width > innerWidth - 8) x = e.clientX - r.width - 14; if (y + r.height > innerHeight - 8) y = e.clientY - r.height - 14;
-      tip.style.left = x + 'px'; tip.style.top = y + 'px';
     };
-    var hook = function (n, it) { n.addEventListener('mousemove', function (e) { showTip(e, it); }); n.addEventListener('mouseleave', function () { tip.hidden = true; }); n.addEventListener('click', function () { go(it.name); }); n.tabIndex = 0; n.setAttribute('role', 'link'); n.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(it.name); }); return n; };
+    var hook = function (n, it) { n.addEventListener('mousemove', function (e) { showTip(e, it); }); n.addEventListener('mouseleave', hint); n.addEventListener('focus', function (e) { showTip(e, it); }); n.addEventListener('blur', hint); n.addEventListener('click', function () { go(it.name); }); n.tabIndex = 0; n.setAttribute('role', 'link'); n.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(it.name); }); return n; };
     var paint = function () {
+      paintLegend();
       if (!data) return;
       top.replaceChildren.apply(top, TIER1.map(function (c) { var it = data.find(function (x) { return x.name === c; }); if (!it) return h('div', { className: 'pr-t1', textContent: c + ': no data' });
         return hook(h('div', { className: 'pr-t1', style: 'background:' + colour(it) }, h('b', { textContent: c }), h('strong', { textContent: label(it) }), h('span', { textContent: price(it.px) }), h('small', { textContent: (sizeBy === 'oi' ? 'OI ' + (it.oi == null ? '—' : usd(it.oi)) : 'Vol ' + usd(it.vol)) + ' · funding ' + fund(it.f) })), it); }));
@@ -102,44 +111,148 @@
 
   // ---------------- Historical Returns ----------------
   function returns() {
-    var tabs = h('div', { className: 'in-tabs', role: 'group', ariaLabel: 'Coin' }), note = status('Loading monthly candles…'), wrap = h('div', { className: 'pr-tablewrap' });
-    root.append(tabs, note, wrap, h('p', { className: 'in-credit', textContent: 'Each cell: the month\'s change from its first price to its last on Binance spot (USDT pair), so history starts when Binance listed the pair (BTC: August 2017). The current month is still running. Data: Binance (public market data).' }));
-    var show = function (coin) {
-      tabs.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.textContent === coin)); });
-      note.textContent = 'Loading ' + coin + '…'; note.classList.remove('bad');
-      getJSON(BIN + 'klines?symbol=' + coin + 'USDT&interval=1M&limit=1000').then(function (k) {
-        var years = {}, M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], now = new Date();
-        k.forEach(function (c) { var d = new Date(c[0]), y = d.getUTCFullYear(), r = (+c[4] / +c[1] - 1) * 100; (years[y] = years[y] || { m: {}, first: +c[1], last: +c[4] }).m[d.getUTCMonth()] = r; years[y].last = +c[4]; });
-        var head = h('tr', {}, h('th', { textContent: 'Year' })); M.forEach(function (m) { head.append(h('th', { textContent: m })); }); head.append(h('th', { textContent: 'Year' }));
-        var body = h('tbody');
-        Object.keys(years).sort().reverse().forEach(function (y) {
-          var tr = h('tr', {}, h('th', { textContent: y })), Y = years[y];
-          for (var m = 0; m < 12; m++) {
-            var v = Y.m[m], running = +y === now.getUTCFullYear() && m === now.getUTCMonth();
-            tr.append(v == null ? h('td', { className: 'pr-na', textContent: '' }) : h('td', { textContent: pct(v) + (running ? '*' : ''), style: 'background:' + tone(v, 30), title: M[m] + ' ' + y + (running ? ' (so far)' : '') }));
-          }
-          var yr = (Y.last / Y.first - 1) * 100;
-          tr.append(h('td', { className: 'pr-year', textContent: pct(yr, 0), style: 'background:' + tone(yr, 150) }));
-          body.append(tr);
-        });
-        // Average and share of up months, per calendar month, over the full years shown.
-        var avg = h('tr', { className: 'pr-avg' }, h('th', { textContent: 'Average' })), up = h('tr', { className: 'pr-avg' }, h('th', { textContent: 'Up months' })), med = h('tr', { className: 'pr-avg' }, h('th', { textContent: 'Median' }));
-        for (var m = 0; m < 12; m++) {
-          var vals = Object.keys(years).filter(function (y) { return years[y].m[m] != null && !(+y === now.getUTCFullYear() && m === now.getUTCMonth()); }).map(function (y) { return years[y].m[m]; });
-          var a = vals.length ? vals.reduce(function (p, q) { return p + q; }, 0) / vals.length : null;
-          avg.append(h('td', { textContent: a == null ? '' : pct(a), style: a == null ? '' : 'background:' + tone(a, 30) }));
-          var so = vals.slice().sort(function (p, q) { return p - q; }), md = so.length ? (so.length % 2 ? so[(so.length - 1) / 2] : (so[so.length / 2 - 1] + so[so.length / 2]) / 2) : null;
-          med.append(h('td', { textContent: md == null ? '' : pct(md), style: md == null ? '' : 'background:' + tone(md, 30) }));
-          up.append(h('td', { textContent: vals.length ? vals.filter(function (v) { return v > 0; }).length + '/' + vals.length : '' }));
-        }
-        avg.append(h('td')); med.append(h('td')); up.append(h('td'));
-        body.append(avg, med, up);
-        wrap.replaceChildren(h('table', { className: 'pr-table' }, h('thead', {}, head), body));
-        note.textContent = coin + '/USDT monthly returns · * month still running · average and median leave the running month out. Past returns say nothing certain about future ones.';
-      }).catch(function (e) { note.textContent = 'Could not load ' + coin + ': ' + e.message; note.classList.add('bad'); });
+    // Directive 22 §5.4 (2026-12-09): the returns workbench. Monthly or quarterly, a drill-down of any cell (open, close, high, low and the
+    // deepest fall from a high inside the period, from daily candles), any Binance coin by search, BTC / ETH / HYPE / SOL side by side, and
+    // the average, median and share of up periods as bars under the matrix.
+    var M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], Q = ['Q1', 'Q2', 'Q3', 'Q4'];
+    var coin = 'BTC', view = 'month', stat = 'avg', compareOn = false, cache = {};
+    var tabs = h('div', { className: 'in-tabs', role: 'group', ariaLabel: 'Coin' }), viewG = h('div', { className: 'in-tabs', role: 'group', ariaLabel: 'Period' });
+    var search = h('input', { type: 'search', className: 'pr-search', placeholder: 'Any coin: e.g. LINK', ariaLabel: 'Search a coin', maxLength: 12 });
+    var cmp = h('button', { type: 'button', className: 'pr-cmp', textContent: 'Compare BTC · ETH · HYPE · SOL', ariaPressed: 'false' });
+    var note = status('Loading monthly candles…'), wrap = h('div', { className: 'pr-tablewrap' }), drill = h('div', { className: 'pr-inspect', role: 'status' });
+    var statG = h('div', { className: 'in-tabs', role: 'group', ariaLabel: 'Statistic' }), chart = h('div', { className: 'pr-statchart' });
+    root.append(h('div', { className: 'pr-ctrls' }, tabs, search, h('span', { className: 'pr-lab', textContent: 'Period' }), viewG, cmp), note, drill, wrap,
+      h('div', { className: 'pr-ctrls' }, h('span', { className: 'pr-lab', textContent: 'By ' + 'period' }), statG), chart,
+      h('p', { className: 'in-credit', textContent: 'Each cell: the change from the period\'s first price to its last on Binance spot (USDT pair), so history starts when Binance listed the pair (BTC: August 2017). The running period is marked * and left out of the averages. Drill-down highs, lows and the deepest fall come from Binance daily candles. Past returns say nothing certain about future ones. Not financial advice.' }));
+    var hintDrill = function () { drill.replaceChildren(h('small', { textContent: 'Hover a cell for its open, close, high and low · click it for the deepest fall inside the period' })); };
+    hintDrill();
+    var pillsOf = function (g, map, get, set) { g.replaceChildren.apply(g, Object.keys(map).map(function (k) { return h('button', { type: 'button', textContent: map[k], ariaPressed: String(get() === k), onclick: function () { set(k); pillsOf(g, map, get, set); render(); } }); })); };
+    pillsOf(viewG, { month: 'Monthly', quarter: 'Quarterly' }, function () { return view; }, function (k) { view = k; });
+    pillsOf(statG, { avg: 'Average', med: 'Median', win: 'Win rate' }, function () { return stat; }, function (k) { stat = k; });
+    var load = function (c) {
+      if (cache[c]) return Promise.resolve(cache[c]);
+      return getJSON(BIN + 'klines?symbol=' + c + 'USDT&interval=1M&limit=1000').then(function (k) { if (!k.length) throw new Error('no ' + c + '/USDT market on Binance'); return (cache[c] = k); });
     };
-    ['BTC', 'ETH', 'HYPE', 'SOL', 'XRP', 'BNB', 'DOGE'].forEach(function (c) { tabs.append(h('button', { type: 'button', textContent: c, onclick: function () { show(c); } })); });
-    show('BTC');
+    // Periods of a coin: { y, i (month or quarter index), o, hi, lo, c, t0, t1, r, running }.
+    var periods = function (k) {
+      var now = new Date(), out = {};
+      k.forEach(function (c) {
+        var d = new Date(c[0]), y = d.getUTCFullYear(), m = d.getUTCMonth(), i = view === 'quarter' ? Math.floor(m / 3) : m, key = y + '-' + i;
+        var p = out[key] || (out[key] = { y: y, i: i, o: +c[1], hi: -Infinity, lo: Infinity, c: +c[4], t0: c[0], t1: c[6] });
+        p.hi = Math.max(p.hi, +c[2]); p.lo = Math.min(p.lo, +c[3]); p.c = +c[4]; p.t1 = c[6];
+        p.running = y === now.getUTCFullYear() && (view === 'quarter' ? i === Math.floor(now.getUTCMonth() / 3) : m === now.getUTCMonth());
+      });
+      Object.keys(out).forEach(function (key) { var p = out[key]; p.r = (p.c / p.o - 1) * 100; });
+      return out;
+    };
+    var stats = function (P, n) {
+      var res = [];
+      for (var i = 0; i < n; i++) {
+        var vals = Object.keys(P).map(function (key) { return P[key]; }).filter(function (p) { return p.i === i && !p.running; }).map(function (p) { return p.r; });
+        var so = vals.slice().sort(function (a, b) { return a - b; });
+        res.push({ n: vals.length, avg: vals.length ? vals.reduce(function (a, b) { return a + b; }, 0) / vals.length : null,
+          med: so.length ? (so.length % 2 ? so[(so.length - 1) / 2] : (so[so.length / 2 - 1] + so[so.length / 2]) / 2) : null,
+          win: vals.length ? vals.filter(function (v) { return v > 0; }).length / vals.length * 100 : null });
+      }
+      return res;
+    };
+    var px = function (v) { return '$' + v.toLocaleString(undefined, { maximumFractionDigits: v < 1 ? 5 : v < 100 ? 3 : 2 }); };
+    var showCell = function (c, p) {
+      drill.replaceChildren(h('b', { textContent: c + ' · ' + (view === 'quarter' ? Q[p.i] : M[p.i]) + ' ' + p.y + (p.running ? ' (so far)' : '') }),
+        h('span', {}, 'Change ', h('em', { className: p.r >= 0 ? 'up' : 'dn', textContent: pct(p.r, 2) })),
+        h('span', { textContent: 'Open ' + px(p.o) }), h('span', { textContent: 'Close ' + px(p.c) }), h('span', { textContent: 'High ' + px(p.hi) }), h('span', { textContent: 'Low ' + px(p.lo) }),
+        h('span', { className: 'pr-dd', textContent: 'Deepest fall: click the cell' }));
+    };
+    // The deepest fall from a running high inside the period, from its daily candles (a high, then a later low).
+    var drawdown = function (c, p) {
+      var dd = drill.querySelector('.pr-dd'); if (dd) dd.textContent = 'Deepest fall: reading daily candles…';
+      getJSON(BIN + 'klines?symbol=' + c + 'USDT&interval=1d&startTime=' + p.t0 + '&endTime=' + p.t1 + '&limit=100').then(function (k) {
+        var peak = -Infinity, worst = 0;
+        k.forEach(function (d) { peak = Math.max(peak, +d[2]); worst = Math.min(worst, (+d[3] / peak - 1) * 100); });
+        var el = drill.querySelector('.pr-dd'); if (el) { el.replaceChildren('Deepest fall inside the period ', h('em', { className: 'dn', textContent: pct(worst, 2) })); }
+      }).catch(function (e) { var el = drill.querySelector('.pr-dd'); if (el) el.textContent = 'Deepest fall: could not read daily candles (' + e.message + ')'; });
+    };
+    var cell = function (c, p) {
+      var td = h('td', { textContent: pct(p.r) + (p.running ? '*' : ''), style: 'background:' + tone(p.r, view === 'quarter' ? 50 : 30), tabIndex: 0 });
+      td.addEventListener('mouseenter', function () { showCell(c, p); }); td.addEventListener('focus', function () { showCell(c, p); });
+      td.addEventListener('click', function () { showCell(c, p); drawdown(c, p); });
+      td.addEventListener('keydown', function (e) { if (e.key === 'Enter') { showCell(c, p); drawdown(c, p); } });
+      return td;
+    };
+    var bars = function (series) {
+      // series: [{ name, colour, values: [number|null] }], one bar group per period.
+      var n = (view === 'quarter' ? Q : M).length, W = 900, H = 220, pad = 34, all = [];
+      series.forEach(function (s) { s.values.forEach(function (v) { if (v != null) all.push(v); }); });
+      var lo = stat === 'win' ? 0 : Math.min(0, Math.min.apply(null, all.concat([0]))), hi = stat === 'win' ? 100 : Math.max(0, Math.max.apply(null, all.concat([0])));
+      if (hi === lo) hi = lo + 1;
+      var y = function (v) { return pad / 2 + (hi - v) / (hi - lo) * (H - pad); }, gw = (W - pad) / n, bw = Math.max(3, (gw - 8) / series.length);
+      var svg = s('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'pr-bars', role: 'img', 'aria-label': (stat === 'win' ? 'Win rate' : stat === 'med' ? 'Median' : 'Average') + ' by ' + view });
+      svg.append(s('line', { x1: pad, x2: W, y1: y(stat === 'win' ? 50 : 0), y2: y(stat === 'win' ? 50 : 0), stroke: 'currentColor', 'stroke-opacity': '0.35', 'stroke-dasharray': stat === 'win' ? '4 3' : '' }));
+      for (var i = 0; i < n; i++) {
+        var gx = pad + i * gw + 4;
+        series.forEach(function (sr, j) {
+          var v = sr.values[i]; if (v == null) return;
+          var base = stat === 'win' ? 0 : 0, top = Math.min(y(v), y(base)), ht = Math.max(1, Math.abs(y(v) - y(base)));
+          var r = s('rect', { x: gx + j * bw, y: top, width: Math.max(2, bw - 2), height: ht, fill: series.length > 1 ? sr.colour : (stat === 'win' ? (v >= 50 ? cssv('--up', '#26b57a') : cssv('--down', '#e05252')) : (v >= 0 ? cssv('--up', '#26b57a') : cssv('--down', '#e05252'))), rx: 2 });
+          var tt = s('title', {}); tt.textContent = sr.name + ' · ' + (view === 'quarter' ? Q[i] : M[i]) + ': ' + (stat === 'win' ? Math.round(v) + '% of periods up' : pct(v, 2)); r.append(tt); svg.append(r);
+        });
+        var t = s('text', { x: gx + (gw - 8) / 2, y: H - 4, 'text-anchor': 'middle', 'font-size': '12', fill: 'currentColor' }); t.textContent = (view === 'quarter' ? Q : M)[i]; svg.append(t);
+      }
+      [lo, hi].forEach(function (v) { var t = s('text', { x: 2, y: y(v) + 4, 'font-size': '11', fill: 'currentColor', 'fill-opacity': '0.7' }); t.textContent = stat === 'win' ? Math.round(v) + '%' : pct(v, 0); svg.append(t); });
+      var key = series.length > 1 ? h.apply(null, ['div', { className: 'pr-key' }].concat(series.map(function (sr) { var i = h('i'); i.style.background = sr.colour; return h('span', {}, i, sr.name); }))) : null;
+      chart.replaceChildren(svg); if (key) chart.append(key);
+    };
+    var render = function () {
+      var cols = view === 'quarter' ? Q : M;
+      tabs.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(!compareOn && b.textContent === coin)); });
+      cmp.setAttribute('aria-pressed', String(compareOn));
+      var list = compareOn ? ['BTC', 'ETH', 'HYPE', 'SOL'] : [coin], PAL = ['--gold', '--ui', '--accent', '--down'];
+      note.textContent = 'Loading ' + list.join(', ') + '…'; note.classList.remove('bad');
+      Promise.all(list.map(function (c) { return load(c).then(function (k) { return { c: c, P: periods(k) }; }, function (e) { return { c: c, error: e.message }; }); })).then(function (got) {
+        var ok = got.filter(function (g) { return !g.error; });
+        if (!ok.length) { note.textContent = 'Could not load ' + list.join(', ') + ': ' + got[0].error; note.classList.add('bad'); wrap.replaceChildren(); chart.replaceChildren(); return; }
+        var head = h('tr', {}, h('th', { textContent: compareOn ? 'Coin' : 'Year' })); cols.forEach(function (m) { head.append(h('th', { textContent: m })); }); if (!compareOn) head.append(h('th', { textContent: 'Year' }));
+        var body = h('tbody'), series = [];
+        if (!compareOn) {
+          var g = ok[0], P = g.P, years = {};
+          Object.keys(P).forEach(function (key) { (years[P[key].y] = years[P[key].y] || []).push(P[key]); });
+          Object.keys(years).sort().reverse().forEach(function (yv) {
+            var tr = h('tr', {}, h('th', { textContent: yv })), row = years[yv], first = null, last = null;
+            for (var i = 0; i < cols.length; i++) { var p = row.find(function (x) { return x.i === i; }); if (!p) { tr.append(h('td', { className: 'pr-na' })); continue; } first = first || p; last = p; tr.append(cell(g.c, p)); }
+            var yr = first ? (last.c / first.o - 1) * 100 : null;
+            tr.append(yr == null ? h('td') : h('td', { className: 'pr-year', textContent: pct(yr, 0), style: 'background:' + tone(yr, 150) }));
+            body.append(tr);
+          });
+          var st = stats(P, cols.length);
+          [['Average', 'avg'], ['Median', 'med'], ['Win rate', 'win']].forEach(function (r) {
+            var tr = h('tr', { className: 'pr-avg' }, h('th', { textContent: r[0] }));
+            st.forEach(function (x) { var v = x[r[1]]; tr.append(h('td', { textContent: v == null ? '' : r[1] === 'win' ? Math.round(v) + '% (' + x.n + ')' : pct(v), style: v == null || r[1] === 'win' ? '' : 'background:' + tone(v, 30) })); });
+            tr.append(h('td')); body.append(tr);
+          });
+          series.push({ name: g.c, colour: cssv('--gold', '#d4a72c'), values: st.map(function (x) { return x[stat]; }) });
+        } else {
+          ok.forEach(function (g, j) {
+            var st = stats(g.P, cols.length), tr = h('tr', {}, h('th', { textContent: g.c }));
+            st.forEach(function (x) { var v = x[stat]; tr.append(h('td', { textContent: v == null ? '' : stat === 'win' ? Math.round(v) + '%' : pct(v), style: v == null || stat === 'win' ? '' : 'background:' + tone(v, 30), title: x.n + ' periods' })); });
+            body.append(tr);
+            series.push({ name: g.c, colour: cssv(PAL[j], ['#d4a72c', '#3b9eff', '#36d6e7', '#e05252'][j]), values: st.map(function (x) { return x[stat]; }) });
+          });
+        }
+        wrap.replaceChildren(h('table', { className: 'pr-table' }, h('thead', {}, head), body));
+        bars(series);
+        var miss = got.filter(function (g) { return g.error; }).map(function (g) { return g.c + ' (' + g.error + ')'; });
+        note.textContent = (compareOn ? 'BTC, ETH, HYPE and SOL: ' + (stat === 'win' ? 'share of up ' : stat === 'med' ? 'median ' : 'average ') + view + 's' : coin + '/USDT ' + (view === 'quarter' ? 'quarterly' : 'monthly') + ' returns') + ' · * period still running' + (miss.length ? ' · not loaded: ' + miss.join(', ') : '') + '. Past returns say nothing certain about future ones.';
+      });
+    };
+    ['BTC', 'ETH', 'HYPE', 'SOL', 'XRP', 'BNB', 'DOGE'].forEach(function (c) { tabs.append(h('button', { type: 'button', textContent: c, onclick: function () { coin = c; compareOn = false; hintDrill(); render(); } })); });
+    cmp.onclick = function () { compareOn = !compareOn; hintDrill(); render(); };
+    search.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter') return;
+      var c = search.value.trim().toUpperCase().replace(/[-/]?(USDT|USD)$/, '');
+      if (!/^[A-Z0-9]{2,12}$/.test(c)) { note.textContent = 'Type a coin symbol, e.g. LINK.'; note.classList.add('bad'); return; }
+      coin = c; compareOn = false; hintDrill(); render();
+    });
+    render();
   }
 
   // ---------------- Asset Compare ----------------

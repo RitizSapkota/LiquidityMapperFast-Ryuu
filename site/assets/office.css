@@ -143,3 +143,15 @@
 
 /* Directive 23: plan headings in the Membership plans card. */
 .bo-sub { font-size: 13px; margin: 14px 0 4px; opacity: .85; letter-spacing: .02em; }
+
+/* Directive 22 §8 (2026-12-09): bot controls and backtest. */
+.bot-ctl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 8px 0; }
+.bot-ctl-row > span:first-child, .bot-ctl-row > label { min-width: 150px; color: var(--muted); }
+.bot-ctl-row input[type=number] { width: 90px; }
+.bot-sleeves { display: grid; gap: 4px; margin: 8px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
+.bot-sleeves legend { padding: 0 4px; color: var(--muted); font-size: 12px; }
+.bot-kill { background: #8a1212 !important; color: #fff !important; border-color: #b80000 !important; }
+.bot-bt-form { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; margin-bottom: 8px; }
+.bot-bt-form label { display: grid; gap: 2px; font-size: 12px; color: var(--muted); }
+.bot-bt-form label:has(input[type=checkbox]) { display: flex; align-items: center; gap: 6px; }
+#bt-log td.up { color: var(--up); } #bt-log td.dn { color: var(--down); }

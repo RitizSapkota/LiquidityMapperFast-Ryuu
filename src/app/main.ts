@@ -199,7 +199,10 @@ async function main(): Promise<void> {
   const statusbar = new StatusBar(source.kind);
   app.append(toolbar.root, main, dock.root, statusbar.root);
   // Directive 15 §2.1: the terminal's tab bar (apps open as tabs inside it); a chart in such a tab takes the terminal's theme as it changes.
-  if (!SECOND_CHART && !EMBEDDED) void import('./guide/workspace-tabs.ts').then(m => m.mountWorkspaceTabs(app));
+  // Directive 22 §3.3: a window popped out of a tab (?popout=1) is one screen, without the tab bar (which would share the main window's tabs).
+  const POPOUT = new URLSearchParams(location.search).get('popout') === '1';
+  if (POPOUT) document.documentElement.classList.add('popout');
+  if (!SECOND_CHART && !EMBEDDED && !POPOUT) void import('./guide/workspace-tabs.ts').then(m => m.mountWorkspaceTabs(app));
   if (EMBEDDED) {
     document.documentElement.classList.add('embedded');
     addEventListener('message', e => {
