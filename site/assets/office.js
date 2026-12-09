@@ -80,6 +80,7 @@
     if (o.setup.database && !a.error) {
       tiles.push(kpi('Accounts', num(a.n), `${num(a.pw)} with a password`));
       tiles.push(kpi('Free access', num(a.granted), `${num(a.paused)} paused`));
+      tiles.push(kpi('Lifetime members', num(a.lifetime), 'paid once'));
       tiles.push(kpi('Astraeus today', num(t.q), `${num(t.people)} people · ~${usd(cost(t))}`));
     }
     tiles.push(kpi('News wire', o.news?.health || 'DOWN', o.news?.items ? `${o.news.items} headlines` : '', o.news?.health === 'LIVE' ? 'good' : o.news?.health === 'DEGRADED' ? 'warn' : 'bad'));
@@ -143,7 +144,7 @@
       row('Database (RYUU_DB)', lastOverview?.setup?.database ? 'good' : 'bad', lastOverview?.setup?.database ? 'connected' : 'not bound')];
     const cells = FEEDS.map(([name]) => row(name, '', 'checking…'));
     // Directive 21 §6.4: the server's checks (Stripe, webhook, members, the cohorts cache, review link) and the tour video, each a row.
-    const srv = ['Stripe checkout', 'Stripe webhook', 'Accounts with access', 'Smart Money & Cohorts cache', 'Review link', 'Astraeus AI key', 'Tour video (range + audio)', 'Pay button price (Stripe link)'].map((n) => row(n, '', 'checking…'));
+    const srv = ['Stripe checkout', 'Stripe webhook', 'Accounts with access', 'Smart Money & Cohorts cache', 'Review link', 'Astraeus AI key', 'Tour video (range + audio)', 'Checkout prices (Stripe)'].map((n) => row(n, '', 'checking…'));
     ul.replaceChildren(...cells, ...site, ...srv);
     const set = (i, state, note) => { srv[i].lastChild.className = `bo-pill ${state}`; srv[i].lastChild.textContent = note; };
     api('health').then((x) => {
@@ -151,7 +152,7 @@
       // Directive 22 §1.1: green once a signed Stripe event has been verified; amber while the secret is set but none has arrived yet.
       const seen = x.webhookSeen && x.webhookSeen.lastAt, ago = seen ? Math.round((Date.now() - seen) / 60000) : 0;
       set(1, !x.webhook ? 'bad' : seen ? 'good' : 'warn', !x.webhook ? 'STRIPE_WEBHOOK_SECRET missing' : seen ? `OK · last verified event ${ago < 60 ? `${ago} min` : ago < 2880 ? `${Math.round(ago / 60)} h` : `${Math.round(ago / 1440)} days`} ago` : 'secret set · no signed event yet (Stripe → Webhooks → Send test event)');
-      const ck = x.checkout || {}; set(7, ck.ok ? 'good' : 'bad', ck.ok ? `OK · charges $${ck.price}/mo` : `MISMATCH: ${ck.error || 'not checked'}`);
+      const ck = x.checkout || {}; set(7, ck.ok ? 'good' : 'bad', ck.ok ? `OK · $${ck.price}/mo${ck.life ? ` · Lifetime $${ck.life}` : ''} · ${ck.via}` : `MISMATCH: ${ck.error || 'not checked'}`);
       set(2, x.members.ok ? 'good' : 'bad', x.members.ok ? `${x.members.active}` : x.members.error);
       const c = x.cohorts, age = c.ok && c.lastRun ? Math.round((Date.now() - c.lastRun) / 1000) : null;
       set(3, !c.ok || age == null ? 'bad' : age > 300 ? 'bad' : c.held < c.total * 0.9 ? 'warn' : 'good',
@@ -259,6 +260,7 @@
   let memberRows = [];
   const accessPill = (r) => {
     if (r.paused) return h('span', { className: 'bo-pill bad', textContent: 'Paused' });
+    if (r.access === 'lifetime') return h('span', { className: 'bo-pill good', textContent: 'Lifetime' });
     if (r.access === 'granted') return h('span', { className: 'bo-pill free', textContent: r.until ? `Free to ${date(r.until)}` : 'Free' });
     if (!r.status) return h('span', { className: 'bo-pill', textContent: 'No membership' });
     const tone = r.status === 'active' ? (r.cancelling ? 'warn' : 'good') : r.status === 'trialing' ? 'good' : r.status === 'past_due' ? 'bad' : '';

@@ -3,7 +3,7 @@
 //   name: what the greetings call them: the name they chose ("What should we call you?", directive 16 §1), else the first name on the
 //   membership, else the email's first letters, else "Trader". displayName: the name they chose, '' when none yet. session: when this sign-in
 //   began, so the welcome shows once per sign-in. billing: 'stripe' (a paid membership: the Stripe portal manages and cancels it), 'granted'
-//   (free access), 'owner' or 'review'.
+//   (free access), 'lifetime' (a paid one-time Lifetime membership, directive 23), 'owner' or 'review'.
 // POST /api/account { displayName?, password? }: save the name and/or set or change the password (members and granted accounts; the owner's
 // password lives in Cloudflare). A review session (directive 16 §4) is read-only: nothing is saved.
 import { json, stripe } from '../_lib/stripe.js';
@@ -43,7 +43,7 @@ export async function onRequestGet({ request, env }) {
     hasPassword = !!u?.pass; displayName = cleanName(u?.display_name);
   } catch (e) { console.error('account', e); }
   return json({ signedIn: true, owner: false, email, name: greetingName(displayName, name, email), displayName, session, hasPassword, passwords: !!d,
-    billing: m.granted ? 'granted' : 'stripe' });
+    billing: m.lifetime ? 'lifetime' : m.granted ? 'granted' : 'stripe' });
 }
 
 export async function onRequestPost({ request, env }) {

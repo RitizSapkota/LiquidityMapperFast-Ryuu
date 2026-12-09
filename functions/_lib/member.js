@@ -70,7 +70,7 @@ export async function readMember(request, env) {
     try {
       const d = await db(env), u = d && await d.prepare('SELECT id, email, access, until, paused, (SELECT before FROM revoked WHERE who = ?2) cut FROM users WHERE id = ?1').bind(data.g, `user:${data.g}`).first();
       if (u && u.cut && login < u.cut) return { ok: false, ended: true, revoked: true };
-      return grantCurrent(u, now) ? { ok: true, customer: `user:${u.id}`, user: u.id, email: u.email, granted: true, who: `user:${u.id}`, login } : { ok: false, ended: true };
+      return grantCurrent(u, now) ? { ok: true, customer: `user:${u.id}`, user: u.id, email: u.email, granted: true, lifetime: u.access === 'lifetime', who: `user:${u.id}`, login } : { ok: false, ended: true };
     } catch { return { ok: false }; }
   }
   if (!data.c) return { ok: false };
@@ -165,4 +165,21 @@ export async function sessionHint(request, env) {
   if (data.o) return env.OWNER_PASSCODE && data.p === (await passcodeTag(env.OWNER_PASSCODE)) ? 'owner' : 'out';
   if (data.rv) return 'review';
   return data.c || data.g ? 'member' : 'out';
+}
+
+/** Directive 23: a paid one-time Lifetime purchase (a Checkout Session in payment mode) gives permanent access: the buyer's account in
+ *  RYUU_DB gets access 'lifetime' and no end date. Safe to call twice (the activate redirect and the webhook both do). Returns the
+ *  account id, or null when the session is not a paid one-time payment. */
+export async function grantLifetime(env, session) {
+  const paid = session?.mode === 'payment' && session.status === 'complete' && session.payment_status === 'paid';
+  const email = String(session?.customer_details?.email || session?.customer_email || '').trim().toLowerCase();
+  if (!paid || !email) return null;
+  const d = await db(env); if (!d) throw new Error('no database');
+  const customer = typeof session.customer === 'string' ? session.customer : session.customer?.id || null;
+  const name = String(session.metadata?.display_name || '').replace(/[<>]/g, '').trim().slice(0, 32) || null;
+  await d.prepare(`INSERT INTO users (email, customer, access, until, note, display_name, created) VALUES (?1, ?2, 'lifetime', NULL, ?3, ?4, ?5)
+    ON CONFLICT(email) DO UPDATE SET access = 'lifetime', until = NULL, customer = COALESCE(users.customer, ?2),
+      note = COALESCE(users.note, ?3), display_name = COALESCE(users.display_name, ?4)`)
+    .bind(email, customer, `Lifetime · ${session.id}`, name, Date.now()).run();
+  return (await d.prepare('SELECT id FROM users WHERE email = ?').bind(email).first())?.id ?? null;
 }

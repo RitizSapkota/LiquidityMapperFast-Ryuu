@@ -140,3 +140,6 @@
 .bo-cms-row[open] > summary { margin-bottom: 12px; }
 .bo-cms-row textarea.bo-input { resize: vertical; min-height: 64px; font: inherit; }
 .bo-fine.bo-good { color: #2bffb0; } .bo-fine.bo-warn { color: #f5a623; } .bo-fine.bo-bad { color: #ff5c6c; }
+
+/* Directive 23: plan headings in the Membership plans card. */
+.bo-sub { font-size: 13px; margin: 14px 0 4px; opacity: .85; letter-spacing: .02em; }

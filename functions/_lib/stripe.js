@@ -72,3 +72,29 @@ export async function payLinkPrice(env, url) {
   }
   throw new Error('Stripe has no active Payment Link with this address');
 }
+
+/** Directive 23: the two plans as the back office set them. */
+export const PLANS = {
+  month: { label: 'Monthly', price: 'price_usd', link: 'pay_link', id: 'price_id_month', interval: 'month' },
+  life: { label: 'Lifetime', price: 'price_life_usd', link: 'pay_link_life', id: 'price_id_life', interval: '' },
+};
+/** Whether the Lifetime plan is on sale (it has a Price ID or a Payment Link). */
+export const lifeOffered = (s) => !!(s.price_id_life || s.pay_link_life);
+/** '' when a plan's Price ID and Payment Link (whichever are set) charge exactly the price the site shows, in US dollars, monthly for
+ *  Monthly and once for Lifetime; otherwise what is wrong, in words. */
+export async function planProblem(env, s, plan) {
+  const p = PLANS[plan], want = Math.round(Number(s[p.price]) * 100), shown = `$${s[p.price]}${p.interval ? '/month' : ' one-time'}`;
+  const bad = (what, cents, cur, every) => `the ${p.label} ${what} charges ${cents == null ? 'an unknown amount' : `${(cents / 100).toFixed(2)} ${String(cur).toUpperCase()}`}${every ? ` a ${every}` : ' once'}, the site shows ${shown}`;
+  if (s[p.id]) {
+    const pr = await stripe(env, 'GET', `/prices/${encodeURIComponent(s[p.id])}`, null, { version: '' });
+    const every = pr.recurring?.interval || '';
+    if (!pr.active) return `the ${p.label} Price ID is archived in Stripe`;
+    if (pr.unit_amount !== want || pr.currency !== 'usd' || every !== p.interval) return bad('Price ID', pr.unit_amount, pr.currency, every);
+  }
+  if (s[p.link]) {
+    const g = await payLinkPrice(env, s[p.link]);
+    if (g.cents !== want || g.currency !== 'usd' || g.interval !== p.interval) return bad('Payment Link', g.cents, g.currency, g.interval);
+  }
+  if (!s[p.id] && !s[p.link]) return plan === 'month' ? 'no Price ID or Payment Link is set for Monthly' : '';
+  return '';
+}

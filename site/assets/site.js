@@ -538,6 +538,15 @@
     window.ryuuAccount().then(s => { if (s) window.ryuuRedrawNav(s); });
   }
   publicNav();
+  // Directive 23: the homepage pricing card's Monthly | Lifetime tabs (shown only while Lifetime is on sale): price, copy and the join link.
+  document.querySelectorAll('[data-plan-tab]').forEach((tab) => {
+    tab.onclick = () => {
+      const card = tab.closest('.plan'), p = tab.dataset.planTab;
+      card.querySelectorAll('[data-plan-tab]').forEach((t) => t.setAttribute('aria-selected', String(t === tab)));
+      card.querySelectorAll('[data-plan-show]').forEach((el) => { el.hidden = el.dataset.planShow !== p; });
+      card.querySelectorAll('a[data-plan-href]').forEach((a) => { a.href = p === 'life' ? '/join?plan=life' : '/join'; });
+    };
+  });
   // Directive 11 §4: the Academy module cards say what each module has: an interactive walkthrough always, and a video once the owner adds one.
   (function moduleBadges() {
     const cards = document.querySelectorAll('a.lesson'); if (!cards.length) return;

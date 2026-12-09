@@ -68,8 +68,10 @@
       <span class="eyebrow">Ryuu Membership</span>
       <h1>Join Ryuu Capital</h1>
       <p class="join-member" data-auth-show="in" hidden style="margin:8px 0;padding:10px 14px;border:1px solid var(--line, #2a2f3a);border-radius:10px">You are already a member. <a class="btn btn-primary btn-sm" href="/terminal/">Open Ryuu Terminal →</a></p>
-      <div class="price" style="margin:6px 0 4px"><b data-price>$75.99</b><span>/ month</span></div>
-      <p class="muted">Billed monthly. Cancel any time; access runs to the end of the month you paid for.</p>
+      <div class="price" style="margin:6px 0 4px" data-plan-show="month"><b data-member-price>$75.99</b><span>/ month</span></div>
+      <p class="muted" data-plan-show="month">Billed monthly. Cancel any time; access runs to the end of the month you paid for.</p>
+      <div class="price" style="margin:6px 0 4px" data-plan-show="life" hidden><b data-price-life>$450</b><span>one-time</span></div>
+      <p class="muted" data-plan-show="life" hidden>Lifetime: pay once. No subscription, nothing renews and nothing to cancel.</p>
       <div class="join-quick"><a class="btn btn-primary" href="#checkout">Review and subscribe ↓</a></div>
       <ul class="perks" style="all:unset;display:grid;gap:12px;margin:26px 0;list-style:none">
         <li class="lesson perk" tabindex="0"><span class="n">01</span><div><h4>Ryuu Terminal</h4><p>Every feature, coin and timeframe</p></div>
@@ -97,7 +99,12 @@
     </div>
     <div class="checkout-box" id="checkout">
       <form class="checkout" id="checkout-form" novalidate>
-        <h2>Subscribe to Ryuu Membership</h2>
+        <h2 data-plan-show="month">Subscribe to Ryuu Membership</h2>
+        <h2 data-plan-show="life" hidden>Ryuu Lifetime Membership</h2>
+        <div class="plan-pick" role="radiogroup" aria-label="Choose your plan" data-life hidden>
+          <label><input type="radio" name="plan" value="month" checked> <b>Monthly</b> <span><span data-member-price>$75.99</span>/mo</span></label>
+          <label><input type="radio" name="plan" value="life"> <b>Lifetime</b> <span><span data-price-life>$450</span> one-time</span></label>
+        </div>
         <div class="who">
           <label for="join-name">What should we call you?</label>
           <input type="text" id="join-name" autocomplete="given-name" minlength="2" maxlength="32" required aria-required="true" aria-describedby="name-err" placeholder="First name or the name you go by">
@@ -105,15 +112,18 @@
           <p class="fine" style="margin:6px 0 0">We greet you by this name in the terminal and the member area. You can change it any time.</p>
         </div>
         <ul class="kf" aria-label="Key facts before you pay">
-          <li><b><span data-price>$75.99</span>/mo (USD)</b> · Auto-renews monthly · No lock-in</li>
-          <li><b>Cancel in one click anytime</b> from your Member Area. Access continues until the period ends; we email a renewal reminder every 6 months.</li>
+          <li data-plan-show="month"><b><span data-member-price>$75.99</span>/mo (USD)</b> · Auto-renews monthly · No lock-in</li>
+          <li data-plan-show="month"><b>Cancel in one click anytime</b> from your Member Area. Access continues until the period ends; we email a renewal reminder every 6 months.</li>
+          <li data-plan-show="life" hidden><b><span data-price-life>$450</span> one-time (USD)</b> · Paid once · Nothing renews</li>
+          <li data-plan-show="life" hidden><b>No subscription:</b> no further payments and nothing to cancel. Lifetime access lasts for as long as Ryuu Capital runs the service (<a href="/terms">Terms</a>).</li>
           <li><b>Instant access:</b> ticking below starts your access immediately and waives the UK 14-day cooling-off refund right (<a href="/refunds">Cancellation &amp; Refunds</a>).</li>
         </ul>
         <label class="agree" for="agree">
           <input type="checkbox" id="agree">
-          <span>I agree to the auto-renewing <span data-price>$75.99</span>/mo subscription, request immediate access, and acknowledge this waives my 14-day cooling-off refund right.</span>
+          <span data-plan-show="month">I agree to the auto-renewing <span data-member-price>$75.99</span>/mo subscription, request immediate access, and acknowledge this waives my 14-day cooling-off refund right.</span>
+          <span data-plan-show="life" hidden>I agree to the one-time <span data-price-life>$450</span> Lifetime purchase, request immediate access, and acknowledge this waives my 14-day cooling-off refund right.</span>
         </label>
-        <a class="btn btn-primary pay" id="pay" data-pay href="https://buy.stripe.com/8x28wO93D3dd49H6YFbjW00" rel="noopener" aria-disabled="true" role="button">Subscribe &amp; Pay <span data-price>$75.99</span>/mo</a>
+        <a class="btn btn-primary pay" id="pay" data-pay href="https://buy.stripe.com/8x28wO93D3dd49H6YFbjW00" rel="noopener" aria-disabled="true" role="button"><span data-plan-show="month">Subscribe &amp; Pay <span data-member-price>$75.99</span>/mo</span><span data-plan-show="life" hidden>Pay <span data-price-life>$450</span> once</span></a>
         <p class="fine msg" id="agree-msg" role="status" style="margin:0">Tick the box above to continue to Stripe's secure checkout.</p>
         <p class="fine" style="margin:0">Already a member? <a href="signin.html">Sign in</a></p>
       </form>
@@ -144,10 +154,28 @@
         msg.className = 'fine msg';
       };
       box.onchange = sync; nameIn.oninput = sync; nameIn.onblur = function () { touched = true; sync(); }; sync();
+      // Directive 23: Monthly or Lifetime (?plan=life opens on Lifetime). The copy, the box's wording and the button follow the plan, and
+      // switching plan unticks the box: agreement is to the plan on screen.
+      var plan = 'month', pick = document.querySelector('.plan-pick');
+      var setPlan = function (p) {
+        plan = p === 'life' && pick && !pick.hidden ? 'life' : 'month';
+        document.querySelectorAll('[data-plan-show]').forEach(function (el) { el.hidden = el.getAttribute('data-plan-show') !== plan; });
+        document.querySelectorAll('input[name="plan"]').forEach(function (r) { r.checked = r.value === plan; });
+        box.checked = false; sync();
+      };
+      document.querySelectorAll('input[name="plan"]').forEach(function (r) { r.onchange = function () { if (r.checked) setPlan(r.value); }; });
+      setPlan(new URLSearchParams(location.search).get('plan') === 'life' ? 'life' : 'month');
       pay.onclick = function (e) {
         if (!nameOk()) { e.preventDefault(); touched = true; showName(true); sync(); nameIn.focus(); return; }
         if (!box.checked) { e.preventDefault(); msg.textContent = 'Please tick the box to confirm you understand the subscription and the refund terms.'; msg.className = 'fine msg err'; box.focus(); return; }
         try { localStorage.setItem('ryuu-join-name', nameIn.value.trim().slice(0, 32)); } catch (err) { /* private mode */ }
+        // Directive 23: the server opens the checkout (a Stripe Checkout Session with the name and the waiver, or the plan's Payment Link).
+        e.preventDefault();
+        if (pay.dataset.busy) return; pay.dataset.busy = '1'; msg.textContent = 'Opening Stripe\'s secure checkout…'; msg.className = 'fine msg';
+        fetch('/api/checkout', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plan: plan, name: nameIn.value.trim().slice(0, 32), agree: box.checked }) })
+          .then(function (r) { return r.json(); })
+          .then(function (j) { if (j.url) { location.href = j.url; return; } throw new Error(j.error || 'Checkout could not be opened.'); })
+          .catch(function (err) { delete pay.dataset.busy; msg.textContent = err.message && !/fetch|network/i.test(err.message) ? err.message : 'Checkout could not be reached. Please try again.'; msg.className = 'fine msg err'; });
       };
     })();
   </script>

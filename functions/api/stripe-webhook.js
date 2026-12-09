@@ -1,5 +1,6 @@
 // POST /api/stripe-webhook: Stripe's events, signature checked.
 // - checkout.session.completed: record the member (customer_id, subscription_id) and send the Ryuu welcome email once per session.
+//   Lifetime (mode 'payment', directive 23): permanent access in RYUU_DB (users.access = 'lifetime', no end date).
 // - customer.subscription.created / updated / deleted: keep the member's status current, record the start date in RYUU_DB (subs), and send
 //   the UK subscription emails (directive 16 §2.1, functions/_lib/lifecycle.js): the cancellation confirmation with the date access ends,
 //   and the end-of-contract notice. In Stripe → Webhooks, this endpoint must listen to these three events and checkout.session.completed.
@@ -10,6 +11,7 @@ import { json, verifyWebhook } from '../_lib/stripe.js';
 import { db } from '../_lib/db.js';
 import { renderWelcome } from '../../services/welcome-email/email.mjs';
 import { onSubscriptionEvent } from '../_lib/lifecycle.js';
+import { grantLifetime } from '../_lib/member.js';
 
 async function saveMember(env, customerId, patch) {
   if (!env.MEMBERS || !customerId) return;
@@ -47,7 +49,9 @@ export async function onRequestPost({ request, env }) {
   try {
     if (event.type === 'checkout.session.completed') {
       const email = obj.customer_details?.email ?? obj.customer_email ?? '';
-      await saveMember(env, obj.customer, { email, subscription_id: obj.subscription, status: 'active', checkout_session_id: obj.id });
+      // Directive 23: Monthly is mode 'subscription'; Lifetime is mode 'payment' and gets permanent access (no end date) in RYUU_DB.
+      if (obj.mode === 'payment') { const id = await grantLifetime(env, obj); console.log('lifetime', obj.id, id); if (!id && obj.payment_status === 'paid') throw new Error('lifetime not recorded'); }
+      await saveMember(env, obj.customer, { email, subscription_id: obj.subscription, status: 'active', checkout_session_id: obj.id, plan: obj.mode === 'payment' ? 'lifetime' : 'monthly' });
       const mailed = await sendWelcome(env, siteOrigin(env, request.url), email, obj.id);
       console.log('checkout completed', obj.id, obj.customer, mailed);
     } else if (event.type === 'customer.subscription.created' || event.type === 'customer.subscription.updated' || event.type === 'customer.subscription.deleted') {

@@ -8,7 +8,7 @@
 //   GET  engagement        usage from /api/ping: active now, daily active (30 days), top markets, panels, pages, the Academy funnel
 //   GET  etf / POST etf    the latest ETF flow day stored per asset / { asset, text }: a table pasted from Farside Investors
 import { siteOrigin } from '../../_lib/site.js';
-import { stripe, payLinkPrice } from '../../_lib/stripe.js';
+import { stripe, planProblem, PLANS } from '../../_lib/stripe.js';
 import { parseFarside } from '../../_lib/farside.js';
 import { readMember } from '../../_lib/member.js';
 import { inviteLink, sendInvite } from '../../_lib/invite.js';
@@ -69,7 +69,7 @@ async function overview(env, request) {
       mrr: Math.round(live.filter((x) => x.status !== 'trialing').reduce((a, x) => a + monthly(x), 0)) / 100, currency, ...kpis(subs, now) };
   }).catch((e) => { out.members = { error: e.message }; }));
   if (d) jobs.push(Promise.all([
-    d.prepare("SELECT COUNT(*) n, SUM(pass IS NOT NULL) pw, SUM(access = 'granted' AND paused = 0) granted, SUM(paused = 1) paused FROM users").first(),
+    d.prepare("SELECT COUNT(*) n, SUM(pass IS NOT NULL) pw, SUM(access = 'granted' AND paused = 0) granted, SUM(access = 'lifetime' AND paused = 0) lifetime, SUM(paused = 1) paused FROM users").first(),
     d.prepare('SELECT COALESCE(SUM(questions),0) q, COALESCE(SUM(tin),0) tin, COALESCE(SUM(tout),0) tout, COALESCE(SUM(tcache),0) tcache, COUNT(*) people FROM ai_usage WHERE day = ?').bind(today).first(),
   ]).then(([a, u]) => { out.accounts = a; out.astraeusToday = u; }).catch((e) => { out.accounts = { error: e.message }; }));
   jobs.push(fetch(new URL('/api/news', request.url)).then((r) => r.json()).then((n) => { out.news = { health: n.health, updatedAt: n.updatedAt, items: n.items?.length ?? 0, sources: n.sources }; }).catch(() => { out.news = { health: 'DOWN' }; }));
@@ -117,12 +117,12 @@ async function members(env, url) {
   }
   const now = Date.now() / 1000;
   for (const r of rows.values()) {
-    r.role = r.access === 'granted' ? 'Comp' : r.subscription ? 'Member' : 'Account';
+    r.role = r.access === 'lifetime' ? 'Lifetime' : r.access === 'granted' ? 'Comp' : r.subscription ? 'Member' : 'Account';
     if (r.since && r.monthly) r.ltv = Math.round(Math.max(0, ((r.status === 'canceled' ? r.renews ?? now : now) - r.since) / (30.44 * 86400)) * r.monthly * 100) / 100;
   }
   let list = [...rows.values()];
   if (q) list = list.filter((r) => r.email.includes(q) || String(r.name ?? '').toLowerCase().includes(q) || String(r.customer ?? '').toLowerCase() === q);
-  const rank = (r) => (r.paused ? 1 : r.access === 'granted' || ACTIVE.has(r.status) ? 0 : 2);
+  const rank = (r) => (r.paused ? 1 : r.access === 'granted' || r.access === 'lifetime' || ACTIVE.has(r.status) ? 0 : 2);
   list.sort((a, b) => rank(a) - rank(b) || (b.since ?? b.lastLogin ?? 0) - (a.since ?? a.lastLogin ?? 0));
   return json({ members: list, stripeError, database: !!d });
 }
@@ -148,7 +148,8 @@ async function memberAction(env, request) {
       return json({ ok: true, email, invite: sent, message: `Free access given to ${email}${until ? ` until ${b.until}` : ''}. ${sent.ok ? 'Email sent ✓' : `Email failed: ${sent.reason}`}` });
     }
     case 'ungrant':
-      await d.prepare("UPDATE users SET access = 'stripe', until = NULL WHERE email = ?").bind(email).run();
+      // A paid Lifetime membership is not free access: this never ends it (pause the account instead).
+      await d.prepare("UPDATE users SET access = 'stripe', until = NULL WHERE email = ? AND access = 'granted'").bind(email).run();
       await audit(env, 'free access ended', email);
       return json({ ok: true, message: `Free access ended for ${email}. A Stripe membership, if they have one, still counts.` });
     case 'pause':
@@ -246,19 +247,22 @@ async function saveSettingsRoute(env, request) {
   pick('review_on', (v) => ['on', 'off'].includes(v));
   pick('review_token', (v) => v === '' || /^[A-Za-z0-9_-]{24,64}$/.test(v));
   pick('review_until', (v) => v === '' || /^\d{4}-\d{2}-\d{2}$/.test(v));
-  // Directive 22 §1.1: the membership price and its Stripe Payment Link. Either one changing is checked with Stripe against the other, so
-  // the price on the site can never differ from what the Pay button charges.
-  pick('price_usd', (v) => /^\d{1,4}(\.\d{2})?$/.test(v) && +v >= 1);
-  pick('pay_link', (v) => /^https:\/\/(buy|checkout)\.stripe\.com\/[A-Za-z0-9_\/-]{4,200}$/.test(v));
-  if ('price_usd' in b || 'pay_link' in b) {
-    if (('price_usd' in b && !patch.price_usd) || ('pay_link' in b && !patch.pay_link))
-      return json({ error: 'Nothing saved: the price must be a number like 45 or 45.00, and the link a Stripe Payment Link (https://buy.stripe.com/…).' }, 400);
-    const cur = await settings(env), price = patch.price_usd ?? cur.price_usd, link = patch.pay_link ?? cur.pay_link;
-    let got;
-    try { got = await payLinkPrice(env, link); } catch (e) { return json({ error: `Nothing saved: Stripe could not confirm that link (${e.message}).` }, 400); }
-    const want = Math.round(Number(price) * 100);
-    if (got.cents !== want || got.currency !== 'usd' || got.interval !== 'month')
-      return json({ error: `Nothing saved: that Stripe link charges ${got.cents == null ? 'an unknown amount' : `${(got.cents / 100).toFixed(2)} ${got.currency.toUpperCase()}`}${got.interval ? ` a ${got.interval}` : ''}, not $${Number(price).toFixed(2)} a month. Make a $${price}/month Payment Link in Stripe and paste its link here.` }, 400);
+  // Directives 22 §1.1 and 23: each plan's price, Stripe Price ID and Payment Link. A change to any of them is checked with Stripe against
+  // the others, so the price on the site can never differ from what the buyer is charged.
+  pick('price_usd', (v) => /^\d{1,4}(\.\d{2})?$/.test(v) && +v >= 1); pick('price_life_usd', (v) => /^\d{1,5}(\.\d{2})?$/.test(v) && +v >= 1);
+  const link = (v) => v === '' || /^https:\/\/(buy|checkout)\.stripe\.com\/[A-Za-z0-9_\/-]{4,200}$/.test(v), pid = (v) => v === '' || /^price_[A-Za-z0-9]{6,60}$/.test(v);
+  pick('pay_link', (v) => v !== '' && link(v)); pick('pay_link_life', link); pick('price_id_month', pid); pick('price_id_life', pid);
+  const planKeys = Object.values(PLANS).flatMap((p) => [p.price, p.link, p.id]);
+  if (planKeys.some((k) => k in b)) {
+    if (planKeys.some((k) => k in b && !(k in patch)))
+      return json({ error: 'Nothing saved: prices are numbers like 45 or 450.00, Price IDs start with price_, and links are Stripe Payment Links (https://buy.stripe.com/…).' }, 400);
+    const next = { ...(await settings(env)), ...patch };
+    for (const plan of Object.keys(PLANS)) {
+      if (![PLANS[plan].price, PLANS[plan].link, PLANS[plan].id].some((k) => k in b)) continue;
+      let problem;
+      try { problem = await planProblem(env, next, plan); } catch (e) { problem = `Stripe could not confirm it (${e.message})`; }
+      if (problem) return json({ error: `Nothing saved: ${problem}.` }, 400);
+    }
   }
   for (const k of Object.keys(DEFAULTS).filter((x) => x.startsWith('flag_'))) pick(k, (v) => ['everyone', 'members', 'owner', 'off'].includes(v));
   if (!Object.keys(patch).length) return json({ error: 'Nothing saved: a value was empty or not allowed (links must start with https:// or /media/, text cannot contain < or >).' }, 400);
@@ -344,11 +348,10 @@ async function systemHealth(env) {
     t(async () => { const r = await stripe(env, 'GET', '/balance', null, { version: '' }); if (r.error) throw new Error(r.error.message || 'Stripe refused the key'); return {}; }),
     t(async () => { if (!d) throw new Error('no database'); const m = Object.fromEntries(((await d.prepare('SELECT k, v FROM cohort_meta').all()).results ?? []).map((r) => [r.k, Number(r.v)]));
       const held = (await d.prepare('SELECT COUNT(*) n FROM cohort_pos WHERE at > ?').bind(Date.now() - 2 * 3600_000).first())?.n ?? 0; return { lastRun: m.last_run || 0, held, total: m.total || 0 }; }),
-    t(async () => { if (!d) throw new Error('no database'); return { active: (await d.prepare('SELECT COUNT(*) n FROM users WHERE paused = 0 AND (until IS NULL OR until > ?)').bind(Date.now()).first())?.n ?? 0 }; }),
-    // Directive 22 §1.1: the join page's Stripe Payment Link charges the price the site shows, monthly, in US dollars.
-    t(async () => { const g = await payLinkPrice(env, s.pay_link), want = Math.round(Number(s.price_usd) * 100);
-      if (g.cents !== want || g.currency !== 'usd' || g.interval !== 'month') throw new Error(`the link charges ${g.cents == null ? '?' : (g.cents / 100).toFixed(2)} ${g.currency.toUpperCase()} a ${g.interval || '?'}, the site shows $${s.price_usd}/mo`);
-      return { price: s.price_usd }; }),
+    t(async () => { if (!d) throw new Error('no database'); return { active: (await d.prepare("SELECT COUNT(*) n FROM users WHERE paused = 0 AND (access = 'lifetime' OR until IS NULL OR until > ?)").bind(Date.now()).first())?.n ?? 0 }; }),
+    // Directives 22-23: what each plan's Price ID / Payment Link charges matches the price the site shows.
+    t(async () => { for (const plan of Object.keys(PLANS)) { const p = await planProblem(env, s, plan); if (p) throw new Error(p); }
+      return { price: s.price_usd, life: s.price_id_life || s.pay_link_life ? s.price_life_usd : '', via: s.price_id_month ? 'Checkout Sessions' : 'Payment Links' }; }),
     // Directive 22 §1.1: the last Stripe event whose signature checked out (stripe-webhook.js keeps it), so a green row means verified, not just set.
     t(async () => { if (!d) return { lastAt: 0 }; const r = await d.prepare("SELECT at, value FROM cache WHERE key = 'webhook_ok'").first(); return { lastAt: r?.at ?? 0, type: r?.value ?? '' }; }),
   ]);

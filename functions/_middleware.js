@@ -2,6 +2,7 @@
 // (pages) or refused (files the pages load). The landing page, join, sign-in, welcome, terms and licences stay public.
 import { readMember, clearCookie, reviewCookie, sessionHint } from './_lib/member.js';
 import { settings, DEFAULTS } from './_lib/db.js';
+import { lifeOffered } from './_lib/stripe.js';
 
 const TERMINAL = /^\/terminal(\/|$)/;
 const PROTECTED = [/^\/members(\.html)?\/?$/, /^\/discord(\.html)?\/?$/, /^\/account(\.html)?\/?$/];
@@ -39,7 +40,7 @@ const BOTS = /GPTBot|ChatGPT-User|OAI-SearchBot|ClaudeBot|Claude-Web|Claude-User
 // Directive 22 §1.2-1.1 (2026-12-09): every HTML page is drawn for who is looking, on the server, so the header never flips between
 // signed-in and signed-out while pages load: <html data-auth="owner|member|review|out">, parts marked data-auth-show="in|out|owner"
 // shown or hidden, and the shared terminal link (a[data-terminal-cta]) opening the terminal for members and /join for everyone else.
-// The membership price (Back Office, Site tab) fills every [data-price] and the join page's Pay link (a[data-pay]).
+// The membership price (Back Office, Site tab) fills every [data-member-price] and the join page's Pay link (a[data-pay]).
 // The page is then private to this browser (no shared cache, no revalidation against another session's copy).
 export async function onRequest(context) {
   const { request } = context;
@@ -61,7 +62,10 @@ export async function onRequest(context) {
   const out = new HTMLRewriter()
     .on('html', { element: (el) => el.setAttribute('data-auth', who) })
     .on('[data-auth-show]', { element: show })
-    .on('[data-price]', { element: (el) => el.setInnerContent(price) })
+    .on('[data-member-price]', { element: (el) => el.setInnerContent(price) })
+    // Directive 23: the Lifetime price, and the Lifetime choice shown only while it is on sale (it has a Price ID or a Payment Link).
+    .on('[data-price-life]', { element: (el) => el.setInnerContent(`$${s.price_life_usd || DEFAULTS.price_life_usd}`) })
+    .on('[data-life]', { element: (el) => { if (lifeOffered(s)) el.removeAttribute('hidden'); else el.setAttribute('hidden', ''); } })
     .on('a[data-pay]', { element: (el) => { if (/^https:\/\/(buy|checkout)\.stripe\.com\//.test(s.pay_link || '')) el.setAttribute('href', s.pay_link); } })
     .on('a[data-terminal-cta]', { element: (el) => { if (signedIn) { el.setAttribute('href', '/terminal/'); el.setInnerContent('Open Ryuu Terminal →'); } } })
     .transform(res);

@@ -90,6 +90,10 @@ export const DEFAULTS = {
   // Directive 22 §1.1 (2026-12-09): the membership price shown on every page (US dollars) and the Stripe Payment Link the join page's Pay
   // button opens. Set together in the back office (Site tab): saving checks with Stripe that the link charges exactly this price each month.
   price_usd: '75.99', pay_link: 'https://buy.stripe.com/8x28wO93D3dd49H6YFbjW00',
+  // Directive 23 (2026-12-09): the Lifetime membership (one payment, access that does not expire) and Stripe Price IDs for both plans.
+  // With a Price ID the join page opens a Stripe Checkout Session made by /api/checkout (the buyer's name and the waiver go into its
+  // metadata); without one it falls back to that plan's Payment Link. Lifetime is offered once it has a Price ID or a Payment Link.
+  price_life_usd: '450', pay_link_life: '', price_id_month: '', price_id_life: '',
   gate_cohorts: 'members', gate_academy: 'members', gate_etf: 'everyone', gate_screener: 'everyone', gate_whales: 'everyone', gate_markets: 'everyone', gate_flows: 'everyone',
 };
 let cached = null, cachedAt = 0;
@@ -177,4 +181,5 @@ export const normEmail = (e) => String(e || '').trim().toLowerCase();
 export const validEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && e.length <= 254;
 
 /** Whether a granted user's free access is current. */
-export const grantCurrent = (u, now = Date.now()) => !!u && !u.paused && u.access === 'granted' && (!u.until || u.until > now);
+// access 'lifetime' (directive 23): a paid one-time Lifetime membership, no end date.
+export const grantCurrent = (u, now = Date.now()) => !!u && !u.paused && (u.access === 'lifetime' || (u.access === 'granted' && (!u.until || u.until > now)));

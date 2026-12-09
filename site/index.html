@@ -43,7 +43,7 @@
         <a class="btn btn-primary btn-sm" href="/terminal/" data-auth-show="in" hidden><span class="long">Open Terminal</span><span class="short">Terminal</span></a>
         <a class="btn btn-gold btn-sm" href="/office" data-auth-show="owner" hidden><span class="long">Back Office</span><span class="short">Office</span></a>
         <a class="btn btn-ghost btn-sm" href="signin.html" data-auth-show="out"><span class="long">Member sign in</span><span class="short">Members</span></a>
-        <a class="btn btn-primary btn-sm" href="join.html" data-auth-show="out"><span class="long">Join · <span data-price>$75.99</span>/mo</span><span class="short">Join</span></a>
+        <a class="btn btn-primary btn-sm" href="join.html" data-auth-show="out"><span class="long">Join · <span data-member-price>$75.99</span>/mo</span><span class="short">Join</span></a>
       </div>
     </div>
   </header>
@@ -205,15 +205,21 @@
         <div class="price-faq">
           <div class="plan reveal">
             <h3>Ryuu Membership</h3>
-            <div class="price"><b data-price>$75.99</b><span>/ month</span></div>
-            <p class="muted" style="margin:0">The terminal, the Discord and the Academy. Billed monthly; cancel any time and access runs to the end of the month you paid for.</p>
+            <div class="plan-tabs" role="tablist" aria-label="Plan" data-life hidden>
+              <button type="button" role="tab" aria-selected="true" data-plan-tab="month">Monthly</button>
+              <button type="button" role="tab" aria-selected="false" data-plan-tab="life">Lifetime</button>
+            </div>
+            <div class="price" data-plan-show="month"><b data-member-price>$75.99</b><span>/ month</span></div>
+            <div class="price" data-plan-show="life" hidden><b data-price-life>$450</b><span>one-time</span></div>
+            <p class="muted" style="margin:0" data-plan-show="month">The terminal, the Discord and the Academy. Billed monthly; cancel any time and access runs to the end of the month you paid for.</p>
+            <p class="muted" style="margin:0" data-plan-show="life" hidden>The terminal, the Discord and the Academy. Pay once: no subscription, nothing renews and nothing to cancel.</p>
             <ul>
               <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12l5 5L20 7"/></svg>Ryuu Terminal: every feature, coin and timeframe</li>
               <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12l5 5L20 7"/></svg>Smart Money &amp; Cohorts and Astraeus AI</li>
               <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12l5 5L20 7"/></svg>Private Discord: notes, levels and chart reviews</li>
               <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12l5 5L20 7"/></svg>Ryuu Academy: lessons from basics to execution</li>
             </ul>
-            <a class="btn btn-primary" href="join.html">Join Ryuu Capital</a>
+            <a class="btn btn-primary" href="/join" data-plan-href>Join Ryuu Capital</a>
             <p class="fine">Secure checkout. Nothing on this site is financial advice.</p>
           </div>
           <div class="faq reveal" id="faq" data-flag="home_faq">

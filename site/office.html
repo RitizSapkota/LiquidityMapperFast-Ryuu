@@ -182,10 +182,16 @@
           <button class="bo-btn" type="submit">Save</button>
         </form>
         <form class="bo-card" id="price-form">
-          <h2>Membership price</h2>
-          <p class="bo-fine">The price every page shows (homepage, join page, terms, refund policy, member area) and the Stripe Payment Link the join page's Pay button opens. To change the price: in Stripe, make a Payment Link for the new monthly price, paste its link here with the price, and Save. Saving checks with Stripe that the link charges exactly this price each month, so the site can never show a different price from the one charged. Existing members keep the price they signed up at unless you move them in Stripe.</p>
+          <h2>Membership plans and Stripe</h2>
+          <p class="bo-fine">The prices every page shows (homepage, join page, terms, refund policy, member area) and what the join page's Pay button opens. Best: paste each plan's Stripe <b>Price ID</b> (Stripe → Product catalogue → the product → the price → copy the ID starting price_): checkout then opens as a Stripe Checkout Session carrying the buyer's name and their ticked waiver, and comes back to the site by itself. A <b>Payment Link</b> is the fallback when a plan has no Price ID (its After-payment redirect must be https://ryuucapital.xyz/api/activate?session_id={CHECKOUT_SESSION_ID}). Saving checks with Stripe that each one charges exactly the price shown (Monthly: every month; Lifetime: once). Lifetime appears on the site once it has a Price ID or a Payment Link. Existing members keep the price they signed up at unless you move them in Stripe.</p>
+          <h3 class="bo-sub">Monthly</h3>
           <label class="bo-label">Price (US dollars a month) <input class="bo-input" name="price_usd" inputmode="decimal" maxlength="7" placeholder="45"></label>
-          <label class="bo-label">Stripe Payment Link <input class="bo-input" name="pay_link" maxlength="240" placeholder="https://buy.stripe.com/…"></label>
+          <label class="bo-label">Stripe Price ID <input class="bo-input" name="price_id_month" maxlength="70" placeholder="price_…"></label>
+          <label class="bo-label">Payment Link (fallback) <input class="bo-input" name="pay_link" maxlength="240" placeholder="https://buy.stripe.com/…"></label>
+          <h3 class="bo-sub">Lifetime (one payment)</h3>
+          <label class="bo-label">Price (US dollars, once) <input class="bo-input" name="price_life_usd" inputmode="decimal" maxlength="8" placeholder="450"></label>
+          <label class="bo-label">Stripe Price ID <input class="bo-input" name="price_id_life" maxlength="70" placeholder="price_… (empty: Lifetime is not offered unless a link is set)"></label>
+          <label class="bo-label">Payment Link (fallback) <input class="bo-input" name="pay_link_life" maxlength="240" placeholder="https://buy.stripe.com/…"></label>
           <button class="bo-btn" type="submit">Save</button>
         </form>
         <form class="bo-card" id="discord-form">

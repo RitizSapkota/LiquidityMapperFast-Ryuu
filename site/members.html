@@ -55,7 +55,7 @@
           <span class="eyebrow">Membership</span>
           <dl class="kv" style="margin-top:16px">
             <dt>Plan</dt><dd>Ryuu Membership</dd>
-            <dt>Price</dt><dd class="mono"><span data-price>$75.99</span> / month</dd>
+            <dt>Price</dt><dd class="mono"><span data-member-price>$75.99</span> / month</dd>
             <dt>Status</dt><dd><span class="tag">Active</span></dd>
             <dt>Includes</dt><dd>Terminal · Discord · Academy</dd>
           </dl>
@@ -108,7 +108,7 @@
       <div class="card" id="account">
         <span class="eyebrow">Account</span>
         <h3>Your subscription</h3>
-        <p id="billing-lead">Ryuu Membership: <span data-price>$75.99</span> a month, renewing monthly until you cancel. No minimum term. Cancel in one step on Stripe's secure billing page: access runs to the end of the period you have paid for and no further payment is taken. We email you a confirmation.</p>
+        <p id="billing-lead">Ryuu Membership: <span data-member-price>$75.99</span> a month, renewing monthly until you cancel. No minimum term. Cancel in one step on Stripe's secure billing page: access runs to the end of the period you have paid for and no further payment is taken. We email you a confirmation.</p>
         <div class="row" style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;align-items:center">
           <button class="btn btn-primary" type="button" id="billing" data-billing>Manage / Cancel Subscription</button>
           <a class="btn btn-ghost btn-sm" href="/refunds">Cancellation and refunds</a>
@@ -152,7 +152,8 @@
         if (!a || !a.signedIn) return;
         acct = a; greet(a.name || 'Trader'); nameIn.value = a.displayName || '';
         var off = function (text, lead) { buttons.forEach(function (b) { b.disabled = true; }); note.textContent = text; if (lead) document.getElementById('billing-lead').textContent = lead; };
-        if (a.billing === 'granted') off('', 'You have free access given by Ryuu Capital: there is no subscription and nothing to pay or cancel.');
+        if (a.billing === 'lifetime') off('', 'Ryuu Lifetime Membership: paid once, with no subscription, nothing renews and nothing to cancel.');
+        else if (a.billing === 'granted') off('', 'You have free access given by Ryuu Capital: there is no subscription and nothing to pay or cancel.');
         else if (a.billing === 'owner') off('Signed in as the owner: there is no subscription to manage.');
         else if (a.billing === 'review') off('Read-only review session: billing is not available.');
         if (a.owner || a.review) { nameIn.disabled = true; document.querySelector('#name-form button').disabled = true; }

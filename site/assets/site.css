@@ -624,3 +624,15 @@ a.lesson .mod-badge { position: static; grid-area: badge; justify-self: start; }
 
 /* Directive 22 §1.2: parts drawn for signed-in or signed-out visitors (functions/_middleware.js, site.js applyAuth). */
 [data-auth-show][hidden] { display: none !important; }
+
+/* Directive 23: Monthly | Lifetime choice (join page and homepage pricing card). */
+[data-life][hidden], [data-plan-show][hidden] { display: none !important; }
+.plan-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 12px; }
+.plan-pick label { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid rgba(255,255,255,.14); border-radius: 10px; cursor: pointer; }
+.plan-pick label:has(input:checked) { border-color: var(--accent, #2ee6c8); background: rgba(46,230,200,.07); }
+.plan-pick input { position: absolute; opacity: 0; pointer-events: none; }
+.plan-pick span { font-size: 13px; opacity: .8; }
+.plan-pick label:focus-within { outline: 2px solid var(--accent, #2ee6c8); outline-offset: 2px; }
+.plan-tabs { display: inline-flex; gap: 4px; padding: 3px; margin: 6px 0 10px; border: 1px solid rgba(255,255,255,.14); border-radius: 999px; }
+.plan-tabs button { border: 0; background: transparent; color: inherit; padding: 6px 14px; border-radius: 999px; cursor: pointer; font: inherit; font-size: 13px; }
+.plan-tabs button[aria-selected="true"] { background: var(--accent, #2ee6c8); color: #04110e; font-weight: 600; }
