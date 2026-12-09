@@ -307,7 +307,8 @@ async function engagement(env) {
 async function etfStatus(env) {
   const d = await db(env); if (!d) return json(NO_DB, 503);
   const r = await d.prepare('SELECT asset, MAX(day) last, COUNT(*) days FROM etf GROUP BY asset').all();
-  return json({ assets: r.results ?? [], auto: !!env.SOSO_API_KEY });
+  const sync = await d.prepare('SELECT asset, at, ok, note FROM etf_sync').all().catch(() => ({ results: [] }));
+  return json({ assets: r.results ?? [], auto: !!env.SOSO_API_KEY, sync: sync.results ?? [] });
 }
 async function etfSave(env, request) {
   const d = await db(env); if (!d) return json(NO_DB, 503);

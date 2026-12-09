@@ -10,7 +10,7 @@ import { db } from './db.js';
 const BASE = 'https://openapi.sosovalue.com/openapi/v1';
 export const ETF_ASSETS = ['btc', 'eth', 'sol'];
 const EVERY_MS = 3 * 3600_000;
-const lockKey = (a) => new Request(`https://ryuu-cron.internal/etf-${a}`);
+const lockKey = (a) => new Request(`https://ryuu-cron.internal/etf2-${a}`);
 const m = (v) => (v == null || !Number.isFinite(Number(v)) ? null : Math.round(Number(v) / 1e5) / 10);   // USD -> US$ millions, 1 decimal
 
 async function soso(env, path) {
@@ -57,23 +57,33 @@ export async function etfSync(env, { asset = null, force = false } = {}) {
   await caches.default.put(lockKey(pick), new Response('1', { headers: { 'Cache-Control': `max-age=${EVERY_MS / 1000}` } })).catch(() => {});
   try {
     const sym = pick.toUpperCase();
-    const [list, summary] = await Promise.all([soso(env, `/etfs?symbol=${sym}&country_code=US`), soso(env, `/etfs/summary-history?symbol=${sym}&country_code=US&limit=300`)]);
+    // The fund list is needed; the day totals are not (they are the funds' sum when the summary is refused).
+    const list = await soso(env, `/etfs?symbol=${sym}&country_code=US`);
+    const summary = await soso(env, `/etfs/summary-history?symbol=${sym}&country_code=US&limit=300`).catch(() => []);
     const tickers = (Array.isArray(list) ? list : list?.list || []).map((e) => e.ticker).filter((t) => /^[A-Z0-9.]{1,8}$/.test(t || '')).slice(0, 16);
     const histories = {};
     for (const t of tickers) histories[t] = await soso(env, `/etfs/${encodeURIComponent(t)}/history`).catch(() => []);
     const { rows, cumulative } = rowsFromSoso(summary, histories);
-    if (!rows.length) return { ok: false, asset: pick, error: 'SoSoValue answered no settled days' };
+    if (!rows.length) return await remember(d, { ok: false, asset: pick, error: `SoSoValue answered no settled days (${tickers.length} funds listed)` });
     for (let i = 0; i < rows.length; i += 50) {
       await d.batch(rows.slice(i, i + 50).map((r) => d.prepare('INSERT INTO etf (asset, day, total, funds) VALUES (?, ?, ?, ?) ON CONFLICT(asset, day) DO UPDATE SET total = excluded.total, funds = excluded.funds')
         .bind(pick, r.d, r.total, JSON.stringify(r.funds))));
     }
     if (cumulative) await d.prepare('INSERT INTO etf_cum (asset, asof, total, funds) VALUES (?, ?, ?, ?) ON CONFLICT(asset) DO UPDATE SET asof = excluded.asof, total = excluded.total, funds = excluded.funds WHERE excluded.asof >= etf_cum.asof')
       .bind(pick, cumulative.asof, cumulative.total, JSON.stringify(cumulative.funds)).run();
-    return { ok: true, asset: pick, days: rows.length, last: rows[rows.length - 1].d, funds: tickers.length };
+    return await remember(d, { ok: true, asset: pick, days: rows.length, last: rows[rows.length - 1].d, funds: tickers.length });
   } catch (err) {
     await caches.default.delete(lockKey(pick)).catch(() => {});
     // A failed key or limit waits 20 minutes before the next try, not 3 hours.
     await caches.default.put(lockKey(pick), new Response('1', { headers: { 'Cache-Control': 'max-age=1200' } })).catch(() => {});
-    return { ok: false, asset: pick, error: String(err.message || err).slice(0, 200) };
+    return await remember(d, { ok: false, asset: pick, error: String(err.message || err).slice(0, 200) });
   }
+}
+
+/** Kept for Back office > Site: the last sync of each asset and what it said. */
+async function remember(d, out) {
+  const note = out.ok ? `${out.days} days to ${out.last}, ${out.funds} funds` : out.error;
+  await d.prepare('INSERT INTO etf_sync (asset, at, ok, note) VALUES (?, ?, ?, ?) ON CONFLICT(asset) DO UPDATE SET at = excluded.at, ok = excluded.ok, note = excluded.note')
+    .bind(out.asset, Date.now(), out.ok ? 1 : 0, note).run().catch(() => {});
+  return out;
 }

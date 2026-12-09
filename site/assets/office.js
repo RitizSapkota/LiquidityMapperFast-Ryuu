@@ -386,9 +386,10 @@
   async function etfStatus() {
     const s = $('#etf-status'); if (!s) return;
     try {
-      const { assets, auto } = await api('etf');
+      const { assets, auto, sync = [] } = await api('etf');
       s.textContent = assets.length ? 'Saved: ' + assets.map((a) => `${a.asset.toUpperCase()} to ${a.last} (${a.days} days)`).join(' · ') : 'Nothing saved yet.';
-      const a = $('#etf-auto'); if (a) { a.textContent = auto ? 'Automatic updates: ON (SOSO_API_KEY is set).' : 'Automatic updates: OFF. Add the SOSO_API_KEY secret in Cloudflare to turn them on.'; a.style.color = auto ? '#20e3a2' : '#ffb020'; }
+      const a = $('#etf-auto'); if (a) { a.textContent = auto ? 'Automatic updates: ON (SOSO_API_KEY is set).' : 'Automatic updates: OFF. Add the SOSO_API_KEY secret in Cloudflare to turn them on.'; a.style.color = auto ? '#20e3a2' : '#ffb020';
+        if (auto && sync.length) a.textContent += ' Last sync: ' + sync.map((x) => `${x.asset.toUpperCase()} ${x.ok ? 'OK' : 'failed'} ${Math.max(1, Math.round((Date.now() - x.at) / 60000))} min ago (${x.note})`).join(' · '); }
     } catch (e) { s.textContent = e.message; }
   }
   $('#etf-sync').onclick = async (e) => {

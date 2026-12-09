@@ -22,6 +22,8 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS etf (asset TEXT NOT NULL, day TEXT NOT NULL, total REAL, funds TEXT, PRIMARY KEY (asset, day))',
   // Farside's all-time cumulative (its Total row) as of the latest day pasted.
   'CREATE TABLE IF NOT EXISTS etf_cum (asset TEXT PRIMARY KEY, asof TEXT NOT NULL, total REAL, funds TEXT)',
+  // 2026-12-09: the last automatic sync per asset (SoSoValue, functions/_lib/etf-sync.js): when, whether it worked and what it said.
+  'CREATE TABLE IF NOT EXISTS etf_sync (asset TEXT PRIMARY KEY, at INTEGER NOT NULL, ok INTEGER NOT NULL, note TEXT)',
   // Invites (2026-12-07): the live single-use setup link per person (nonce), when the last invite email went out and what Resend answered.
   'CREATE TABLE IF NOT EXISTS invites (email TEXT PRIMARY KEY, nonce TEXT NOT NULL, created INTEGER NOT NULL, used INTEGER, sent INTEGER, sent_ok INTEGER, sent_err TEXT)',
   // Liquidations (2026-12-07, directive 12 §1.4): OKX perpetual liquidations in 10-minute slots (US$ of longs and shorts closed), collected
