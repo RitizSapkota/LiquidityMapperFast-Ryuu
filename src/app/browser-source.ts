@@ -24,7 +24,8 @@ import { BTC, EARLIER_BROWSER_VENUES, type Coin } from '../shared/coins.ts';
 import { recorderLockName, recordingsName } from './coin.ts';
 import { historyUrl } from './history-url.ts';
 import { DAY_HOURS, type MemoryClass } from './history-window.ts';
-import { ArchiveColumns, depthSinceOf, type ArchiveChange } from './archive/archive-source.ts';
+import { depthSinceOf, type ArchiveChange } from './archive/archive-source.ts';
+import { ArchiveClient } from './archive/archive-client.ts';
 import { track } from './quiet.ts';
 
 /** Where a person's venue choice is kept between visits, and the venues there were when it was made (so ones added since can start). */
@@ -119,7 +120,7 @@ export class BrowserSource implements DataSource, VenueControl {
   /** The worker has said its recorded history is in: handlers connected after that are told at once (what they asked before may predate it). */
   #historyIn = false;
   /** The long history before the page's day (app/archive/): the service's tiles, once the import has read where they are. */
-  #archive: ArchiveColumns | null = null;
+  #archive: ArchiveClient | null = null;
   /** Per book, where the engine's newest run of minutes begins (`ColumnsFrame.since`, from its last answer). */
   #heldSince = new Map<string, number>();
   /** Whether the service's hours carry this coin's book minutes (the history message says; BTC's do, a tile-only coin's do not). */
@@ -138,7 +139,7 @@ export class BrowserSource implements DataSource, VenueControl {
   constructor(worker: Worker, { persist = true, coin = BTC, tier = 0, historyHours = DAY_HOURS, memory = 'desktop' }: { persist?: boolean; coin?: Coin; tier?: number; historyHours?: number; memory?: MemoryClass } = {}) {
     this.#coin = coin;
     const history = historyUrl(coin.coin);
-    if (history) this.#archive = new ArchiveColumns(history);
+    if (history) this.#archive = new ArchiveClient(history);
     this.#longShort = new LongShortCache(webGet, true, undefined, undefined, undefined, undefined, undefined, persist ? new IdbLsStore() : null);
     this.#worker = worker;
     let ready!: () => void, known!: () => void, failReady!: (error: Error) => void, failKnown!: (error: Error) => void;
