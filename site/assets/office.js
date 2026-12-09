@@ -395,7 +395,7 @@
   $('#etf-sync').onclick = async (e) => {
     const b = e.currentTarget; b.disabled = true; b.textContent = 'Syncing…';
     try {
-      const { results } = await api('etf-sync', {});
+      const { results } = await api('etf-sync', { asset: $('#etf-form').asset.value });
       toast(results.map((o) => `${(o.asset || '').toUpperCase()}: ${o.ok ? `${o.days} days to ${o.last}` : o.error || o.skipped}`).join(' · '), !results.some((o) => o.ok));
       etfStatus();
     } catch (err) { toast(err.message, true); } finally { b.disabled = false; b.textContent = 'Sync ETF flows now'; }

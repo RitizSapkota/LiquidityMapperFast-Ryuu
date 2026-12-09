@@ -384,10 +384,10 @@ export async function onRequest({ request, env, params }) {
     if (route === 'engagement' && method === 'GET') return await engagement(env);
     if (route === 'etf' && method === 'GET') return await etfStatus(env);
     if (route === 'etf' && method === 'POST') return await etfSave(env, request);
-    if (route === 'etf-sync' && method === 'POST') {   // 2026-12-09: Sync now: BTC, ETH and SOL one after another
+    if (route === 'etf-sync' && method === 'POST') {   // 2026-12-09: Sync now: the asset chosen (one at a time: SoSoValue allows 20 requests a minute)
       if (!env.SOSO_API_KEY) return json({ error: 'Add the SOSO_API_KEY secret in Cloudflare first (free key: sosovalue.com/developer/dashboard).' }, 400);
-      const out = [];
-      for (const a of ['btc', 'eth', 'sol']) out.push(await etfSync(env, { asset: a, force: true }));
+      const { asset } = await request.json().catch(() => ({}));
+      const out = [await etfSync(env, { asset: ['btc', 'eth', 'sol'].includes(asset) ? asset : 'btc', force: true })];
       await audit(env, 'etf', 'sync', out.map((o) => `${o.asset || ''} ${o.ok ? `${o.days} days to ${o.last}` : o.error || o.skipped}`).join('; '));
       return json({ results: out });
     }

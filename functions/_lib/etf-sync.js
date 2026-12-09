@@ -10,7 +10,7 @@ import { db } from './db.js';
 const BASE = 'https://openapi.sosovalue.com/openapi/v1';
 export const ETF_ASSETS = ['btc', 'eth', 'sol'];
 const EVERY_MS = 3 * 3600_000;
-const lockKey = (a) => new Request(`https://ryuu-cron.internal/etf2-${a}`);
+const lockKey = (a) => new Request(`https://ryuu-cron.internal/etf3-${a}`);
 const m = (v) => (v == null || !Number.isFinite(Number(v)) ? null : Math.round(Number(v) / 1e5) / 10);   // USD -> US$ millions, 1 decimal
 
 async function soso(env, path) {
