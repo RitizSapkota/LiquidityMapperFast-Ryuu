@@ -7,6 +7,9 @@
  * - Flow: the trades stream names the buyer and seller of each trade; a buy by a group member counts plus, a sell minus (kept one hour).
  * Starts with its first user and stops with its last one; paused while the page is hidden. Requests are paced at 8 weight a second, well
  * under Hyperliquid's 1,200 a minute per IP, leaving room for the rest of the terminal.
+ * Directive 21 §5.2 (2026-12-09): positions and stops now come from the site's own cache first (GET /api/cohorts, refreshed every minute on
+ * the server), read once a minute: no per-account requests from the browser. The browser reads above are only the fallback while that
+ * cache is empty (before its cron Worker runs).
  */
 
 export interface Group { id: string; name: string; kind: 'profit' | 'size'; rule: string; count: number; pos: number[]; ord: number[]; flow: number[] }
@@ -55,6 +58,23 @@ async function info<T>(body: object, weight: number): Promise<T | null> {
   await take(weight);
   if (!running) return null;
   try { const r = await fetch(INFO, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); return r.ok ? await r.json() as T : null; } catch { return null; }
+}
+type Snap = { ok?: boolean; read: number; total: number; positionsAt: number; ordersAt: number;
+  pos: Record<string, [string, number, number, number | null][]>; ord: Record<string, [string, string, number, number][]> };
+let serverMode = false;
+/** Fills positions and orders from the server cache; false when it is missing or holds too little to show. */
+async function fromServer(): Promise<boolean> {
+  try {
+    const r = await fetch('/api/cohorts', { credentials: 'same-origin' }); if (!r.ok) return false;
+    const s = await r.json() as Snap;
+    if (!s.ok || s.read < Math.min(40, Math.max(1, s.total) * 0.1)) return false;
+    positions.clear(); orders.clear();
+    for (const [a, l] of Object.entries(s.pos)) positions.set(a, l.map(([c, szi, pv, lp]) => ({ coin: c, szi: String(szi), positionValue: String(pv), liquidationPx: lp == null ? null : String(lp) })));
+    for (const [a, l] of Object.entries(s.ord)) orders.set(a, l.map(([c, t, px, sz]) => ({ coin: c, isTrigger: true, orderType: t, triggerPx: String(px), limitPx: String(px), sz: String(sz) })));
+    positionsAt = s.positionsAt; ordersAt = s.ordersAt; serverMode = true;
+    const m = await info<Record<string, string>>({ type: 'allMids' }, 2); if (m) mids = m;
+    changed(); return true;
+  } catch { return false; }
 }
 const changed = (): void => { version++; for (const l of listeners) { try { l(); } catch (e) { console.warn('cohorts', e); } } };
 
@@ -128,9 +148,12 @@ function start(): void {
   void load().then(d => {
     if (!d || !running) return;
     connect(); changed();
-    void readPositions().then(() => readOrders());
-    timers.push(window.setInterval(() => { if (document.visibilityState === 'visible') void readPositions(); }, POS_EVERY));
-    timers.push(window.setInterval(() => { if (document.visibilityState === 'visible') void readOrders(); }, ORD_EVERY));
+    void fromServer().then(ok => {
+      if (!running) return;
+      if (!ok) void readPositions().then(() => readOrders());
+      timers.push(window.setInterval(() => { if (document.visibilityState === 'visible') void fromServer().then(o => { if (!o && !serverMode && Date.now() - positionsAt > POS_EVERY) void readPositions(); }); }, 60_000));
+      timers.push(window.setInterval(() => { if (document.visibilityState === 'visible' && !serverMode) void readOrders(); }, ORD_EVERY));
+    });
     timers.push(window.setInterval(() => { const cut = Date.now() - FLOW_KEEP; if (trades.length && trades[0]![0] < cut) trades = trades.filter(t => t[0] >= cut); changed(); }, 5000));
   });
   document.addEventListener('visibilitychange', wake);

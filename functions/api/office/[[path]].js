@@ -220,6 +220,17 @@ async function saveSettingsRoute(env, request) {
   pick('ai_daily_limit', (v) => /^\d{1,4}$/.test(v) && +v >= 1);
   pick('ai_effort', (v) => ['medium', 'high'].includes(v));
   pick('terminal_paywall', (v) => ['on', 'off'].includes(v));
+  // Directive 21 §6.2: the homepage tour's poster and the hero's headline and line under it (empty: the built-in text).
+  pick('tour_poster', (v) => v === '' || (/^(https:\/\/|\/)[^\s"'<>]+$/.test(v) && v.length <= 400));
+  pick('hero_title', (v) => v.length <= 120 && !/[<>]/.test(v)); pick('hero_lead', (v) => v.length <= 400 && !/[<>]/.test(v));
+  // Directive 21 §6.3: the Academy editor, one JSON object: lesson id -> { title, note, video, vtt, status }.
+  pick('academy_cms', (v) => { try {
+    const o = JSON.parse(v), url = (u) => u === '' || ((/^https:\/\/[^\s"'<>]+$/.test(u) || /^\/media\/[^\s"'<>]+$/.test(u)) && u.length <= 400);
+    return v.length <= 60000 && o && typeof o === 'object' && !Array.isArray(o) && Object.entries(o).every(([k, c]) => /^[a-z0-9-]{1,40}$/.test(k) && c && typeof c === 'object'
+      && (c.title ?? '').length <= 120 && (c.note ?? '').length <= 1500 && !/[<>]/.test((c.title ?? '') + (c.note ?? '')) && url(c.video ?? '') && url(c.vtt ?? '') && ['published', 'draft'].includes(c.status ?? 'published'));
+  } catch { return false; } });
+  // Directive 21 §6.1: one access switch per product.
+  for (const g of ['gate_cohorts', 'gate_academy', 'gate_etf', 'gate_screener', 'gate_whales', 'gate_markets', 'gate_flows']) pick(g, (v) => ['everyone', 'members', 'hidden'].includes(v));
   pick('alerts_access', (v) => ['members', 'everyone'].includes(v));
   pick('announce_on', (v) => ['on', 'off'].includes(v));
   pick('announce_level', (v) => ['info', 'warn', 'live'].includes(v));
@@ -236,7 +247,7 @@ async function saveSettingsRoute(env, request) {
   pick('review_token', (v) => v === '' || /^[A-Za-z0-9_-]{24,64}$/.test(v));
   pick('review_until', (v) => v === '' || /^\d{4}-\d{2}-\d{2}$/.test(v));
   for (const k of Object.keys(DEFAULTS).filter((x) => x.startsWith('flag_'))) pick(k, (v) => ['everyone', 'members', 'owner', 'off'].includes(v));
-  if (!Object.keys(patch).length) return json({ error: 'Nothing to save.' }, 400);
+  if (!Object.keys(patch).length) return json({ error: 'Nothing saved: a value was empty or not allowed (links must start with https:// or /media/, text cannot contain < or >).' }, 400);
   await saveSettings(env, patch);
   await audit(env, 'settings changed', '', Object.entries(patch).map(([k, v]) => `${k}=${k === 'announce_text' ? JSON.stringify(v.slice(0, 60)) : v}`).join(', '));
   return json({ ok: true, settings: await settings(env) });
@@ -310,6 +321,21 @@ async function botTelemetry(env) {
   return json({ setup: !!env.BOT_WEBHOOK_SECRET, connected: !!last && Date.now() - last.at < 120_000, lastAt: last?.at ?? null, latest: last ? parse(last) : null, series });
 }
 
+// Directive 21 §6.4: the server's half of the full system check: Stripe answers with this key, its webhook secret is set, members with
+// access, the Smart Money & Cohorts cache (last run, accounts held), the review link and the AI key. Timings in ms. Counts only.
+async function systemHealth(env) {
+  const t = async (fn) => { const t0 = Date.now(); try { const v = await fn(); return { ok: true, ms: Date.now() - t0, ...v }; } catch (e) { return { ok: false, ms: Date.now() - t0, error: e.message }; } };
+  const s = await settings(env), d = await db(env).catch(() => null);
+  const [stripeCheck, cohort, members] = await Promise.all([
+    t(async () => { const r = await stripe(env, 'GET', '/balance', null, { version: '' }); if (r.error) throw new Error(r.error.message || 'Stripe refused the key'); return {}; }),
+    t(async () => { if (!d) throw new Error('no database'); const m = Object.fromEntries(((await d.prepare('SELECT k, v FROM cohort_meta').all()).results ?? []).map((r) => [r.k, Number(r.v)]));
+      const held = (await d.prepare('SELECT COUNT(*) n FROM cohort_pos WHERE at > ?').bind(Date.now() - 2 * 3600_000).first())?.n ?? 0; return { lastRun: m.last_run || 0, held, total: m.total || 0 }; }),
+    t(async () => { if (!d) throw new Error('no database'); return { active: (await d.prepare('SELECT COUNT(*) n FROM users WHERE paused = 0 AND (until IS NULL OR until > ?)').bind(Date.now()).first())?.n ?? 0 }; }),
+  ]);
+  return json({ at: Date.now(), stripe: stripeCheck, webhook: !!env.STRIPE_WEBHOOK_SECRET, cohorts: cohort, members, ai: !!env.ANTHROPIC_API_KEY,
+    review: { on: s.review_on === 'on', until: s.review_until || '' }, database: !!d });
+}
+
 export async function onRequest({ request, env, params }) {
   const m = await readMember(request, env);
   if (!m.ok || !m.owner) return json({ error: 'The back office is for the owner. Sign in with the owner email and password.' }, 401);
@@ -326,6 +352,7 @@ export async function onRequest({ request, env, params }) {
     if (route === 'etf' && method === 'GET') return await etfStatus(env);
     if (route === 'etf' && method === 'POST') return await etfSave(env, request);
     if (route === 'bot' && method === 'GET') return await botTelemetry(env);
+    if (route === 'health' && method === 'GET') return await systemHealth(env);
     return json({ error: 'Not found.' }, 404);
   } catch (err) {
     console.error('office', route, err);

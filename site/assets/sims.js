@@ -83,10 +83,12 @@
       var liq = Math.min(h - 6, entry + (h * 0.5) * (1 / lev) * 4);
       var band = function (y1, y2, col) { g.fillStyle = col; g.fillRect(40, Math.min(y1, y2), w - 120, Math.abs(y2 - y1)); };
       band(target, entry, 'rgba(38,181,122,.18)'); band(entry, stop, 'rgba(224,82,82,.18)');
-      var line = function (y, col, txt) { g.strokeStyle = col; g.beginPath(); g.moveTo(40, y); g.lineTo(w - 80, y); g.stroke(); label(g, txt, w - 76, y + 4, col); };
+      // Directive 21 §1.3: the liquidation label steps clear of the stop's when the two lines meet, and the verdict is short enough for a phone.
+      var line = function (y, col, txt, ly) { g.strokeStyle = col; g.beginPath(); g.moveTo(40, y); g.lineTo(w - 80, y); g.stroke(); label(g, txt, w - 76, ly == null ? y + 4 : ly, col); };
       line(target, C.up, '+2R target'); line(entry, C.text, 'entry'); line(stop, C.dn, '−1R stop');
-      g.setLineDash([4, 3]); line(liq, C.amber, 'liq ' + lev.toFixed(1) + '×'); g.setLineDash([]);
-      label(g, liq <= stop ? 'liquidation inside the stop: too much leverage' : 'liquidation beyond the stop', 6, h - 4, liq <= stop ? C.dn : C.up);
+      var ly = Math.abs(liq - stop) < 13 ? (liq > stop ? stop + 17 : stop - 9) : liq + 4;
+      g.setLineDash([4, 3]); line(liq, C.amber, 'liq ' + lev.toFixed(1) + '×', Math.min(h - 3, ly)); g.setLineDash([]);
+      label(g, liq <= stop ? 'liq inside stop' : 'liq beyond stop', 6, h - 4, liq <= stop ? C.dn : C.up);
     },
     replay: function (g, w, h, t) {
       var r = rnd(11), n = 40, trades = [];

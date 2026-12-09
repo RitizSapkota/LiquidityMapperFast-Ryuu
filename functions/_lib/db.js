@@ -38,6 +38,10 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS member_data (who TEXT NOT NULL, kind TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL, updated INTEGER NOT NULL, PRIMARY KEY (who, kind, key))',
   // Directive 20 §6 (2026-12-08): the owner's bot telemetry (functions/api/bot/telemetry.js), one JSON report per row, 7 days kept.
   'CREATE TABLE IF NOT EXISTS bot_telemetry (at INTEGER PRIMARY KEY, body TEXT NOT NULL)',
+  // Directive 21 §5.2: the server-side Smart Money & Cohorts cache (functions/_lib/cohorts.js).
+  'CREATE TABLE IF NOT EXISTS cohort_pos (a TEXT PRIMARY KEY, at INTEGER NOT NULL, body TEXT NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS cohort_ord (a TEXT PRIMARY KEY, at INTEGER NOT NULL, body TEXT NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS cohort_meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)',
 ];
 // Columns added to tables that already exist (each fails harmlessly once it is there).
 const MIGRATE = [
@@ -80,6 +84,10 @@ export const DEFAULTS = {
   // Directive 20 (2026-12-08): the Clean Chart's cohort layers, Astraeus's Neural Core, the Read This Chart committee and the Academy's
   // Socratic drill.
   flag_cohortchart: 'everyone', flag_orb: 'everyone', flag_committee: 'everyone', flag_drill: 'everyone',
+  // Directive 21 §6.1: the access switch per product (everyone, members, hidden), read by functions/_middleware.js.
+  // Directive 21 §6.2-6.3: the homepage's media and text, its section switches, and the Academy editor (lesson id -> {title, note, video, vtt, status}).
+  tour_poster: '', hero_title: '', hero_lead: '', academy_cms: '{}', flag_home_desk: 'everyone', flag_home_membership: 'everyone', flag_home_faq: 'everyone',
+  gate_cohorts: 'members', gate_academy: 'members', gate_etf: 'everyone', gate_screener: 'everyone', gate_whales: 'everyone', gate_markets: 'everyone', gate_flows: 'everyone',
 };
 let cached = null, cachedAt = 0;
 /** All settings (defaults filled in), cached for 30 seconds per worker. */

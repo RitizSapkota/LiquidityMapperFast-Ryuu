@@ -142,7 +142,22 @@
     const site = [row('News wire (/api/news)', lastOverview?.news?.health === 'LIVE' ? 'good' : lastOverview?.news?.health === 'DEGRADED' ? 'warn' : 'bad', lastOverview?.news?.health || 'DOWN'),
       row('Database (RYUU_DB)', lastOverview?.setup?.database ? 'good' : 'bad', lastOverview?.setup?.database ? 'connected' : 'not bound')];
     const cells = FEEDS.map(([name]) => row(name, '', 'checking…'));
-    ul.replaceChildren(...cells, ...site);
+    // Directive 21 §6.4: the server's checks (Stripe, webhook, members, the cohorts cache, review link) and the tour video, each a row.
+    const srv = ['Stripe checkout', 'Stripe webhook', 'Accounts with access', 'Smart Money & Cohorts cache', 'Review link', 'Astraeus AI key', 'Tour video (range + audio)'].map((n) => row(n, '', 'checking…'));
+    ul.replaceChildren(...cells, ...site, ...srv);
+    const set = (i, state, note) => { srv[i].lastChild.className = `bo-pill ${state}`; srv[i].lastChild.textContent = note; };
+    api('health').then((x) => {
+      set(0, x.stripe.ok ? (x.stripe.ms > 1500 ? 'warn' : 'good') : 'bad', x.stripe.ok ? `OK · ${x.stripe.ms} ms` : x.stripe.error);
+      set(1, x.webhook ? 'good' : 'bad', x.webhook ? 'secret set' : 'STRIPE_WEBHOOK_SECRET missing');
+      set(2, x.members.ok ? 'good' : 'bad', x.members.ok ? `${x.members.active}` : x.members.error);
+      const c = x.cohorts, age = c.ok && c.lastRun ? Math.round((Date.now() - c.lastRun) / 1000) : null;
+      set(3, !c.ok || age == null ? 'bad' : age > 300 ? 'bad' : c.held < c.total * 0.9 ? 'warn' : 'good',
+        !c.ok ? c.error : age == null ? 'never run: deploy the cron Worker' : `last sync ${age < 120 ? `${age}s` : `${Math.round(age / 60)} min`} ago · ${c.held}/${c.total} wallets`);
+      set(4, x.review.on ? 'warn' : 'good', x.review.on ? `ON until ${x.review.until || 'no end date'}` : 'off');
+      set(5, x.ai ? 'good' : 'warn', x.ai ? 'set' : 'not set');
+      const dbRow = [...ul.children].find((li) => li.textContent.startsWith('Database (RYUU_DB)')); if (dbRow) { dbRow.lastChild.className = `bo-pill ${x.database ? 'good' : 'bad'}`; dbRow.lastChild.textContent = x.database ? 'connected' : 'not bound'; }
+    }).catch((e) => [0, 1, 2, 3, 4, 5].forEach((i) => set(i, 'bad', e.message)));
+    videoCheck(current.hero_video || DEFAULT_TOUR).then((r) => set(6, r.state, r.note));
     FEEDS.forEach(([, url, init], i) => {
       const t0 = performance.now(), ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 6000);
       fetch(url, Object.assign({ cache: 'no-store', signal: ctl.signal }, init || {})).then((r) => {
@@ -151,7 +166,66 @@
       }).catch(() => { cells[i].lastChild.className = 'bo-pill bad'; cells[i].lastChild.textContent = 'unreachable'; }).finally(() => clearTimeout(timer));
     });
   }
-  $('#health-run').onclick = () => health();
+  $('#health-run').onclick = () => { if (!Object.keys(current).length) api('settings').then((j) => { current = j.settings; health(); }).catch(() => health()); else health(); };
+  load.health = async () => { if (!Object.keys(current).length) current = (await api('settings')).settings; health(); };
+
+  // ---- Directive 21 §6.2: the tour video, checked the way a phone loads it ----
+  const DEFAULT_TOUR = '/media/ryuu_terminal_tour_2min.mp4';
+  async function videoCheck(url) {
+    try {
+      const r = await fetch(url, { headers: { Range: 'bytes=0-1' }, cache: 'no-store' });
+      const type = r.headers.get('Content-Type') || '', ranged = r.status === 206;
+      if (!r.ok) return { state: 'bad', note: `HTTP ${r.status}` };
+      const audio = await new Promise((done) => {
+        const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
+        const end = (x) => { clearTimeout(t); v.pause(); v.removeAttribute('src'); v.load(); done(x); };
+        const t = setTimeout(() => end(v.webkitAudioDecodedByteCount > 0 || v.mozHasAudio || (v.audioTracks && v.audioTracks.length > 0) ? true : v.webkitAudioDecodedByteCount === undefined ? null : false), 4000);
+        v.onerror = () => end(null); v.play().catch(() => {});
+      });
+      const ok = /video\/mp4/.test(type) && ranged && audio !== false;
+      return { state: ok ? 'good' : 'warn', note: `${r.status} · ${type || 'no type'} · ${ranged ? 'byte ranges OK' : 'no byte ranges'} · ${audio === true ? 'sound track' : audio === false ? 'NO sound track' : 'sound not checkable here'}` };
+    } catch (e) { return { state: 'bad', note: e.message }; }
+  }
+  load.access = loadSettings; load.media = loadSettings;
+  $('#media-test').onclick = async () => {
+    const url = ($('#hero-form').hero_video.value.trim() || DEFAULT_TOUR), out = $('#media-result'), v = $('#media-video');
+    v.src = url; v.poster = $('#hero-form').tour_poster.value.trim() || '/media/terminal-tour-poster.jpg';
+    out.textContent = 'Checking…';
+    const r = await videoCheck(url);
+    out.textContent = r.note; out.className = `bo-fine bo-${r.state}`;
+  };
+
+  // ---- Directive 21 §6.3: the Academy editor ----
+  let lessons = [];
+  function cmsRow(l, c) {
+    const box = h('details', { className: 'bo-card bo-cms-row' });
+    box.dataset.id = l.id;
+    const inp = (name, label, value, ph, area) => h('label', { className: 'bo-label' }, label, h(area ? 'textarea' : 'input', { className: 'bo-input', name, value: value || '', placeholder: ph || '', rows: area ? 3 : undefined }));
+    box.append(h('summary', {}, h('b', { textContent: `${lessons.indexOf(l) + 1}. ${c.title || l.title}` }), h('span', { className: `bo-pill ${c.status === 'draft' ? 'warn' : 'good'}`, textContent: c.status === 'draft' ? 'Draft' : 'Published' }), h('small', { className: 'bo-fine', textContent: ` ${l.module}${c.video ? ' · video' : ''}${c.vtt ? ' · captions' : ''}` })),
+      inp('title', 'Title', c.title, l.title), inp('note', 'Plain-English note (shown at the top)', c.note, 'One or two sentences, no jargon', true),
+      inp('video', 'Narrated video', c.video, '/media/academy/' + l.id + '.mp4'), inp('vtt', 'Captions (.vtt)', c.vtt, '/media/academy/' + l.id + '.vtt'),
+      h('label', { className: 'bo-label' }, 'Status', h('select', { className: 'bo-input', name: 'status' }, h('option', { value: 'published', textContent: 'Published' }), h('option', { value: 'draft', textContent: 'Draft (only you)' }))));
+    $('select', box).value = c.status || 'published';
+    return box;
+  }
+  load.academy = async () => {
+    if (!Object.keys(current).length) current = (await api('settings')).settings;
+    if (!window.RYUU_LESSONS) await new Promise((ok, no) => { const t = document.createElement('script'); t.src = '/assets/academy-lessons.js'; t.onload = ok; t.onerror = () => no(new Error('The lessons could not be loaded.')); document.head.append(t); });
+    lessons = window.RYUU_LESSONS || [];
+    let cms = {}; try { cms = JSON.parse(current.academy_cms || '{}'); } catch { /* none */ }
+    $('#cms-list').replaceChildren(...lessons.map((l) => cmsRow(l, cms[l.id] || {})));
+  };
+  $('#cms-save').onclick = async () => {
+    const out = {}, btn = $('#cms-save');
+    $$('#cms-list .bo-cms-row').forEach((box) => {
+      const l = lessons.find((x) => x.id === box.dataset.id), v = (n) => $(`[name=${n}]`, box).value.trim();
+      const c = { title: v('title') === l.title ? '' : v('title'), note: v('note'), video: v('video'), vtt: v('vtt'), status: v('status') };
+      if (c.title || c.note || c.video || c.vtt || c.status === 'draft') out[l.id] = Object.fromEntries(Object.entries(c).filter(([k, x]) => x && !(k === 'status' && x === 'published')));
+    });
+    btn.disabled = true;
+    try { const j = await api('settings', { academy_cms: JSON.stringify(out) }); if (j.settings.academy_cms !== JSON.stringify(out)) throw new Error('a field was refused: check links start with https:// or /media/ and text has no < or >'); current = j.settings; toast(`Saved ✓ — ${Object.keys(out).length} lesson${Object.keys(out).length === 1 ? '' : 's'} edited. Live within a minute.`); load.academy(); }
+    catch (e) { toast(`Not saved: ${e.message}`, true); } finally { btn.disabled = false; }
+  };
 
   // ---- engagement ----
   load.engagement = async () => {
@@ -298,7 +372,7 @@
     const btn = $('.bo-btn', form); btn.disabled = true;
     try { const j = await api('settings', body); current = j.settings; toast('Saved. Live within a minute.'); } catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
   }
-  async function loadSettings() { current = (await api('settings')).settings; $$('#ai-form, #paywall-form, #announce-form, #flags-form, #hero-form, #biz-form, #discord-form, #review-form').forEach(fill); fillVideos(); preview(); etfStatus(); reviewLink(); }
+  async function loadSettings() { current = (await api('settings')).settings; $$('#ai-form, #paywall-form, #announce-form, #flags-form, #hero-form, #biz-form, #discord-form, #review-form, #gates-form, #home-form').forEach(fill); fillVideos(); preview(); etfStatus(); reviewLink(); }
   // ---- ETF flows pasted from Farside Investors ----
   async function etfStatus() {
     const s = $('#etf-status'); if (!s) return;
@@ -353,7 +427,7 @@
     try { const j = await api('settings', { academy_videos: JSON.stringify(v) }); current = j.settings; fillVideos(); toast(`Saved ✓ — ${Object.keys(v).length} video${Object.keys(v).length === 1 ? '' : 's'}. Live within a minute.`); }
     catch (err) { toast(`Not saved: ${err.message}`, true); } finally { btn.disabled = false; }
   };
-  ['#ai-form', '#paywall-form', '#announce-form', '#flags-form', '#hero-form', '#biz-form', '#discord-form'].forEach((s) => { $(s).onsubmit = (e) => { e.preventDefault(); saveForm(e.target); }; });
+  ['#ai-form', '#paywall-form', '#announce-form', '#flags-form', '#hero-form', '#biz-form', '#discord-form', '#gates-form', '#home-form'].forEach((s) => { $(s).onsubmit = (e) => { e.preventDefault(); saveForm(e.target); }; });
   // Directive 16 §4: the product review link. A new link is 32 random characters made here; saving switches it on with its last day.
   function reviewLink() {
     const f = $('#review-form'), t = f.review_token.value;
@@ -528,7 +602,7 @@
   seg('bot-eq-mode', 'mode'); seg('bot-eq-span', 'span');
   addEventListener('resize', () => { if (bot.data && !$('[data-pane="bot"]').hidden) botCharts(); });
 
-  const TABS = ['overview', 'members', 'engagement', 'astraeus', 'site', 'activity', 'bot'];
+  const TABS = ['overview', 'members', 'engagement', 'astraeus', 'access', 'media', 'academy', 'health', 'site', 'activity', 'bot'];
   addEventListener('hashchange', () => { if (TABS.includes(location.hash.slice(1))) show(location.hash.slice(1)); });
   show(TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'overview');
 })();

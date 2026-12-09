@@ -9,6 +9,9 @@ export async function onRequestGet({ env }) {
     astraeus: env.ANTHROPIC_API_KEY && (s.astraeus === 'on' || !s._db) ? 'on' : 'soon',
     alerts: s.alerts_access === 'everyone' ? 'everyone' : 'members',
     heroVideo: s.hero_video || '',
+    // Directive 21 §6.2-6.3: the tour's poster, the hero's text (empty: the page's own) and the Academy editor's lessons.
+    tourPoster: s.tour_poster || '', heroTitle: s.hero_title || '', heroLead: s.hero_lead || '',
+    academy: (() => { try { return JSON.parse(s.academy_cms || '{}'); } catch { return {}; } })(),
     videos: (() => { try { return Object.fromEntries(Object.entries(JSON.parse(s.academy_videos || '{}')).filter(([, u]) => u)); } catch { return {}; } })(),
     // Directive 16 §2.2: who runs the site (UK E-Commerce Regulations), for every page's footer. Empty fields are left out.
     business: { name: s.biz_name || '', number: s.biz_number || '', address: s.biz_address || '', email: s.support_email || 'support@ryuucapital.xyz' },

@@ -1,0 +1,11 @@
+# Ryuu Capital: the every-minute Smart Money & Cohorts refresh (directive 21 §5.2). Free plan, no routes, no public address.
+name = "ryuu-cohort-cron"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = false
+
+[triggers]
+crons = ["* * * * *"]   # every minute
+
+[vars]
+SITE_URL = "https://ryuucapital.xyz"

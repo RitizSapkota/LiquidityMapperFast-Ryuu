@@ -1,6 +1,48 @@
-# Ryuu Capital: every public page may be read by people, search engines and AI assistants (Google-Extended included).
-# Only the back office and the API are off limits.
+# Ryuu Capital (directive 21 §7.5). The public pages (home, free tools, pricing, legal) may be read by people, search engines and AI search
+# assistants, so Ryuu can be found and recommended. The member product (terminal, Academy, Smart Money & Cohorts, member area), the back
+# office and the API are off limits to every crawler; AI training crawlers are kept off the whole site.
 User-agent: *
 Allow: /
+Disallow: /terminal/
 Disallow: /api/
+Disallow: /academy
+Disallow: /cohorts
+Disallow: /intelligence/
 Disallow: /office
+Disallow: /owner
+Disallow: /members
+Disallow: /account
+Disallow: /discord
+Disallow: /review/
+
+User-agent: GPTBot
+User-agent: CCBot
+User-agent: Bytespider
+User-agent: ClaudeBot
+User-agent: anthropic-ai
+User-agent: Claude-Web
+User-agent: Applebot-Extended
+User-agent: cohere-ai
+User-agent: Diffbot
+User-agent: Amazonbot
+User-agent: meta-externalagent
+Disallow: /
+
+User-agent: ChatGPT-User
+User-agent: OAI-SearchBot
+User-agent: PerplexityBot
+User-agent: Claude-User
+User-agent: Claude-SearchBot
+User-agent: Google-Extended
+Allow: /
+Disallow: /terminal/
+Disallow: /api/
+Disallow: /academy
+Disallow: /cohorts
+Disallow: /intelligence/
+Disallow: /office
+Disallow: /owner
+Disallow: /members
+Disallow: /account
+Disallow: /discord
+Disallow: /review/

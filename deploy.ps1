@@ -30,6 +30,9 @@ New-Item -ItemType Directory out\terminal | Out-Null
 Copy-Item dist\* out\terminal -Recurse
 # Draft and preview files never go out.
 Get-ChildItem out -Recurse -Filter 'email-preview.html' | Remove-Item -Force
+# Directive 21 §7: minify the site's scripts and styles, strip internal comments, refuse source maps and internal files.
+node scripts/ryuu-harden.mjs
+if ($LASTEXITCODE -ne 0) { throw 'Hardening failed: nothing published.' }
 
 $files = (Get-ChildItem out -Recurse -File).Count
 Write-Host "> out\ holds $files files."

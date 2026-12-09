@@ -24,6 +24,10 @@
       <button role="tab" data-tab="members">Members</button>
       <button role="tab" data-tab="engagement">Engagement</button>
       <button role="tab" data-tab="astraeus">Astraeus</button>
+      <button role="tab" data-tab="access">Access</button>
+      <button role="tab" data-tab="media">Media</button>
+      <button role="tab" data-tab="academy">Academy</button>
+      <button role="tab" data-tab="health">Health</button>
       <button role="tab" data-tab="site">Site</button>
       <button role="tab" data-tab="activity">Activity</button>
       <button role="tab" data-tab="bot">Bot</button>
@@ -46,8 +50,6 @@
       </div>
       <div class="bo-card"><div class="bo-head bo-head-sm"><h2>At-risk members</h2><span class="bo-fine" id="at-risk-n"></span></div>
         <ul class="bo-news bo-health" id="at-risk"><li><span>Loading…</span></li></ul><p class="bo-fine">Paying members not seen in the terminal, member area or Academy for 7 days or more. A nudge now beats a cancellation later.</p></div>
-      <div class="bo-card"><div class="bo-head bo-head-sm"><h2>System health</h2><button class="bo-ghost" id="health-run" type="button">Check again</button></div>
-        <ul class="bo-news bo-health" id="health"></ul><p class="bo-fine">The 11 exchange feeds the terminal reads, checked from this browser the way a member's terminal reaches them, plus the site's own news wire and database.</p></div>
     </section>
 
     <section data-pane="engagement" hidden>
@@ -93,6 +95,58 @@
         <div class="bo-card"><h2>Last 14 days</h2><div class="bo-bars" id="ai-bars"></div><p class="bo-fine" id="ai-cost"></p></div>
       </div>
       <div class="bo-card bo-flush"><h2 class="bo-pad">Top members today</h2><div class="bo-tablewrap"><table class="bo-table" id="ai-top"><thead><tr><th>Member</th><th>Questions</th><th>Tokens in</th><th>Tokens out</th><th>Est. cost</th></tr></thead><tbody></tbody></table></div></div>
+    </section>
+
+    <section data-pane="access" hidden>
+      <div class="bo-head"><h1>Access</h1></div>
+      <form class="bo-card" id="gates-form">
+        <h2>Who can open each product</h2>
+        <p class="bo-fine">Public: anyone. Members only: signed-in members, review links and you; everyone else sees a locked card with Become a member. Maintenance / hidden: a short "being updated" page for everyone but you. Changes are live within a minute; the page, its script and its API are locked together.</p>
+        <label class="bo-flag"><span><b>Terminal</b><small>/terminal/ and the second chart (always yours)</small></span><select class="bo-input" name="terminal_paywall"><option value="off">Public (free)</option><option value="on">Members only</option></select></label>
+        <label class="bo-flag"><span><b>Smart Money &amp; Cohorts</b><small>/cohorts, its data and /api/cohorts</small></span><select class="bo-input" name="gate_cohorts"><option value="everyone">Public (free)</option><option value="members">Members only</option><option value="hidden">Maintenance / hidden</option></select></label>
+        <label class="bo-flag"><span><b>Spot ETF Flows</b><small>/etf (members see the full history either way)</small></span><select class="bo-input" name="gate_etf"><option value="everyone">Public (free)</option><option value="members">Members only</option><option value="hidden">Maintenance / hidden</option></select></label>
+        <label class="bo-flag"><span><b>Market Screener</b><small>/screener (opens inside the terminal)</small></span><select class="bo-input" name="gate_screener"><option value="everyone">Public (free)</option><option value="members">Members only</option><option value="hidden">Maintenance / hidden</option></select></label>
+        <label class="bo-flag"><span><b>Whale Tracker</b><small>/whales</small></span><select class="bo-input" name="gate_whales"><option value="everyone">Public (free)</option><option value="members">Members only</option><option value="hidden">Maintenance / hidden</option></select></label>
+        <label class="bo-flag"><span><b>Markets Overview</b><small>/markets</small></span><select class="bo-input" name="gate_markets"><option value="everyone">Public (free)</option><option value="members">Members only</option><option value="hidden">Maintenance / hidden</option></select></label>
+        <label class="bo-flag"><span><b>Live Money Flow</b><small>/flows</small></span><select class="bo-input" name="gate_flows"><option value="everyone">Public (free)</option><option value="members">Members only</option><option value="hidden">Maintenance / hidden</option></select></label>
+        <label class="bo-flag"><span><b>Ryuu Academy</b><small>/academy and its lessons</small></span><select class="bo-input" name="gate_academy"><option value="everyone">Public (free)</option><option value="members">Members only</option><option value="hidden">Maintenance / hidden</option></select></label>
+        <button class="bo-btn" type="submit">Save access</button>
+      </form>
+    </section>
+
+    <section data-pane="media" hidden>
+      <div class="bo-head"><h1>Homepage &amp; media</h1></div>
+      <div class="bo-grid2">
+        <form class="bo-card" id="hero-form">
+          <h2>2-minute tour video</h2>
+          <p class="bo-fine">The narrated tour in the homepage hero. An MP4 (H.264 + AAC, fast start) on https://, or /media/… for a file in the site's media folder. Empty: the built-in tour (/media/ryuu_terminal_tour_2min.mp4).</p>
+          <label class="bo-label">Video link <input class="bo-input" name="hero_video" maxlength="400" placeholder="/media/ryuu_terminal_tour_2min.mp4"></label>
+          <label class="bo-label">Poster image <input class="bo-input" name="tour_poster" maxlength="400" placeholder="/media/terminal-tour-poster.jpg"></label>
+          <label class="bo-label">Headline <input class="bo-input" name="hero_title" maxlength="120" placeholder="The institutional view, for every trader."></label>
+          <label class="bo-label">Line under it <input class="bo-input" name="hero_lead" maxlength="400" placeholder="Empty: the built-in text"></label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="bo-btn" type="submit">Save</button><button class="bo-ghost" type="button" id="media-test">Test playback &amp; audio</button></div>
+        </form>
+        <div class="bo-card"><h2>Test player</h2><video id="media-video" controls playsinline preload="metadata" style="width:100%;border-radius:8px;background:#000"></video><p class="bo-fine" id="media-result">Press Test playback &amp; audio: it loads the saved link, plays two seconds muted and reports the file type, byte-range support and whether it has a sound track.</p></div>
+      </div>
+      <form class="bo-card" id="home-form">
+        <h2>Homepage sections</h2>
+        <p class="bo-fine">Show or hide the homepage's parts. Hidden parts stay in the page for you to switch back on.</p>
+        <label class="bo-flag"><span><b>Free live desk</b><small>Markets, Live Money Flow, Whales and Free Tools tabs</small></span><select class="bo-input" name="flag_home_desk"><option value="everyone">Shown</option><option value="owner">Owner only (testing)</option><option value="off">Hidden</option></select></label>
+        <label class="bo-flag"><span><b>Inside the membership</b><small>Terminal tabs, Discord, Academy, themes and the venue strip</small></span><select class="bo-input" name="flag_home_membership"><option value="everyone">Shown</option><option value="owner">Owner only (testing)</option><option value="off">Hidden</option></select></label>
+        <label class="bo-flag"><span><b>Questions</b><small>The FAQ beside the price</small></span><select class="bo-input" name="flag_home_faq"><option value="everyone">Shown</option><option value="owner">Owner only (testing)</option><option value="off">Hidden</option></select></label>
+        <button class="bo-btn" type="submit">Save</button>
+      </form>
+    </section>
+
+    <section data-pane="academy" hidden>
+      <div class="bo-head"><h1>Academy</h1><button class="bo-btn" type="button" id="cms-save">Save all lessons</button></div>
+      <p class="bo-fine">Every lesson's title, a plain-English note shown at its top, its narrated video (MP4 on https:// or /media/…, or a YouTube, Loom or Stream link) and its captions (.vtt), and whether members see it. Draft lessons are hidden from members and shown to you marked DRAFT. Empty fields keep the built-in lesson.</p>
+      <div id="cms-list" class="bo-cms"><div class="bo-empty">Loading…</div></div>
+    </section>
+
+    <section data-pane="health" hidden>
+      <div class="bo-head"><h1>System health</h1><button class="bo-btn" id="health-run" type="button">Run full system check</button></div>
+      <div class="bo-card"><ul class="bo-news bo-health" id="health"></ul><p class="bo-fine">Exchange feeds checked from this browser the way a member's terminal reaches them; the site's own services from the server. Green: working; amber: slow or partial; red: not working.</p></div>
     </section>
 
     <section data-pane="site" hidden>
@@ -143,12 +197,6 @@
           <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="bo-btn" type="submit">Save</button><button class="bo-ghost" type="button" id="review-new">Make a new link</button><button class="bo-ghost" type="button" id="review-copy">Copy link</button></div>
         </form>
       </div>
-      <form class="bo-card" id="hero-form">
-          <h2>Homepage demo video</h2>
-          <p class="bo-fine">Plays in the homepage's hero, muted and on a loop, with Unmute and Fullscreen buttons. An MP4 or WebM link (https://…, e.g. Cloudflare R2 or a Stream MP4 download), or /media/demo.mp4 for a file put in the site's media folder. Leave empty to show the live order-book desk instead.</p>
-          <label class="bo-label">Video link <input class="bo-input" name="hero_video" maxlength="400" placeholder="https://…/ryuu-demo.mp4"></label>
-          <button class="bo-btn" type="submit">Save</button>
-        </form>
       <form class="bo-card" id="videos-form">
           <h2>Academy videos</h2>
           <p class="bo-fine">Paste a link for a module and its video shows at the top of every lesson in it, above the interactive walkthrough. MP4, YouTube, Loom or Cloudflare Stream links (https). Leave empty for none.</p>

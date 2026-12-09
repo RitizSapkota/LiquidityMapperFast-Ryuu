@@ -4,11 +4,37 @@ import { readMember, clearCookie, reviewCookie } from './_lib/member.js';
 import { settings } from './_lib/db.js';
 
 const TERMINAL = /^\/terminal(\/|$)/;
-const PROTECTED = [/^\/members(\.html)?\/?$/, /^\/discord(\.html)?\/?$/, /^\/academy(\.html)?\/?$/, /^\/account(\.html)?\/?$/, /^\/assets\/academy(-lessons)?\.js$/];
+const PROTECTED = [/^\/members(\.html)?\/?$/, /^\/discord(\.html)?\/?$/, /^\/account(\.html)?\/?$/];
+// Directive 21 §5-6 (2026-12-09): the owner's access switch per product (Back Office, Access): everyone, members only, or hidden (a
+// maintenance page; the owner still sees it). Smart Money & Cohorts and the Academy are members-only unless the owner opens them.
+// Each gate covers the page, the script it runs and its API, so a locked tool cannot be read around the page.
+const GATES = [
+  ['gate_cohorts', [/^\/cohorts(\.html)?\/?$/, /^\/intelligence\/cohorts\/?$/, /^\/assets\/cohorts\.js$/, /^\/api\/cohorts(\/|$)/, /^\/data\/cohorts\.json$/], 'Smart Money & Cohorts'],
+  ['gate_academy', [/^\/academy(\.html)?\/?$/, /^\/assets\/academy(-lessons)?\.js$/], 'Ryuu Academy'],
+  ['gate_etf', [/^\/etf(\.html)?\/?$/, /^\/assets\/etf\.js$/], 'Spot ETF Flows'],
+  ['gate_screener', [/^\/screener\/?$/], 'Market Screener'],
+  ['gate_whales', [/^\/whales(\.html)?\/?$/], 'Whale Tracker'],
+  ['gate_markets', [/^\/markets(\.html)?\/?$/, /^\/assets\/markets\.js$/], 'Markets Overview'],
+  ['gate_flows', [/^\/flows(\.html)?\/?$/], 'Live Money Flow'],
+];
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+function gatePage(name, hidden) {
+  const body = hidden
+    ? `<h1>${esc(name)} is being updated.</h1><p>It is back shortly. Everything else on Ryuu Capital is open as usual.</p><p><a class="btn btn-primary" href="/">Back to the homepage</a></p>`
+    : `<span class="eyebrow">Members</span><h1>${esc(name)} is for members.</h1><p>It is part of the Ryuu Capital membership, with the terminal, the private Discord and the Academy.</p><p><a class="btn btn-primary" href="/join">Become a member</a> <a class="btn btn-ghost" href="/signin?next=${encodeURIComponent('/')}">Member sign in</a></p>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${esc(name)} · Ryuu Capital</title><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/site.css"></head><body><main class="wrap" style="min-height:70vh;display:grid;place-items:center"><div class="plan" style="max-width:520px;text-align:left">${body}</div></main></body></html>`;
+}
 // The back office: the owner only.
 const OFFICE = [/^\/office(\.html)?\/?$/, /^\/assets\/office\.js$/];
 // Directive 18 §2 (2026-12-08): the terminal is members-only (or a valid review link) by default, with no public preview. The owner can
 // open it to everyone from the back office (Overview, Terminal access: Public); a Cloudflare variable TERMINAL_PAYWALL = on forces the lock.
+
+// Directive 21 §7.4-7.5 (2026-12-09): the member product, the back office and the API refuse AI crawlers and scraping tools (robots.txt
+// asks them politely; this enforces it), and the API refuses writes posted from another website. Webhooks and the cron calls are exempt:
+// they come from Stripe, the bot and our own Workers, signed or harmless.
+const PRIVATE = /^\/(terminal|academy|cohorts|intelligence|office|owner|members|account|discord|review|api|data\/cohorts)(\/|\.|$)|^\/assets\/(academy|cohorts|office)/;
+const EXEMPT = /^\/api\/(stripe-webhook|bot\/telemetry|cron\/)/;
+const BOTS = /GPTBot|ChatGPT-User|OAI-SearchBot|ClaudeBot|Claude-Web|Claude-User|Claude-SearchBot|anthropic-ai|CCBot|PerplexityBot|Perplexity-User|Bytespider|Amazonbot|Applebot-Extended|cohere-ai|Diffbot|meta-externalagent|FacebookBot|ImagesiftBot|Omgili|Timpibot|YouBot|HeadlessChrome|PhantomJS|Scrapy|python-requests|aiohttp|Go-http-client|node-fetch|axios\//i;
 
 export async function onRequest(context) {
   const { request, env, next } = context;
@@ -17,6 +43,32 @@ export async function onRequest(context) {
   // deployment's <hash>.ryuu-capital.pages.dev) send every page visit there. Only GET and HEAD: a webhook posting to an old address still lands.
   if (url.hostname.endsWith('.pages.dev') && (request.method === 'GET' || request.method === 'HEAD')) {
     return new Response(null, { status: 301, headers: { Location: `https://ryuucapital.xyz${url.pathname}${url.search}`, 'Cache-Control': 'public, max-age=3600' } });
+  }
+  const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(url.hostname);
+  if (!local && PRIVATE.test(url.pathname) && !EXEMPT.test(url.pathname)) {
+    if (BOTS.test(request.headers.get('User-Agent') || '')) return new Response('Forbidden.', { status: 403, headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
+    const origin = request.headers.get('Origin');
+    if (url.pathname.startsWith('/api/') && !['GET', 'HEAD', 'OPTIONS'].includes(request.method) && origin && origin !== url.origin)
+      return new Response('Cross-site requests are not accepted.', { status: 403, headers: { 'Cache-Control': 'no-store' } });
+  }
+  const gate = GATES.find(([, paths]) => paths.some((r) => r.test(url.pathname)));
+  if (gate) {
+    const mode = (await settings(env))[gate[0]] || 'members';
+    if (mode !== 'everyone') {
+      const who = await readMember(request, env);
+      const ok = mode === 'hidden' ? who.ok && who.owner : who.ok;
+      if (!ok) {
+        const page = request.method === 'GET' && (request.headers.get('Accept') || '').includes('text/html');
+        const h = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' };
+        if (!page) return new Response(mode === 'hidden' ? 'Not available.' : 'Members only.', { status: mode === 'hidden' ? 503 : 401, headers: h });
+        return new Response(gatePage(gate[2], mode === 'hidden'), { status: mode === 'hidden' ? 503 : 401, headers: { ...h, 'Content-Type': 'text/html; charset=utf-8' } });
+      }
+      const served = await next();
+      const res = new Response(served.body, served);
+      res.headers.set('Cache-Control', 'private, no-store');
+      if (who.refresh) res.headers.append('Set-Cookie', who.refresh);
+      return res;
+    }
   }
   const office = OFFICE.some((r) => r.test(url.pathname));
   // The terminal's pages (/terminal/, its second chart and framed pages) are locked; its code files (open source) load for everyone.

@@ -10,6 +10,8 @@
     midnight: { label: 'Midnight', note: 'Tokyo night', frame: 'editor', bg: '#1a1b26', panel: '#16161e', panel2: '#1f2030', text: '#c0caf5', muted: '#8089b3', line: '#292e42', accent: '#7aa2f7', ui: '#73daca', up: '#9ece6a', down: '#f7768e', gold: '#e6d36a' },
     velvet:   { label: 'Velvet', note: 'Violet night', frame: 'editor', bg: '#282a36', panel: '#21222c', panel2: '#2c2e3b', text: '#f8f8f2', muted: '#8491b6', line: '#44475a', accent: '#bd93f9', ui: '#8be9fd', up: '#50fa7b', down: '#ff5555', gold: '#f1fa8c' },
     amber:    { label: 'Amber', note: 'Amber phosphor', frame: 'textmode', bg: '#000000', panel: '#0a0700', panel2: '#120c00', text: '#ffa800', muted: '#b27600', line: '#5c3c00', accent: '#ffa800', ui: '#ffd080', up: '#ffd080', down: '#c25e00', gold: '#ffe9b8' },
+    desk:     { label: 'Ryuu Desk', note: 'Institutional desk', frame: 'editor', bg: '#000000', panel: '#0a0c0e', panel2: '#101214', text: '#e6e9ed', muted: '#8f98a6', line: '#262c34', accent: '#ff9900', ui: '#38bdf8', up: '#00e676', down: '#ff3b30', gold: '#ffd166' },
+    jade:     { label: 'Ryuu Jade', note: 'Light jade', frame: 'editor', light: true, bg: '#fbfbf8', panel: '#f3f5f2', panel2: '#eceff0', text: '#0d1b1c', muted: '#46575a', line: '#dfe3e2', accent: '#0b6b55', ui: '#0b4a3e', up: '#17794f', down: '#b0224c', gold: '#9a5a00' },
     daylight: { label: 'Daylight', note: 'Light, colour-blind safe', frame: 'editor', light: true, bg: '#ffffff', panel: '#f6f8fa', panel2: '#eef1f5', text: '#1f2328', muted: '#59636e', line: '#d1d9e0', accent: '#0969da', ui: '#1b7c83', up: '#0969da', down: '#bc4c00', gold: '#9a6700' },
   };
   const KEY = 'ryuu-site-theme', CUSTOM_KEY = 'ryuu-site-custom';
@@ -67,6 +69,13 @@
         b.addEventListener('click', () => { applyTheme(withId(id)); store.set(KEY, id); syncPickers(); });
         host.append(b);
       }
+    }
+    const pills = document.querySelector('[data-theme-pills]');
+    if (pills) for (const id of ['obsidian', 'desk', 'jade']) {
+      const t = THEMES[id], b = document.createElement('button');
+      b.type = 'button'; b.className = 'theme-pill'; b.dataset.themeId = id; b.innerHTML = `<i style="background:linear-gradient(135deg, ${t.bg} 50%, ${t.accent} 51%)"></i>${t.label.replace('Ryuu ', '')}`;
+      b.addEventListener('click', () => { applyTheme(withId(id)); store.set(KEY, id); syncPickers(); });
+      pills.append(b);
     }
     const dock = document.querySelector('[data-dock]');
     if (dock) {
@@ -312,7 +321,17 @@
       time = box.querySelector('[data-sc-time]'), snd = box.querySelector('[data-sc-sound]'), full = box.querySelector('[data-sc-full]'), ctl = box.querySelector('.sc-ctl');
     const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
     let started = false, dragging = false, idle;
-    const start = () => { if (started) return; started = true; v.src = v.dataset.src; v.play().catch(() => { play.textContent = 'Play'; }); };
+    const big = box.querySelector('[data-sc-big]');
+    const start = () => {
+      if (started) return; started = true; v.src = box.dataset.tour || v.dataset.src;
+      // The narrated tour not uploaded yet: the silent walkthrough instead.
+      v.addEventListener('error', () => { if (v.dataset.fallback && !v.src.endsWith(v.dataset.fallback)) { v.src = v.dataset.fallback; v.play().catch(() => {}); } }, { once: true });
+      v.play().then(() => { play.textContent = 'Pause'; }).catch(() => { play.textContent = 'Play'; });
+    };
+    // Tap for sound: from the start, unmuted, and the big button steps aside.
+    if (big) big.onclick = () => { start(); v.muted = false; v.currentTime = 0; v.play().catch(() => {}); play.textContent = 'Pause'; snd.textContent = 'Mute'; big.hidden = true; };
+    v.addEventListener('volumechange', () => { if (!v.muted && big) big.hidden = true; });
+    v.addEventListener('ended', () => { if (big) big.hidden = false; v.muted = true; snd.textContent = 'Tap for sound'; play.textContent = 'Play'; });
     if ('IntersectionObserver' in window) {
       const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { start(); if (v.paused && play.textContent === 'Pause') v.play().catch(() => {}); } else if (started && !v.paused) v.pause(); }), { rootMargin: '200px' });
       io.observe(box);
@@ -321,7 +340,7 @@
     v.addEventListener('timeupdate', () => { if (!dragging && v.duration) seek.value = String(Math.round(1000 * v.currentTime / v.duration)); time.textContent = `${mmss(v.currentTime)} / ${mmss(v.duration || 0)}`; });
     seek.addEventListener('input', () => { dragging = true; start(); if (v.duration) v.currentTime = v.duration * Number(seek.value) / 1000; });
     seek.addEventListener('change', () => { dragging = false; });
-    snd.onclick = () => { start(); v.muted = !v.muted; snd.textContent = v.muted ? 'Unmute' : 'Mute'; if (!v.muted) { v.play().catch(() => {}); play.textContent = 'Pause'; } };
+    snd.onclick = () => { start(); v.muted = !v.muted; snd.textContent = v.muted ? 'Tap for sound' : 'Mute'; if (!v.muted) { v.play().catch(() => {}); play.textContent = 'Pause'; } };
     full.onclick = () => {
       if (document.fullscreenElement) { document.exitFullscreen(); return; }
       if (box.requestFullscreen) box.requestFullscreen().catch(() => {}); else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen();
@@ -330,25 +349,31 @@
     box.addEventListener('pointermove', () => { ctl.classList.remove('idle'); clearTimeout(idle); idle = setTimeout(() => ctl.classList.add('idle'), 2500); });
   }
   // Directive 19 §1: the terminal's features as four tabs (arrow keys move between them).
-  function featureTabs() {
-    const host = document.querySelector('[data-fx]'); if (!host) return;
+  function featureTabs(sel = '[data-fx]') {
+    const host = document.querySelector(sel); if (!host) return;
     const tabs = [...host.querySelectorAll('[role=tab]')];
-    const pick = (t, focus) => tabs.forEach((b) => {
+    const pick = (t, focus) => { tabs.forEach((b) => {
       const on = b === t; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1;
       document.getElementById(b.getAttribute('aria-controls')).hidden = !on; if (on && focus) b.focus();
-    });
+    }); t.scrollIntoView({ block: 'nearest', inline: 'nearest' }); window.dispatchEvent(new Event('resize')); };
     tabs.forEach((b, i) => {
       b.onclick = () => pick(b);
       b.onkeydown = (e) => { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (d) { e.preventDefault(); pick(tabs[(i + d + tabs.length) % tabs.length], true); } };
     });
   }
-  showcase(); featureTabs();
+  showcase(); featureTabs(); featureTabs('[data-desk-tabs]');
   // The announcement the owner sets in the back office (Site tab), above the page.
   function announce() {
     if (document.documentElement.dataset.noAnnounce) return;
     fetch('/api/site').then(r => r.ok ? r.json() : null).then(site => {
       flags(site && site.flags);
       heroVideo((site && site.heroVideo) || (window.RYUU && window.RYUU.heroVideo) || '');
+      const sc = document.querySelector('[data-showcase]'), ok = (u) => /^(https:\/\/|\/)[^\s"'<>]+$/.test(u || '');
+      if (sc && site) { if (ok(site.heroVideo)) sc.dataset.tour = site.heroVideo; if (ok(site.tourPoster)) sc.querySelector('video').poster = site.tourPoster; }
+      { const v = sc && sc.querySelector('video'); if (v && sc.dataset.tour && v.currentSrc && v.muted && !v.currentSrc.endsWith(sc.dataset.tour)) { v.src = sc.dataset.tour; v.play().catch(() => {}); } }
+      const ht = document.querySelector('[data-hero-title]'), hl = document.querySelector('[data-hero-lead]');
+      if (ht && site && site.heroTitle) ht.textContent = site.heroTitle;
+      if (hl && site && site.heroLead) hl.textContent = site.heroLead;
       const a = site && site.announce; if (!a) return;
       const bar = document.createElement('div'); bar.className = `site-announce ${a.level}`; bar.setAttribute('role', 'status');
       const t = document.createElement('span'); t.textContent = a.text; bar.append(t);
@@ -410,7 +435,7 @@
       bar.append(term, link('Sign out', '/api/signout', 'mb-btn mb-out'));
       // A page with its own top navigation (the Academy) takes the bar there, beside its "← Member area".
       const host = document.querySelector('.nav-cta');
-      if (host) { host.querySelectorAll('a[href="/terminal/"]').forEach(x => x.remove()); bar.classList.add('inline'); host.append(bar); } else document.body.append(bar);
+      if (host) { host.querySelectorAll('a[href="/terminal/"]').forEach(x => x.remove()); bar.classList.add('inline'); host.append(bar); } else { bar.classList.add('top'); document.body.prepend(bar); }   // directive 21 §1.3: a top row, never floating over the page
       const me = document.querySelector('.me b'), sub = document.querySelector('.me .muted'), av = document.querySelector('.me .avatar');
       if (me) me.textContent = s.owner ? 'Owner' : s.name || 'Member';
       if (av && s.name) av.textContent = s.name.charAt(0).toUpperCase();
@@ -424,7 +449,7 @@
     ['Markets Overview', '/markets', 'Free: OI, liquidations, RSI, altcoin season, every perp'],
     ['Spot ETF Flows', '/etf', 'Latest session free; full history for members'],
     ['Market Screener', '/screener', 'Every perp: price, change, volume, OI, funding'],
-    ['Smart Money & Cohorts', '/intelligence/cohorts', 'How the biggest Hyperliquid traders are positioned'],
+    ['Smart Money & Cohorts', '/intelligence/cohorts', 'Members: how the biggest Hyperliquid traders are positioned'],
     ['Whale Tracker', '/whales', 'Large trades and liquidations, live'],
     ['Economic Calendar', '/calendar', 'Free for all: CPI, FOMC, jobs report'],
     ['Market Heatmap', '/heatmap', 'Coins sized by volume, coloured by change'],

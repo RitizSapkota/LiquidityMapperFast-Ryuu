@@ -38,8 +38,10 @@ export default defineConfig({
   base: './',
   publicDir: path.resolve('src/app/public'),
   plugins: [preloadChain()],
-  // Source maps embed the original TypeScript; HLM_SOURCEMAP=off leaves them out of a build that will be published (docs/deployment.md).
-  build: { outDir: path.resolve('dist'), emptyOutDir: true, sourcemap: process.env.HLM_SOURCEMAP !== 'off', target: 'es2022' },
+  // Source maps embed the original TypeScript: only a build asked for them (HLM_SOURCEMAP=on) has them; a published build never does
+  // (directive 21 §7). A published build (HLM_SOURCEMAP=off, deploy.ps1) also drops console.log, debugger and every comment.
+  build: { outDir: path.resolve('dist'), emptyOutDir: true, sourcemap: process.env.HLM_SOURCEMAP === 'on', target: 'es2022' },
+  esbuild: process.env.HLM_SOURCEMAP === 'off' ? { drop: ['debugger'], pure: ['console.log', 'console.debug'], legalComments: 'none' } : {},
   // A language file is one big object that is only read: the page gets it as a JSON string to parse rather than as code to run.
   json: { stringify: true },
   worker: { format: 'es' },

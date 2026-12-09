@@ -22,6 +22,18 @@
     .ac-tabs button { padding: 7px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer; font: inherit; font-size: 13px; }
     .ac-tabs button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
     .ac-list { display: grid; gap: 2px; max-height: 70vh; overflow: auto; }
+    /* Directive 21 §4.1: on a phone the 20 lessons fold into one "Lesson menu" row, so the lesson itself is on screen straight away. */
+    .ac-menu > summary { display: none; }
+    @media (max-width: 900px) {
+      .ac-side > div:first-child > p.muted { display: none; }
+      .ac-menu { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+      .ac-menu > summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 14px; cursor: pointer; font-weight: 600; list-style: none; }
+      .ac-menu > summary::-webkit-details-marker { display: none; }
+      .ac-menu > summary::after { content: "▾"; color: var(--muted); }
+      .ac-menu[open] > summary::after { content: "▴"; }
+      .ac-menu .ac-list { padding: 0 6px 8px; max-height: 60vh; }
+      .ac-list a { min-height: 44px; align-items: center; }
+    }
     .ac-list h5 { margin: 12px 0 4px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
     .ac-list a { display: flex; gap: 8px; align-items: baseline; padding: 6px 8px; border-radius: 8px; color: var(--text); text-decoration: none; font-size: 14px; }
     .ac-list a[aria-current="page"] { background: var(--panel); outline: 1px solid var(--line); }
@@ -34,6 +46,7 @@
     .ac-main h3 { margin: 26px 0 8px; font-size: 18px; }
     .ac-main .lead { font-size: 18px; color: var(--muted); margin: 0 0 8px; }
     .ac-main code { font-family: var(--font-mono, monospace); background: var(--panel); padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line); }
+    .ac-main .draft-tag { font: 700 11px var(--font-mono); letter-spacing: .1em; color: #f5a623; border: 1px solid currentColor; border-radius: 4px; padding: 2px 6px; vertical-align: middle; }
     .ac-main .note { border-left: 3px solid var(--accent); padding: 8px 14px; background: var(--panel); border-radius: 0 8px 8px 0; }
     .ac-main .practise { border: 1px dashed var(--line); border-radius: 10px; padding: 10px 14px; margin: 22px 0; }
     .quiz details { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; margin: 8px 0; background: var(--panel); }
@@ -87,7 +100,7 @@
         <button type="button" data-view="journal">Journal</button>
         <button type="button" data-view="glossary">Glossary</button>
       </div>
-      <nav class="ac-list" id="list" aria-label="Lessons"></nav>
+      <details class="ac-menu" id="menu" open><summary>Lesson menu (<span id="menu-n">0/20</span>)</summary><nav class="ac-list" id="list" aria-label="Lessons"></nav></details>
     </aside>
     <section class="ac-main" id="main" aria-live="polite"></section>
   </main>

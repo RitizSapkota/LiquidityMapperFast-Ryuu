@@ -31,6 +31,16 @@
   }
   const uniq = (key) => [...new Set(data.groups.flatMap((g) => g[key]))].map((i) => `0x${data.wallets[i]}`);
 
+  // Directive 21 §5.2 (2026-12-09): positions and stops come from the site's cache (GET /api/cohorts, refreshed every minute on the
+  // server) in one request; the per-account reads below are the fallback only while that cache is empty.
+  let server = false;
+  async function fromServer() {
+    const s = await fetch('/api/cohorts', { credentials: 'same-origin' }).then((r) => r.ok ? r.json() : null).catch(() => null);
+    if (!s || !s.ok || s.read < Math.min(40, Math.max(1, s.total) * 0.1)) return false;
+    positions = new Map(Object.entries(s.pos).map(([a, l]) => [a, l.map(([c, szi, pv, lp]) => ({ coin: c, szi: String(szi), positionValue: String(pv), liquidationPx: lp == null ? null : String(lp) }))]));
+    orders = new Map(Object.entries(s.ord).map(([a, l]) => [a, l.map(([c, t, px, sz]) => ({ coin: c, isTrigger: true, orderType: t, triggerPx: String(px), limitPx: String(px), sz: String(sz) }))]));
+    lastPos = s.positionsAt || s.at; server = true; render(); return true;
+  }
   async function readPositions() {
     const m = await info({ type: 'allMids' }, 2); if (m) mids = m;
     const todo = uniq('pos');
@@ -193,9 +203,9 @@
     flowPane(stats);
     callouts(stats);
     ladder(px);
-    const ago = lastPos ? Math.round((Date.now() - lastPos) / 60000) : null;
+    const secs = lastPos ? Math.max(0, Math.round((Date.now() - lastPos) / 1000)) : null;
     $('#co-status').textContent = `${coin} ${px ? `$${px.toLocaleString(undefined, { maximumFractionDigits: px < 10 ? 3 : 0 })}` : ''} · ${positions.size} accounts read`
-      + `${ago == null ? ', reading…' : `, updated ${ago ? `${ago} min ago` : 'just now'}`} · live trades ${ws && ws.readyState === 1 ? 'on' : 'connecting'}`
+      + `${secs == null ? ', reading…' : ` · Last updated: ${secs < 90 ? `${secs}s` : `${Math.round(secs / 60)} min`} ago`} · live trades ${ws && ws.readyState === 1 ? 'on' : 'connecting'}`
       + ` · wallet groups from ${new Date(data.built).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`;
   }
 
@@ -279,11 +289,11 @@
     tabs(); render(); connect();
     loadTracked();
     if (!mids.BTC) { const m = await info({ type: 'allMids' }, 2); if (m) mids = m; }
-    await readFills(); await readPositions(); readOrders();
+    if (!(await fromServer())) { await readFills(); await readPositions(); readOrders(); } else readFills();
     setInterval(() => { if (document.visibilityState === 'visible') readFills(); }, 180_000);
     setInterval(changes, 30_000);
-    setInterval(() => { if (document.visibilityState === 'visible') readPositions(); }, 120_000);
-    setInterval(() => { if (document.visibilityState === 'visible') readOrders(); }, 360_000);
+    setInterval(() => { if (document.visibilityState === 'visible') fromServer().then((ok) => { if (!ok && !server && Date.now() - lastPos > 120_000) readPositions(); }); }, 60_000);
+    setInterval(() => { if (document.visibilityState === 'visible' && !server) readOrders(); }, 360_000);
     setInterval(render, 5000);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && (!ws || ws.readyState > 1)) connect(); });
   }

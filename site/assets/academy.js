@@ -12,13 +12,25 @@
   var MOD = { 'Foundations': 'foundations', 'Reading the terminal': 'terminal', 'Auction theory': 'auction', 'Indicators': 'indicators', 'Risk and process': 'risk', 'Setups and playbooks': 'setups' };
   var videos = {};
   var siteFlags = {};
-  var videoSite = fetch('/api/site').then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) { videos = j.videos || {}; siteFlags = j.flags || {}; }).catch(function () {});
+  // Directive 21 §6.3: the owner's Academy editor (Back Office, Academy): per lesson a title, a plain-English note, a narrated video with its
+  // captions (.vtt), and Published or Draft. Drafts are shown to the owner only, marked DRAFT.
+  var cms = {}, isOwner = false;
+  var videoSite = fetch('/api/site').then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) { videos = j.videos || {}; siteFlags = j.flags || {}; cms = j.academy || {}; }).catch(function () {});
+  var ownerCheck = fetch('/api/account', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : {}; }).then(function (a) { isOwner = !!(a && a.owner); }).catch(function () {});
+  var ALL = L.slice();
+  function applyCms() {
+    L = ALL.filter(function (l) { var c = cms[l.id]; return !(c && c.status === 'draft') || isOwner; }).map(function (l) {
+      var c = cms[l.id]; if (!c) return l;
+      var o = Object.assign({}, l); if (c.title) o.title = c.title; o.note = c.note || ''; o.vtt = c.vtt || ''; o.draft = c.status === 'draft'; if (c.video) o.video = c.video; return o;
+    });
+  }
   /** An embeddable player for an MP4, YouTube, Loom or Cloudflare Stream link; '' for anything else. */
-  function player(url) {
-    var u; try { u = new URL(url); } catch (e) { return ''; }
-    if (u.protocol !== 'https:') return '';
+  function player(url, vtt) {
+    var u; try { u = new URL(url, location.origin); } catch (e) { return ''; }
+    if (u.protocol !== 'https:' && u.origin !== location.origin) return '';
     var host = u.hostname.replace(/^www\./, ''), id, frame = function (src) { return '<div class="vid"><iframe src="' + esc(src) + '" title="Video lesson" loading="lazy" allow="accelerometer; autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>'; };
-    if (/\.mp4$/i.test(u.pathname)) return '<div class="vid"><video src="' + esc(u.href) + '" controls preload="metadata" playsinline></video></div>';
+    var track = ''; try { if (vtt) { var t = new URL(vtt, location.origin); if (t.protocol === 'https:' || t.origin === location.origin) track = '<track kind="captions" srclang="en" label="English" src="' + esc(t.href) + '" default>'; } } catch (e) { /* no captions */ }
+    if (/\.mp4$/i.test(u.pathname)) return '<div class="vid"><video src="' + esc(u.href) + '" controls preload="metadata" playsinline>' + track + '</video></div>';
     if (host === 'youtu.be') id = u.pathname.slice(1); else if (/(^|\.)youtube\.com$/.test(host)) id = u.searchParams.get('v') || (u.pathname.match(/^\/(?:embed|shorts|live)\/([\w-]+)/) || [])[1];
     if (id && /^[\w-]{6,20}$/.test(id)) return frame('https://www.youtube-nocookie.com/embed/' + id + '?rel=0');
     var loom = host === 'loom.com' && u.pathname.match(/^\/(?:share|embed)\/([0-9a-f]{20,40})/);
@@ -118,6 +130,7 @@
     var n = L.filter(function (l) { return done[l.id]; }).length;
     document.getElementById('bar').style.width = (L.length ? n / L.length * 100 : 0) + '%';
     document.getElementById('progress-text').textContent = n + ' of ' + L.length + ' lessons studied';
+    var mn = document.getElementById('menu-n'); if (mn) mn.textContent = n + '/' + L.length;
   }
 
   function renderList(current) {
@@ -133,7 +146,7 @@
     var i = Math.max(0, L.findIndex(function (l) { return l.id === id; })), l = L[i];
     if (!l) { main.innerHTML = '<p>No lessons yet.</p>'; return; }
     renderList(l.id);
-    main.innerHTML = '<article data-id="' + l.id + '">' + media(MOD[l.module] || 'foundations', l.id) + '<span class="eyebrow">' + esc(l.module) + ' · ' + l.minutes + ' min</span><h1>' + esc(l.title) + '</h1><p class="lead">' + esc(l.lead) + '</p>' + l.body +
+    main.innerHTML = '<article data-id="' + l.id + '">' + media(MOD[l.module] || 'foundations', l.id) + '<span class="eyebrow">' + esc(l.module) + ' · ' + l.minutes + ' min</span><h1>' + esc(l.title) + (l.draft ? ' <small class="draft-tag">DRAFT</small>' : '') + '</h1><p class="lead">' + esc(l.lead) + '</p>' + (l.note ? '<p class="note">' + esc(l.note) + '</p>' : '') + l.body +
       '<div class="practise"><b>Practise in the terminal.</b> ' + esc(l.terminal) + '</div>' +
       '<h3>Check yourself</h3><div class="quiz">' + l.quiz.map(function (q) { return '<details><summary>' + esc(q.q) + '</summary><p>' + esc(q.a) + '</p></details>'; }).join('') + '</div>' +
       '<section class="drill" id="drill" hidden></section>' +
@@ -145,7 +158,7 @@
     drill(l);
     mountMedia();
     // The owner's video arrives a moment later: put it in when it does (only if this lesson is still open and had none).
-    videoSite.then(function () { var art = main.querySelector('article'); if (art && art.dataset.id === l.id && !art.querySelector('.vid-block')) { var v = player(videos[l.id] || videos[MOD[l.module]] || ''); if (v) art.insertAdjacentHTML('afterbegin', '<div class="vid-block"><span class="eyebrow">Video lesson</span>' + v + '</div>'); } });
+    videoSite.then(function () { var art = main.querySelector('article'); if (art && art.dataset.id === l.id && !art.querySelector('.vid-block')) { var v = player(l.video || videos[l.id] || videos[MOD[l.module]] || '', l.vtt); if (v) art.insertAdjacentHTML('afterbegin', '<div class="vid-block"><span class="eyebrow">Video lesson</span>' + v + '</div>'); } });
     ping(l.id, false);
     window.scrollTo({ top: 0 });
   }
@@ -287,9 +300,14 @@
     document.querySelectorAll('[data-view]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.view === view)); });
     if (view === 'tools') tools(); else if (view === 'journal') journal(); else if (view === 'glossary') glossary();
     else lesson(parts[1] || (L.find(function (l) { return !done[l.id]; }) || L[0] || {}).id);
+    // Directive 21 §4.1: Tools, Journal and Glossary show only themselves; on a phone the lesson menu stays folded after a lesson is picked.
+    var menu = document.getElementById('menu');
+    if (menu) { menu.hidden = view !== 'learn'; menu.open = !matchMedia('(max-width: 900px)').matches; }
+    if (view !== 'learn' || parts[1]) { var top = document.querySelector('.ac-main'); if (top && matchMedia('(max-width: 900px)').matches && window.scrollY > top.offsetTop) window.scrollTo(0, Math.max(0, top.offsetTop - 70)); }
     progress();
   }
   document.querySelectorAll('[data-view]').forEach(function (b) { b.onclick = function () { location.hash = b.dataset.view; }; });
   window.addEventListener('hashchange', route);
   route();
+  Promise.all([videoSite, ownerCheck]).then(function () { if (Object.keys(cms).length) { applyCms(); route(); } });
 })();

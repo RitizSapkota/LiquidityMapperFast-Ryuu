@@ -2227,3 +2227,11 @@ html[data-layout^="phone"] .ws-tabs { display: none; }
 .cm-foot { margin: 6px 0 0; color: var(--muted); font-size: 10.5px; }
 @keyframes cm-pulse { 50% { opacity: .3; } }
 @media (prefers-reduced-motion: reduce) { .cm-agent.working .cm-dot { animation: none; } }
+
+/* Directive 21 §1.2 (2026-12-09): on a phone, an open panel or sheet (Settings, News, Astraeus...) owns the screen: the tour invite, the
+   announcement toast and the Wallets side tab step out of the way so they never cover or trap its buttons. Every control is at least 44 px. */
+html[data-layout^="phone"] body:has(.panel:not([hidden]), .ask-panel:not([hidden]), .nw-panel:not([hidden])) :is(.tour-invite, .ry-announce, .tw-tab) { display: none !important; }
+html[data-layout^="phone"] .ry-announce { bottom: calc(64px + env(safe-area-inset-bottom)); }
+html[data-layout^="phone"] :is(.toolbar button, .panel button, .panel select, .bar-collapse, .tw-tab) { min-height: 44px; }
+html[data-layout^="phone"] .toolbar .tour-invite button { height: 44px; min-width: 44px; }
+html[data-layout^="phone"] .ry-announce button { min-width: 44px; min-height: 44px; }
