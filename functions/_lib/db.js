@@ -89,11 +89,11 @@ export const DEFAULTS = {
   tour_poster: '', hero_title: '', hero_lead: '', academy_cms: '{}', flag_home_desk: 'everyone', flag_home_membership: 'everyone', flag_home_faq: 'everyone',
   // Directive 22 §1.1 (2026-12-09): the membership price shown on every page (US dollars) and the Stripe Payment Link the join page's Pay
   // button opens. Set together in the back office (Site tab): saving checks with Stripe that the link charges exactly this price each month.
-  price_usd: '75.99', pay_link: 'https://buy.stripe.com/8x28wO93D3dd49H6YFbjW00',
+  price_usd: '45', pay_link: 'https://buy.stripe.com/aFa6oG3Jj6pp49H3MtbjW02',
   // Directive 23 (2026-12-09): the Lifetime membership (one payment, access that does not expire) and Stripe Price IDs for both plans.
   // With a Price ID the join page opens a Stripe Checkout Session made by /api/checkout (the buyer's name and the waiver go into its
   // metadata); without one it falls back to that plan's Payment Link. Lifetime is offered once it has a Price ID or a Payment Link.
-  price_life_usd: '450', pay_link_life: '', price_id_month: '', price_id_life: '',
+  price_life_usd: '450', pay_link_life: 'https://buy.stripe.com/3cIbJ00x72996hPgzfbjW01', price_id_month: '', price_id_life: '',
   gate_cohorts: 'members', gate_academy: 'members', gate_etf: 'everyone', gate_screener: 'everyone', gate_whales: 'everyone', gate_markets: 'everyone', gate_flows: 'everyone',
 };
 let cached = null, cachedAt = 0;

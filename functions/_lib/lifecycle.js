@@ -55,10 +55,10 @@ export function brandMail({ subject, label, heading, paras, button, origin = SIT
   return { subject, html, text };
 }
 
-/** The plan's price as members see it, from the subscription's first item ("$75.99 a month"). */
+/** The plan's price as members see it, from the subscription's first item ("$45 a month"). */
 export function planPrice(sub) {
   const pr = sub?.items?.data?.[0]?.price ?? sub?.plan ?? {};
-  const amt = typeof pr.unit_amount === 'number' ? pr.unit_amount : typeof pr.amount === 'number' ? pr.amount : 7599;
+  const amt = typeof pr.unit_amount === 'number' ? pr.unit_amount : typeof pr.amount === 'number' ? pr.amount : 4500;
   const cur = String(pr.currency || 'usd').toUpperCase();
   const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: cur }).format(amt / 100);
   const every = pr.recurring?.interval || pr.interval || 'month';

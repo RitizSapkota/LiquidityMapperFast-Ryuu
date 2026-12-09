@@ -14,7 +14,7 @@ the member links their Discord account and claims access, and it ends with the m
 
 ## Set up
 
-1. **Whop**: create the product and the $75.99/month plan. Add the Discord app to the product and connect your server.
+1. **Whop**: create the product and the monthly plan. Add the Discord app to the product and connect your server.
    Copy the plan id (`plan_…`) into `site/assets/config.js` (`whopPlanId`), and the product's Discord claim page into `discordClaimUrl`.
 2. **Whop API permission**: the webhook's payment only carries the buyer's email with `member:email:read`.
 3. **Webhook**: in Whop's dashboard (Developer → Webhooks) add `https://<this server>/webhooks/whop`, event `payment.succeeded`.

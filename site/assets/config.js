@@ -1,7 +1,7 @@
 // Ryuu Capital — site settings. Fill these in once the Whop product and the Discord server exist; nothing secret goes here
 // (this file is public). Secrets live only on the welcome-email server (services/welcome-email/.env).
 window.RYUU = {
-  // The Whop plan for the $75.99/month membership, prefixed "plan_" (Whop dashboard → your product → the plan). Empty: the join page says
+  // The Whop plan for the monthly membership, prefixed "plan_" (Whop dashboard → your product → the plan). Empty: the join page says
   // checkout opens soon instead of loading the checkout.
   whopPlanId: '',
   // Whop's sandbox (no real money) for the embedded checkout; Whop says it is not yet generally available, so this stays false until
