@@ -11,11 +11,13 @@ import { el } from '../dom.ts';
  * panels under guide/.
  */
 
-export type AppKind = 'chart' | 'screener' | 'flows' | 'etf' | 'whales' | 'cohorts' | 'heatmap' | 'compare' | 'returns';
+export type AppKind = 'chart' | 'screener' | 'news' | 'calendar' | 'flows' | 'etf' | 'whales' | 'cohorts' | 'heatmap' | 'compare' | 'returns';
 export interface AppInfo { name: string; about: string; path?: string; multi?: boolean; flag?: string }
 export const APPS: Readonly<Record<AppKind, AppInfo>> = {
   chart: { name: 'Chart', about: 'A candle chart of its own: coin, timeframe, indicators, drawings', path: '/terminal/?chart=2', multi: true },
-  screener: { name: 'MON Screener', about: 'Confluence screener, movers and the crypto calendar' },
+  screener: { name: 'Screener', about: 'Find markets by your rules, top movers and the crypto calendar (Hyperliquid, Binance, Bybit)' },
+  news: { name: 'News', about: 'Live crypto and macro headlines, full screen' },
+  calendar: { name: 'Economic Calendar', about: 'Fed decisions, CPI and jobs reports in your time zone, with past figures', path: '/calendar' },
   flows: { name: 'Money Flow', about: 'Live taker flow between stablecoins and coins', path: '/flows', flag: 'flows' },
   etf: { name: 'ETF Flows', about: 'US spot BTC, ETH, SOL ETF flows', path: '/etf', flag: 'etf' },
   whales: { name: 'Whales', about: 'The largest live trades and liquidations', path: '/whales' },
@@ -24,7 +26,7 @@ export const APPS: Readonly<Record<AppKind, AppInfo>> = {
   compare: { name: 'Asset Compare', about: 'Overlay coins on one scale', path: '/compare' },
   returns: { name: 'Returns', about: 'Monthly and yearly returns', path: '/returns' },
 };
-export const APP_ORDER: readonly AppKind[] = ['chart', 'screener', 'flows', 'etf', 'whales', 'cohorts', 'heatmap', 'compare', 'returns'];
+export const APP_ORDER: readonly AppKind[] = ['chart', 'screener', 'news', 'calendar', 'flows', 'etf', 'whales', 'cohorts', 'heatmap', 'compare', 'returns'];
 
 export interface WsTab { id: string; kind: AppKind | 'terminal'; name?: string }
 /** A tab's own name (double-click a tab to rename it): printable, at most 24 characters, or none. */
@@ -124,6 +126,8 @@ function viewOf(tab: WsTab): HTMLElement {
     } else if (tab.kind === 'screener') {
       void import('./desk.ts').then(m => m.openScreen(pendingScreen ?? 'MON', v));
       pendingScreen = null;
+    } else if (tab.kind === 'news') {
+      void import('./news.ts').then(m => m.mountNewsIn(v));
     }
   }
   if (tab.kind !== 'terminal') document.body.append(v);
@@ -183,7 +187,7 @@ export function reorder(s: WsState, id: string, to: string): WsState {
 function moveTab(id: string, to: string): void { if (state) { state = reorder(state, id, to); show(); } }
 /** The page a tab opens in a window of its own: chromeless (`popout=1`), the coin and theme following the window it came from. */
 export function popOutUrl(kind: AppKind | 'terminal'): string {
-  const path = kind === 'terminal' ? '/terminal/' : kind === 'chart' ? '/terminal/?chart=2' : kind === 'screener' ? '/screener' : APPS[kind].path!;
+  const path = kind === 'terminal' ? '/terminal/' : kind === 'chart' ? '/terminal/?chart=2' : kind === 'screener' ? '/screener' : kind === 'news' ? '/terminal/' : APPS[kind].path!;
   const url = new URL(path, location.origin); url.searchParams.set('popout', '1');
   return url.pathname + url.search;
 }
@@ -231,6 +235,7 @@ function close(id: string): void {
 export function openApp(kind: AppKind, screen?: 'MON' | 'MOV' | 'CAL'): void {
   if (!tabsOn() || !state) {
     if (kind === 'screener') { void import('./desk.ts').then(m => m.openScreen(screen ?? 'MON')); return; }
+    if (kind === 'news') { void import('./news.ts').then(m => m.toggleNews(true)); return; }
     location.href = kind === 'chart' ? '/chart' : APPS[kind].path!;
     return;
   }
@@ -266,7 +271,9 @@ export function mountWorkspaceTabs(app: HTMLElement): void {
   addEventListener('keydown', e => { if (e.key === 'Escape') pop.hidden = true; });
   // 2026-12-09 (the owner): no Auto-Build button; Wall St is chosen in the theme menu like any other theme.
   splitBtn = el('button', { type: 'button', class: 'ws-split-btn', textContent: '◫', title: 'Split view: the active tab on the left, another app tab on the right', ariaLabel: 'Split view', onclick: () => splitWith(state?.split ? null : '') } as Partial<HTMLButtonElement>);
-  bar = el('nav', { class: 'ws-tabs', ariaLabel: 'Ryuu Terminal workspace' }, list, plus, splitBtn);
+  // 2026-12-09 (the owner): the way back to the member area from any tab.
+  const member = el('a', { class: 'ws-member', href: '/members', textContent: '← Member area', title: 'Back to your member area' });
+  bar = el('nav', { class: 'ws-tabs', ariaLabel: 'Ryuu Terminal workspace' }, list, plus, splitBtn, member);
   document.body.append(pop);
   app.prepend(bar);
   document.documentElement.classList.add('ws-on');

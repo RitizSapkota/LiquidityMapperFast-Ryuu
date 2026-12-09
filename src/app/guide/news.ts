@@ -52,6 +52,14 @@ export function toggleNews(force?: boolean): void {
   if (panel) place(panel);
   onToggle(open);
 }
+/** 2026-12-09: the news as a tab of its own (workspace-tabs.ts): a second feed, filling the tab, with no dock or close of its own. */
+export function mountNewsIn(host: HTMLElement): void {
+  const p = build();
+  p.classList.add('in-tab');
+  p.hidden = false;
+  host.append(p);
+  p.dispatchEvent(new Event('nw-open'));
+}
 /** Opens the panel again on load when it was open last time. */
 export function restoreNews(): void { if (prefs.open) toggleNews(true); }
 
@@ -70,8 +78,8 @@ function build(): HTMLElement {
 
   const health = el('span', { class: 'nw-health', role: 'status' });
   const pause = el('button', { type: 'button', class: 'nw-btn', textContent: 'Pause', tip: 'Pause the live feed (the list stops changing) or resume it.' });
-  const dock = el('button', { type: 'button', class: 'nw-btn', textContent: '⇄', ariaLabel: 'Dock on the other side', tip: 'Dock the news on the other side of the chart.' });
-  const close = el('button', { type: 'button', class: 'nw-btn', textContent: '✕', ariaLabel: 'Close the news', tip: 'Close the news' });
+  const dock = el('button', { type: 'button', class: 'nw-btn nw-dock', textContent: '⇄', ariaLabel: 'Dock on the other side', tip: 'Dock the news on the other side of the chart.' });
+  const close = el('button', { type: 'button', class: 'nw-btn nw-close', textContent: '✕', ariaLabel: 'Close the news', tip: 'Close the news' });
   const search = el('input', { type: 'search', class: 'nw-search', placeholder: 'Search headlines, source or $TICKER', ariaLabel: 'Search the news', autocomplete: 'off', spellcheck: false });
   const cats = el('div', { class: 'nw-cats', role: 'toolbar', ariaLabel: 'Category' });
   const high = el('button', { type: 'button', class: 'nw-toggle', textContent: 'High impact', tip: 'Only the stories most likely to move the market (ETF, SEC, Fed, hacks, listings…).' });

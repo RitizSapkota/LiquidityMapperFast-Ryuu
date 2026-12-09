@@ -130,23 +130,98 @@ export function calendar(now: number, days = 14): DeskEvent[] {
   return out.sort((a, b) => a.at - b.at);
 }
 
+// 2026-12-09: the US macro dates that move crypto, from the official schedules (read 7 Dec 2026, as the site's Economic Calendar,
+// site/assets/products.js): federalreserve.gov/monetarypolicy/fomccalendars.htm and bls.gov/schedule/news_release (cpi, empsit).
+// FOMC at 14:00 US Eastern on the meeting's second day (* with new projections); CPI and the jobs report at 08:30 US Eastern.
+const FOMC = ['2026-12-09*', '2027-01-27', '2027-03-17', '2027-04-28', '2027-06-09', '2027-07-28', '2027-09-15', '2027-10-27', '2027-11-17'];
+const CPI: [string, string][] = [['2026-12-10', 'Nov 2026'], ['2027-01-13', 'Dec 2026'], ['2027-02-11', 'Jan 2027'], ['2027-03-10', 'Feb 2027'], ['2027-04-13', 'Mar 2027'], ['2027-05-12', 'Apr 2027'], ['2027-06-10', 'May 2027'], ['2027-07-14', 'Jun 2027'], ['2027-08-11', 'Jul 2027'], ['2027-09-14', 'Aug 2027'], ['2027-10-14', 'Sep 2027'], ['2027-11-10', 'Oct 2027'], ['2027-12-10', 'Nov 2027']];
+const NFP: [string, string][] = [['2027-01-08', 'Dec 2026'], ['2027-02-05', 'Jan 2027'], ['2027-03-05', 'Feb 2027'], ['2027-04-02', 'Mar 2027'], ['2027-05-07', 'Apr 2027'], ['2027-06-04', 'May 2027'], ['2027-07-02', 'Jun 2027'], ['2027-08-06', 'Jul 2027'], ['2027-09-03', 'Aug 2027'], ['2027-10-08', 'Sep 2027'], ['2027-11-05', 'Oct 2027'], ['2027-12-03', 'Nov 2027']];
+const eastern = (day: string, hh: number, mm: number): number => { const [y, m, d] = day.split('-').map(Number) as [number, number, number]; return zoned(y, m - 1, d, hh, mm, 'America/New_York'); };
+/** The Fed decisions, CPI and jobs reports from `now` for `days` days (exported for the tests). */
+export function macroEvents(now: number, days = 45): DeskEvent[] {
+  const out: DeskEvent[] = [], end = now + days * D;
+  const add = (at: number, what: string, venue: string): void => { if (at > now && at <= end) out.push({ at, what, venue }); };
+  for (const f of FOMC) add(eastern(f.replace('*', ''), 14, 0), `FOMC rate decision${f.endsWith('*') ? ' + projections (dot plot)' : ''}`, 'Federal Reserve');
+  for (const [d, ref] of CPI) add(eastern(d, 8, 30), `US CPI inflation (${ref})`, 'BLS');
+  for (const [d, ref] of NFP) add(eastern(d, 8, 30), `US jobs report (${ref})`, 'BLS');
+  return out.sort((a, b) => a.at - b.at);
+}
+type CalKind = 'all' | 'macro' | 'funding' | 'expiry' | 'markets';
+const kindOf = (e: DeskEvent): Exclude<CalKind, 'all'> => e.venue === 'BLS' || e.venue === 'Federal Reserve' ? 'macro' : e.what.startsWith('Funding') ? 'funding' : /expiry/i.test(e.what) ? 'expiry' : 'markets';
+
 // ---- data ----------------------------------------------------------------------------------------------------------------------------------
 
 let rows: DeskRow[] = [], fetchedAt = 0, timer = 0, failed = false;
-const SNAPS = 'ryuu-oi-snaps-v1';
-let snaps: OiSnap[] = (() => { try { const s = JSON.parse(localStorage.getItem(SNAPS) ?? '[]') as OiSnap[]; return Array.isArray(s) ? s : []; } catch { return []; } })();
+// 2026-12-09: the screens read one exchange's perpetuals at a time: Hyperliquid (as before), Binance or Bybit USDT perps (more markets).
+export type DeskVenue = 'hl' | 'binance' | 'bybit';
+const VENUE_KEY = 'ryuu-desk-venue', VENUE_NAME: Record<DeskVenue, string> = { hl: 'Hyperliquid', binance: 'Binance', bybit: 'Bybit' };
+let venue: DeskVenue = (() => { try { const v = localStorage.getItem(VENUE_KEY); return v === 'binance' || v === 'bybit' ? v : 'hl'; } catch { return 'hl'; } })();
+const snapKey = (): string => venue === 'hl' ? 'ryuu-oi-snaps-v1' : `ryuu-oi-snaps-v1-${venue}`;
+const loadSnaps = (): OiSnap[] => { try { const s = JSON.parse(localStorage.getItem(snapKey()) ?? '[]') as OiSnap[]; return Array.isArray(s) ? s : []; } catch { return []; } };
+let snaps: OiSnap[] = loadSnaps();
 const listeners = new Set<() => void>();
+const getJson = async (url: string): Promise<unknown> => { const r = await fetch(url, { signal: AbortSignal.timeout(10_000) }); if (!r.ok) throw new Error(String(r.status)); return r.json(); };
+/** BTCUSDT → BTC, 1000PEPEUSDT → kPEPE (Hyperliquid's name for it, so the chart opens). */
+const coinOf = (symbol: string): string => symbol.slice(0, -4).replace(/^1000/, 'k');
+let bybitHours: Map<string, number> | null = null;
+/** Bybit USDT perpetuals: price, 24 h change, turnover, open interest and funding (per its own interval, turned hourly). */
+export function bybitRowsFrom(tickers: unknown, hours: ReadonlyMap<string, number>): DeskRow[] {
+  const list = ((tickers as { result?: { list?: Record<string, string>[] } })?.result?.list ?? []);
+  const out: DeskRow[] = [];
+  for (const x of list) {
+    if (!x.symbol?.endsWith('USDT')) continue;
+    const last = Number(x.lastPrice), h = hours.get(x.symbol) ?? 8, funding = (Number(x.fundingRate) || 0) / h;
+    if (!(last > 0)) continue;
+    out.push({ coin: coinOf(x.symbol), last, chg: (Number(x.price24hPcnt) || 0) * 100, vol: Number(x.turnover24h) || 0, oi: Number(x.openInterestValue) || 0, funding, apr: funding * 24 * 365 * 100 });
+  }
+  return out;
+}
+/** Binance USDT perpetuals: price, 24 h change, volume and funding (its open interest is one request per market, so it is left out). */
+export function binanceRowsFrom(tickers: unknown, premium: unknown, info: unknown): DeskRow[] {
+  const hours = new Map(((info as { symbol: string; fundingIntervalHours: number }[]) ?? []).map(x => [x.symbol, Number(x.fundingIntervalHours) || 8]));
+  const rate = new Map(((premium as { symbol: string; lastFundingRate: string }[]) ?? []).map(x => [x.symbol, Number(x.lastFundingRate) || 0]));
+  const out: DeskRow[] = [];
+  for (const x of (tickers as Record<string, string>[]) ?? []) {
+    if (!x.symbol?.endsWith('USDT') || !(Number(x.count) > 0)) continue;
+    const last = Number(x.lastPrice), funding = (rate.get(x.symbol) ?? 0) / (hours.get(x.symbol) ?? 8);
+    if (!(last > 0) || !rate.has(x.symbol)) continue;
+    out.push({ coin: coinOf(x.symbol), last, chg: Number(x.priceChangePercent) || 0, vol: Number(x.quoteVolume) || 0, oi: 0, funding, apr: funding * 24 * 365 * 100 });
+  }
+  return out;
+}
+async function venueRows(v: DeskVenue): Promise<DeskRow[]> {
+  if (v === 'bybit') {
+    if (!bybitHours) {
+      const info = await getJson('https://api.bybit.com/v5/market/instruments-info?category=linear&limit=1000').catch(() => null) as { result?: { list?: { symbol: string; fundingInterval?: number }[] } } | null;
+      bybitHours = new Map((info?.result?.list ?? []).map(x => [x.symbol, (Number(x.fundingInterval) || 480) / 60]));
+    }
+    return bybitRowsFrom(await getJson('https://api.bybit.com/v5/market/tickers?category=linear'), bybitHours);
+  }
+  if (v === 'binance') {
+    const [t, p, i] = await Promise.all([getJson('https://fapi.binance.com/fapi/v1/ticker/24hr'), getJson('https://fapi.binance.com/fapi/v1/premiumIndex'), getJson('https://fapi.binance.com/fapi/v1/fundingInfo').catch(() => [])]);
+    return binanceRowsFrom(t, p, i);
+  }
+  const r = await fetch('https://api.hyperliquid.xyz/info', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ type: 'metaAndAssetCtxs' }) });
+  return rowsFrom(await r.json());
+}
 async function pull(): Promise<void> {
+  const v = venue;
   try {
-    const r = await fetch('https://api.hyperliquid.xyz/info', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ type: 'metaAndAssetCtxs' }) });
-    const got = rowsFrom(await r.json());
+    const got = await venueRows(v);
+    if (v !== venue) return;
     if (got.length) {
       rows = got; fetchedAt = Date.now(); failed = false;
       const next = keepSnap(snaps, got, fetchedAt);
-      if (next.length !== snaps.length || next[0] !== snaps[0]) { snaps = next; try { localStorage.setItem(SNAPS, JSON.stringify(snaps)); } catch { /* storage full or off */ } }
+      if (next.length !== snaps.length || next[0] !== snaps[0]) { snaps = next; try { localStorage.setItem(snapKey(), JSON.stringify(snaps)); } catch { /* storage full or off */ } }
     } else failed = true;
-  } catch { failed = true; }
+  } catch { if (v === venue) failed = true; }
   listeners.forEach(f => f());
+}
+function setVenue(v: DeskVenue): void {
+  if (v === venue) return;
+  venue = v; try { localStorage.setItem(VENUE_KEY, v); } catch { /* storage off */ }
+  rows = []; fetchedAt = 0; failed = false; snaps = loadSnaps();
+  paintScreen(); void pull();
 }
 function wanted(): boolean { return document.documentElement.dataset.palette === 'desk' || !!screen && !screen.hidden; }
 function poll(): void {
@@ -228,18 +303,25 @@ function buildScreen(): HTMLElement {
   return s;
 }
 
+const ABOUT: Record<DeskScreen, string> = {
+  MON: 'Screener: every perpetual on the exchange chosen on the right, with price, 24 h change, volume, open interest and funding. Sort by any column, set filters or a preset, or type what you want in plain English (ASK) to find the markets that match. Click a row to open its chart.',
+  MOV: 'Movers: the biggest gainers and losers, the most traded markets, and where funding is most one-sided (a crowded side), over the last 24 hours on the exchange chosen. Click a market to open its chart.',
+  CAL: 'Calendar: the times that move crypto, with a countdown: Fed decisions, US CPI and jobs reports, funding payments, options and futures expiries, the CME weekend gap and the US stock market open.',
+};
 function head(): HTMLElement {
-  const tab = (w: DeskScreen, label: string): HTMLElement => el('button', { type: 'button', class: `dk-tab${w === showing ? ' on' : ''}`, onclick: () => openScreen(w) }, el('b', { textContent: w }), ` ${label}`);
-  const status = failed ? 'FEED DELAYED' : fetchedAt ? `HYPERLIQUID · ${clock(fetchedAt)} UTC` : 'LOADING…';
-  return el('header', { class: 'dk-head' }, el('span', { class: 'dk-brand', textContent: 'RYUU DESK' }), tab('MON', 'Monitor'), tab('MOV', 'Movers'), tab('CAL', 'Calendar'),
-    el('span', { class: 'dk-sp' }), el('span', { class: `dk-feed${failed ? ' bad' : ''}`, textContent: status }), el('button', { type: 'button', class: 'dk-x', ariaLabel: 'Close', textContent: 'ESC ✕', onclick: closeScreen }));
+  const tab = (w: DeskScreen, label: string): HTMLElement => el('button', { type: 'button', class: `dk-tab${w === showing ? ' on' : ''}`, onclick: () => openScreen(w) }, label);
+  const ven = (v: DeskVenue): HTMLElement => el('button', { type: 'button', class: `dk-tab dk-ven${v === venue ? ' on' : ''}`, tip: `Read ${VENUE_NAME[v]}'s perpetuals`, onclick: () => setVenue(v) }, VENUE_NAME[v]);
+  const status = failed ? 'FEED DELAYED' : fetchedAt ? `${rows.length} PERPS · ${clock(fetchedAt)} UTC` : 'LOADING…';
+  return el('header', { class: 'dk-head' }, el('span', { class: 'dk-brand', textContent: 'RYUU DESK' }), tab('MON', 'Screener'), tab('MOV', 'Movers'), tab('CAL', 'Calendar'),
+    el('span', { class: 'dk-sp' }), ...(showing === 'CAL' ? [] : [ven('hl'), ven('binance'), ven('bybit')]),
+    el('span', { class: `dk-feed${failed ? ' bad' : ''}`, textContent: status }), el('button', { type: 'button', class: 'dk-x', ariaLabel: 'Close', textContent: 'ESC ✕', onclick: closeScreen }));
 }
 
 function paintScreen(): void {
   if (!screen) return;
   const body = showing === 'MON' ? monitor() : showing === 'MOV' ? moversView() : calendarView();
   const act = document.activeElement as HTMLInputElement | null, keepKey = act && screen.contains(act) ? act.dataset.k ?? null : null, caret = keepKey ? act!.selectionStart : null;
-  screen.replaceChildren(head(), body, el('footer', { class: 'dk-foot', textContent: 'Market data, not advice. Click a market to open its chart. Type / for the RYUU> command line.' }));
+  screen.replaceChildren(head(), el('p', { class: 'dk-about', textContent: ABOUT[showing] }), body, el('footer', { class: 'dk-foot', textContent: 'Market data, not advice. Click a market to open its chart. Type / for the RYUU> command line.' }));
   if (keepKey) { const f = screen.querySelector<HTMLInputElement>(`[data-k="${keepKey}"]`); if (f) { f.focus(); if (caret !== null) f.setSelectionRange(caret, caret); } }
 }
 
@@ -303,7 +385,7 @@ function monitor(): HTMLElement {
   th.push(el('th', { class: 'dk-gohead', textContent: '' }));
   const line = (r: ScreenRow, cls: string): HTMLElement => el('tr', { class: `${known.has(r.coin) ? 'go' : ''} ${cls}`.trim(), onclick: () => open(r.coin) },
     el('td', { class: 'dk-coin', textContent: r.coin }), el('td', { textContent: px(r.last) }), el('td', { class: tone(r.chg), textContent: pct(r.chg) }),
-    el('td', { textContent: usd(r.vol) }), el('td', { textContent: r.spike ? `${r.spike.toFixed(1)}×` : '–' }), el('td', { textContent: usd(r.oi) }),
+    el('td', { textContent: usd(r.vol) }), el('td', { textContent: r.spike ? `${r.spike.toFixed(1)}×` : '–' }), el('td', { textContent: r.oi ? usd(r.oi) : '–' }),
     el('td', { class: r.oiChg === null ? '' : tone(r.oiChg), textContent: r.oiChg === null ? '–' : pct(r.oiChg) }),
     el('td', { class: tone(r.funding), textContent: `${(r.funding * 100).toFixed(4)}%` }), el('td', { class: tone(r.apr), textContent: `${r.apr.toFixed(1)}%` }),
     el('td', { class: 'dk-gocell' }, ...(known.has(r.coin) ? [el('button', { type: 'button', class: 'dk-launch', textContent: 'GO ▶', tip: `Open ${r.coin} in the terminal`, onclick: (e: MouseEvent) => { e.stopPropagation(); launch(r.coin); } })] : [])));
@@ -337,9 +419,9 @@ function monitor(): HTMLElement {
   input.onkeydown = e => e.stopPropagation();
   const count = on ? `${sorted.length} OF ${rows.length - pinned.length} MATCH ${on} FILTER${on > 1 ? 'S' : ''}` : `${rows.length} PERPS`;
   return el('div', { class: 'dk-body' },
-    el('div', { class: 'dk-bar' }, el('b', { textContent: 'CONFLUENCE SCREENER' }), el('span', { class: 'dk-count', textContent: count }), input),
+    el('div', { class: 'dk-bar' }, el('b', { textContent: `SCREENER · ${VENUE_NAME[venue].toUpperCase()}` }), el('span', { class: 'dk-count', textContent: count }), input),
     askBar(), filtersBar, presets,
-    el('div', { class: 'dk-scroll' }, el('table', { class: 'dk-table' }, el('thead', {}, el('tr', {}, ...th)), el('tbody', {}, ...pins, ...sorted.slice(0, 200).map(r => line(r, '')))))
+    el('div', { class: 'dk-scroll' }, el('table', { class: 'dk-table' }, el('thead', {}, el('tr', {}, ...th)), el('tbody', {}, ...pins, ...sorted.slice(0, 500).map(r => line(r, '')))))
   );
 }
 
@@ -353,12 +435,19 @@ function moversView(): HTMLElement {
     el('div', { class: 'dk-box dk-note' }, el('h4', { textContent: 'HOW TO READ IT' }), el('p', { textContent: 'Markets with under $1M traded in 24 h are left out. Funding APR is the hourly rate times 24 × 365: positive means longs pay shorts. Extreme funding shows a crowded side, not a direction.' })));
 }
 
+let calKind: CalKind = 'all';
 function calendarView(): HTMLElement {
-  const now = Date.now(), list = calendar(now, 14).slice(0, 40);
-  return el('div', { class: 'dk-body' }, el('div', { class: 'dk-scroll' }, el('table', { class: 'dk-table dk-cal' },
-    el('thead', {}, el('tr', {}, ...['UTC', 'IN', 'EVENT', 'VENUE'].map(t => el('th', { textContent: t })))),
-    el('tbody', {}, ...list.map(e => el('tr', {}, el('td', { textContent: new Date(e.at).toISOString().slice(5, 16).replace('T', ' ') }), el('td', { class: 'dk-in', textContent: until(e.at - now) }), el('td', { textContent: e.what }), el('td', { class: 'dk-venue', textContent: e.venue })))))),
-    el('p', { class: 'dk-note', textContent: 'Worked out from each venue\'s published schedule. Exchange holidays can move CME and US equity times. Macro releases (CPI, FOMC, jobs) show in NEWS under MACRO.' }));
+  const now = Date.now();
+  const all = [...calendar(now, 21), ...macroEvents(now, 60)].sort((a, b) => a.at - b.at);
+  const list = all.filter(e => calKind === 'all' || kindOf(e) === calKind).slice(0, 60);
+  const KINDS: [CalKind, string][] = [['all', 'ALL'], ['macro', 'US DATA & FED'], ['funding', 'FUNDING'], ['expiry', 'EXPIRIES'], ['markets', 'MARKET HOURS']];
+  const picks = el('div', { class: 'dk-presets' }, el('b', { textContent: 'SHOW' }),
+    ...KINDS.map(([k, label]) => el('button', { type: 'button', class: `dk-preset${k === calKind ? ' on' : ''}`, textContent: label, onclick: () => { calKind = k; paintScreen(); } })),
+    el('button', { type: 'button', class: 'dk-preset', textContent: 'FULL ECONOMIC CALENDAR ▸', tip: 'Past releases with their figures, in your time zone', onclick: () => { void import('./workspace-tabs.ts').then(m => m.openApp('calendar')); } }));
+  return el('div', { class: 'dk-body' }, picks, el('div', { class: 'dk-scroll' }, el('table', { class: 'dk-table dk-cal' },
+    el('thead', {}, el('tr', {}, ...['UTC', 'IN', 'EVENT', 'SOURCE'].map(t => el('th', { textContent: t })))),
+    el('tbody', {}, ...list.map(e => el('tr', { class: kindOf(e) === 'macro' ? 'dk-macro' : '' }, el('td', { textContent: new Date(e.at).toISOString().slice(5, 16).replace('T', ' ') }), el('td', { class: 'dk-in', textContent: until(e.at - now) }), el('td', { textContent: e.what }), el('td', { class: 'dk-venue', textContent: e.venue })))))),
+    el('p', { class: 'dk-note', textContent: 'Fed decisions, CPI and jobs dates from the Federal Reserve and US Bureau of Labor Statistics schedules; funding, expiries, CME and US market hours worked out from each venue\'s published schedule. Holidays and schedule changes can move a time: the source is final.' }));
 }
 
 // ---- the strip -----------------------------------------------------------------------------------------------------------------------------
