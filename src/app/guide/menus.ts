@@ -75,7 +75,7 @@ export function appsMenu(_store: Store): HTMLElement {
       app('Market Heatmap', 'Markets sized by volume, coloured by change', open('heatmap')),
       app('Asset Compare', 'Overlay coins on one scale', open('compare')),
       app('Returns', 'Monthly and yearly returns matrix', open('returns')),
-      app('Clean Chart', 'A chart tab of its own', open('chart')),
+      app('Chart', 'A chart tab of its own (double-click its tab to rename it)', open('chart')),
       soon('Intelligence', 'Positioning and liquidation pressure'),
     ] },
   ], 'rm-apps', 'Market intelligence tools');

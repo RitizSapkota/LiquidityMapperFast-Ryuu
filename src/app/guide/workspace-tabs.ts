@@ -14,7 +14,7 @@ import { el } from '../dom.ts';
 export type AppKind = 'chart' | 'screener' | 'flows' | 'etf' | 'whales' | 'cohorts' | 'heatmap' | 'compare' | 'returns';
 export interface AppInfo { name: string; about: string; path?: string; multi?: boolean; flag?: string }
 export const APPS: Readonly<Record<AppKind, AppInfo>> = {
-  chart: { name: 'Clean Chart', about: 'A candle chart of its own: coin, timeframe, indicators, drawings', path: '/terminal/?chart=2', multi: true },
+  chart: { name: 'Chart', about: 'A candle chart of its own: coin, timeframe, indicators, drawings', path: '/terminal/?chart=2', multi: true },
   screener: { name: 'MON Screener', about: 'Confluence screener, movers and the crypto calendar' },
   flows: { name: 'Money Flow', about: 'Live taker flow between stablecoins and coins', path: '/flows', flag: 'flows' },
   etf: { name: 'ETF Flows', about: 'US spot BTC, ETH, SOL ETF flows', path: '/etf', flag: 'etf' },
@@ -26,19 +26,23 @@ export const APPS: Readonly<Record<AppKind, AppInfo>> = {
 };
 export const APP_ORDER: readonly AppKind[] = ['chart', 'screener', 'flows', 'etf', 'whales', 'cohorts', 'heatmap', 'compare', 'returns'];
 
-export interface WsTab { id: string; kind: AppKind | 'terminal' }
+export interface WsTab { id: string; kind: AppKind | 'terminal'; name?: string }
+/** A tab's own name (double-click a tab to rename it): printable, at most 24 characters, or none. */
+export const cleanName = (v: unknown): string | undefined => { const n = typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 24) : ''; return n || undefined; };
 export interface WsState { tabs: WsTab[]; active: string }
 const KEY = 'ryuu-ws-tabs-v1', TERMINAL: WsTab = { id: 'terminal', kind: 'terminal' }, MAX_TABS = 12;
 
 /** The saved tabs, cleaned (exported for the tests): the terminal first and once, known apps only, single apps once, an active tab that exists. */
 export function readWs(saved: unknown): WsState {
   const s = saved && typeof saved === 'object' ? saved as Partial<WsState> : {};
-  const seen = new Set<string>(), tabs: WsTab[] = [TERMINAL];
+  const seen = new Set<string>(), tabs: WsTab[] = [{ ...TERMINAL }];
+  const first = Array.isArray(s.tabs) ? s.tabs.find(t => t && t.id === 'terminal') : undefined, tn = cleanName(first?.name);
+  if (tn) tabs[0]!.name = tn;
   for (const t of Array.isArray(s.tabs) ? s.tabs : []) {
     if (!t || typeof t.id !== 'string' || !(t.kind in APPS) || seen.has(t.id) || tabs.length >= MAX_TABS) continue;
     const info = APPS[t.kind as AppKind];
     if (!info.multi && tabs.some(x => x.kind === t.kind)) continue;
-    seen.add(t.id); tabs.push({ id: t.id, kind: t.kind });
+    seen.add(t.id); const name = cleanName(t.name); tabs.push(name ? { id: t.id, kind: t.kind, name } : { id: t.id, kind: t.kind });
   }
   const active = tabs.some(t => t.id === s.active) ? s.active! : 'terminal';
   return { tabs, active };
@@ -60,6 +64,7 @@ export function closeTab(s: WsState, id: string): WsState {
 /** A tab's label: numbered (`2) Clean Chart`), charts after the first counted (`Clean Chart 2`) (exported for the tests). */
 export function tabLabel(s: WsState, tab: WsTab): string {
   const n = s.tabs.indexOf(tab) + 1;
+  if (tab.name) return `${n}) ${tab.name}`;
   if (tab.kind === 'terminal') return `${n}) Heatmap`;
   const same = s.tabs.filter(t => t.kind === tab.kind), k = same.indexOf(tab);
   return `${n}) ${APPS[tab.kind].name}${same.length > 1 && k > 0 ? ` ${k + 1}` : ''}`;
@@ -137,11 +142,24 @@ function show(): void {
     b.dataset.kind = t.kind;
     if (t.kind !== 'terminal') b.append(el('i', { class: 'ws-x', textContent: '×', ariaLabel: `Close ${APPS[t.kind].name}`, onclick: (e: MouseEvent) => { e.stopPropagation(); close(t.id); } }));
     b.addEventListener('auxclick', e => { if (e.button === 1 && t.kind !== 'terminal') close(t.id); });
+    b.title = 'Double-click to rename';
+    b.addEventListener('dblclick', e => { e.preventDefault(); rename(t, b); });
     return b;
   }));
   placeViews();
   save();
   dispatchEvent(new Event('resize'));
+}
+/** Rename a tab in place: Enter or leaving the box keeps the name, Escape keeps the old one, an empty box goes back to the usual name. */
+function rename(t: WsTab, b: HTMLElement): void {
+  const label = b.querySelector('.ws-name'); if (!label || b.querySelector('input')) return;
+  const box = el('input', { type: 'text', class: 'ws-rename', value: t.name ?? '', placeholder: t.kind === 'terminal' ? 'Heatmap' : APPS[t.kind].name, maxLength: 24, ariaLabel: 'Tab name' }) as HTMLInputElement;
+  let done = false;
+  const end = (keep: boolean): void => { if (done) return; done = true; if (keep) { const n = cleanName(box.value); if (n) t.name = n; else delete t.name; } show(); };
+  box.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') end(true); else if (e.key === 'Escape') end(false); });
+  box.addEventListener('blur', () => end(true));
+  box.addEventListener('click', e => e.stopPropagation());
+  label.replaceWith(box); box.focus(); box.select();
 }
 function placeViews(): void {
   if (!bar) return;

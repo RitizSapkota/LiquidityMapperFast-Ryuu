@@ -152,7 +152,11 @@ export function mountCleanChart(app: HTMLElement, host: CleanHost): void {
         check('Open Interest', 'Open interest in a pane under the chart.', s.show.oi, showOn('oi')),
         check('OI Change', 'Open interest change per candle (Flow history).', s.show.sizes, showOn('sizes')),
         check('Funding', 'Premium and funding in a pane under the chart.', s.show.funding, showOn('funding')),
-        check('Liquidations', 'Liquidations as they print, on the chart.', s.liquidations.on, flipState(() => ({ liquidations: { ...store.state.liquidations, on: !store.state.liquidations.on } }))))));
+        check('Liquidations', 'Liquidations as they print, on the chart.', s.liquidations.on, flipState(() => ({ liquidations: { ...store.state.liquidations, on: !store.state.liquidations.on } })))),
+      // Ryuu (2026-12-09): the dotted daily, weekly and monthly lines (PDH, PDL, DO, PDM...) can be switched off here.
+      cat('Levels',
+        check('Key levels', 'Previous day, week and month highs and lows, the day\'s open: the dotted lines across the chart.', s.keyLevels.on, flipState(() => ({ keyLevels: { ...store.state.keyLevels, on: !store.state.keyLevels.on } }))),
+        check('Liquidation levels', 'Where Hyperliquid positions would be liquidated (BTC).', s.liqLevels.on, flipState(() => ({ liqLevels: { ...store.state.liqLevels, on: !store.state.liqLevels.on } }))))));
     box.append(h('p', { class: 'cc-note' }, 'Change an indicator\'s length or colours from its name in the chart\'s legend.'));
   });
 

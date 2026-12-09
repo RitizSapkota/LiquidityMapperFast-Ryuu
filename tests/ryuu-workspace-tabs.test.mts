@@ -12,7 +12,7 @@ test('workspace tabs (directive 15 §2.1): the terminal always first, apps added
   assert.equal(again.tab, 's1', 'a single app is found, not opened twice');
   assert.equal(again.state.tabs.length, 4);
   s = again.state;
-  assert.deepEqual(s.tabs.map(t => tabLabel(s, t)), ['1) Heatmap', '2) MON Screener', '3) Clean Chart', '4) Clean Chart 2']);
+  assert.deepEqual(s.tabs.map(t => tabLabel(s, t)), ['1) Heatmap', '2) MON Screener', '3) Chart', '4) Chart 2']);
   s = { ...s, active: 'c1' };
   s = closeTab(s, 'c1');
   assert.equal(s.active, 's1');
@@ -25,4 +25,9 @@ test('workspace tabs: saved tabs are cleaned (unknown kinds, duplicates, a secon
   assert.equal(s.active, 'terminal');
   for (const k of APP_ORDER) assert.ok(APPS[k].name && APPS[k].about, k);
   for (const k of APP_ORDER) if (k !== 'screener') assert.ok(APPS[k].path?.startsWith('/'), `${k} opens a page of this site`);
+});
+
+test('a tab keeps the name it was given (double-click to rename); a bad name is dropped', () => {
+  const s = readWs({ tabs: [{ id: 'terminal', kind: 'terminal', name: 'Main' }, { id: 'a', kind: 'chart', name: '  Scalp BTC  ' }, { id: 'b', kind: 'chart', name: '\u0001' }], active: 'a' });
+  assert.deepEqual(s.tabs.map(t => tabLabel(s, t)), ['1) Main', '2) Scalp BTC', '3) Chart 2']);
 });

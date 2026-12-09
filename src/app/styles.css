@@ -2235,3 +2235,6 @@ html[data-layout^="phone"] .ry-announce { bottom: calc(64px + env(safe-area-inse
 html[data-layout^="phone"] :is(.toolbar button, .panel button, .panel select, .bar-collapse, .tw-tab) { min-height: 44px; }
 html[data-layout^="phone"] .toolbar .tour-invite button { height: 44px; min-width: 44px; }
 html[data-layout^="phone"] .ry-announce button { min-width: 44px; min-height: 44px; }
+
+/* Ryuu (2026-12-09): renaming a tab in place (double-click). */
+.ws-rename { width: 12ch; font: inherit; color: inherit; background: var(--field, transparent); border: 1px solid var(--accent, currentColor); border-radius: 3px; padding: 0 4px; }
