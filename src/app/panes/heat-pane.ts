@@ -2370,7 +2370,7 @@ export class HeatPane {
     // A plain candle chart (`#plain`): the candles in their own colours, edge and wick alike, no halo (as in #paintCandles).
     const plain = filled && this.#plain(state);
     if (plain) for (const d of ['up', 'down'] as const) {
-      const own = state.candleColors[d], b = own.body ?? (SECOND_CHART ? (d === 'up' ? '#089981' : '#F23645') : ink[d].body);
+      const own = state.candleColors[d], b = own.body ?? (SECOND_CHART && !p.ownCandles ? (d === 'up' ? '#089981' : '#F23645') : ink[d].body);
       ink[d] = { body: b, border: own.border ?? b, wick: own.wick ?? b };
     }
     const small = body < 3, wickW = small || plain ? 1 : 1.6;
@@ -3093,7 +3093,7 @@ export class HeatPane {
       const dir = up ? 'up' : 'down';
       let ink = candleInk(state.candleColors, dir, p, type !== 'bars' && !hollow, this.candleColor(c[0]));
       if (plain && type !== 'bars' && !hollow) {
-        const own = state.candleColors[dir], b = this.candleColor(c[0]) || own.body || (SECOND_CHART ? (up ? '#089981' : '#F23645') : ink.body);
+        const own = state.candleColors[dir], b = this.candleColor(c[0]) || own.body || (SECOND_CHART && !p.ownCandles ? (up ? '#089981' : '#F23645') : ink.body);
         ink = { body: b, border: own.border ?? b, wick: own.wick ?? b };
       }
       const color = ink.body;

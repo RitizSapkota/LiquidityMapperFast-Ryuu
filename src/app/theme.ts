@@ -25,6 +25,8 @@ export interface Palette {
   vwap: string;
   /** Its buy and sell are the colour-blind safe pair (blue and orange): the TPO's ramps, which end in amber, change for it (tpo/paint.ts). */
   colourSafe?: true;
+  /** The clean chart keeps this theme's candle colours instead of the usual chart green and red (Ryuu Sapphire's blue and red). */
+  ownCandles?: true;
 }
 
 /**
@@ -46,6 +48,9 @@ export const PALETTES: Record<string, Palette> = {
     bid: '#2bff88', bidSoft: '#0b4a2a', ask: '#ff6b6b', askSoft: '#5a1a1d', candleUp: '#22d97a', candleDown: '#ff7a6b', poc: '#3ee0ff', level: '#d8e6dc', vwap: '#ffe066' },
   obsidian: { label: 'Ryuu Obsidian', dark: true, frame: 'editor', bg: '#07090e', panel: '#0b0e15', text: '#e8edf7', muted: '#8f99ad', line: '#1c2230', accent: '#2bffb0', ui: '#3ad8ff',
     bid: '#2bffb0', bidSoft: '#0b4a3a', ask: '#ff4d6d', askSoft: '#5c1a28', candleUp: '#20e3a2', candleDown: '#ff4d6d', poc: '#b18cff', level: '#c9d1e0', vwap: '#ffd166' },
+  // Ryuu Sapphire (2026-12-09): the clean chart look, near-black with blue rising and red falling candles and quiet chrome.
+  sapphire: { label: 'Ryuu Sapphire', dark: true, frame: 'editor', ownCandles: true, bg: '#0b0d12', panel: '#10131a', text: '#e6e9f0', muted: '#8a93a6', line: '#1d2230', accent: '#3d8bff', ui: '#3d8bff',
+    bid: '#3d8bff', bidSoft: '#11284d', ask: '#f0455a', askSoft: '#4d1820', candleUp: '#2f7dff', candleDown: '#f0455a', poc: '#b18cff', level: '#c9d1e0', vwap: '#ffd166' },
   // Crimson is black lacquer with the dragon's red and gold; Frost is the light one, ice white with deep teal.
   crimson: { label: 'Ryuu Crimson', dark: true, frame: 'editor', bg: '#0a0606', panel: '#100909', text: '#f3e9e4', muted: '#a8928a', line: '#2a1a18', accent: '#e8b04a', ui: '#ff5a4e',
     bid: '#33d69f', bidSoft: '#0e4434', ask: '#ff4f4f', askSoft: '#5a1616', candleUp: '#33d69f', candleDown: '#ff4f4f', poc: '#c79bff', level: '#d9c7bf', vwap: '#ffd27a' },
@@ -114,8 +119,8 @@ export const PALETTES: Record<string, Palette> = {
 };
 /** Order of the theme menu: light themes first, then dark ones from neutral to themed. */
 /** The designs the toolbar's Theme deck offers as one-click buttons (Ryuu Capital): the house four first, then two classics. */
-export const DESIGNS = ['obsidian', 'desk', 'ryuu', 'crimson', 'frost', 'jade', 'midnight', 'amber'] as const;
-export const THEME_ORDER = ['obsidian', 'desk', 'ryuu', 'crimson', 'frost', 'jade', 'light', 'classic', 'latte', 'parchment', 'newsprint', 'blush', 'daylight', 'maxlight', 'dark', 'darker', 'midnight', 'mocha', 'slate', 'velvet',
+export const DESIGNS = ['obsidian', 'sapphire', 'desk', 'ryuu', 'crimson', 'frost', 'jade', 'midnight', 'amber'] as const;
+export const THEME_ORDER = ['obsidian', 'sapphire', 'desk', 'ryuu', 'crimson', 'frost', 'jade', 'light', 'classic', 'latte', 'parchment', 'newsprint', 'blush', 'daylight', 'maxlight', 'dark', 'darker', 'midnight', 'mocha', 'slate', 'velvet',
   'ember', 'heather', 'deepteal', 'charcoal', 'colorblind', 'maxcontrast', 'terminal', 'amber', 'bluemode'] as const;
 
 /**
