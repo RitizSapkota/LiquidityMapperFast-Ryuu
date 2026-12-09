@@ -10,9 +10,9 @@ import { PLUS_FREE } from '../src/app/plus/config.ts';
 const toolbar = fs.readFileSync('src/app/toolbar.ts', 'utf8'), css = fs.readFileSync('src/app/styles.css', 'utf8');
 const rule = (selector: string): string => css.split('\n').find(line => line.startsWith(`${selector} {`)) ?? '';
 
-test('with Plus free the header is four controls: Chart, News, Apps and Ryuu, the rest grouped inside Ryuu (Directive V4 §2)', () => {
+test('with Plus free the header is one row: Chart, News, Theme, Apps, Ryuu and Mix, the rest grouped inside Ryuu (Ryuu, 2026-12-09)', () => {
   assert.equal(PLUS_FREE, true, 'Plus is free: the layout without its button is the one shown');
-  assert.match(toolbar, /PLUS_FREE\s*\?\s*deck\('tools', ryuuLegend\(this\.#flowBadge\), \[chartButton\(\), this\.#news, appsMenu\(this\.store\), ryuuMenu\(\[this\.#simple, this\.#outlook, this\.#ask, this\.#alertsBtn, this\.#chart2, this\.#install\.root, this\.#shot, this\.#logSetup\], \[this\.#questions, this\.#guide, this\.#author\], unhosted\)\]\)/);
+  assert.match(toolbar, /PLUS_FREE\s*\?\s*deck\('tools', ryuuLegend\(this\.#flowBadge\), \[chartButton\(\), this\.#news, this\.#themeMenu\(\), appsMenu\(this\.store\), ryuuMenu\(\[this\.#simple, this\.#outlook, this\.#ask, this\.#alertsBtn, this\.#chart2, this\.#install\.root, this\.#shot, this\.#logSetup\], \[this\.#questions, this\.#guide, this\.#author\], unhosted\), this\.#mixMenu\(\)\]\)/);
   assert.match(toolbar, /:\s*deck\('tools', ryuuLegend\(this\.#flowBadge\), \[this\.#plus, this\.#questions, this\.#guide\], \[this\.#author, this\.#simple, this\.#chart2, this\.#outlook, this\.#news, this\.#ask, this\.#alertsBtn, this\.#install\.root, this\.#shot, this\.#logSetup, \.\.\.unhosted\]\)/, 'sold: as before');
   assert.match(toolbar, /tools\.classList\.toggle\('deck-tools-plus', !PLUS_FREE\);/);
 });
@@ -31,6 +31,6 @@ test('the Plus layout keeps its own columns, and no rule of the free layout reac
   const placing = css.split('\n').filter(line => /^(:root\S* )?\.toolbar\.cockpit \.deck-tools\b[^{]*\.deck-row[^{]*\{[^}]*(grid-template-columns|grid-column|padding)/.test(line));
   // The marks' own boxes (no sides: icons) are the same in both layouts; every other rule that places the rows names its layout.
   const scoped = placing.filter(line => !line.startsWith('.toolbar.cockpit .deck-tools .deck-row > button'));
-  assert.equal(scoped.length, 7, scoped.join('\n'));
+  assert.equal(scoped.length, 8, scoped.join('\n'));
   for (const line of scoped) assert.match(line, /\.deck-tools(:not\(\.deck-tools-plus\)|-plus) /, line);
 });

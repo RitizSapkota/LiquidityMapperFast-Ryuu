@@ -700,6 +700,8 @@ export class Toolbar {
     // Sprint 4 §2.1: OFI, VPIN and Liquidity Fragility (Kyle's lambda) beside it, for the coin on the map.
     // Sprint 4 §2.2: the Tracked Wallets tab on the right edge (members; not in the live preview).
     void import('./guide/wallets.ts').then(m => m.mountWallets());
+    // 2026-12-09: the Watchlist tab on the right edge, and a star beside the coin.
+    void import('./guide/watchlist.ts').then(m => m.mountWatchlist(this.#coin));
     void import('./guide/read-chart.ts').then(m => m.setReadSource(this.store, () => this.flow));
     void import('./guide/micro.ts').then(m => this.root.querySelector('.ryuu-legend')?.append(m.microGauges(this.store, () => this.flow)));
     this.#simple.onclick = () => { setSimpleView(!simpleView()); lamp(this.#simple, simpleView()); };
@@ -993,8 +995,8 @@ export class Toolbar {
       // Plus is sold its button stands beside the Guide and Author leads the marks, as before (`.deck-tools-plus`, styles.css).
       const unhosted = host ? [] : [this.#tab, this.#zone, this.#units, this.#language, this.#theme, this.#status];
       // Ryuu Capital (Directive V4 §2): four controls instead of fourteen; the rest live in the Apps ▾ and Ryuu ▾ menus (guide/menus.ts).
+      // 2026-12-09: Theme and the venue mix are two drop-downs here, not decks of their own, so the bar is one clean row (as LiquidityMapper's).
       const tools = PLUS_FREE
-        // 2026-12-09: Theme and the venue mix are two drop-downs here, not decks of their own, so the bar is one clean row (as LiquidityMapper's).
         ? deck('tools', ryuuLegend(this.#flowBadge), [chartButton(), this.#news, this.#themeMenu(), appsMenu(this.store), ryuuMenu([this.#simple, this.#outlook, this.#ask, this.#alertsBtn, this.#chart2, this.#install.root, this.#shot, this.#logSetup], [this.#questions, this.#guide, this.#author], unhosted), this.#mixMenu()])
         : deck('tools', ryuuLegend(this.#flowBadge), [this.#plus, this.#questions, this.#guide], [this.#author, this.#simple, this.#chart2, this.#outlook, this.#news, this.#ask, this.#alertsBtn, this.#install.root, this.#shot, this.#logSetup, ...unhosted]);
       tools.classList.toggle('deck-tools-plus', !PLUS_FREE);
