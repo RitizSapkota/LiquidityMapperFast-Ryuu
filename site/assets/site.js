@@ -381,12 +381,38 @@
       document.body.prepend(bar);
     }).catch(() => {});
   }
+  // Directive 22 §1.2 (2026-12-09): one session for the whole page. The server draws each page for who is looking
+  // (<html data-auth="owner|member|review|out">, functions/_middleware.js), so the header is right from the first paint; the account
+  // request below only fills in names and corrects the header if the session changed meanwhile (it never downgrades on a network error).
+  const AUTH = document.documentElement.getAttribute('data-auth') || '';
+  let accountP = null;
+  window.ryuuAccount = (fresh) => {
+    if (!accountP || fresh) accountP = fetch('/api/account', { credentials: 'same-origin', cache: 'no-store' }).then((r) => r.ok ? r.json() : null).catch(() => null);
+    return accountP;
+  };
+  // Who the page should be drawn for: the account answer when there is one, else the server's.
+  const roleOf = (s) => s ? (s.signedIn ? (s.owner ? 'owner' : s.review ? 'review' : 'member') : 'out') : AUTH || 'out';
+  function applyAuth(role) {
+    const signedIn = role !== 'out';
+    document.querySelectorAll('[data-auth-show]').forEach((el) => {
+      const v = el.getAttribute('data-auth-show');
+      el.hidden = !(v === 'in' ? signedIn : v === 'out' ? !signedIn : v === 'owner' ? role === 'owner' : true);
+    });
+    document.querySelectorAll('a[data-terminal-cta]').forEach((a) => {
+      a.href = signedIn ? '/terminal/' : '/join';
+      a.textContent = signedIn ? 'Open Ryuu Terminal →' : 'Get the full Ryuu Terminal →';
+    });
+  }
+  if (!AUTH) applyAuth('out');
+  window.ryuuAccount().then((s) => { if (s) applyAuth(roleOf(s)); });
+  // A page restored from the back/forward cache was drawn for the session it was opened in: check again.
+  addEventListener('pageshow', (e) => { if (e.persisted) window.ryuuAccount(true).then((s) => { if (s) { applyAuth(roleOf(s)); if (window.ryuuRedrawNav) window.ryuuRedrawNav(s); } }); });
   // The back office's feature switches (V5 §6): a page part marked data-flag="<module>" is hidden from people the switch leaves out.
   function flags(f) {
     if (!f) return;
     const parts = [...document.querySelectorAll('[data-flag]')];
     if (!parts.length) return;
-    fetch('/api/account', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).catch(() => null).then(acc => {
+    window.ryuuAccount().then(acc => {
       const role = acc && acc.owner ? 'owner' : acc && acc.signedIn ? 'member' : 'visitor';
       const ok = (v) => v === 'off' ? false : v === 'owner' ? role === 'owner' : v === 'members' ? role !== 'visitor' : true;
       parts.forEach(el => { if (!ok(f[el.dataset.flag])) { el.hidden = true; el.style.setProperty('display', 'none', 'important'); } });
@@ -418,7 +444,7 @@
     if (!document.body.hasAttribute('data-member-bar')) return;
     const page = /academy/.test(location.pathname) ? 'academy' : /account/.test(location.pathname) ? 'account' : 'members';
     if (page !== 'academy') window.ryuuPing({ page });   // the Academy pings per lesson (academy.js)
-    fetch('/api/account', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(s => {
+    window.ryuuAccount().then(s => {
       if (!s || !s.signedIn) return;
       if (page === 'members') welcome(s);
       if (s.owner) document.querySelectorAll('.owner-only').forEach(x => { x.hidden = false; });
@@ -485,7 +511,16 @@
     if (!host || !document.body.hasAttribute('data-public-nav')) return;
     const a = (text, href, cls) => { const l = document.createElement('a'); l.className = `btn btn-sm ${cls || 'btn-ghost'}`; l.href = href; l.textContent = text; return l; };
     const visitor = () => host.replaceChildren(a('← Back to Home', '/'), productsMenu(), a('Sign In', '/members'), a('Become a Member', '/join', 'btn-primary'));
-    visitor();
+    const member = (owner) => {
+      const items = [productsMenu(), a('Member Area', '/members'), a('Open Terminal', '/terminal/', 'btn-primary')];
+      if (owner) items.push(a('Back Office', '/office', 'btn-gold'));
+      items.push(a('Sign Out', '/api/signout'));
+      host.replaceChildren(...items);
+    };
+    let drawn = '';
+    const draw = (role) => { const k = role === 'out' ? 'out' : role === 'owner' ? 'owner' : 'in'; if (k === drawn) return; drawn = k; if (k === 'out') visitor(); else member(k === 'owner'); };
+    draw(AUTH || 'out');
+    window.ryuuRedrawNav = (s) => { signedIn = !!(s && s.signedIn); draw(roleOf(s)); };
     // Directive 11 §2: ← Back at the top-left of every product page: the previous page when it was on this site, else the member area
     // (signed in) or the homepage.
     let signedIn = false;
@@ -499,14 +534,8 @@
       };
       main.prepend(back);
     }
-    fetch('/api/account', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).catch(() => null).then(s => {
-      if (!s || !s.signedIn) return;
-      signedIn = true;
-      const items = [productsMenu(), a('Member Area', '/members'), a('Open Terminal', '/terminal/', 'btn-primary')];
-      if (s.owner) items.push(a('Back Office', '/office', 'btn-gold'));
-      items.push(a('Sign Out', '/api/signout'));
-      host.replaceChildren(...items);
-    });
+    signedIn = !!AUTH && AUTH !== 'out';
+    window.ryuuAccount().then(s => { if (s) window.ryuuRedrawNav(s); });
   }
   publicNav();
   // Directive 11 §4: the Academy module cards say what each module has: an interactive walkthrough always, and a video once the owner adds one.

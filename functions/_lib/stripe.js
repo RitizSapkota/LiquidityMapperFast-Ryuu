@@ -54,3 +54,21 @@ export async function verifyWebhook(payload, header, secret, toleranceSec = 300,
 }
 
 export const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+
+/** Directive 22 §1.1: what a Stripe Payment Link charges: { cents, currency, interval } of its first line, found by the link's address
+ *  among this account's active payment links. Throws when Stripe has no such link. */
+export async function payLinkPrice(env, url) {
+  let after = '';
+  for (let page = 0; page < 5; page++) {
+    const list = await stripe(env, 'GET', '/payment_links', { active: 'true', limit: '100', ...(after ? { starting_after: after } : {}) }, { version: '' });
+    const hit = (list.data ?? []).find((l) => l.url === url);
+    if (hit) {
+      const items = await stripe(env, 'GET', `/payment_links/${encodeURIComponent(hit.id)}/line_items`, { limit: '1' }, { version: '' });
+      const pr = items.data?.[0]?.price ?? {};
+      return { cents: pr.unit_amount ?? null, currency: String(pr.currency || ''), interval: pr.recurring?.interval || '' };
+    }
+    if (!list.has_more || !list.data?.length) break;
+    after = list.data[list.data.length - 1].id;
+  }
+  throw new Error('Stripe has no active Payment Link with this address');
+}

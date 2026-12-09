@@ -1,7 +1,7 @@
 // Ryuu Capital (2026-12-05): the terminal, the member area and the Academy are for paying members only. Everyone else is sent to sign in
 // (pages) or refused (files the pages load). The landing page, join, sign-in, welcome, terms and licences stay public.
-import { readMember, clearCookie, reviewCookie } from './_lib/member.js';
-import { settings } from './_lib/db.js';
+import { readMember, clearCookie, reviewCookie, sessionHint } from './_lib/member.js';
+import { settings, DEFAULTS } from './_lib/db.js';
 
 const TERMINAL = /^\/terminal(\/|$)/;
 const PROTECTED = [/^\/members(\.html)?\/?$/, /^\/discord(\.html)?\/?$/, /^\/account(\.html)?\/?$/];
@@ -36,7 +36,43 @@ const PRIVATE = /^\/(terminal|academy|cohorts|intelligence|office|owner|members|
 const EXEMPT = /^\/api\/(stripe-webhook|bot\/telemetry|cron\/)/;
 const BOTS = /GPTBot|ChatGPT-User|OAI-SearchBot|ClaudeBot|Claude-Web|Claude-User|Claude-SearchBot|anthropic-ai|CCBot|PerplexityBot|Perplexity-User|Bytespider|Amazonbot|Applebot-Extended|cohere-ai|Diffbot|meta-externalagent|FacebookBot|ImagesiftBot|Omgili|Timpibot|YouBot|HeadlessChrome|PhantomJS|Scrapy|python-requests|aiohttp|Go-http-client|node-fetch|axios\//i;
 
+// Directive 22 §1.2-1.1 (2026-12-09): every HTML page is drawn for who is looking, on the server, so the header never flips between
+// signed-in and signed-out while pages load: <html data-auth="owner|member|review|out">, parts marked data-auth-show="in|out|owner"
+// shown or hidden, and the shared terminal link (a[data-terminal-cta]) opening the terminal for members and /join for everyone else.
+// The membership price (Back Office, Site tab) fills every [data-price] and the join page's Pay link (a[data-pay]).
+// The page is then private to this browser (no shared cache, no revalidation against another session's copy).
 export async function onRequest(context) {
+  const { request } = context;
+  const html = request.method === 'GET' && (request.headers.get('Accept') || '').includes('text/html');
+  if (!html) return route(context);
+  // A conditional request would let the browser reuse a copy drawn for a different session: ask for the full page.
+  const h = new Headers(request.headers); h.delete('If-None-Match'); h.delete('If-Modified-Since');
+  const plain = new Request(request, { headers: h });
+  const res = await route({ ...context, request: plain, next: (r) => context.next(r ?? plain) });
+  if (!(res.headers.get('Content-Type') || '').includes('text/html') || !res.body) return res;
+  const [who, s] = await Promise.all([sessionHint(request, context.env), settings(context.env)]);
+  const signedIn = who !== 'out';
+  const price = `$${s.price_usd || DEFAULTS.price_usd}`;
+  const show = (el) => {
+    const v = el.getAttribute('data-auth-show');
+    const on = v === 'in' ? signedIn : v === 'out' ? !signedIn : v === 'owner' ? who === 'owner' : true;
+    if (on) el.removeAttribute('hidden'); else el.setAttribute('hidden', '');
+  };
+  const out = new HTMLRewriter()
+    .on('html', { element: (el) => el.setAttribute('data-auth', who) })
+    .on('[data-auth-show]', { element: show })
+    .on('[data-price]', { element: (el) => el.setInnerContent(price) })
+    .on('a[data-pay]', { element: (el) => { if (/^https:\/\/(buy|checkout)\.stripe\.com\//.test(s.pay_link || '')) el.setAttribute('href', s.pay_link); } })
+    .on('a[data-terminal-cta]', { element: (el) => { if (signedIn) { el.setAttribute('href', '/terminal/'); el.setInnerContent('Open Ryuu Terminal →'); } } })
+    .transform(res);
+  const r = new Response(out.body, out);
+  if (!/no-store/.test(r.headers.get('Cache-Control') || '')) r.headers.set('Cache-Control', 'private, no-cache');
+  r.headers.delete('ETag'); r.headers.delete('Last-Modified'); r.headers.delete('Content-Length');
+  r.headers.append('Vary', 'Cookie');
+  return r;
+}
+
+async function route(context) {
   const { request, env, next } = context;
   const url = new URL(request.url);
   // Ryuu Capital (2026-12-08): the site lives on ryuucapital.xyz only. Cloudflare's own addresses (ryuu-capital.pages.dev and each

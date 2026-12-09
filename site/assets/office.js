@@ -143,12 +143,15 @@
       row('Database (RYUU_DB)', lastOverview?.setup?.database ? 'good' : 'bad', lastOverview?.setup?.database ? 'connected' : 'not bound')];
     const cells = FEEDS.map(([name]) => row(name, '', 'checking…'));
     // Directive 21 §6.4: the server's checks (Stripe, webhook, members, the cohorts cache, review link) and the tour video, each a row.
-    const srv = ['Stripe checkout', 'Stripe webhook', 'Accounts with access', 'Smart Money & Cohorts cache', 'Review link', 'Astraeus AI key', 'Tour video (range + audio)'].map((n) => row(n, '', 'checking…'));
+    const srv = ['Stripe checkout', 'Stripe webhook', 'Accounts with access', 'Smart Money & Cohorts cache', 'Review link', 'Astraeus AI key', 'Tour video (range + audio)', 'Pay button price (Stripe link)'].map((n) => row(n, '', 'checking…'));
     ul.replaceChildren(...cells, ...site, ...srv);
     const set = (i, state, note) => { srv[i].lastChild.className = `bo-pill ${state}`; srv[i].lastChild.textContent = note; };
     api('health').then((x) => {
       set(0, x.stripe.ok ? (x.stripe.ms > 1500 ? 'warn' : 'good') : 'bad', x.stripe.ok ? `OK · ${x.stripe.ms} ms` : x.stripe.error);
-      set(1, x.webhook ? 'good' : 'bad', x.webhook ? 'secret set' : 'STRIPE_WEBHOOK_SECRET missing');
+      // Directive 22 §1.1: green once a signed Stripe event has been verified; amber while the secret is set but none has arrived yet.
+      const seen = x.webhookSeen && x.webhookSeen.lastAt, ago = seen ? Math.round((Date.now() - seen) / 60000) : 0;
+      set(1, !x.webhook ? 'bad' : seen ? 'good' : 'warn', !x.webhook ? 'STRIPE_WEBHOOK_SECRET missing' : seen ? `OK · last verified event ${ago < 60 ? `${ago} min` : ago < 2880 ? `${Math.round(ago / 60)} h` : `${Math.round(ago / 1440)} days`} ago` : 'secret set · no signed event yet (Stripe → Webhooks → Send test event)');
+      const ck = x.checkout || {}; set(7, ck.ok ? 'good' : 'bad', ck.ok ? `OK · charges $${ck.price}/mo` : `MISMATCH: ${ck.error || 'not checked'}`);
       set(2, x.members.ok ? 'good' : 'bad', x.members.ok ? `${x.members.active}` : x.members.error);
       const c = x.cohorts, age = c.ok && c.lastRun ? Math.round((Date.now() - c.lastRun) / 1000) : null;
       set(3, !c.ok || age == null ? 'bad' : age > 300 ? 'bad' : c.held < c.total * 0.9 ? 'warn' : 'good',
@@ -156,7 +159,7 @@
       set(4, x.review.on ? 'warn' : 'good', x.review.on ? `ON until ${x.review.until || 'no end date'}` : 'off');
       set(5, x.ai ? 'good' : 'warn', x.ai ? 'set' : 'not set');
       const dbRow = [...ul.children].find((li) => li.textContent.startsWith('Database (RYUU_DB)')); if (dbRow) { dbRow.lastChild.className = `bo-pill ${x.database ? 'good' : 'bad'}`; dbRow.lastChild.textContent = x.database ? 'connected' : 'not bound'; }
-    }).catch((e) => [0, 1, 2, 3, 4, 5].forEach((i) => set(i, 'bad', e.message)));
+    }).catch((e) => [0, 1, 2, 3, 4, 5, 7].forEach((i) => set(i, 'bad', e.message)));
     videoCheck(current.hero_video || DEFAULT_TOUR).then((r) => set(6, r.state, r.note));
     FEEDS.forEach(([, url, init], i) => {
       const t0 = performance.now(), ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 6000);
@@ -372,7 +375,7 @@
     const btn = $('.bo-btn', form); btn.disabled = true;
     try { const j = await api('settings', body); current = j.settings; toast('Saved. Live within a minute.'); } catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
   }
-  async function loadSettings() { current = (await api('settings')).settings; $$('#ai-form, #paywall-form, #announce-form, #flags-form, #hero-form, #biz-form, #discord-form, #review-form, #gates-form, #home-form').forEach(fill); fillVideos(); preview(); etfStatus(); reviewLink(); }
+  async function loadSettings() { current = (await api('settings')).settings; $$('#ai-form, #paywall-form, #announce-form, #flags-form, #hero-form, #biz-form, #discord-form, #review-form, #gates-form, #home-form, #price-form').forEach(fill); fillVideos(); preview(); etfStatus(); reviewLink(); }
   // ---- ETF flows pasted from Farside Investors ----
   async function etfStatus() {
     const s = $('#etf-status'); if (!s) return;
@@ -427,7 +430,7 @@
     try { const j = await api('settings', { academy_videos: JSON.stringify(v) }); current = j.settings; fillVideos(); toast(`Saved ✓ — ${Object.keys(v).length} video${Object.keys(v).length === 1 ? '' : 's'}. Live within a minute.`); }
     catch (err) { toast(`Not saved: ${err.message}`, true); } finally { btn.disabled = false; }
   };
-  ['#ai-form', '#paywall-form', '#announce-form', '#flags-form', '#hero-form', '#biz-form', '#discord-form', '#gates-form', '#home-form'].forEach((s) => { $(s).onsubmit = (e) => { e.preventDefault(); saveForm(e.target); }; });
+  ['#ai-form', '#paywall-form', '#announce-form', '#flags-form', '#hero-form', '#biz-form', '#discord-form', '#gates-form', '#home-form', '#price-form'].forEach((s) => { $(s).onsubmit = (e) => { e.preventDefault(); saveForm(e.target); }; });
   // Directive 16 §4: the product review link. A new link is 32 random characters made here; saving switches it on with its last day.
   function reviewLink() {
     const f = $('#review-form'), t = f.review_token.value;

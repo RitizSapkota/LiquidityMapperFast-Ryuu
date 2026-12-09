@@ -8,7 +8,7 @@
 //   GET  engagement        usage from /api/ping: active now, daily active (30 days), top markets, panels, pages, the Academy funnel
 //   GET  etf / POST etf    the latest ETF flow day stored per asset / { asset, text }: a table pasted from Farside Investors
 import { siteOrigin } from '../../_lib/site.js';
-import { stripe } from '../../_lib/stripe.js';
+import { stripe, payLinkPrice } from '../../_lib/stripe.js';
 import { parseFarside } from '../../_lib/farside.js';
 import { readMember } from '../../_lib/member.js';
 import { inviteLink, sendInvite } from '../../_lib/invite.js';
@@ -246,6 +246,20 @@ async function saveSettingsRoute(env, request) {
   pick('review_on', (v) => ['on', 'off'].includes(v));
   pick('review_token', (v) => v === '' || /^[A-Za-z0-9_-]{24,64}$/.test(v));
   pick('review_until', (v) => v === '' || /^\d{4}-\d{2}-\d{2}$/.test(v));
+  // Directive 22 §1.1: the membership price and its Stripe Payment Link. Either one changing is checked with Stripe against the other, so
+  // the price on the site can never differ from what the Pay button charges.
+  pick('price_usd', (v) => /^\d{1,4}(\.\d{2})?$/.test(v) && +v >= 1);
+  pick('pay_link', (v) => /^https:\/\/(buy|checkout)\.stripe\.com\/[A-Za-z0-9_\/-]{4,200}$/.test(v));
+  if ('price_usd' in b || 'pay_link' in b) {
+    if (('price_usd' in b && !patch.price_usd) || ('pay_link' in b && !patch.pay_link))
+      return json({ error: 'Nothing saved: the price must be a number like 45 or 45.00, and the link a Stripe Payment Link (https://buy.stripe.com/…).' }, 400);
+    const cur = await settings(env), price = patch.price_usd ?? cur.price_usd, link = patch.pay_link ?? cur.pay_link;
+    let got;
+    try { got = await payLinkPrice(env, link); } catch (e) { return json({ error: `Nothing saved: Stripe could not confirm that link (${e.message}).` }, 400); }
+    const want = Math.round(Number(price) * 100);
+    if (got.cents !== want || got.currency !== 'usd' || got.interval !== 'month')
+      return json({ error: `Nothing saved: that Stripe link charges ${got.cents == null ? 'an unknown amount' : `${(got.cents / 100).toFixed(2)} ${got.currency.toUpperCase()}`}${got.interval ? ` a ${got.interval}` : ''}, not $${Number(price).toFixed(2)} a month. Make a $${price}/month Payment Link in Stripe and paste its link here.` }, 400);
+  }
   for (const k of Object.keys(DEFAULTS).filter((x) => x.startsWith('flag_'))) pick(k, (v) => ['everyone', 'members', 'owner', 'off'].includes(v));
   if (!Object.keys(patch).length) return json({ error: 'Nothing saved: a value was empty or not allowed (links must start with https:// or /media/, text cannot contain < or >).' }, 400);
   await saveSettings(env, patch);
@@ -326,13 +340,19 @@ async function botTelemetry(env) {
 async function systemHealth(env) {
   const t = async (fn) => { const t0 = Date.now(); try { const v = await fn(); return { ok: true, ms: Date.now() - t0, ...v }; } catch (e) { return { ok: false, ms: Date.now() - t0, error: e.message }; } };
   const s = await settings(env), d = await db(env).catch(() => null);
-  const [stripeCheck, cohort, members] = await Promise.all([
+  const [stripeCheck, cohort, members, checkout, webhookSeen] = await Promise.all([
     t(async () => { const r = await stripe(env, 'GET', '/balance', null, { version: '' }); if (r.error) throw new Error(r.error.message || 'Stripe refused the key'); return {}; }),
     t(async () => { if (!d) throw new Error('no database'); const m = Object.fromEntries(((await d.prepare('SELECT k, v FROM cohort_meta').all()).results ?? []).map((r) => [r.k, Number(r.v)]));
       const held = (await d.prepare('SELECT COUNT(*) n FROM cohort_pos WHERE at > ?').bind(Date.now() - 2 * 3600_000).first())?.n ?? 0; return { lastRun: m.last_run || 0, held, total: m.total || 0 }; }),
     t(async () => { if (!d) throw new Error('no database'); return { active: (await d.prepare('SELECT COUNT(*) n FROM users WHERE paused = 0 AND (until IS NULL OR until > ?)').bind(Date.now()).first())?.n ?? 0 }; }),
+    // Directive 22 §1.1: the join page's Stripe Payment Link charges the price the site shows, monthly, in US dollars.
+    t(async () => { const g = await payLinkPrice(env, s.pay_link), want = Math.round(Number(s.price_usd) * 100);
+      if (g.cents !== want || g.currency !== 'usd' || g.interval !== 'month') throw new Error(`the link charges ${g.cents == null ? '?' : (g.cents / 100).toFixed(2)} ${g.currency.toUpperCase()} a ${g.interval || '?'}, the site shows $${s.price_usd}/mo`);
+      return { price: s.price_usd }; }),
+    // Directive 22 §1.1: the last Stripe event whose signature checked out (stripe-webhook.js keeps it), so a green row means verified, not just set.
+    t(async () => { if (!d) return { lastAt: 0 }; const r = await d.prepare("SELECT at, value FROM cache WHERE key = 'webhook_ok'").first(); return { lastAt: r?.at ?? 0, type: r?.value ?? '' }; }),
   ]);
-  return json({ at: Date.now(), stripe: stripeCheck, webhook: !!env.STRIPE_WEBHOOK_SECRET, cohorts: cohort, members, ai: !!env.ANTHROPIC_API_KEY,
+  return json({ at: Date.now(), stripe: stripeCheck, checkout, webhookSeen, webhook: !!env.STRIPE_WEBHOOK_SECRET, cohorts: cohort, members, ai: !!env.ANTHROPIC_API_KEY,
     review: { on: s.review_on === 'on', until: s.review_until || '' }, database: !!d });
 }
 

@@ -156,3 +156,13 @@ export async function reviewCookie(env, token) {
   const signed = await sign(env, { rv: await reviewTag(live), v: now, l: now, e });
   return `${COOKIE}=${signed}; Path=/; Max-Age=${Math.max(60, Math.floor((e - now) / 1000))}; HttpOnly; Secure; SameSite=Lax`;
 }
+
+/** Directive 22 §1.2: who is looking, for drawing a page's header: 'owner', 'member', 'review' or 'out'. Reads only the signed session
+ *  cookie (no database or Stripe call), so every page can ask; the pages and APIs themselves still check access in full. */
+export async function sessionHint(request, env) {
+  const data = await unsign(env, readCookie(request)).catch(() => null);
+  if (!data || !(data.e > Date.now())) return 'out';
+  if (data.o) return env.OWNER_PASSCODE && data.p === (await passcodeTag(env.OWNER_PASSCODE)) ? 'owner' : 'out';
+  if (data.rv) return 'review';
+  return data.c || data.g ? 'member' : 'out';
+}

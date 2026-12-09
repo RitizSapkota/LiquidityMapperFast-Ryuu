@@ -181,6 +181,13 @@
           <label class="bo-label">Support email <input class="bo-input" name="support_email" maxlength="120" placeholder="support@ryuucapital.xyz"></label>
           <button class="bo-btn" type="submit">Save</button>
         </form>
+        <form class="bo-card" id="price-form">
+          <h2>Membership price</h2>
+          <p class="bo-fine">The price every page shows (homepage, join page, terms, refund policy, member area) and the Stripe Payment Link the join page's Pay button opens. To change the price: in Stripe, make a Payment Link for the new monthly price, paste its link here with the price, and Save. Saving checks with Stripe that the link charges exactly this price each month, so the site can never show a different price from the one charged. Existing members keep the price they signed up at unless you move them in Stripe.</p>
+          <label class="bo-label">Price (US dollars a month) <input class="bo-input" name="price_usd" inputmode="decimal" maxlength="7" placeholder="45"></label>
+          <label class="bo-label">Stripe Payment Link <input class="bo-input" name="pay_link" maxlength="240" placeholder="https://buy.stripe.com/…"></label>
+          <button class="bo-btn" type="submit">Save</button>
+        </form>
         <form class="bo-card" id="discord-form">
           <h2>Members' Discord</h2>
           <p class="bo-fine">The invite members get from Claim Discord access (member page, welcome page and emails). Only signed-in members see it: visitors are sent to sign in, review links are refused. Empty: members see "Discord access opens soon". Use an invite that never expires.</p>

@@ -621,3 +621,6 @@ a.lesson .mod-badge { position: static; grid-area: badge; justify-self: start; }
   .hero .sc-ctl { position: static; padding: 8px 10px 10px; opacity: 1 !important; }
   .hero .sc-ctl .sc-time { color: var(--muted); text-shadow: none; }
 }
+
+/* Directive 22 §1.2: parts drawn for signed-in or signed-out visitors (functions/_middleware.js, site.js applyAuth). */
+[data-auth-show][hidden] { display: none !important; }

@@ -67,7 +67,8 @@
     <div>
       <span class="eyebrow">Ryuu Membership</span>
       <h1>Join Ryuu Capital</h1>
-      <div class="price" style="margin:6px 0 4px"><b>$75.99</b><span>/ month</span></div>
+      <p class="join-member" data-auth-show="in" hidden style="margin:8px 0;padding:10px 14px;border:1px solid var(--line, #2a2f3a);border-radius:10px">You are already a member. <a class="btn btn-primary btn-sm" href="/terminal/">Open Ryuu Terminal →</a></p>
+      <div class="price" style="margin:6px 0 4px"><b data-price>$75.99</b><span>/ month</span></div>
       <p class="muted">Billed monthly. Cancel any time; access runs to the end of the month you paid for.</p>
       <div class="join-quick"><a class="btn btn-primary" href="#checkout">Review and subscribe ↓</a></div>
       <ul class="perks" style="all:unset;display:grid;gap:12px;margin:26px 0;list-style:none">
@@ -104,15 +105,15 @@
           <p class="fine" style="margin:6px 0 0">We greet you by this name in the terminal and the member area. You can change it any time.</p>
         </div>
         <ul class="kf" aria-label="Key facts before you pay">
-          <li><b>$75.99/mo (USD)</b> · Auto-renews monthly · No lock-in</li>
+          <li><b><span data-price>$75.99</span>/mo (USD)</b> · Auto-renews monthly · No lock-in</li>
           <li><b>Cancel in one click anytime</b> from your Member Area. Access continues until the period ends; we email a renewal reminder every 6 months.</li>
           <li><b>Instant access:</b> ticking below starts your access immediately and waives the UK 14-day cooling-off refund right (<a href="/refunds">Cancellation &amp; Refunds</a>).</li>
         </ul>
         <label class="agree" for="agree">
           <input type="checkbox" id="agree">
-          <span>I agree to the auto-renewing $75.99/mo subscription, request immediate access, and acknowledge this waives my 14-day cooling-off refund right.</span>
+          <span>I agree to the auto-renewing <span data-price>$75.99</span>/mo subscription, request immediate access, and acknowledge this waives my 14-day cooling-off refund right.</span>
         </label>
-        <a class="btn btn-primary pay" id="pay" href="https://buy.stripe.com/8x28wO93D3dd49H6YFbjW00" rel="noopener" aria-disabled="true" role="button">Subscribe &amp; Pay $75.99/mo</a>
+        <a class="btn btn-primary pay" id="pay" data-pay href="https://buy.stripe.com/8x28wO93D3dd49H6YFbjW00" rel="noopener" aria-disabled="true" role="button">Subscribe &amp; Pay <span data-price>$75.99</span>/mo</a>
         <p class="fine msg" id="agree-msg" role="status" style="margin:0">Tick the box above to continue to Stripe's secure checkout.</p>
         <p class="fine" style="margin:0">Already a member? <a href="signin.html">Sign in</a></p>
       </form>

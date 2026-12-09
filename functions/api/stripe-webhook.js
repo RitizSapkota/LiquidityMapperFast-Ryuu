@@ -7,6 +7,7 @@
 // Optional: a KV namespace bound as MEMBERS (where members are kept), RESEND_API_KEY + EMAIL_FROM (+ SUPPORT_EMAIL, DISCORD_URL) for the email.
 import { DEFAULT_FROM, siteOrigin } from '../_lib/site.js';
 import { json, verifyWebhook } from '../_lib/stripe.js';
+import { db } from '../_lib/db.js';
 import { renderWelcome } from '../../services/welcome-email/email.mjs';
 import { onSubscriptionEvent } from '../_lib/lifecycle.js';
 
@@ -39,6 +40,8 @@ export async function onRequestPost({ request, env }) {
   let event;
   try { event = await verifyWebhook(payload, request.headers.get('Stripe-Signature'), env.STRIPE_WEBHOOK_SECRET); }
   catch (err) { return json({ error: `Webhook rejected: ${err.message}` }, 400); }
+  // Directive 22 §1.1: the back office's system check shows when a signed Stripe event last arrived (signature verified).
+  try { const d = await db(env); if (d) await d.prepare("INSERT INTO cache (key, at, value) VALUES ('webhook_ok', ?1, ?2) ON CONFLICT(key) DO UPDATE SET at = ?1, value = ?2").bind(Date.now(), String(event.type || '').slice(0, 60)).run(); } catch { /* the check is a nicety */ }
 
   const obj = event.data?.object ?? {};
   try {
