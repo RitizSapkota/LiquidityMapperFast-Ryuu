@@ -4,6 +4,7 @@
 import { json } from '../../_lib/stripe.js';
 import { cohortRun } from '../../_lib/cohorts.js';
 import { siteOrigin } from '../../_lib/site.js';
+import { etfSync } from '../../_lib/etf-sync.js';
 
 const LOCK = new Request('https://ryuu-cron.internal/cohorts');
 
@@ -12,7 +13,9 @@ export async function onRequestPost({ request, env }) {
   await caches.default.put(LOCK, new Response('1', { headers: { 'Cache-Control': 'max-age=50' } })).catch(() => {});
   try {
     const out = await cohortRun(env, siteOrigin(env, request.url));
-    return json({ ok: true, ...out });
+    // 2026-12-09: the same minute also keeps the ETF flows current (one asset at most every 3 hours; nothing without SOSO_API_KEY).
+    const etf = await etfSync(env).catch((e) => ({ ok: false, error: e.message }));
+    return json({ ok: true, ...out, etf });
   } catch (err) {
     console.error('cohorts', err);
     return json({ ok: false, error: err.message }, 500);

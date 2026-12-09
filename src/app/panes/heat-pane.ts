@@ -3187,8 +3187,25 @@ export class HeatPane {
       for (const q of points) if (q.brk) ctx.moveTo(q.x, q.y); else ctx.lineTo(q.x, q.y);
     };
     ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    // Ryuu Capital (2026-12-09): the Wall St theme's line chart: a white line over a navy area that fades to the foot of the plot.
+    const wallSt = state.theme === 'desk';
+    if (wallSt && points.length > 1) {
+      let top = ph; for (const q of points) if (q.y < top) top = q.y;
+      const g = ctx.createLinearGradient(0, Math.max(0, top), 0, ph);
+      g.addColorStop(0, 'rgba(0,51,102,0.85)'); g.addColorStop(1, 'rgba(0,11,26,0.15)');
+      ctx.fillStyle = g; ctx.beginPath();
+      let start = 0;
+      for (let k = 0; k <= points.length; k++) {
+        if (k === points.length || (k > start && points[k]!.brk)) {
+          const run = points.slice(start, k);
+          if (run.length > 1) { ctx.moveTo(run[0]!.x, ph); for (const q of run) ctx.lineTo(q.x, q.y); ctx.lineTo(run[run.length - 1]!.x, ph); ctx.closePath(); }
+          start = k;
+        }
+      }
+      ctx.fill();
+    }
     ctx.strokeStyle = p.dark ? 'rgba(0,0,0,0.55)' : 'rgba(255,255,255,0.75)'; ctx.lineWidth = 4; path(); ctx.stroke();
-    ctx.strokeStyle = p.text; ctx.lineWidth = 1.8; path(); ctx.stroke();
+    ctx.strokeStyle = wallSt ? '#ffffff' : p.text; ctx.lineWidth = wallSt ? 2 : 1.8; path(); ctx.stroke();
     if (!thin) for (const q of points) if (q.i >= 0 && hot(q.i)) { const color = this.candleColor(q.t) || p.text; ctx.shadowColor = color; ctx.shadowBlur = 10; ctx.strokeStyle = color; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(q.x, q.y, 5, 0, Math.PI * 2); ctx.stroke(); ctx.shadowBlur = 0; }
     ctx.restore();
   }

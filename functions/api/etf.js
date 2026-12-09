@@ -16,7 +16,8 @@ export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   const asset = ASSETS.includes(url.searchParams.get('asset')) ? url.searchParams.get('asset') : 'btc';
   const days = Math.min(400, Math.max(5, Number(url.searchParams.get('days')) || 60));
-  const credit = { name: 'Farside Investors', url: 'https://farside.co.uk/' };
+  // 2026-12-09: filled automatically from SoSoValue's API once SOSO_API_KEY is set (functions/_lib/etf-sync.js); before that, pasted from Farside.
+  const credit = env.SOSO_API_KEY ? { name: 'SoSoValue', url: 'https://sosovalue.com/assets/etf/us-btc-spot' } : { name: 'Farside Investors', url: 'https://farside.co.uk/' };
   let d;
   try { d = await db(env); } catch { d = null; }
   if (!d) return out({ asset, rows: [], have: [], cumulative: null, credit });

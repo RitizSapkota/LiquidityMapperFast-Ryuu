@@ -632,7 +632,7 @@ async function main(): Promise<void> {
   cleanSecondChart(store, DEFAULT_SHOW);
   // Ryuu Capital (2026-12-06): the second chart is the clean chart (/chart): a slim bar of its own, the drawing rail out from the start.
   if (SECOND_CHART) void import('./guide/clean-chart.ts').then(m => m.mountCleanChart(app, {
-    store, scripts: script, rail: drawBar.rail, openDraw: () => drawBar.toggle(true), disarmDraw: () => draw.disarm(), clearDrawings: () => draw.removeAll(),
+    store, scripts: script, rail: drawBar.rail, hostMarket: (el, type) => toolbar.hostMarket(el, type), openDraw: () => drawBar.toggle(true), disarmDraw: () => draw.disarm(), clearDrawings: () => draw.removeAll(),
     measure: () => range.toggle(), redraw: () => heat.invalidate(), fit: () => heat.fit(),
     chart: { plotBox: () => heat.plotBox(), yOfPrice: p => heat.yOfPrice(p), priceAtY: y => heat.priceAtY(y), mark: () => store.state.mark.price, coin: () => currentCoin().coin },
   }));

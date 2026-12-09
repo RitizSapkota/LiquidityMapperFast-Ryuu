@@ -33,6 +33,8 @@ export interface CleanHost {
   fit(): void;
   /** Directive 14 §1.4: the chart's plot and prices, for the risk & margin calculator laid over it. */
   chart: RiskChart;
+  /** 2026-12-09: the terminal's own market controls (coin, market, Both / Spot / Perp, Venues) and chart type menu, moved into this bar. */
+  hostMarket(market: HTMLElement, type: HTMLElement): void;
 }
 
 const TIMEFRAMES = ['1m', '5m', '15m', '1h', '4h', '1d'] as const;
@@ -88,28 +90,12 @@ export function mountCleanChart(app: HTMLElement, host: CleanHost): void {
   liquidationKey(store);
   const bar = h('header', { class: 'cc-bar', role: 'toolbar', ariaLabel: 'Chart' });
 
-  // The market: coin, venue and Spot / Perp; the menu lists this coin's markets and leads to another coin.
-  const symbol = h('button', { type: 'button', class: 'cc-symbol', title: 'Market: venue and Spot or Perp. Choose another coin from here too.' });
-  symbol.dataset.id = 'symbol';
-  const paintSymbol = (): void => {
-    const s = store.state, m = s.markets.find(x => x.instrumentId === s.marketId);
-    const perp = m?.marketType === 'perpetual';
-    symbol.replaceChildren(h('b', {}, currentCoin().coin), h('span', { class: 'cc-venue' }, m?.venue ? venueLabel(m.venue) : '…'), h('span', { class: `cc-badge ${perp ? 'perp' : 'spot'}` }, m ? (perp ? 'PERP' : 'SPOT') : ''), icon('<path d="M7 10l5 5 5-5"/>'));
-  };
-  symbol.onclick = () => menu(symbol, (box, close) => {
-    const s = store.state;
-    box.append(h('div', { class: 'cc-head' }, `${currentCoin().coin} markets`));
-    for (const m of s.markets) {
-      if (!m.instrumentId) continue;
-      const perp = m.marketType === 'perpetual';
-      const b = h('button', { type: 'button', class: `cc-item${m.instrumentId === s.marketId ? ' on' : ''}` }, h('span', {}, m.venue ? venueLabel(m.venue) : m.instrumentId), h('span', { class: `cc-badge ${perp ? 'perp' : 'spot'}` }, perp ? 'PERP' : 'SPOT'));
-      b.onclick = () => { store.set({ marketId: m.instrumentId! }); close(); };
-      box.append(b);
-    }
-    const other = h('button', { type: 'button', class: 'cc-item cc-more' }, 'Another coin…');
-    other.onclick = () => { close(); void import('../coin-dialog.ts').then(c => c.openCoinDialog({})); };
-    box.append(other);
-  });
+  // The market (2026-12-09, as on the terminal's own bar): the coin, the market (venue, pair, spot or perp), Both / Spot / Perp for the
+  // liquidity views and the Venues switches; the chart type menu (Candles, Outline candles, OHLC bars, Line, Hidden, High and low prices,
+  // Candle colours) sits after the timeframes. The same controls as the terminal, so a change here is the same change there.
+  const market = h('div', { class: 'cc-market', role: 'group', ariaLabel: 'Market' });
+  const chartType = h('div', { class: 'cc-type' });
+  host.hostMarket(market, chartType);
 
   // The timeframes.
   const tfs = h('div', { class: 'cc-tfs', role: 'group', ariaLabel: 'Timeframe' });
@@ -138,7 +124,6 @@ export function mountCleanChart(app: HTMLElement, host: CleanHost): void {
         check('CVD by order size', 'Market orders by size, liquidations and open interest change per candle (Flow history).', s.show.sizes, showOn('sizes'))),
       cat('Averages', ind('ema'), ind('sma'), ind('vwap'), ind('rvwap'), ind('bb'), ind('amtvwap'), ind('hull')),
       cat('Reversals', ind('leledc')),
-      cat('Wall St', ind('gp'), ind('gpvol')),
       cat('Oscillators', ind('rsi'), ind('stochrsi'), ind('macd')),
       cat('Profiles',
         check('Volume Profile', 'Volume traded at each price, beside the price scale.', s.show.profile, showOn('profile')),
@@ -206,9 +191,9 @@ export function mountCleanChart(app: HTMLElement, host: CleanHost): void {
   look.dataset.id = 'look';
   look.onclick = () => menu(look, box => {
     const s = store.state, p = paletteOf(s.theme);
-    const preset = (name: string, colors: CandleColors, type: ChartType): HTMLElement => h('button', { type: 'button', class: 'cc-preset', textContent: name, onclick: () => { store.set({ candleColors: colors, chartType: type }); host.redraw(); paint(); } });
+    const preset = (name: string, colors: CandleColors, type: ChartType): HTMLElement => h('button', { type: 'button', class: 'cc-preset', textContent: name, onclick: () => { store.set({ candleColors: colors, chartType: type, show: { ...store.state.show, candles: true } }); host.redraw(); paint(); } });
     const mono = p.text, hollow = p.bg;
-    const styles = h('div', { class: 'cc-seg' }, ...CHART_TYPES.map(c => h('button', { type: 'button', class: s.chartType === c ? 'on' : '', textContent: ({ candles: 'Solid', outline: 'Hollow', bars: 'Bars', line: 'Line' } as const)[c], onclick: () => { store.set({ chartType: c }); paint(); } })));
+    const styles = h('div', { class: 'cc-seg' }, ...CHART_TYPES.map(c => h('button', { type: 'button', class: s.chartType === c ? 'on' : '', textContent: ({ candles: 'Solid', outline: 'Hollow', bars: 'Bars', line: 'Line' } as const)[c], onclick: () => { store.set({ chartType: c, show: { ...store.state.show, candles: true } }); paint(); } })));
     const colour = (label: string, dir: 'up' | 'down', parts: ('body' | 'border' | 'wick')[]): HTMLElement => {
       const cur = store.state.candleColors[dir][parts[0]!] ?? (dir === 'up' ? p.candleUp : p.candleDown);
       const input = h('input', { type: 'color', value: cur });
@@ -268,18 +253,9 @@ export function mountCleanChart(app: HTMLElement, host: CleanHost): void {
   const keepColours = (): void => { try { if (localStorage.getItem(KEPT) === null) localStorage.setItem(KEPT, JSON.stringify(store.state.candleColors)); } catch { /* storage off */ } };
   const ownColours = (): Store['state']['candleColors'] | null => { try { const v = localStorage.getItem(KEPT); if (v === null) return null; localStorage.removeItem(KEPT); return readCandleColors(JSON.parse(v)); } catch { return null; } };
   const GP = [indicatorId('gp'), indicatorId('gpvol')];
-  const applyPreset = (name: 'scalp' | 'amt' | 'pa' | 'gp'): void => {
+  const applyPreset = (name: 'scalp' | 'amt' | 'pa'): void => {
     const s = store.state;
     let recs = host.scripts.records.filter(r => (!r.id.startsWith('ryuu-ind-') || (name !== 'pa' && r.id !== indicatorId('amtvwap'))) && !GP.includes(r.id));
-    if (name === 'gp') {
-      // Directive 22 §3.1: Wall St GP: the price as a white line over navy, volume with SMAVG (15) under it, the Day Session box, the Wall St
-      // theme; candles, heatmap and the flow columns step aside (each comes back from its own menu, or with another preset).
-      host.scripts.setRecords(withIndicator(withIndicator(recs, 'gp', true), 'gpvol', true));
-      setHeatOff(true);
-      store.set({ theme: 'desk', show: { ...s.show, candles: false, volume: false, footprint: false, cvd: false, bubbles: false }, tpo: { ...s.tpo, on: false }, absorption: { ...s.absorption, on: false } });
-      host.scripts.showScripts(); host.redraw(); paintCounts();
-      return;
-    }
     if (name === 'amt') recs = withIndicator(recs, 'amtvwap', true);
     host.scripts.setRecords(recs);
     const colours = name === 'amt' ? (keepColours(), readCandleColors(MONO)) : ownColours();
@@ -296,15 +272,21 @@ export function mountCleanChart(app: HTMLElement, host: CleanHost): void {
   };
   presets.onclick = () => menu(presets, (box, close) => {
     box.append(h('div', { class: 'cc-head' }, 'Presets'));
-    for (const [key, title, sub] of [['gp', 'Wall St GP', 'White price line over navy, volume with SMAVG (15), Day Session box'], ['scalp', 'Scalp Footprint', 'Bid × ask footprint, absorption and CVD'], ['amt', 'AMT Session TPO', 'Session TPO, AMT VWAP value bands, monochrome hollow candles'], ['pa', 'Clean PA', 'Candles, drawing tools and key levels only']] as const) {
+    for (const [key, title, sub] of [['scalp', 'Scalp Footprint', 'Bid × ask footprint, absorption and CVD'], ['amt', 'AMT Session TPO', 'Session TPO, AMT VWAP value bands, monochrome hollow candles'], ['pa', 'Clean PA', 'Candles, drawing tools and key levels only']] as const) {
       const b = h('button', { type: 'button', class: 'cc-item' }, h('span', {}, title), h('small', {}, sub));
       b.onclick = () => { applyPreset(key); close(); };
       box.append(b);
     }
   });
 
-  // Directive 22 §3.2: Auto-Build Wall St opens this chart with the Wall St GP preset (once).
-  try { if (localStorage.getItem('ryuu-cc-next-preset') === 'gp') { localStorage.removeItem('ryuu-cc-next-preset'); setTimeout(() => applyPreset('gp'), 400); } } catch { /* storage off */ }
+  // 2026-12-09 (the owner): Wall St is a theme, not a button. Its chart is the Line type (white over navy, heat-pane), chosen when the theme
+  // is chosen; another theme brings the candles back. The GP scripts and hidden candles of the earlier GP preset are undone once.
+  if (host.scripts.records.some(r => GP.includes(r.id))) {
+    host.scripts.setRecords(host.scripts.records.filter(r => !GP.includes(r.id)));
+    if (!store.state.show.candles) store.set({ show: { ...store.state.show, candles: true, volume: true } });
+  }
+  try { localStorage.removeItem('ryuu-cc-next-preset'); } catch { /* storage off */ }
+  wallStLine(store);
 
   // Layouts: the chart's setup kept under a name, and back.
   const layouts = h('button', { type: 'button', class: 'cc-btn', title: 'Save this chart\'s setup, or load one saved' }, icon('<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>'), h('span', {}, 'Layout'));
@@ -359,8 +341,8 @@ export function mountCleanChart(app: HTMLElement, host: CleanHost): void {
       h('p', { class: 'cc-note' }, 'The 30 largest accounts of each group (Money Printer to Giga-Rekt, Leviathan to Shrimp), read live from the Hyperliquid public API. Describes positioning; not a signal. Not financial advice.'));
   });
   paintCohorts();
-  daySession(store, host, () => active().has(indicatorId('gp')));
-  bar.append(symbol, tfs, h('span', { class: 'cc-sep' }), indicators, flow, overlays, cohorts, look, h('span', { class: 'cc-fill' }), presets, layouts, logSetup, shot, gear, back);
+  daySession(store, host, () => store.state.theme === 'desk' && store.state.chartType === 'line' && store.state.show.candles);
+  bar.append(market, h('span', { class: 'cc-sep' }), tfs, chartType, h('span', { class: 'cc-sep' }), indicators, flow, overlays, cohorts, look, h('span', { class: 'cc-fill' }), presets, layouts, logSetup, shot, gear, back);
   app.prepend(bar);
 
   const paintCounts = (): void => {
@@ -372,7 +354,7 @@ export function mountCleanChart(app: HTMLElement, host: CleanHost): void {
     flow.querySelector('.cc-count')!.textContent = f ? String(f) : '';
   };
   const paint = (): void => {
-    paintSymbol(); paintCounts();
+    paintCounts();
     for (const [i, b] of tfButtons.entries()) b.setAttribute('aria-pressed', String(store.state.timeframe === TIMEFRAMES[i]));
   };
   store.subscribe?.(paint);
@@ -403,6 +385,27 @@ export function mountCleanChart(app: HTMLElement, host: CleanHost): void {
 }
 
 /**
+ * 2026-12-09: the Wall St theme and the chart type move together. Choosing Wall St draws the price as a line (the type in use is kept);
+ * leaving it for another theme brings that type back, unless another was picked meanwhile. Either can still be changed by hand afterwards.
+ */
+const BEFORE_WALLST = 'ryuu-cc-type-before-wallst';
+function wallStLine(store: Store): void {
+  let theme = store.state.theme;
+  store.subscribe?.(() => {
+    const s = store.state; if (s.theme === theme) return;
+    const was = theme; theme = s.theme;
+    if (s.theme === 'desk' && was !== 'desk') {
+      try { localStorage.setItem(BEFORE_WALLST, s.chartType); } catch { /* storage off */ }
+      if (s.chartType !== 'line' || !s.show.candles) store.set({ chartType: 'line', show: { ...s.show, candles: true } });
+    } else if (was === 'desk' && s.theme !== 'desk' && s.chartType === 'line') {
+      let back: ChartType = 'candles';
+      try { const v = localStorage.getItem(BEFORE_WALLST); if (v && (CHART_TYPES as readonly string[]).includes(v) && v !== 'line') back = v as ChartType; localStorage.removeItem(BEFORE_WALLST); } catch { /* storage off */ }
+      store.set({ chartType: back });
+    }
+  });
+}
+
+/**
  * Directive 22 §3.1: the Day Session box of the GP chart: the last price, the day's high, average (volume-weighted) and low, from the
  * chart's own candles since 00:00 UTC, floating over the top left of the plot while the GP line is on.
  */
@@ -428,7 +431,8 @@ function daySession(store: Store, host: CleanHost, on: () => boolean): void {
         .map(([k, v]) => h('div', { class: 'gp-row' }, h('span', {}, k), h('em', {}, fmt(v)))));
     }
     const p = host.chart.plotBox();
-    box.style.left = `${Math.round(p.left + 12)}px`; box.style.top = `${Math.round(p.top + 66)}px`;
+    // Top right of the plot, under its Layouts / Draw buttons: clear of the legend and the drawing rail on the left (2026-12-09).
+    box.style.left = `${Math.round(p.left + p.width - (box.offsetWidth || 170) - 12)}px`; box.style.top = `${Math.round(p.top + 44)}px`;
   };
   paint();
   store.subscribe(paint);

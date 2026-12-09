@@ -97,6 +97,8 @@
       tile('Cumulative', cum ? cum.total : null, cum ? (cum.since === 'launch' ? 'since the ETFs launched' : `since ${short(cum.since)}`) : '', big));
     $('#etf-chart-h').textContent = `Daily net flow · last ${recent.length} trading days${r.locked ? ' (free preview)' : ''}`;
     chart(recent); historyTable(recent);
+    const src = [...document.querySelectorAll('.in-credit a')].find((a) => /farside|sosovalue/i.test(a.href));   // the source line follows the API
+    if (src && r.credit) { src.textContent = r.credit.name; src.href = r.credit.url; }
     const note = $('#etf-history').closest('.in-card').querySelector('.in-credit');
     if (r.locked) { lockCard(r.preview || rows.length); note.textContent = 'Newest first. Total net flow per day, US$ millions; − is money out.'; }
     else { $('#etf-history').closest('.in-card').querySelector('.in-lock')?.remove(); note.textContent = 'Newest first. The five biggest funds of the period by flow; Others is the rest. US$ millions; − is money out.'; }

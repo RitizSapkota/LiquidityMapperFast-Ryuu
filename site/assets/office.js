@@ -386,10 +386,19 @@
   async function etfStatus() {
     const s = $('#etf-status'); if (!s) return;
     try {
-      const { assets } = await api('etf');
+      const { assets, auto } = await api('etf');
       s.textContent = assets.length ? 'Saved: ' + assets.map((a) => `${a.asset.toUpperCase()} to ${a.last} (${a.days} days)`).join(' · ') : 'Nothing saved yet.';
+      const a = $('#etf-auto'); if (a) { a.textContent = auto ? 'Automatic updates: ON (SOSO_API_KEY is set).' : 'Automatic updates: OFF. Add the SOSO_API_KEY secret in Cloudflare to turn them on.'; a.style.color = auto ? '#20e3a2' : '#ffb020'; }
     } catch (e) { s.textContent = e.message; }
   }
+  $('#etf-sync').onclick = async (e) => {
+    const b = e.currentTarget; b.disabled = true; b.textContent = 'Syncing…';
+    try {
+      const { results } = await api('etf-sync', {});
+      toast(results.map((o) => `${(o.asset || '').toUpperCase()}: ${o.ok ? `${o.days} days to ${o.last}` : o.error || o.skipped}`).join(' · '), !results.some((o) => o.ok));
+      etfStatus();
+    } catch (err) { toast(err.message, true); } finally { b.disabled = false; b.textContent = 'Sync ETF flows now'; }
+  };
   $('#etf-form').onsubmit = async (e) => {
     e.preventDefault();
     const f = e.target, btn = $('.bo-btn', f); btn.disabled = true;

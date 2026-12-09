@@ -53,7 +53,7 @@ export const PALETTES: Record<string, Palette> = {
     bid: '#0a8a63', bidSoft: '#cdeee2', ask: '#c2263c', askSoft: '#f6d3d8', candleUp: '#0a8a63', candleDown: '#c2263c', poc: '#6b3fd1', level: '#4a5568', vwap: '#a15c00' },
   // Ryuu Jade (Ryuu Capital, 2026-12-05): the 1990s desktop in the house colours. Silver windows on a jade desk (the gaps between the panes,
   // chrome.css `[data-palette="jade"]`), a deep jade title bar, white charts with the classic long green and short crimson.
-  jade: { label: 'Ryuu Jade', dark: false, frame: 'bevel', bg: '#fbfbf8', panel: '#fbfbf8', text: '#0d1b1c', muted: '#46575a', line: '#dfe3e2', accent: '#0b6b55', ui: '#0b4a3e',
+  jade: { label: '90s', dark: false, frame: 'bevel', bg: '#fbfbf8', panel: '#fbfbf8', text: '#0d1b1c', muted: '#46575a', line: '#dfe3e2', accent: '#0b6b55', ui: '#0b4a3e',
     bid: '#17794f', bidSoft: '#cfe8dc', ask: '#b0224c', askSoft: '#f1cdd8', candleUp: '#17794f', candleDown: '#b0224c', poc: '#6b3fd1', level: '#5d6b6e', vwap: '#9a5a00',
     chrome: { edge: '#0d1b1c', edgeLit: '#ffffff', hi: '#ffffff', lo: '#7d8485', face: '#c6cacb', title: '#c6cacb', well: '#ffffff', bar: '#0b4a3e', barText: '#ffffff' } },
   // RYUU DESK (Ryuu Capital, 2026-12-06): the institutional desk. Near-black panes on hairline borders, square corners, amber for focus and the

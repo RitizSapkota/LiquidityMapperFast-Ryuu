@@ -10,6 +10,7 @@
 import { siteOrigin } from '../../_lib/site.js';
 import { stripe, planProblem, PLANS } from '../../_lib/stripe.js';
 import { parseFarside } from '../../_lib/farside.js';
+import { etfSync } from '../../_lib/etf-sync.js';
 import { readMember } from '../../_lib/member.js';
 import { inviteLink, sendInvite } from '../../_lib/invite.js';
 import { DEFAULTS, audit, db, hashPassword, normEmail, passwordProblem, saveSettings, settings, validEmail } from '../../_lib/db.js';
@@ -306,7 +307,7 @@ async function engagement(env) {
 async function etfStatus(env) {
   const d = await db(env); if (!d) return json(NO_DB, 503);
   const r = await d.prepare('SELECT asset, MAX(day) last, COUNT(*) days FROM etf GROUP BY asset').all();
-  return json({ assets: r.results ?? [] });
+  return json({ assets: r.results ?? [], auto: !!env.SOSO_API_KEY });
 }
 async function etfSave(env, request) {
   const d = await db(env); if (!d) return json(NO_DB, 503);
@@ -382,6 +383,13 @@ export async function onRequest({ request, env, params }) {
     if (route === 'engagement' && method === 'GET') return await engagement(env);
     if (route === 'etf' && method === 'GET') return await etfStatus(env);
     if (route === 'etf' && method === 'POST') return await etfSave(env, request);
+    if (route === 'etf-sync' && method === 'POST') {   // 2026-12-09: Sync now: BTC, ETH and SOL one after another
+      if (!env.SOSO_API_KEY) return json({ error: 'Add the SOSO_API_KEY secret in Cloudflare first (free key: sosovalue.com/developer/dashboard).' }, 400);
+      const out = [];
+      for (const a of ['btc', 'eth', 'sol']) out.push(await etfSync(env, { asset: a, force: true }));
+      await audit(env, 'etf', 'sync', out.map((o) => `${o.asset || ''} ${o.ok ? `${o.days} days to ${o.last}` : o.error || o.skipped}`).join('; '));
+      return json({ results: out });
+    }
     if (route === 'bot' && method === 'GET') return await botTelemetry(env);
     if (route === 'health' && method === 'GET') return await systemHealth(env);
     return json({ error: 'Not found.' }, 404);

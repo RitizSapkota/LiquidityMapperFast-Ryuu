@@ -31,7 +31,7 @@ const COMMANDS: readonly Command[] = [
   { word: 'WALLS', hint: 'Order book statistics: imbalance, nearest walls, placed vs pulled', run: () => { (document.querySelector('.walls-btn') as HTMLButtonElement | null)?.click(); } },
   { word: 'ALERTS', hint: 'Open Astraeus Alerts', run: () => { (document.querySelector('.al-btn') as HTMLButtonElement | null)?.click(); } },
   { word: 'DESK', hint: 'Switch to the Wall St theme', run: s => s.set({ theme: 'desk', themePicked: true }) },
-  { word: 'WALLST', hint: 'Auto-Build: Wall St desk: theme, GP chart beside the market matrix, top trades', run: s => { s.set({ theme: 'desk', themePicked: true }); void import('./workspace-tabs.ts').then(m => m.autoBuildWallSt()); } },
+  { word: 'WALLST', hint: 'Wall St theme (the chart becomes a line chart)', run: s => { s.set({ theme: 'desk', themePicked: true }); } },
   { word: 'SPLIT', hint: 'Split view on or off: the active tab beside another app tab', run: () => { void import('./workspace-tabs.ts').then(m => m.splitWith(document.documentElement.classList.contains('ws-split') ? null : '')); } },
   { word: 'LINK', hint: 'Link or unlink this browser\'s Ryuu windows (theme and coin follow across monitors)', run: () => { void import('./cross-window.ts').then(m => { m.setLinked(!m.linked()); }); } },
   { word: 'PRIVACY', hint: 'Streamer mode on or off: hides the account links and tracked wallets while you record', run: () => { togglePrivacy(); } },
@@ -141,7 +141,6 @@ export function togglePrivacy(on?: boolean): void {
 /** "/" (not while typing) or Ctrl/Cmd+K opens the bar (toolbar.ts calls this once). */
 export function listenForCommand(store: Store): void {
   try { if (localStorage.getItem(PRIVATE)) togglePrivacy(true); } catch { /* storage off */ }
-  addEventListener('ryuu-wallst', () => runCommand(store, 'WALLST'));
   void import('./cross-window.ts').then(m => m.linkWindows(store));
   addEventListener('keydown', e => {
     const target = e.target as HTMLElement | null, typing = !!target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));

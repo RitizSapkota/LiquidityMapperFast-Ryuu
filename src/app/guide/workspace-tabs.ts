@@ -198,20 +198,6 @@ export function splitWith(id: string | null): void {
   state = id === null || !other ? { tabs: state.tabs, active: state.active } : { ...state, split: other };
   show();
 }
-/** Directive 22 §3.2: Auto-Build Wall St: a GP chart tab (Wall St GP preset), the market matrix and the top trades, chart and matrix side by side. */
-export function autoBuildWallSt(): void {
-  if (!state) return;
-  try { localStorage.setItem('ryuu-cc-next-preset', 'gp'); } catch { /* storage off */ }
-  const add = (kind: AppKind, name: string): string => {
-    const have = state!.tabs.find(t => t.kind === kind && (kind !== 'chart' || t.name === name));
-    if (have) { have.name = name; return have.id; }
-    const r = addTab(state!, kind, `${kind}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`); state = r.state;
-    const tab = state.tabs.find(t => t.id === r.tab)!; tab.name = name; return tab.id;
-  };
-  const chart = add('chart', 'GP Chart'), matrix = add('screener', 'Matrix'); add('whales', 'Top Trades');
-  state = { ...state, active: chart, split: matrix };
-  show();
-}
 /** Rename a tab in place: Enter or leaving the box keeps the name, Escape keeps the old one, an empty box goes back to the usual name. */
 function rename(t: WsTab, b: HTMLElement): void {
   const label = b.querySelector('.ws-name'); if (!label || b.querySelector('input')) return;
@@ -278,8 +264,7 @@ export function mountWorkspaceTabs(app: HTMLElement): void {
   };
   addEventListener('mousedown', e => { if (!pop.hidden && !pop.contains(e.target as Node) && e.target !== plus) pop.hidden = true; });
   addEventListener('keydown', e => { if (e.key === 'Escape') pop.hidden = true; });
-  pop.prepend(el('button', { type: 'button', class: 'ws-pick ws-wallst', role: 'menuitem', onclick: () => { pop.hidden = true; dispatchEvent(new Event('ryuu-wallst')); } },
-    el('b', { textContent: 'Auto-Build: Wall St' }), el('span', { textContent: 'Wall St theme, a GP chart beside the market matrix, and the top trades' })));
+  // 2026-12-09 (the owner): no Auto-Build button; Wall St is chosen in the theme menu like any other theme.
   splitBtn = el('button', { type: 'button', class: 'ws-split-btn', textContent: '◫', title: 'Split view: the active tab on the left, another app tab on the right', ariaLabel: 'Split view', onclick: () => splitWith(state?.split ? null : '') } as Partial<HTMLButtonElement>);
   bar = el('nav', { class: 'ws-tabs', ariaLabel: 'Ryuu Terminal workspace' }, list, plus, splitBtn);
   document.body.append(pop);

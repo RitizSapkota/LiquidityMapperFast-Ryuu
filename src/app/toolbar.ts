@@ -488,6 +488,11 @@ export class Toolbar {
   /** The drawing tools' button (draw/bar.ts, set by the page), in the map's corner beside Select. */
   #drawCorner: HTMLElement | null = null;
   setDrawButton(button: HTMLElement): void { this.#drawCorner = button; this.#arrange(); }
+  /** Ryuu Capital (2026-12-09): where the market controls live when not on this bar: the clean chart's bar (every chart tab) holds the coin,
+   *  the market, Both / Spot / Perp, the Venues button and the chart type, as the full bar shows them. */
+  #marketHost: HTMLElement | null = null;
+  #typeHost: HTMLElement | null = null;
+  hostMarket(host: HTMLElement, typeHost: HTMLElement): void { this.#marketHost = host; this.#typeHost = typeHost; this.#arrange(); }
   onSelectMarket: (id: string) => void = () => {};
   /** The person applied a venue selection (a server brings the new feeds up some seconds later). */
   onVenuesApplied: () => void = () => {};
@@ -959,6 +964,7 @@ export class Toolbar {
   placeRecenter(host: HTMLElement): void { this.#mapHost = host; this.#arrange(); }
 
   #arrange(): void {
+    if (this.#marketHost) { this.#marketHost.replaceChildren(this.#coin, this.#market, this.#scope, this.#venuesButton!); this.#typeHost?.replaceChildren(this.#chartType); }
     this.#recenter.classList.toggle('map-recenter', !compactBar() && this.#mapHost !== null);
     if (!compactBar()) {
       this.#sheet?.close();
@@ -990,7 +996,7 @@ export class Toolbar {
       tools.append(this.#collapse);
       this.#deckBreaks = []; this.#fitted = null; this.#fittedOrder = '';
       this.#decks = [
-        deck('market', t('Market'), [this.#coin, this.#market], [this.#scope, this.#venuesButton!]),
+        ...(this.#marketHost ? [] : [deck('market', t('Market'), [this.#coin, this.#market], [this.#scope, this.#venuesButton!])]),
         deck('mix', t('Venues'), [this.#mixer.root]),
         deck('time', t('Time'), [this.#timeframes], inCorner ? [] : [this.#recenter]),
         deck('heat', t('Heatmap'), [this.#heatShow, this.#source, ...(LAYER_CHOICE ? [this.#layer] : []), this.#heat.style], [this.#heatSplit]),
@@ -1018,7 +1024,7 @@ export class Toolbar {
     this.root.replaceChildren(
       el('div', { class: 'tb-bar' },
         // The coin alone (Karl, 2026-10-17): the market is chosen in Settings, where the venues are.
-        el('div', { class: 'tb-row tb-main' }, this.#brand, this.#coin, this.#spacer, this.#tapeView, this.#status, this.#flip, this.#more, this.#collapse),
+        el('div', { class: 'tb-row tb-main' }, this.#brand, ...(this.#marketHost ? [] : [this.#coin]), this.#spacer, this.#tapeView, this.#status, this.#flip, this.#more, this.#collapse),
         el('div', { class: 'tb-row tb-time' }, this.#timeframes, this.#recenter)),
       this.#expand, this.#notice.root, this.#coinNotice, this.#invite.root, this.#update.root);
   }

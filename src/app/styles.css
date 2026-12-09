@@ -2258,3 +2258,14 @@ html.ws-split-term #app { width: 50vw; }
 .ws-pick.ws-wallst b { color: #ff9900; }
 html.ryuu-privacy .ryuu-session, html.ryuu-privacy [class^="tw-"], html.ryuu-privacy .risk-calc, html.ryuu-privacy [data-private] { visibility: hidden !important; }
 html.popout .ws-tabs { display: none; }
+
+/* 2026-12-09: the terminal's market controls in the clean chart's bar (every chart tab): coin, market, Both / Spot / Perp, Venues, chart type. */
+.cc-bar .cc-market { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.cc-bar .cc-market .coin-btn { font-size: 13px; font-weight: 700; border-color: var(--line); }
+.cc-bar .cc-market select.market { height: 28px; max-width: 190px; font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; cursor: pointer; }
+.cc-bar .cc-market .seg.scope { display: inline-flex; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+.cc-bar .cc-market .seg.scope button { height: 26px; border: 0; border-radius: 0; padding: 0 8px; color: var(--muted); }
+.cc-bar .cc-market .seg.scope button.on { background: var(--ui, var(--accent)); color: var(--on-ui, #fff); }
+.cc-bar .cc-market .venues-btn { border-color: var(--line); }
+.cc-bar .cc-type { display: inline-flex; flex: none; }
+.cc-bar .cc-type .chart-type { border-color: var(--line); padding: 0 6px; }

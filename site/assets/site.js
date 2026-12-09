@@ -11,7 +11,7 @@
     velvet:   { label: 'Velvet', note: 'Violet night', frame: 'editor', bg: '#282a36', panel: '#21222c', panel2: '#2c2e3b', text: '#f8f8f2', muted: '#8491b6', line: '#44475a', accent: '#bd93f9', ui: '#8be9fd', up: '#50fa7b', down: '#ff5555', gold: '#f1fa8c' },
     amber:    { label: 'Amber', note: 'Amber phosphor', frame: 'textmode', bg: '#000000', panel: '#0a0700', panel2: '#120c00', text: '#ffa800', muted: '#b27600', line: '#5c3c00', accent: '#ffa800', ui: '#ffd080', up: '#ffd080', down: '#c25e00', gold: '#ffe9b8' },
     desk:     { label: 'Wall St', note: 'Institutional desk', frame: 'editor', bg: '#000000', panel: '#0a0c0e', panel2: '#101214', text: '#e6e9ed', muted: '#8f98a6', line: '#262c34', accent: '#ff9900', ui: '#38bdf8', up: '#00e676', down: '#ff3b30', gold: '#ffd166' },
-    jade:     { label: 'Ryuu Jade', note: 'Light jade', frame: 'editor', light: true, bg: '#fbfbf8', panel: '#f3f5f2', panel2: '#eceff0', text: '#0d1b1c', muted: '#46575a', line: '#dfe3e2', accent: '#0b6b55', ui: '#0b4a3e', up: '#17794f', down: '#b0224c', gold: '#9a5a00' },
+    jade:     { label: '90s', note: '1990s desktop', frame: 'editor', light: true, bg: '#fbfbf8', panel: '#f3f5f2', panel2: '#eceff0', text: '#0d1b1c', muted: '#46575a', line: '#dfe3e2', accent: '#0b6b55', ui: '#0b4a3e', up: '#17794f', down: '#b0224c', gold: '#9a5a00' },
     daylight: { label: 'Daylight', note: 'Light, colour-blind safe', frame: 'editor', light: true, bg: '#ffffff', panel: '#f6f8fa', panel2: '#eef1f5', text: '#1f2328', muted: '#59636e', line: '#d1d9e0', accent: '#0969da', ui: '#1b7c83', up: '#0969da', down: '#bc4c00', gold: '#9a6700' },
   };
   const KEY = 'ryuu-site-theme', CUSTOM_KEY = 'ryuu-site-custom';
