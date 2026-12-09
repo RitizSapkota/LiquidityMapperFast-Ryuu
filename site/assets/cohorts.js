@@ -281,8 +281,33 @@
     }));
   }
 
+  // Directive 25 §2: the public preview. The server works out the summary and three sample groups (BTC); nothing else is sent.
+  async function preview() {
+    const root = $('#co');
+    [...root.children].forEach((c) => { if (c.id !== 'co-status' && c.id !== 'co-credit') c.hidden = true; });
+    const s = await fetch('/api/cohorts', { credentials: 'same-origin' }).then((r) => r.ok ? r.json() : null).catch(() => null);
+    if (!s || !s.ok) { $('#co-status').textContent = 'The live cohort data is being refreshed. Try again in a minute.'; return; }
+    const tot = s.summary.long + s.summary.short, lp = tot ? Math.round(s.summary.long / tot * 100) : null;
+    $('#co-status').textContent = `BTC · ${s.accounts.toLocaleString()} large accounts read · Last updated: ${new Date(s.at).toLocaleTimeString()} · free preview`;
+    const tiles = el('div', 'in-tiles');
+    const tile = (k, v, cls) => { const t = el('div', 'in-tile'); t.append(el('span', null, k), el('b', cls || null, v)); return t; };
+    tiles.append(tile('Tracked longs · BTC', usd(s.summary.long), 'up'), tile('Tracked shorts · BTC', usd(s.summary.short), 'dn'), tile('Bias', lp == null ? '—' : `${lp}% long`), tile('Wallet groups', String(s.groups)));
+    const card = el('div', 'in-card'), table = el('table', 'in-table'), head = el('tr');
+    ['Group', 'Holding BTC', 'Long', 'Short', 'Bias'].forEach((h) => head.append(el('th', null, h))); table.append(head);
+    s.rows.forEach((g) => {
+      const t = g.long + g.short, tr = el('tr'), name = el('td', null, g.name); name.append(el('small', null, `${g.rule} · ${g.count.toLocaleString()} accounts`));
+      tr.append(name, el('td', null, `${g.holders} of ${g.sampled}`), el('td', 'in-up', g.long ? usd(g.long) : '—'), el('td', 'in-down', g.short ? usd(g.short) : '—'), el('td', null, t ? `${Math.round(g.long / t * 100)}% long` : '—'));
+      table.append(tr);
+    });
+    const scroll = el('div', 'in-scroll'); scroll.append(table);
+    card.append(el('h2', null, 'Positioning by group · BTC · sample'), scroll);
+    window.ryuuLock(card, { title: 'Unlock Full Smart Money & Cohorts', text: `You are seeing 3 of ${s.groups} wallet groups, BTC only. Members get every group on BTC, ETH, HYPE and SOL, live flow, position changes of the top-profit wallets, divergence calls, the liquidation, stop and take-profit ladder, and wallet tracking.`, cols: 5, first: 'Group name', cell: '$00.0M' });
+    $('#co-status').after(tiles, card);
+  }
+
   async function start() {
     if (!document.getElementById('co')) return;
+    if (window.ryuuPreview) return preview();
     data = await fetch('/data/cohorts.json').then((r) => r.ok ? r.json() : null).catch(() => null);
     if (!data) { $('#co-status').textContent = 'The wallet groups could not be loaded. Try again in a minute.'; return; }
     data.groups.forEach((g, gi) => g.flow.forEach((i) => { const a = `0x${data.wallets[i]}`; const l = flowOf.get(a) || []; l.push(gi); flowOf.set(a, l); }));

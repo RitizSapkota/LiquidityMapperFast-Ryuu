@@ -9,6 +9,7 @@
 // A toggle shows or hides the layer (kept in this browser). Describes positioning; not a signal, not financial advice.
 (function () {
   'use strict';
+  if (document.documentElement.getAttribute('data-access') === 'preview') return;   // members' layer (directive 25 §2)
   const BASE = 'https://levels.liquiditymapper.com/v1';
   const KEY = 'ryuu-hl-open', DAY = 86_400_000, WIN = 6 * 3_600_000, DAYS = 3, RANGE = 0.12, ROWS = 48;
   const host = document.getElementById('hl-open'); if (!host) return;

@@ -1,5 +1,5 @@
 /** A host that only serves files (GitHub Pages, Cloudflare Pages): no server answers there, so it is not asked (a round trip of every start, ~0.2 s). */
-export const fileHost = (): boolean => /(?:\.github\.io|\.pages\.dev|(?:^|\.)liquiditymapper\.com)$/.test(location.hostname);
+export const fileHost = (): boolean => /(?:\.github\.io|\.pages\.dev|(?:^|\.)liquiditymapper\.com|(?:^|\.)ryuucapital\.xyz)$/.test(location.hostname);
 
 /** What a local server's `/api/health` names itself (src/server/http.mts). */
 export const LOCAL_SERVICE = 'liquidity-mapper-fast-local';

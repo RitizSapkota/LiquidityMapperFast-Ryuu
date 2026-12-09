@@ -7,6 +7,7 @@
 import { readdirSync, readFileSync, writeFileSync, statSync } from 'node:fs';
 import { join, extname, relative } from 'node:path';
 import { transform } from 'esbuild';
+import { createHash } from 'node:crypto';
 
 const OUT = 'out';
 const walk = (d) => readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? walk(p) : [p]; });
@@ -32,4 +33,15 @@ for (const f of files) {
   saved += src.length - out.length;
   writeFileSync(f, out);
 }
+// Directive 25 §1.1: every page links its scripts and styles with a fingerprint of their content (assets/site.css?v=1a2b3c4d), so a
+// browser holding an older copy fetches the new one the moment a publish changes it.
+const tag = {};
+for (const f of walk(OUT)) { const rel = relative(OUT, f).replace(/\\/g, '/'); if (/^assets\/[^/]+\.(js|css)$/.test(rel)) tag[rel] = createHash('sha256').update(readFileSync(f)).digest('hex').slice(0, 10); }
+let tagged = 0;
+for (const f of walk(OUT).filter((p) => extname(p).toLowerCase() === '.html')) {
+  const src = readFileSync(f, 'utf8');
+  const out = src.replace(/((?:href|src)=")(\/?)(assets\/[\w.-]+\.(?:js|css))(")/g, (m, a, slash, p, z) => tag[p] ? (tagged++, `${a}${slash}${p}?v=${tag[p]}${z}`) : m);
+  if (out !== src) writeFileSync(f, out);
+}
+console.log(`> Versioned ${tagged} script and style links.`);
 console.log(`> Hardened out\\: ${js} scripts and ${css} styles minified, comments removed from ${html} pages (${Math.round(saved / 1024)} KB smaller); no source maps or internal files.`);

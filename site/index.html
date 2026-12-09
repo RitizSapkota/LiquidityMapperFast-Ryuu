@@ -34,16 +34,17 @@
       </a>
       <nav class="nav-links" aria-label="Sections">
         <a href="#desk">Free desk</a>
-        <a href="#membership">Membership</a>
-        <a href="#pricing">Pricing</a>
-        <a href="#faq">FAQ</a>
+        <a href="#membership" data-auth-show="out">Membership</a>
+        <a href="#pricing" data-auth-show="out">Pricing</a>
+        <a href="#faq" data-auth-show="out">FAQ</a>
       </nav>
       <div class="nav-cta">
         <a class="btn btn-ghost btn-sm" href="/members" data-auth-show="in" hidden><span class="long">Member Area</span><span class="short">Members</span></a>
         <a class="btn btn-primary btn-sm" href="/terminal/" data-auth-show="in" hidden><span class="long">Open Terminal</span><span class="short">Terminal</span></a>
         <a class="btn btn-gold btn-sm" href="/office" data-auth-show="owner" hidden><span class="long">Back Office</span><span class="short">Office</span></a>
-        <a class="btn btn-ghost btn-sm" href="signin.html" data-auth-show="out"><span class="long">Member sign in</span><span class="short">Members</span></a>
-        <a class="btn btn-primary btn-sm" href="join.html" data-auth-show="out"><span class="long">Join · <span data-member-price>$45</span>/mo</span><span class="short">Join</span></a>
+        <a class="btn btn-ghost btn-sm" href="/api/signout" data-auth-show="in" hidden>Sign Out</a>
+        <a class="btn btn-ghost btn-sm" href="/signin" data-auth-show="out">Sign In</a>
+        <a class="btn btn-primary btn-sm" href="/join" data-auth-show="out"><span class="long">Become a Member</span><span class="short">Join</span></a>
       </div>
     </div>
   </header>
@@ -75,6 +76,17 @@
             </div>
           </figcaption>
         </figure>
+      </div>
+    </section>
+
+    <!-- Directive 25 §3: the venues the terminal reads, each checked live from the visitor's browser. Public market data only: no partnership is claimed. -->
+    <section class="venues-strip" aria-labelledby="venues-h">
+      <div class="wrap">
+        <div class="vs-head"><h2 id="venues-h">Connected Live Venues &amp; Institutional Data Feeds</h2><p class="vs-count"><span class="live-dot" data-vs-dot></span>7 Exchanges · 11 Live Markets · Real-Time Feeds</p></div>
+        <ul class="vs-list" data-venues>
+          <li data-v="binance"><i></i>BINANCE</li><li data-v="bybit"><i></i>BYBIT</li><li data-v="okx"><i></i>OKX</li><li data-v="coinbase"><i></i>COINBASE</li><li data-v="bitget"><i></i>BITGET</li><li data-v="hyperliquid"><i></i>HYPERLIQUID</li><li data-v="deribit"><i></i>DERIBIT</li>
+        </ul>
+        <p class="vs-fine">Public market data read directly from each venue, perpetual and spot. A green light means the venue answered from your connection just now. Ryuu Capital is independent: not affiliated with or endorsed by these exchanges.</p>
       </div>
     </section>
 

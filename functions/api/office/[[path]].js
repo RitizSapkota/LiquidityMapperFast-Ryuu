@@ -231,7 +231,7 @@ async function saveSettingsRoute(env, request) {
       && (c.title ?? '').length <= 120 && (c.note ?? '').length <= 1500 && !/[<>]/.test((c.title ?? '') + (c.note ?? '')) && url(c.video ?? '') && url(c.vtt ?? '') && ['published', 'draft'].includes(c.status ?? 'published'));
   } catch { return false; } });
   // Directive 21 §6.1: one access switch per product.
-  for (const g of ['gate_cohorts', 'gate_academy', 'gate_etf', 'gate_screener', 'gate_whales', 'gate_markets', 'gate_flows']) pick(g, (v) => ['everyone', 'members', 'hidden'].includes(v));
+  for (const g of ['gate_cohorts', 'gate_academy', 'gate_etf', 'gate_screener', 'gate_whales', 'gate_markets', 'gate_flows']) pick(g, (v) => ['everyone', 'full', 'preview', 'members', 'hidden'].includes(v));
   pick('alerts_access', (v) => ['members', 'everyone'].includes(v));
   pick('announce_on', (v) => ['on', 'off'].includes(v));
   pick('announce_level', (v) => ['info', 'warn', 'live'].includes(v));

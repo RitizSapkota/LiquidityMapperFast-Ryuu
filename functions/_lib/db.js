@@ -94,7 +94,7 @@ export const DEFAULTS = {
   // With a Price ID the join page opens a Stripe Checkout Session made by /api/checkout (the buyer's name and the waiver go into its
   // metadata); without one it falls back to that plan's Payment Link. Lifetime is offered once it has a Price ID or a Payment Link.
   price_life_usd: '450', pay_link_life: 'https://buy.stripe.com/3cIbJ00x72996hPgzfbjW01', price_id_month: '', price_id_life: '',
-  gate_cohorts: 'members', gate_academy: 'members', gate_etf: 'everyone', gate_screener: 'everyone', gate_whales: 'everyone', gate_markets: 'everyone', gate_flows: 'everyone',
+  gate_cohorts: 'everyone', gate_academy: 'members', gate_etf: 'everyone', gate_screener: 'everyone', gate_whales: 'everyone', gate_markets: 'everyone', gate_flows: 'everyone',
 };
 let cached = null, cachedAt = 0;
 /** All settings (defaults filled in), cached for 30 seconds per worker. */
@@ -183,3 +183,14 @@ export const validEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && e.lengt
 /** Whether a granted user's free access is current. */
 // access 'lifetime' (directive 23): a paid one-time Lifetime membership, no end date.
 export const grantCurrent = (u, now = Date.now()) => !!u && !u.paused && (u.access === 'lifetime' || (u.access === 'granted' && (!u.until || u.until > now)));
+
+// Directive 25 §2 (2026-12-09): the access switch per product. 'full': open to everyone, nothing held back. 'preview': everyone sees a
+// limited live preview (the rest blurred under Become a Member / Sign In); members see it all. 'members': members only. 'hidden': a
+// maintenance page for everyone but the owner. For the four products with a preview (Smart Money & Cohorts, Spot ETF Flows, Market
+// Screener, Whale Tracker) the stored value 'everyone' means the public preview; for the others it means fully open.
+export const PREVIEWABLE = new Set(['gate_cohorts', 'gate_etf', 'gate_screener', 'gate_whales']);
+export function gateMode(s, key) {
+  const v = String(s?.[key] || 'members');
+  if (v === 'everyone') return PREVIEWABLE.has(key) ? 'preview' : 'full';
+  return ['full', 'preview', 'members', 'hidden'].includes(v) ? v : 'members';
+}

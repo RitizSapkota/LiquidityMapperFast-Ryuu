@@ -32,6 +32,10 @@ import { PaidStore, type Paid } from './paid.ts';
 import { besideMembership, cannotBuy, cannotHere, keepAgainSettling, keySettling, keyShownFor, lateText, restoreBy, setUpPayment, type Answer, type Fresh } from './page-flow.ts';
 import { drawBuyRows, drawPageParts, money, waitingButton, waitingNote } from './page-top.ts';
 import { features, hero, trust } from './present.ts';
+import { ryuuPlusData } from '../ryuu.ts';
+
+// Ryuu Capital (directive 25 §4): this is the original project's Plus page; the Ryuu build sends it to Ryuu membership instead.
+if (!ryuuPlusData()) { document.documentElement.hidden = true; location.replace('/join'); }
 
 /** The part of Paddle's script this page uses (Paddle.js v2). */
 interface PaddleEvent { name?: string; data?: { transaction_id?: string } }

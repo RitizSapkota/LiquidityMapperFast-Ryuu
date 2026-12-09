@@ -396,6 +396,8 @@
     const signedIn = role !== 'out';
     document.querySelectorAll('[data-auth-show]').forEach((el) => {
       const v = el.getAttribute('data-auth-show');
+      // The owner's links leave the page for anyone else (directive 25 §1.1); the rest only hide, so a later check can show them again.
+      if (v === 'owner' && role !== 'owner') { el.remove(); return; }
       el.hidden = !(v === 'in' ? signedIn : v === 'out' ? !signedIn : v === 'owner' ? role === 'owner' : true);
     });
     document.querySelectorAll('a[data-terminal-cta]').forEach((a) => {
@@ -404,7 +406,18 @@
     });
   }
   if (!AUTH) applyAuth('out');
-  window.ryuuAccount().then((s) => { if (s) applyAuth(roleOf(s)); });
+  // Directive 25 §1.1: the page was drawn on the server for one kind of visitor. If the account says otherwise (signed in or out in
+  // another tab, a page from a cache), load it once more so every part (nav, previews, locks) matches; at most once per page and minute.
+  const kind = (r) => r === 'out' ? 'out' : r === 'owner' ? 'owner' : 'in';
+  window.ryuuAccount().then((s) => {
+    if (!s) return;
+    const role = roleOf(s);
+    if (AUTH && kind(AUTH) !== kind(role)) {
+      const k = `ryuu-reauth:${location.pathname}`, last = Number(sessionStorage.getItem(k)) || 0;
+      if (Date.now() - last > 60_000) { sessionStorage.setItem(k, String(Date.now())); location.reload(); return; }
+    }
+    applyAuth(role);
+  });
   // A page restored from the back/forward cache was drawn for the session it was opened in: check again.
   addEventListener('pageshow', (e) => { if (e.persisted) window.ryuuAccount(true).then((s) => { if (s) { applyAuth(roleOf(s)); if (window.ryuuRedrawNav) window.ryuuRedrawNav(s); } }); });
   // The back office's feature switches (V5 §6): a page part marked data-flag="<module>" is hidden from people the switch leaves out.
@@ -644,4 +657,47 @@
   }
 
   buildSwatches(); applyTheme(initialTheme()); buildBuilder(); liveMap(); deskSide(); reveal(); announce(); memberBar(); legal(); cookieBanner(false);
+})();
+
+// Directive 25 §2: the locked part of a public preview, shared by the screener, the whale tracker and Smart Money & Cohorts (the
+// Spot ETF page has its own, the same look). A blurred placeholder with no real figures in it, under Become a Member and Sign In.
+window.ryuuLock = (host, o) => {
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  host.querySelector(':scope > .in-lock')?.remove();
+  const lock = el('div', 'in-lock'), ghost = el('div', 'in-lock-ghost'); ghost.setAttribute('aria-hidden', 'true');
+  const cols = o.cols || 7;
+  ghost.style.setProperty('--cols', String(cols));
+  for (let i = 0; i < (o.rows || 6); i++) { const row = el('div'); for (let k = 0; k < cols; k++) row.append(el('span', null, k ? (o.cell || '$00.0m') : (o.first || 'XXXX'))); ghost.append(row); }
+  const cta = el('div', 'in-lock-cta'), btns = el('div', 'in-lock-btns');
+  const go = el('a', 'btn btn-primary btn-sm', 'Become a Member'); go.href = '/join';
+  const sign = el('a', 'btn btn-ghost btn-sm', 'Sign In'); sign.href = `/signin?next=${encodeURIComponent(location.pathname)}`;
+  btns.append(go, sign);
+  cta.append(el('h3', null, o.title), el('p', null, o.text), btns);
+  lock.append(ghost, cta);
+  host.append(lock);
+  return lock;
+};
+window.ryuuPreview = document.documentElement.getAttribute('data-access') === 'preview';
+
+// Directive 25 §3: the venues strip. Each light asks the venue's public time endpoint from this browser (an opaque answer is enough:
+// it only shows the venue is reachable from here). Green: answered; grey: no answer from this connection.
+(function venues() {
+  const list = document.querySelector('[data-venues]'); if (!list) return;
+  const PROBE = {
+    binance: 'https://fapi.binance.com/fapi/v1/ping', bybit: 'https://api.bybit.com/v5/market/time', okx: 'https://www.okx.com/api/v5/public/time',
+    coinbase: 'https://api.exchange.coinbase.com/time', bitget: 'https://api.bitget.com/api/v2/public/time',
+    hyperliquid: ['https://api.hyperliquid.xyz/info', { method: 'POST', body: '{"type":"meta"}' }], deribit: 'https://www.deribit.com/api/v2/public/get_time',
+  };
+  let up = 0;
+  const check = () => list.querySelectorAll('li[data-v]').forEach((li) => {
+    const p = PROBE[li.dataset.v]; if (!p) return;
+    const [url, init] = Array.isArray(p) ? p : [p, {}];
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 6000);
+    fetch(url, { ...init, mode: 'no-cors', cache: 'no-store', signal: ctl.signal })
+      .then(() => { if (!li.classList.contains('on')) up++; li.classList.add('on'); li.classList.remove('off'); li.title = 'Live: answered just now'; })
+      .catch(() => { if (li.classList.contains('on')) up--; li.classList.remove('on'); li.classList.add('off'); li.title = 'No answer from your connection just now'; })
+      .finally(() => { clearTimeout(t); const d = document.querySelector('[data-vs-dot]'); if (d) d.classList.toggle('demo', up === 0); });
+  });
+  const go = () => { check(); setInterval(() => { if (document.visibilityState === 'visible') check(); }, 60_000); };
+  if ('IntersectionObserver' in window) { const io = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) { io.disconnect(); go(); } }); io.observe(list); } else go();
 })();

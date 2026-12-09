@@ -2,7 +2,7 @@
 // pasted by the owner in the back office (Site tab). Shown with the credit "Data: Farside Investors" (Farside's condition for using its data).
 // Answers the latest completed session's date, the daily rows (oldest first) and the all-time cumulative: Farside's own Total row when it
 // was pasted, else the sum of the days stored.
-import { db } from '../_lib/db.js';
+import { db, settings, gateMode } from '../_lib/db.js';
 import { readMember } from '../_lib/member.js';
 
 // Directive 10 / 2.1: visitors get the headline (latest session, 7-day, 30-day, cumulative) and the last 3 trading days of totals;
@@ -31,7 +31,8 @@ export async function onRequestGet({ request, env }) {
   const net = (n) => list.slice(-n).reduce((s, r) => s + (r.total || 0), 0);
   const summary = { d7: net(7), d30: net(30), n30: Math.min(30, list.length) };
   const member = await readMember(request, env).catch(() => ({ ok: false }));
-  const locked = !member.ok;
+  // Directive 25 §2: the preview unless the owner opened it fully (Back Office > Access).
+  const locked = !member.ok && gateMode(await settings(env), 'gate_etf') !== 'full';
   if (locked) list = list.slice(-PREVIEW_DAYS).map((r) => ({ d: r.d, total: r.total, funds: {} }));
   // Farside's Total row, moved forward by any day stored after it was pasted; else the stored days alone.
   let cumulative = null;

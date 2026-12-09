@@ -1,7 +1,7 @@
 // Ryuu Capital (2026-12-05): the terminal, the member area and the Academy are for paying members only. Everyone else is sent to sign in
 // (pages) or refused (files the pages load). The landing page, join, sign-in, welcome, terms and licences stay public.
 import { readMember, clearCookie, reviewCookie, sessionHint } from './_lib/member.js';
-import { settings, DEFAULTS } from './_lib/db.js';
+import { settings, DEFAULTS, gateMode } from './_lib/db.js';
 import { lifeOffered } from './_lib/stripe.js';
 
 const TERMINAL = /^\/terminal(\/|$)/;
@@ -13,7 +13,7 @@ const GATES = [
   ['gate_cohorts', [/^\/cohorts(\.html)?\/?$/, /^\/intelligence\/cohorts\/?$/, /^\/assets\/cohorts\.js$/, /^\/api\/cohorts(\/|$)/, /^\/data\/cohorts\.json$/], 'Smart Money & Cohorts'],
   ['gate_academy', [/^\/academy(\.html)?\/?$/, /^\/assets\/academy(-lessons)?\.js$/], 'Ryuu Academy'],
   ['gate_etf', [/^\/etf(\.html)?\/?$/, /^\/assets\/etf\.js$/], 'Spot ETF Flows'],
-  ['gate_screener', [/^\/screener\/?$/], 'Market Screener'],
+  ['gate_screener', [/^\/screener(\.html)?\/?$/], 'Market Screener'],
   ['gate_whales', [/^\/whales(\.html)?\/?$/], 'Whale Tracker'],
   ['gate_markets', [/^\/markets(\.html)?\/?$/, /^\/assets\/markets\.js$/], 'Markets Overview'],
   ['gate_flows', [/^\/flows(\.html)?\/?$/], 'Live Money Flow'],
@@ -54,13 +54,16 @@ export async function onRequest(context) {
   const [who, s] = await Promise.all([sessionHint(request, context.env), settings(context.env)]);
   const signedIn = who !== 'out';
   const price = `$${s.price_usd || DEFAULTS.price_usd}`;
+  // Directive 25 §1.1: parts for the other kind of visitor are removed from the page, not hidden: the owner's Back Office link is never
+  // in a visitor's or a member's page at all, and a stale stylesheet cannot show both headers at once.
   const show = (el) => {
     const v = el.getAttribute('data-auth-show');
-    const on = v === 'in' ? signedIn : v === 'out' ? !signedIn : v === 'owner' ? who === 'owner' : true;
-    if (on) el.removeAttribute('hidden'); else el.setAttribute('hidden', '');
+    const on = v === 'in' ? signedIn : v === 'out' ? !signedIn : v === 'owner' ? who === 'owner' : v === 'member' ? signedIn && who !== 'owner' : true;
+    if (on) el.removeAttribute('hidden'); else el.remove();
   };
+  const access = res.headers.get('X-Ryuu-Access');
   const out = new HTMLRewriter()
-    .on('html', { element: (el) => el.setAttribute('data-auth', who) })
+    .on('html', { element: (el) => { el.setAttribute('data-auth', who); if (access) el.setAttribute('data-access', access); } })
     .on('[data-auth-show]', { element: show })
     .on('[data-member-price]', { element: (el) => el.setInnerContent(price) })
     // Directive 23: the Lifetime price, and the Lifetime choice shown only while it is on sale (it has a Price ID or a Payment Link).
@@ -71,7 +74,7 @@ export async function onRequest(context) {
     .transform(res);
   const r = new Response(out.body, out);
   if (!/no-store/.test(r.headers.get('Cache-Control') || '')) r.headers.set('Cache-Control', 'private, no-cache');
-  r.headers.delete('ETag'); r.headers.delete('Last-Modified'); r.headers.delete('Content-Length');
+  r.headers.delete('ETag'); r.headers.delete('Last-Modified'); r.headers.delete('Content-Length'); r.headers.delete('X-Ryuu-Access');
   r.headers.append('Vary', 'Cookie');
   return r;
 }
@@ -93,8 +96,20 @@ async function route(context) {
   }
   const gate = GATES.find(([, paths]) => paths.some((r) => r.test(url.pathname)));
   if (gate) {
-    const mode = (await settings(env))[gate[0]] || 'members';
-    if (mode !== 'everyone') {
+    const mode = gateMode(await settings(env), gate[0]);
+    // Directive 25 §2: the public preview. Members get everything; anyone else gets the page with <html data-access="preview"> (the
+    // page shows its preview and the locked card), the API's preview answer (it checks for itself), and never the full wallet list.
+    if (mode === 'preview') {
+      const who = await readMember(request, env);
+      if (!who.ok && /^\/data\/cohorts\.json$/.test(url.pathname)) return new Response('Members only.', { status: 401, headers: { 'Cache-Control': 'no-store' } });
+      const served = await next();
+      const res = new Response(served.body, served);
+      res.headers.set('Cache-Control', 'private, no-store');
+      if (!who.ok) res.headers.set('X-Ryuu-Access', 'preview');
+      if (who.refresh) res.headers.append('Set-Cookie', who.refresh);
+      return res;
+    }
+    if (mode !== 'full') {
       const who = await readMember(request, env);
       const ok = mode === 'hidden' ? who.ok && who.owner : who.ok;
       if (!ok) {

@@ -228,7 +228,7 @@
   // order (same venue, coin, side and millisecond) are added back together into one sweep. On load each exchange's recent trades are read
   // (REST) so the page starts full; then the live streams take over. Liquidations come live only: no exchange publishes past ones for free.
   function whales() {
-    var MIN = [[50000, '$50K+'], [100000, '$100K+'], [250000, '$250K+'], [1000000, '$1M+']], min = 100000, coinF = 'ALL', rows = [], seen = {}, paused = false, since = {};
+    var lockedW = false, MIN = [[50000, '$50K+'], [100000, '$100K+'], [250000, '$250K+'], [1000000, '$1M+']], min = window.ryuuPreview ? 50000 : 100000, coinF = 'ALL', rows = [], seen = {}, paused = false, since = {};
     var PERP = ['BTC', 'ETH', 'HYPE', 'SOL', 'XRP', 'DOGE', 'BNB', 'SUI', 'ADA', 'LINK'];
     var bar = h('div', { className: 'in-tabs', role: 'group', ariaLabel: 'Minimum size' }), coins = h('div', { className: 'in-tabs', role: 'group', ariaLabel: 'Coin' }), st = {}, live = status('Loading recent trades…'), cover = h('p', { className: 'in-credit' });
     var pauseB = h('button', { type: 'button', textContent: 'Pause', onclick: function () { paused = !paused; pauseB.textContent = paused ? 'Resume' : 'Pause'; if (!paused) paint(); } });
@@ -263,11 +263,12 @@
         h('div', { className: 'in-tile' }, h('span', { textContent: 'Longs liquidated' }), h('b', { className: 'dn', textContent: usd(sum(function (r) { return r.kind === 'liq' && !r.buy; })) }), h('small', { textContent: 'all sizes, since this page opened' })),
         h('div', { className: 'in-tile' }, h('span', { textContent: 'Shorts liquidated' }), h('b', { className: 'up', textContent: usd(sum(function (r) { return r.kind === 'liq' && r.buy; })) }), h('small', { textContent: 'all sizes, since this page opened' })));
       var shown = rows.filter(function (r) { return pass(r) && (r.kind === 'liq' ? r.usd >= Math.min(min, 50000) : r.usd >= min); });
-      tbody.replaceChildren.apply(tbody, shown.slice(0, 100).map(function (r) {
+      tbody.replaceChildren.apply(tbody, shown.slice(0, window.ryuuPreview ? 5 : 100).map(function (r) {
         var what = r.kind === 'liq' ? (r.buy ? 'Short liquidated' : 'Long liquidated') : (r.buy ? 'Market buy' : 'Market sell') + (r.fills > 1 ? ' · ' + r.fills + ' fills' : '');
         return h('tr', { className: r.kind === 'liq' ? 'liq' : '' }, h('td', { textContent: new Date(r.t).toLocaleTimeString() }), h('td', { textContent: r.venue }), h('td', {}, h('b', { textContent: r.coin })), h('td', { className: r.buy ? 'up' : 'dn', textContent: what }), h('td', { textContent: usd(r.usd) }), h('td', { textContent: r.px.toLocaleString(undefined, { maximumSignificantDigits: 6 }) }),
           h('td', {}, h('a', { className: 'pr-inspect', href: '/terminal/?coin=' + encodeURIComponent(r.coin), textContent: 'Inspect in Terminal →' })));
       }));
+      if (window.ryuuPreview && !lockedW) { lockedW = true; window.ryuuLock(tbody.closest('.in-card'), { title: 'Unlock the Full Whale Tracker', text: 'You are seeing the last 5 prints. Members get the full live tape: every $50K+ market order and liquidation on Binance, Bybit and Hyperliquid, filters by size and coin, and one click into the terminal.', cols: 7, first: '00:00:00', cell: '$000k' }); }
       if (!shown.length) tbody.append(h('tr', {}, h('td', { colSpan: 7, className: 'pr-na', textContent: rows.length ? 'Nothing this size yet for this filter: try a smaller size or All coins.' : 'Loading recent trades…' })));
       var earliest = Object.keys(since).map(function (v) { return v + ' from ' + new Date(since[v]).toLocaleTimeString(); });
       cover.textContent = earliest.length ? 'Recent trades read on load: ' + earliest.join(', ') + '. 15-minute totals count from those times where they are later.' : '';
@@ -403,5 +404,39 @@
     paint(); setInterval(tick, 1000); setInterval(paint, 30000);
   }
 
-  ({ heatmap: heatmap, returns: returns, compare: compare, whales: whales, calendar: calendar })[main.dataset.product]();
+  // Directive 25 §2: /screener. Members (and everyone when Back Office > Access sets Full public) go straight to the full screener in
+  // the terminal; the public preview lists the 10 most traded USDT perpetuals live (Bybit's public tickers, Binance if Bybit is not
+  // reachable), the rest under Become a Member.
+  function screener() {
+    if (!window.ryuuPreview) { location.replace('/terminal/?app=screener'); return; }
+    var live = status('Loading the most traded perpetuals…'), tbody = h('tbody'), card;
+    root.append(live, card = h('div', { className: 'in-card pr-flush' }, h('div', { className: 'in-scroll' }, h('table', { className: 'pr-table' },
+      h('thead', {}, h('tr', {}, ['#', 'Pair', 'Last', '24h', 'Volume 24h', 'Funding', 'Open interest'].map(function (t) { return h('th', { textContent: t }); }))), tbody))));
+    window.ryuuLock(card, { title: 'Unlock the Full Market Screener', text: 'You are seeing the 10 most traded perpetuals. Members get the full market monitor inside the Ryuu Terminal: every perp with price, change, volume, open interest and funding, top movers and funding extremes, the crypto calendar, and one click to the chart.', cols: 7, first: 'XXXUSDT', cell: '$0.00' });
+    root.append(h('p', { className: 'in-credit', textContent: 'Data: Bybit public market data (Binance when Bybit is not reachable from your connection), read live in your browser every 30 seconds. Market data, not financial advice.' }));
+    var paint = function (list, src) {
+      list.sort(function (a, b) { return b.vol - a.vol; });
+      tbody.replaceChildren.apply(tbody, list.slice(0, 10).map(function (r, i) {
+        return h('tr', {}, h('td', { textContent: String(i + 1) }), h('td', {}, h('b', { textContent: r.sym })), h('td', { textContent: price(r.last) }),
+          h('td', { className: r.chg >= 0 ? 'up' : 'dn', textContent: pct(r.chg, 2) }), h('td', { textContent: usd(r.vol) }),
+          h('td', { textContent: fund(r.fund) }), h('td', { textContent: r.oi == null ? '—' : usd(r.oi) }));
+      }));
+      live.textContent = 'Live · ' + src + ' · updated ' + new Date().toLocaleTimeString();
+      live.classList.remove('bad');
+    };
+    var load = function () {
+      getJSON('https://api.bybit.com/v5/market/tickers?category=linear').then(function (j) {
+        paint(j.result.list.filter(function (x) { return /USDT$/.test(x.symbol); }).map(function (x) {
+          return { sym: x.symbol, last: +x.lastPrice, chg: +x.price24hPcnt * 100, vol: +x.turnover24h, fund: x.fundingRate === '' ? null : +x.fundingRate, oi: +x.openInterestValue || null };
+        }), 'Bybit');
+      }).catch(function () {
+        return getJSON('https://fapi.binance.com/fapi/v1/ticker/24hr').then(function (l) {
+          paint(l.filter(function (x) { return /USDT$/.test(x.symbol); }).map(function (x) { return { sym: x.symbol, last: +x.lastPrice, chg: +x.priceChangePercent, vol: +x.quoteVolume, fund: null, oi: null }; }), 'Binance');
+        });
+      }).catch(function (e) { live.textContent = 'Could not load market data: ' + e.message + '. Retrying in 30 seconds.'; live.classList.add('bad'); });
+    };
+    load(); setInterval(function () { if (document.visibilityState === 'visible') load(); }, 30000);
+  }
+
+  ({ heatmap: heatmap, returns: returns, compare: compare, whales: whales, calendar: calendar, screener: screener })[main.dataset.product]();
 })();
