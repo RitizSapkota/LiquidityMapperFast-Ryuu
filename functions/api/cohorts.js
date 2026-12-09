@@ -13,7 +13,7 @@ async function preview(env, request) {
   if (hit) return hit.text();
   const snap = await cohortSnapshot(env).catch(() => null);
   const file = env.ASSETS ? await env.ASSETS.fetch(new URL('/data/cohorts.json', request.url)).then((r) => r.ok ? r.json() : null).catch(() => null) : null;
-  if (!snap || !file) return null;
+  if (!snap || !file || !snap.read) return null;   // nothing read yet: say it is refreshing, never show $0
   const btc = (i) => (snap.pos[`0x${file.wallets[i]}`] || []).find((p) => p[0] === 'BTC');
   const sum = (idx) => { let long = 0, short = 0, n = 0; for (const i of idx) { const p = btc(i); if (!p) continue; n++; const v = Math.abs(Number(p[2]) || 0); if (Number(p[1]) > 0) long += v; else if (Number(p[1]) < 0) short += v; } return { long, short, n }; };
   const all = sum([...new Set(file.groups.flatMap((g) => g.pos))]);
@@ -30,7 +30,7 @@ const KEY = new Request('https://ryuu-cache.internal/cohorts-snapshot');
 export async function onRequestGet({ env, request }) {
   if (gateMode(await settings(env), 'gate_cohorts') !== 'full' && !(await readMember(request, env).catch(() => ({ ok: false }))).ok) {
     const body = await preview(env, request);
-    if (!body) return json({ ok: false, preview: true, error: 'The cohort cache is not connected.' }, 503);
+    if (!body) return json({ ok: false, preview: true, error: 'The cohort data is being refreshed.' });
     return new Response(body, { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'private, no-store' } });
   }
   const hit = await caches.default.match(KEY).catch(() => null);

@@ -411,7 +411,7 @@
     if (!window.ryuuPreview) { location.replace('/terminal/?app=screener'); return; }
     var live = status('Loading the most traded perpetuals…'), tbody = h('tbody'), card;
     root.append(live, card = h('div', { className: 'in-card pr-flush' }, h('div', { className: 'in-scroll' }, h('table', { className: 'pr-table' },
-      h('thead', {}, h('tr', {}, ['#', 'Pair', 'Last', '24h', 'Volume 24h', 'Funding', 'Open interest'].map(function (t) { return h('th', { textContent: t }); }))), tbody))));
+      h('thead', {}, h.apply(null, ['tr', {}].concat(['#', 'Pair', 'Last', '24h', 'Volume 24h', 'Funding', 'Open interest'].map(function (t) { return h('th', { textContent: t }); })))), tbody))));
     window.ryuuLock(card, { title: 'Unlock the Full Market Screener', text: 'You are seeing the 10 most traded perpetuals. Members get the full market monitor inside the Ryuu Terminal: every perp with price, change, volume, open interest and funding, top movers and funding extremes, the crypto calendar, and one click to the chart.', cols: 7, first: 'XXXUSDT', cell: '$0.00' });
     root.append(h('p', { className: 'in-credit', textContent: 'Data: Bybit public market data (Binance when Bybit is not reachable from your connection), read live in your browser every 30 seconds. Market data, not financial advice.' }));
     var paint = function (list, src) {

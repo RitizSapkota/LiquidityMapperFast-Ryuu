@@ -686,14 +686,14 @@ window.ryuuPreview = document.documentElement.getAttribute('data-access') === 'p
   const PROBE = {
     binance: 'https://fapi.binance.com/fapi/v1/ping', bybit: 'https://api.bybit.com/v5/market/time', okx: 'https://www.okx.com/api/v5/public/time',
     coinbase: 'https://api.exchange.coinbase.com/time', bitget: 'https://api.bitget.com/api/v2/public/time',
-    hyperliquid: ['https://api.hyperliquid.xyz/info', { method: 'POST', body: '{"type":"meta"}' }], deribit: 'https://www.deribit.com/api/v2/public/get_time',
+    hyperliquid: ['https://api.hyperliquid.xyz/info', { method: 'POST', mode: 'cors', headers: { 'Content-Type': 'application/json' }, body: '{"type":"allMids"}' }], deribit: 'https://www.deribit.com/api/v2/public/get_time',
   };
   let up = 0;
   const check = () => list.querySelectorAll('li[data-v]').forEach((li) => {
     const p = PROBE[li.dataset.v]; if (!p) return;
     const [url, init] = Array.isArray(p) ? p : [p, {}];
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 6000);
-    fetch(url, { ...init, mode: 'no-cors', cache: 'no-store', signal: ctl.signal })
+    fetch(url, { mode: 'no-cors', cache: 'no-store', ...init, signal: ctl.signal })
       .then(() => { if (!li.classList.contains('on')) up++; li.classList.add('on'); li.classList.remove('off'); li.title = 'Live: answered just now'; })
       .catch(() => { if (li.classList.contains('on')) up--; li.classList.remove('on'); li.classList.add('off'); li.title = 'No answer from your connection just now'; })
       .finally(() => { clearTimeout(t); const d = document.querySelector('[data-vs-dot]'); if (d) d.classList.toggle('demo', up === 0); });
