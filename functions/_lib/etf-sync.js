@@ -59,12 +59,17 @@ export async function etfSync(env, { asset = null, force = false } = {}) {
     const sym = pick.toUpperCase();
     // The fund list is needed; the day totals are not (they are the funds' sum when the summary is refused).
     const list = await soso(env, `/etfs?symbol=${sym}&country_code=US`);
-    const summary = await soso(env, `/etfs/summary-history?symbol=${sym}&country_code=US&limit=300`).catch(() => []);
+    const errs = [];
+    const summary = await soso(env, `/etfs/summary-history?symbol=${sym}&country_code=US&limit=300`).catch((e) => { errs.push(`summary: ${e.message}`); return []; });
     const tickers = (Array.isArray(list) ? list : list?.list || []).map((e) => e.ticker).filter((t) => /^[A-Z0-9.]{1,8}$/.test(t || '')).slice(0, 16);
     const histories = {};
-    for (const t of tickers) histories[t] = await soso(env, `/etfs/${encodeURIComponent(t)}/history`).catch(() => []);
+    for (const t of tickers) histories[t] = await soso(env, `/etfs/${encodeURIComponent(t)}/history`).catch((e) => { errs.push(`${t}: ${e.message}`); return []; });
     const { rows, cumulative } = rowsFromSoso(summary, histories);
-    if (!rows.length) return await remember(d, { ok: false, asset: pick, error: `SoSoValue answered no settled days (${tickers.length} funds listed)` });
+    if (!rows.length) {
+      // Nothing usable (a per-minute limit, or no settled day yet): try again in 5 minutes, not 3 hours.
+      await caches.default.put(lockKey(pick), new Response('1', { headers: { 'Cache-Control': 'max-age=300' } })).catch(() => {});
+      return await remember(d, { ok: false, asset: pick, error: `No settled days from SoSoValue (${tickers.length} funds listed)${errs.length ? `: ${errs.slice(0, 2).join('; ')}` : ''}`.slice(0, 300) });
+    }
     for (let i = 0; i < rows.length; i += 50) {
       await d.batch(rows.slice(i, i + 50).map((r) => d.prepare('INSERT INTO etf (asset, day, total, funds) VALUES (?, ?, ?, ?) ON CONFLICT(asset, day) DO UPDATE SET total = excluded.total, funds = excluded.funds')
         .bind(pick, r.d, r.total, JSON.stringify(r.funds))));
@@ -74,8 +79,8 @@ export async function etfSync(env, { asset = null, force = false } = {}) {
     return await remember(d, { ok: true, asset: pick, days: rows.length, last: rows[rows.length - 1].d, funds: tickers.length });
   } catch (err) {
     await caches.default.delete(lockKey(pick)).catch(() => {});
-    // A failed key or limit waits 20 minutes before the next try, not 3 hours.
-    await caches.default.put(lockKey(pick), new Response('1', { headers: { 'Cache-Control': 'max-age=1200' } })).catch(() => {});
+    // A failed key or limit waits 5 minutes before the next try, not 3 hours.
+    await caches.default.put(lockKey(pick), new Response('1', { headers: { 'Cache-Control': 'max-age=300' } })).catch(() => {});
     return await remember(d, { ok: false, asset: pick, error: String(err.message || err).slice(0, 200) });
   }
 }
