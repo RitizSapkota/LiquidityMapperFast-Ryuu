@@ -486,9 +486,27 @@ export class HeatPane {
     const p = Number(price.toFixed(priceDecimals(price)));
     const anchor = this.#menuAnchor ??= document.body.appendChild(el('div', { class: 'alert-anchor' }));
     Object.assign(anchor.style, { position: 'fixed', left: `${clientX}px`, top: `${clientY}px`, width: '1px', height: '1px', pointerEvents: 'none' });
-    const items: MenuItem[] = [{ id: 'bell', label: t('Alert at {price}', { price: fmtPrice(p) }), tip: t('A level with its bell on at this price: a sound (Sounds) and a message (Notify) when the price gets there') }];
-    // A bell that cannot be added (the drawings locked, the coin's hundred reached) says why: the menu has closed, and the drawing bar may be away.
-    openMenu(anchor, items, '', { onPreview: () => {}, onSelect: () => { if (!draw.addAlertLevel(p) && draw.message) toast(draw.message.text); } }, 'left');
+    // 2026-12-09: the chart's right-click menu, as the charting tools have it: copy the price, an alert, back to live, go to a date, the
+    // footprint on or off, a screenshot.
+    const show = this.store.state.show;
+    const items: MenuItem[] = [
+      { id: 'copy', label: t('Copy price {price}', { price: fmtPrice(p) }), action: true },
+      { id: 'bell', label: t('Alert at {price}', { price: fmtPrice(p) }), tip: t('A level with its bell on at this price: a sound (Sounds) and a message (Notify) when the price gets there') },
+      { id: 'recenter', label: t('Reset chart view'), action: true, tip: t('Back to the live edge, the price range fitted (R)') },
+      { id: 'goto', label: t('Go to date…'), action: true, tip: t('Go to a date and time (G)') },
+      { id: 'footprint', label: t('Footprint'), checked: !!show.footprint, tip: t('Bid × ask volume inside each candle') },
+      { id: 'shot', label: t('Screenshot'), action: true },
+    ];
+    const key = (k: string): void => { window.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true })); };
+    openMenu(anchor, items, '', { onPreview: () => {}, onSelect: id => {
+      if (id === 'copy') { void navigator.clipboard?.writeText(String(p)).then(() => toast(t('Copied {price}', { price: fmtPrice(p) })), () => {}); }
+      // A bell that cannot be added (the drawings locked, the coin's hundred reached) says why: the menu has closed, and the drawing bar may be away.
+      else if (id === 'bell') { if (!draw.addAlertLevel(p) && draw.message) toast(draw.message.text); }
+      else if (id === 'recenter') key('r');
+      else if (id === 'goto') key('g');
+      else if (id === 'footprint') this.store.set({ show: { ...this.store.state.show, footprint: !this.store.state.show.footprint } });
+      else if (id === 'shot') void import('../screenshot/editor.ts').then(m => m.startScreenshot());
+    } }, 'left');
   }
   /** Each frame, where the drawing tools' controls go: the plot's left edge in the pane, its projection and the legend's foot (set by the page). */
   onDrawFrame: ((f: { left: number; pr: Projection; legendBottom: number }) => void) | null = null;

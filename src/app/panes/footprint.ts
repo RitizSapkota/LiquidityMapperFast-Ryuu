@@ -672,7 +672,48 @@ export function rowCellLines(cell: RowCell, bar: Bar, step: number, tf: string, 
       lines.push({ label: tn(rest.length, '{n} more venue', '{n} more venues'), text: `${rowText(sell)} × ${rowText(buy)} · ${signed(buy - sell)}`, color: buy > sell ? 'buy' : buy < sell ? 'sell' : 'muted', ...(shown.length ? {} : { rule: true }) });
     }
   }
-  lines.push({ label: t('Candle volume'), text: sized(cell.barBuy + cell.barSell), rule: true });
-  lines.push({ label: t('Candle delta'), text: signed(cell.barBuy - cell.barSell), color: cell.barBuy > cell.barSell ? 'buy' : cell.barBuy < cell.barSell ? 'sell' : 'text' });
+  const vol = cell.barBuy + cell.barSell, bd = cell.barBuy - cell.barSell;
+  lines.push({ label: t('Candle volume'), text: sized(vol), rule: true });
+  lines.push({ label: t('Candle delta'), text: `${signed(bd)}${vol > 0 ? ` · ${bd >= 0 ? '+' : ''}${(bd / vol * 100).toFixed(0)}%` : ''}`, color: bd > 0 ? 'buy' : bd < 0 ? 'sell' : 'text' });
+  // 2026-12-09: the candle as a whole, as order-flow tools sum it up.
+  lines.push({ label: t('Taker buy / sell'), text: `${sized(cell.barBuy)} / ${sized(cell.barSell)}` });
+  const n = bar.stats ? bar.stats.buyN + bar.stats.sellN : 0;
+  if (n > 0) lines.push({ label: t('Trades · average'), text: `${n.toLocaleString('en-US')} · ${sized(vol / n)}` });
+  const sum = candleSummary(bar, step);
+  if (sum) {
+    lines.push({ label: t('Point of control'), text: fmtPrice(sum.poc, step) });
+    lines.push({ label: t('Value area (70%)'), text: `${fmtPrice(sum.vaLow, step)} – ${fmtPrice(sum.vaHigh, step)}` });
+    lines.push({ label: t('Imbalances buy · sell'), text: `${sum.buyImb} · ${sum.sellImb}`, color: sum.buyImb > sum.sellImb ? 'buy' : sum.sellImb > sum.buyImb ? 'sell' : 'text' });
+    lines.push({ label: t('Unfinished auction'), text: sum.top && sum.bottom ? t('Top · Bottom') : sum.top ? t('Top') : sum.bottom ? t('Bottom') : t('None'), color: 'muted' });
+  }
   return lines;
+}
+
+/**
+ * 2026-12-09: a candle summed up from its footprint rows (unit-free: prices and counts). The point of control is the busiest row; the value
+ * area grows from it, one neighbouring row at a time (the busier side first), until it holds 70% of the volume. An imbalance is a diagonal one
+ * of three to one: a row's buying against the selling one row below it (its selling against the buying one row above), counted only on rows
+ * with at least 1% of the candle. An unfinished auction: the top (bottom) row traded both ways, so the auction did not end there cleanly.
+ */
+export function candleSummary(bar: Bar, step: number): { poc: number; vaLow: number; vaHigh: number; buyImb: number; sellImb: number; top: boolean; bottom: boolean } | null {
+  const rows = [...bar.rows].filter(r => r[1] + r[2] > 0).sort((a, b) => a[0] - b[0]);
+  if (!rows.length) return null;
+  const vols = rows.map(r => r[1] + r[2]), total = vols.reduce((a, b) => a + b, 0);
+  let pi = 0;
+  vols.forEach((v, i) => { if (v > vols[pi]!) pi = i; });
+  let lo = pi, hi = pi, acc = vols[pi]!;
+  while (acc < 0.7 * total && (lo > 0 || hi < rows.length - 1)) {
+    const up = hi < rows.length - 1 ? vols[hi + 1]! : -1, down = lo > 0 ? vols[lo - 1]! : -1;
+    if (up >= down) acc += vols[++hi]!; else acc += vols[--lo]!;
+  }
+  let buyImb = 0, sellImb = 0;
+  const floor = total * 0.01, step1 = (a: number, b: number): boolean => Math.abs(a - b - step) < step * 0.01;
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i]!, below = rows[i - 1], above = rows[i + 1];
+    const sellBelow = below && step1(r[0], below[0]) ? below[2] : 0, buyAbove = above && step1(above[0], r[0]) ? above[1] : 0;
+    if (r[1] >= floor && r[1] >= 3 * sellBelow && sellBelow > 0) buyImb++;
+    if (r[2] >= floor && r[2] >= 3 * buyAbove && buyAbove > 0) sellImb++;
+  }
+  const first = rows[0]!, last = rows[rows.length - 1]!;
+  return { poc: rows[pi]![0], vaLow: rows[lo]![0], vaHigh: rows[hi]![0] + step, buyImb, sellImb, top: last[1] > 0 && last[2] > 0, bottom: first[1] > 0 && first[2] > 0 };
 }

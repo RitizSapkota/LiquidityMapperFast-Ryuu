@@ -123,7 +123,7 @@ export function mountCleanChart(app: HTMLElement, host: CleanHost): void {
         check('Delta on every exchange', 'Taker delta and CVD by candle, in a pane under the chart.', s.show.delta, showOn('delta')),
         check('CVD by order size', 'Market orders by size, liquidations and open interest change per candle (Flow history).', s.show.sizes, showOn('sizes'))),
       cat('Averages', ind('ema'), ind('sma'), ind('vwap'), ind('rvwap'), ind('bb'), ind('amtvwap'), ind('hull')),
-      cat('Reversals', ind('leledc')),
+      cat('Reversals', ind('ofsig'), ind('leledc')),
       cat('Oscillators', ind('rsi'), ind('stochrsi'), ind('macd')),
       cat('Profiles',
         check('Volume Profile', 'Volume traded at each price, beside the price scale.', s.show.profile, showOn('profile')),

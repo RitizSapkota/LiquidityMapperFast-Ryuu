@@ -8,6 +8,53 @@ import { SCRIPT_API, ROW_DEFAULT, type ScriptRecord } from '../script/records.ts
 export interface Indicator { key: string; name: string; about: string; place: 'map' | 'pane'; source: string }
 
 export const INDICATORS: readonly Indicator[] = [
+  { key: 'ofsig', name: 'Order-flow signals', about: 'Labels on the candles from each candle\'s market buying and selling: Absorption, Exhaustion, Bull / Bear divergence and Trapped longs / shorts. Hover a label for what it saw. Patterns, not predictions.', place: 'map', source: `// Order-flow signals (Ryuu): read from each candle's market buying (vbuy) and selling (vsell). Patterns, not predictions.
+// Absorption: heavy volume with one side well ahead, but price did not follow it (the other side soaked it up).
+// Exhaustion: heavy volume pushing to a fresh high (low) of the lookback, then a close back away from it.
+// Divergence: a fresh low where buyers won the candle (bull), or a fresh high where sellers won it (bear).
+// Trapped: heavy buying (selling) at a fresh high (low), then the next candle closed below its low (above its high).
+len = option(type=number, default=10, min=3, step=1, label="Lookback (candles)")
+volx = option(type=number, default=1.8, min=1, step=0.1, label="Heavy volume (x average of 20)")
+showAbs = option(type=checkbox, default=true, label="Absorption")
+showEx = option(type=checkbox, default=true, label="Exhaustion")
+showDiv = option(type=checkbox, default=true, label="Divergence")
+showTrap = option(type=checkbox, default=true, label="Trapped traders")
+
+o = $price.open
+c = $price.close
+hi = $price.high
+lo = $price.low
+vol = vbuy + vsell
+d = vbuy - vsell
+avg = sma(vol, 20)
+top = highest(hi, len)
+bottom = lowest(lo, len)
+var n = renderer.length
+var range = hi - lo
+var pos = range > 0 ? (c - lo) / range : 0.5
+var body = Math.abs(c - o)
+var heavy = n > 21 && vol > 0 && vol >= volx * avg[1]
+var newHigh = n > len + 1 && hi > top[1]
+var newLow = n > len + 1 && lo < bottom[1]
+
+var absBid = showAbs && heavy && d < -0.15 * vol && body <= 0.35 * range && pos >= 0.5
+var absAsk = showAbs && heavy && d > 0.15 * vol && body <= 0.35 * range && pos <= 0.5
+var exTop = showEx && heavy && newHigh && d > 0 && pos <= 0.4
+var exBot = showEx && heavy && newLow && d < 0 && pos >= 0.6
+var bull = showDiv && newLow && d > 0 && c > o
+var bear = showDiv && newHigh && d < 0 && c < o
+var trapL = showTrap && n > len + 3 && hi[1] > top[2] && d[1] > 0.2 * vol[1] && c < lo[1]
+var trapS = showTrap && n > len + 3 && lo[1] < bottom[2] && d[1] < -0.2 * vol[1] && c > hi[1]
+
+mark(absBid ? lo : NaN, "Absorption", "Heavy selling at market, yet the candle held up: buyers absorbed it.", theme.up, shape=circle, position=below)
+mark(absAsk ? hi : NaN, "Absorption", "Heavy buying at market, yet the candle could not rise: sellers absorbed it.", theme.down, shape=circle, position=above)
+mark(exTop ? hi : NaN, "Exhaustion", "Heavy buying pushed to a fresh " + len + "-candle high, then the close fell back from it.", theme.down, shape=triangleDown, position=above)
+mark(exBot ? lo : NaN, "Exhaustion", "Heavy selling pushed to a fresh " + len + "-candle low, then the close came back up.", theme.up, shape=triangleUp, position=below)
+mark(bull ? lo : NaN, "Bull divergence", "A fresh " + len + "-candle low, but buyers won the candle (positive delta) and it closed up.", theme.up, shape=triangleUp, position=below)
+mark(bear ? hi : NaN, "Bear divergence", "A fresh " + len + "-candle high, but sellers won the candle (negative delta) and it closed down.", theme.down, shape=triangleDown, position=above)
+mark(trapL ? hi : NaN, "Trapped longs", "The candle before bought heavily at a fresh high; this one closed below its low, so those buyers are under water.", theme.down, shape=cross, position=above)
+mark(trapS ? lo : NaN, "Trapped shorts", "The candle before sold heavily at a fresh low; this one closed above its high, so those sellers are under water.", theme.up, shape=cross, position=below)
+` },
   { key: 'ema', name: 'EMA', about: 'Exponential moving average of the closes (21). Reacts faster than the SMA.', place: 'map', source: `// EMA: exponential moving average of the closes.
 len = option(type=number, default=21, min=1, step=1, label="Length")
 line(ema($price.close, len), title="EMA", color="#F5A623", lineWidth=2)

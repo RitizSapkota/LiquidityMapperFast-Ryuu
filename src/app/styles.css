@@ -1729,7 +1729,7 @@ html:is([data-layout^="phone"], [data-bar="compact"]) .pane.heat .map-draw-phone
 
 /* Ryuu Capital (2026-12-05): heatmap off leaves a plain candle chart; Simple view hides the advanced decks; the second chart says so. */
 :root.heat-off .pane.heat > canvas:first-of-type { visibility: hidden; }
-:root.ryuu-simple .deck-alerts, :root.ryuu-simple .heat-split { display: none !important; }
+:root.ryuu-simple .heat-split { display: none !important; }
 /* Simple view keeps one panel switch: Flow history (2026-12-06). */
 :root.ryuu-simple .deck-panels button[data-pane]:not([data-pane="sizes"]) { display: none !important; }
 :root.chart-2 .ryuu-legend .ryuu-name::after { content: " · 2"; }
