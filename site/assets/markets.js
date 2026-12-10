@@ -194,10 +194,16 @@
   function renderKpis() {
     const tot = S.rows.reduce((s, r) => s + (r.oi || 0), 0), sp = S.rows.reduce((a, r) => ({ b: a.b + r.oiSplit.bybit, o: a.o + r.oiSplit.okx, h: a.h + r.oiSplit.hl }), { b: 0, o: 0, h: 0 });
     const cards = [card('Total open interest', usd(tot), `Bybit ${usd(sp.b)} · OKX ${usd(sp.o)} · Hyperliquid ${usd(sp.h)}`)];
-    if (S.liq) {
+    // Ryuu (2026-12-10): the homepage's stress tiles (home-widgets.js) already show the liquidations, read from the same record at another
+    // moment, so two cards disagreed; there this slot is the 24h volume. The full Markets page keeps its liquidation card.
+    if (!FULL) {
+      const v = S.rows.reduce((s, x) => s + (x.vol || 0), 0);
+      cards.push(card('Volume · 24h', usd(v), `${S.rows.length} perpetuals, Bybit`));
+    } else if (S.liq) {
       const t = S.liq.long + S.liq.short, bar = el('div', 'mk-split'), l = el('i', 'l'), s = el('i', 's');
       l.style.width = `${t ? S.liq.long / t * 100 : 50}%`; s.style.width = `${t ? S.liq.short / t * 100 : 50}%`; bar.append(l, s);
-      cards.push(card('Liquidations · 24h', usd(t), `Longs ${usd(S.liq.long)} · shorts ${usd(S.liq.short)} · OKX, BTC ETH HYPE SOL`, bar));
+      const filling = S.liq.from > Date.now() - 86400_000 + 15 * 60_000;
+      cards.push(card('Liquidations · 24h', usd(t), `Longs ${usd(S.liq.long)} · shorts ${usd(S.liq.short)} · OKX, BTC ETH HYPE SOL${filling ? ' · record still filling' : ''}`, bar));
     } else cards.push(card('Liquidations · 24h', '—', 'OKX perpetuals · collecting'));
     const r = S.rows.map((x) => x.rsi).filter(ok), avg = r.length ? r.reduce((a, b) => a + b, 0) / r.length : null;
     cards.push(card('Average RSI (14, 1h)', ok(avg) ? avg.toFixed(1) : '…', ok(avg) ? `${avg >= 70 ? 'Overbought' : avg <= 30 ? 'Oversold' : 'Neutral'} · ${r.length} busiest perpetuals (Bybit)` : 'Reading candles…', gauge(avg, 30, 70, ['30', '70']), 'mk-has-gauge'));
@@ -220,7 +226,10 @@
     ];
     const ranked = (key) => S.rows.filter((r) => ok(r[key])).sort((a, b) => b[key] - a[key]).slice(0, 5);
     const gl = ranked(pulseTab.g).map((r) => line(r.coin, pct(r[pulseTab.g]), `$${px(r.price)}`, tone(r[pulseTab.g])));
-    const oi = ranked(pulseTab.o).map((r) => line(r.coin, pct(r[pulseTab.o]), `price ${pct(r[{ o5: 'c5', o30: 'c30', o4h: 'c4h' }[pulseTab.o]])}`, tone(r[pulseTab.o])));
+    // Ryuu (2026-12-10): only coins whose price change was read too (stock perps got open interest but no candles: "price —"), with the price.
+    const pk = { o5: 'c5', o30: 'c30', o4h: 'c4h' }[pulseTab.o];
+    const oi = S.rows.filter((r) => ok(r[pulseTab.o]) && ok(r[pk])).sort((a, b) => b[pulseTab.o] - a[pulseTab.o]).slice(0, 5)
+      .map((r) => line(r.coin, pct(r[pulseTab.o]), `$${px(r.price)} · price ${pct(r[pk])}`, tone(r[pulseTab.o])));
     const ls = (P.ls || []).map((x) => {
       const row = el('div', 'mk-ls'), lp = (v) => ok(v) ? v / (1 + v) * 100 : null;
       row.append(span('n', x.coin));
@@ -339,6 +348,16 @@
     + 'Changes over 5m, 30m, 4h and the RSI: Bybit 5-minute candles of the busiest coins; OI 1h and 24h: Bybit open-interest history. Liquidations: OKX, tracked for BTC, ETH, HYPE and SOL. Market data, not financial advice.';
 
   // ---------- run ----------
+  // Ryuu (2026-12-10): a "Live · updated 12s ago" line, so the page shows it is moving (prices every 30 s, changes and OI every minute).
+  const liveBox = el('p', 'mk-live'); root.prepend(liveBox);
+  let updated = 0;
+  function stamp() { updated = Date.now(); showStamp(); }
+  function showStamp() {
+    if (!updated) return;
+    const s = Math.max(0, Math.round((Date.now() - updated) / 1000)), late = s > 90;
+    liveBox.classList.toggle('late', late);
+    liveBox.replaceChildren(el('i'), span(null, late ? `Paused · last update ${Math.round(s / 60)} min ago` : `Live · updated ${s}s ago`));
+  }
   let started = false, tick = null;
   async function start() {
     if (started) return; started = true;
@@ -349,14 +368,15 @@
     await loadPulse().catch(() => {}); renderKpis(); renderPulse();
     await loadCandles().catch(() => {}); renderKpis(); renderPulse(); renderRows();
     altSeason().then((a) => { S.kpi.alt = a; renderKpis(); }).catch(() => {});
+    stamp(); setInterval(showStamp, 1000);
     let n = 0;
     tick = setInterval(async () => {
       if (document.hidden) return;
       n++;
       await loadTickers().catch(() => {});
       if (n % 2 === 0) await loadPulse().catch(() => {});
-      if (n % 10 === 0) await loadCandles().catch(() => {});
-      renderKpis(); renderPulse(); renderRows();
+      if (n % 2 === 0) await loadCandles().catch(() => {});
+      renderKpis(); renderPulse(); renderRows(); stamp();
     }, 30e3);
   }
   // On the homepage it starts when scrolled near, so the first screen loads first.
