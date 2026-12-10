@@ -194,6 +194,16 @@
           <label class="bo-label">Payment Link (fallback) <input class="bo-input" name="pay_link_life" maxlength="240" placeholder="https://buy.stripe.com/…"></label>
           <button class="bo-btn" type="submit">Save</button>
         </form>
+        <form class="bo-card" id="security-form">
+          <h2>Sign-in security</h2>
+          <p class="bo-fine">Password first: a new member sets a password before the member area, the terminal or Discord open. "I am human" check: Cloudflare Turnstile on sign-in, password sign-in and checkout. It shows only when it is On, the site key is saved here and the TURNSTILE_SECRET secret is set in Cloudflare Pages. A wrong secret lets people through (never a lock-out).</p>
+          <h3 class="bo-sub">Password first</h3>
+          <div class="bo-switch"><label><input type="radio" name="password_first" value="on"> On</label><label><input type="radio" name="password_first" value="off"> Off</label></div>
+          <h3 class="bo-sub">"I am human" check</h3>
+          <div class="bo-switch"><label><input type="radio" name="turnstile_on" value="off"> Off</label><label><input type="radio" name="turnstile_on" value="on"> On</label></div>
+          <label class="bo-label">Turnstile site key <input class="bo-input" name="turnstile_site_key" maxlength="80" placeholder="0x4AAAA…"></label>
+          <button class="bo-btn" type="submit">Save</button>
+        </form>
         <form class="bo-card" id="discord-form">
           <h2>Members' Discord</h2>
           <p class="bo-fine">The invite members get from Claim Discord access (member page, welcome page and emails). Only signed-in members see it: visitors are sent to sign in, review links are refused. Empty: members see "Discord access opens soon". Use an invite that never expires.</p>

@@ -42,6 +42,7 @@
       <label class="lbl" for="pass">Password</label>
       <div class="pw"><input type="password" id="pass" autocomplete="current-password" placeholder="Your password"><button class="eye" type="button" aria-pressed="false" aria-controls="pass">Show</button></div>
       <div class="row-between"><span></span><button class="linkish" type="button" id="forgot">Forgot password or first time?</button></div>
+      <div id="human" class="human"></div>
       <button class="btn btn-primary" type="submit" id="go">Sign in</button>
       <p class="fine msg" id="msg" role="status"></p>
       <div class="or">or</div>
@@ -70,8 +71,8 @@
       function sendLink(reset) {
         if (!email.value.trim()) { say(reset ? 'Enter your email above, then press "Forgot password" again and we will email you a reset link.' : 'Enter your email first, then we will send the link.', 'err'); email.focus(); return; }
         var b = document.getElementById('link'); b.disabled = true; say('Sending…');
-        fetch('/api/signin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email.value, reset: reset === true }) })
-          .then(function (r) { return r.json(); }).then(function (j) { say(j.message || j.error || 'Please try again.', j.ok ? 'ok' : 'err'); b.disabled = false; })
+        fetch('/api/signin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email.value, reset: reset === true, human: window.RyuuHuman ? RyuuHuman.token() : '' }) })
+          .then(function (r) { return r.json(); }).then(function (j) { if (window.RyuuHuman) RyuuHuman.reset(); say(j.message || j.error || 'Please try again.', j.ok ? 'ok' : 'err'); b.disabled = false; })
           .catch(function () { say('Could not reach the server. Check your connection.', 'err'); b.disabled = false; });
       }
       document.getElementById('link').onclick = function () { sendLink(false); };
@@ -80,13 +81,14 @@
         e.preventDefault();
         if (!email.value.trim() || !pass.value) { say('Enter your email and password.', 'err'); return; }
         var btn = document.getElementById('go'); btn.disabled = true; say('Signing in…');
-        fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email.value, password: pass.value, next: next }) })
+        fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email.value, password: pass.value, next: next, human: window.RyuuHuman ? RyuuHuman.token() : '' }) })
           .then(function (r) { return r.json().catch(function () { return { error: 'The server had a problem signing you in (' + r.status + '). Please try again in a minute, or use "Email me a sign-in link".' }; }); })
-          .then(function (j) { if (j.ok) { say('Signed in.', 'ok'); location.href = j.next || '/members'; } else { say(j.error || 'Please try again.', 'err'); btn.disabled = false; } })
+          .then(function (j) { if (j.ok) { say('Signed in.', 'ok'); location.href = j.next || '/members'; } else { if (window.RyuuHuman) RyuuHuman.reset(); say(j.error || 'Please try again.', 'err'); btn.disabled = false; } })
           .catch(function () { say('Could not reach the server. Check your connection.', 'err'); btn.disabled = false; });
       };
     })();
   </script>
+  <script src="assets/human.js" defer></script>
   <script src="assets/site.js" defer></script>
 </body>
 </html>

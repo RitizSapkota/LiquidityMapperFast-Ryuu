@@ -7,37 +7,62 @@ import { json, stripe } from '../_lib/stripe.js';
 import { activeByEmail, grantCookie, memberCookie, sign, subscriptionActive, unsign } from '../_lib/member.js';
 import { db, grantCurrent } from '../_lib/db.js';
 import { useInvite } from '../_lib/invite.js';
+import { HUMAN_ERROR, humanOk } from '../_lib/human.js';
 
 const SENT = { ok: true, message: 'If that email has an active membership, a sign-in link is on its way. It works for 20 minutes. Open it to sign in and set your password.' };
 const SENT_RESET = { ok: true, message: 'If that email has an active membership, a password reset link is on its way. It works for 20 minutes. Check your spam folder if it does not arrive.' };
 
-/** The email: a password reset, or a sign-in link (both sign the member in; the reset one opens the new-password page). */
-export function mail(reset, link) {
-  const wrap = (title, lead, button, after) => `<!doctype html><html><body style="margin:0;background:#07090e;font-family:Segoe UI,Arial,sans-serif;color:#e8edf7">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#07090e;padding:32px 12px"><tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#0b0e15;border:1px solid #1c2230;border-radius:14px;padding:28px">
-<tr><td style="font:800 15px/1 Consolas,monospace;letter-spacing:.3em;color:#e8edf7">RYUU <span style="color:#2bffb0">■</span></td></tr>
-<tr><td style="padding-top:22px;font:700 22px/1.25 Segoe UI,Arial,sans-serif">${title}</td></tr>
-<tr><td style="padding-top:10px;font-size:15px;line-height:1.55;color:#8f99ad">${lead}</td></tr>
-<tr><td style="padding-top:22px"><a href="${link}" style="display:inline-block;background:#2bffb0;color:#07090e;font-weight:700;text-decoration:none;padding:12px 22px;border-radius:9px">${button}</a></td></tr>
-<tr><td style="padding-top:22px;font-size:13px;line-height:1.55;color:#8f99ad">${after}</td></tr>
-<tr><td style="padding-top:22px;border-top:1px solid #1c2230;margin-top:22px;font-size:12px;color:#5c6578">Ryuu Capital · Institutional-grade crypto analytics</td></tr>
+/** The email: a password reset, or a sign-in link (both sign the member in; the reset one opens the new-password page). Ryuu (2026-12-10): the
+ * welcome email's look (logo, RYUU 竜 CAPITAL, the green kicker), the address it went to, and the link written out for when a button is blocked. */
+export function mail(reset, link, email = '') {
+  const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  let site = '';
+  try { site = new URL(link).origin; } catch { /* a bare link */ }
+  const after = 'The link works for 20 minutes and only once. If you did not ask for this, ignore this email: nothing changes and nobody can sign in without it.';
+  const wrap = (kicker, title, lead, button, preview) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>${esc(title)}</title></head>
+<body style="margin:0;padding:0;background:#07090e;">
+<div style="display:none;max-height:0;overflow:hidden;">${esc(preview)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#07090e"><tr><td align="center" style="padding:36px 16px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;">
+<tr><td align="center" style="padding:0 0 24px;">
+${site ? `<a href="${esc(site)}/" style="text-decoration:none;"><img src="${esc(site)}/assets/logo-email.png" width="64" height="64" alt="Ryuu Capital" style="display:block;margin:0 auto 12px;border:0;"></a>` : ''}
+<div style="font:600 17px/1 'Segoe UI',Arial,sans-serif;letter-spacing:.32em;color:#e8edf7;">RYUU <span style="color:#2bffb0;letter-spacing:0;">竜</span></div>
+<div style="font:500 10px/1 Consolas,monospace;letter-spacing:.62em;color:#8f99ad;margin-top:8px;">CAPITAL</div>
+</td></tr>
+<tr><td style="background:#0b0e15;border:1px solid #1c2230;border-radius:18px;padding:32px 28px;">
+<div style="font:600 11px/1 Consolas,monospace;letter-spacing:.28em;color:#2bffb0;">${esc(kicker)}</div>
+<h1 style="margin:14px 0 12px;font:700 26px/1.2 'Segoe UI',Arial,sans-serif;color:#e8edf7;">${esc(title)}</h1>
+<p style="margin:0 0 24px;font:16px/1.6 'Segoe UI',Arial,sans-serif;color:#aeb7c8;">${esc(lead)}</p>
+<a href="${esc(link)}" style="display:inline-block;background:#2bffb0;color:#07090e;font:700 16px/1 'Segoe UI',Arial,sans-serif;text-decoration:none;padding:15px 30px;border-radius:10px;">${esc(button)}</a>
+${email ? `<p style="margin:22px 0 0;font:13px/1.5 'Segoe UI',Arial,sans-serif;color:#8f99ad;">Sent to <b style="color:#e8edf7;">${esc(email)}</b></p>` : ''}
+<p style="margin:18px 0 0;font:13px/1.55 'Segoe UI',Arial,sans-serif;color:#8f99ad;">${esc(after)}</p>
+<p style="margin:18px 0 0;font:12px/1.5 'Segoe UI',Arial,sans-serif;color:#5c6578;">Button not working? Copy this link into your browser:<br><a href="${esc(link)}" style="color:#3ad8ff;word-break:break-all;">${esc(link)}</a></p>
+</td></tr>
+<tr><td align="center" style="padding:22px 0 0;font:12px/1.6 'Segoe UI',Arial,sans-serif;color:#5c6578;">Ryuu Capital · Institutional-grade crypto analytics<br>Market data, not financial advice.</td></tr>
 </table></td></tr></table></body></html>`;
-  const after = 'The link works for 20 minutes and only once you open it in your browser. If you did not ask for this, ignore this email: nothing changes.';
   return reset ? {
     subject: 'Reset your Ryuu Capital password',
-    text: `Reset your Ryuu Capital password: ${link}\n\nThe link signs you in and lets you choose a new password. ${after}\n\nRyuu Capital`,
-    html: wrap('Reset your password', 'Someone (hopefully you) asked to reset the password for your Ryuu Capital account. The button signs you in and opens the page to choose a new one.', 'Choose a new password', after),
+    text: `Reset your Ryuu Capital password: ${link}
+
+The link signs you in and lets you choose a new password. ${after}
+
+Ryuu Capital`,
+    html: wrap('// PASSWORD RESET', 'Reset your password', 'Someone (hopefully you) asked to reset the password for your Ryuu Capital account. The button signs you in and opens the page to choose a new one.', 'Choose a new password', 'Your password reset link, valid for 20 minutes.'),
   } : {
     subject: 'Your Ryuu Capital sign-in link',
-    text: `Sign in to Ryuu Capital: ${link}\n\nAfter signing in you can set or change your password. ${after}\n\nRyuu Capital`,
-    html: wrap('Your sign-in link', 'Here is your link to sign in to Ryuu Capital. Once you are in, you can set or change your password from the Account page.', 'Sign in', after),
+    text: `Sign in to Ryuu Capital: ${link}
+
+No password yet? You will choose one right after signing in. ${after}
+
+Ryuu Capital`,
+    html: wrap('// SIGN IN', 'Your sign-in link', 'Tap the button to sign in to Ryuu Capital. No password yet? You will choose one straight after, so next time you can sign in on any device.', 'Sign in to Ryuu Capital', 'Your sign-in link, valid for 20 minutes.'),
   };
 }
 
 export async function onRequestPost({ request, env }) {
-  let email = '', reset = false;
-  try { const b = await request.json(); email = String(b.email || '').trim().toLowerCase(); reset = b.reset === true; } catch { /* empty */ }
+  let email = '', reset = false, human = '';
+  try { const b = await request.json(); email = String(b.email || '').trim().toLowerCase(); reset = b.reset === true; human = b.human; } catch { /* empty */ }
+  if (!(await humanOk(env, request, human))) return json({ error: HUMAN_ERROR }, 400);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: 'Enter the email you joined with.' }, 400);
   if (!env.STRIPE_SECRET_KEY || !env.RESEND_API_KEY) return json({ error: `Email sign-in is not switched on yet. Contact ${env.SUPPORT_EMAIL || 'support'} and we will get you in.` }, 503);
   try {
@@ -55,7 +80,7 @@ export async function onRequestPost({ request, env }) {
         method: 'POST',
         headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          from: env.EMAIL_FROM || DEFAULT_FROM, to: [email], ...mail(reset, link),
+          from: env.EMAIL_FROM || DEFAULT_FROM, to: [email], ...mail(reset, link, email),
         }),
       });
       if (!res.ok) throw new Error(`email service answered ${res.status}`);

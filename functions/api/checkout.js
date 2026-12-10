@@ -6,6 +6,7 @@
 import { json, stripe, PLANS, lifeOffered } from '../_lib/stripe.js';
 import { settings } from '../_lib/db.js';
 import { siteOrigin } from '../_lib/site.js';
+import { HUMAN_ERROR, humanOk } from '../_lib/human.js';
 
 const WAIVER = {
   month: 'Agreed to the auto-renewing monthly subscription, requested immediate access and waived the 14-day cooling-off refund right.',
@@ -18,6 +19,7 @@ export async function onRequestPost({ request, env }) {
   const plan = b.plan === 'life' ? 'life' : b.plan === 'month' ? 'month' : '';
   const name = String(b.name ?? '').replace(/[<>"]/g, '').trim().slice(0, 32);
   if (!plan) return json({ error: 'Choose Monthly or Lifetime.' }, 400);
+  if (!(await humanOk(env, request, b.human))) return json({ error: HUMAN_ERROR }, 400);
   if (name.length < 2) return json({ error: 'Please enter a name to continue.' }, 400);
   if (b.agree !== true) return json({ error: 'Please tick the box to confirm the terms before paying.' }, 400);
   const s = await settings(env), p = PLANS[plan];

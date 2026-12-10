@@ -96,6 +96,9 @@ export const DEFAULTS = {
   // With a Price ID the join page opens a Stripe Checkout Session made by /api/checkout (the buyer's name and the waiver go into its
   // metadata); without one it falls back to that plan's Payment Link. Lifetime is offered once it has a Price ID or a Payment Link.
   price_life_usd: '450', pay_link_life: 'https://buy.stripe.com/3cIbJ00x72996hPgzfbjW01', price_id_month: '', price_id_life: '',
+  // Ryuu (2026-12-10): Sign-in security. A member without a password sets one before any member page; the "I am human" check (Turnstile)
+  // on sign-in, password sign-in and checkout, with its public site key (the secret is TURNSTILE_SECRET in Cloudflare).
+  password_first: 'on', turnstile_on: 'off', turnstile_site_key: '',
   gate_cohorts: 'everyone', gate_academy: 'members', gate_etf: 'everyone', gate_screener: 'everyone', gate_whales: 'everyone', gate_markets: 'everyone', gate_flows: 'everyone',
 };
 let cached = null, cachedAt = 0;

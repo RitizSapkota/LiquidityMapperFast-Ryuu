@@ -1,7 +1,7 @@
 // Ryuu Capital (2026-12-05): the terminal, the member area and the Academy are for paying members only. Everyone else is sent to sign in
 // (pages) or refused (files the pages load). The landing page, join, sign-in, welcome, terms and licences stay public.
 import { readMember, clearCookie, reviewCookie, sessionHint } from './_lib/member.js';
-import { settings, DEFAULTS, gateMode } from './_lib/db.js';
+import { db, settings, DEFAULTS, gateMode } from './_lib/db.js';
 import { lifeOffered } from './_lib/stripe.js';
 
 const TERMINAL = /^\/terminal(\/|$)/;
@@ -141,6 +141,14 @@ async function route(context) {
     if (cookie) member = { ok: true, review: true, refresh: cookie };
   }
   if (member.ok && (!office || member.owner)) {
+    // Ryuu (2026-12-10): password first. A member page opened by a member with no password yet goes to the account page to set one,
+    // then on to where they were going. The ryuu_pw cookie (set once the account page sees a password) keeps this to one look-up.
+    const html = request.method === 'GET' && (request.headers.get('Accept') || '').includes('text/html');
+    if (html && !member.owner && !member.review && !/^\/account(\.html)?\/?$/.test(url.pathname) && !/(^|;\s*)ryuu_pw=1/.test(request.headers.get('Cookie') || '')
+      && (await settings(env)).password_first !== 'off' && await noPassword(env, member)) {
+      const to = new URL('/account', url.origin); to.searchParams.set('first', '1'); to.searchParams.set('next', url.pathname + url.search);
+      return new Response(null, { status: 302, headers: { Location: to.toString(), 'Cache-Control': 'no-store', ...(member.refresh ? { 'Set-Cookie': member.refresh } : {}) } });
+    }
     const served = await next();
     const res = new Response(served.body, served);
     res.headers.set('Cache-Control', 'private, no-store');
@@ -156,4 +164,15 @@ async function route(context) {
   to.searchParams.set('next', url.pathname + url.search + url.hash);
   if (member.ended) to.searchParams.set('ended', '1');
   return new Response(null, { status: 302, headers: { ...headers, Location: to.toString() } });
+}
+
+/** Ryuu (2026-12-10): whether a signed-in member has no password yet (looked up by their account's email, or their Stripe customer). */
+async function noPassword(env, m) {
+  try {
+    const d = await db(env);
+    if (!d) return false;
+    const u = m.email ? await d.prepare('SELECT pass FROM users WHERE email = ?').bind(m.email).first()
+      : m.customer && !String(m.customer).startsWith('user:') ? await d.prepare('SELECT pass FROM users WHERE customer = ? ORDER BY pass IS NULL LIMIT 1').bind(m.customer).first() : null;
+    return !u?.pass;
+  } catch { return false; }
 }

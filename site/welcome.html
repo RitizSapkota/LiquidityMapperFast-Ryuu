@@ -20,6 +20,12 @@
     .done h1 { font: 700 clamp(30px, 4.4vw, 48px)/1.05 var(--font-display); margin: 12px 0 14px; }
     .done p { color: var(--muted); font-size: 17px; }
     .steps { display: grid; gap: 12px; text-align: left; margin: 30px 0; }
+    /* 2026-12-10: the welcome checklist: each step its own button, ticked once done. */
+    .wstep { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px; }
+    .wstep > .btn { white-space: nowrap; }
+    .wstep.done { opacity: .62; } .wstep.done .n { color: transparent; position: relative; } .wstep.done .n::after { content: '✓'; position: absolute; inset: 0; display: grid; place-items: center; color: var(--accent); }
+    .wstep.first { outline: 1px solid var(--accent); outline-offset: 2px; border-radius: 12px; }
+    @media (max-width: 560px) { .wstep { grid-template-columns: auto 1fr; } .wstep > .btn { grid-column: 1 / -1; justify-self: stretch; text-align: center; } }
     .actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 10px; }
     .callme { margin: 26px auto 0; max-width: 460px; text-align: left; padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
     .callme label { display: block; font-weight: 600; margin-bottom: 8px; color: var(--text); }
@@ -41,17 +47,13 @@
         <div class="row"><input type="text" id="callme-name" autocomplete="given-name" maxlength="32" placeholder="First name or the name you go by"><button class="btn btn-primary btn-sm" type="submit">Save</button></div>
         <p class="fine" id="callme-msg" role="status">We greet you by this name in the terminal and the member area.</p>
       </form>
-      <div class="steps">
-        <div class="lesson"><span class="n">01</span><div><h4>Set your password</h4><p>So you can sign in on any device with your email and password. <a href="account.html?first=1">Set it now →</a></p></div></div>
-        <div class="lesson"><span class="n">02</span><div><h4>Check your email</h4><p>Your welcome email has your Discord access link. It can take a minute to arrive.</p></div></div>
-        <div class="lesson"><span class="n">03</span><div><h4>Claim your Discord access</h4><p>Link your Discord account once; access stays while your membership does.</p></div></div>
-        <div class="lesson"><span class="n">04</span><div><h4>Open the terminal</h4><p>Pick your design from the Theme buttons in the toolbar.</p></div></div>
+      <div class="steps" id="wsteps">
+        <div class="lesson wstep" data-step="pw"><span class="n">01</span><div><h4>Set your password</h4><p>So you can sign in on any device with your email and password.</p></div><a class="btn btn-primary btn-sm" href="account.html?first=1&amp;next=%2Fwelcome%3Fstatus%3Dsucceeded">Set password</a></div>
+        <div class="lesson wstep" data-step="discord"><span class="n">02</span><div><h4>Claim your Discord access</h4><p>Link your Discord account once; access stays while your membership does.</p></div><a class="btn btn-ghost btn-sm" href="discord.html">Claim access</a></div>
+        <div class="lesson wstep" data-step="terminal"><span class="n">03</span><div><h4>Open the Ryuu Terminal</h4><p>The live heatmap, footprint and order flow. Pick your look from Theme in the toolbar.</p></div><a class="btn btn-ghost btn-sm" data-terminal href="/terminal/">Open terminal</a></div>
+        <div class="lesson wstep" data-step="academy"><span class="n">04</span><div><h4>Start Ryuu Academy</h4><p>Lessons from reading the heatmap to execution.</p></div><a class="btn btn-ghost btn-sm" href="academy.html">Start lesson 1</a></div>
       </div>
-      <div class="actions">
-        <a class="btn btn-primary" data-terminal href="#">Open the terminal</a>
-        <a class="btn btn-ghost" href="account.html?first=1">Set your password</a>
-        <a class="btn btn-ghost" href="discord.html">Claim Discord access</a>
-      </div>
+      <p class="fine">Your welcome email has the same links. It can take a minute to arrive: check spam if it does not.</p>
     </section>
 
     <section class="done" id="failed" hidden>
@@ -88,6 +90,21 @@
       if (t && cfg.terminalUrl) t.href = cfg.terminalUrl;
       if (face === 'succeeded') callMe();
     })();
+    // Ryuu (2026-12-10): the checklist's ticks: the password from the account, the others once their button is used in this browser.
+    function tick(a) {
+      var done = {}; try { done = JSON.parse(localStorage.getItem('ryuu-welcome') || '{}') || {}; } catch (e) { /* private mode */ }
+      if (a && a.hasPassword) done.pw = 1;
+      var firstOpen = null;
+      document.querySelectorAll('.wstep').forEach(function (row) {
+        var k = row.dataset.step, b = row.querySelector('.btn');
+        row.classList.toggle('done', !!done[k]); row.classList.remove('first');
+        if (!done[k] && !firstOpen) firstOpen = row;
+        if (b && k !== 'pw') b.addEventListener('click', function () { done[k] = 1; try { localStorage.setItem('ryuu-welcome', JSON.stringify(done)); } catch (e) { /* private mode */ } row.classList.add('done'); });
+        if (b && done[k] && k === 'pw') { b.textContent = 'Change'; }
+      });
+      if (firstOpen) { firstOpen.classList.add('first'); var fb = firstOpen.querySelector('.btn'); if (fb) { fb.classList.add('btn-primary'); fb.classList.remove('btn-ghost'); } }
+      document.querySelectorAll('.wstep:not(.first) .btn').forEach(function (b) { if (!b.closest('.first')) { b.classList.remove('btn-primary'); b.classList.add('btn-ghost'); } });
+    }
     // Directive 16 §1: the name typed on the join page (kept in this browser until now) is saved to the new account; it can be changed here.
     function callMe() {
       var f = document.getElementById('callme'), input = document.getElementById('callme-name'), msg = document.getElementById('callme-msg'), kept = '';
@@ -103,6 +120,12 @@
       };
       fetch('/api/account', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (a) {
         if (!a || !a.signedIn || a.owner || a.review) { f.hidden = true; return; }
+        // Ryuu (2026-12-10): password first. No password yet (and accounts are on): the password page now, then back here.
+        if (a.passwords && !a.hasPassword && a.passwordFirst) {
+          try { if (kept && !a.displayName) localStorage.setItem('ryuu-join-name', kept); } catch (e) { /* private mode */ }
+          location.replace('account.html?first=1&next=' + encodeURIComponent('/welcome?status=succeeded')); return;
+        }
+        tick(a);
         input.value = a.displayName || kept;
         if (!a.displayName && kept) save(kept, true);
       }).catch(function () {});

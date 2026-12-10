@@ -124,6 +124,7 @@
           <span data-plan-show="month">I agree to the auto-renewing <span data-member-price>$45</span>/mo subscription, request immediate access, and acknowledge this waives my 14-day cooling-off refund right.</span>
           <span data-plan-show="life" hidden>I agree to the one-time <span data-price-life>$450</span> Lifetime purchase, request immediate access, and acknowledge this waives my 14-day cooling-off refund right, so my Lifetime Membership is non-refundable once my access begins.</span>
         </label>
+        <div id="human" class="human"></div>
         <a class="btn btn-primary pay" id="pay" data-pay href="https://buy.stripe.com/aFa6oG3Jj6pp49H3MtbjW02" rel="noopener" aria-disabled="true" role="button"><span data-plan-show="month">Subscribe &amp; Pay <span data-member-price>$45</span>/mo</span><span data-plan-show="life" hidden>Pay <span data-price-life>$450</span> once</span></a>
         <p class="fine msg" id="agree-msg" role="status" style="margin:0">Tick the box above to continue to Stripe's secure checkout.</p>
         <p class="fine" style="margin:0">Already a member? <a href="signin.html">Sign in</a></p>
@@ -173,13 +174,14 @@
         // Directive 23: the server opens the checkout (a Stripe Checkout Session with the name and the waiver, or the plan's Payment Link).
         e.preventDefault();
         if (pay.dataset.busy) return; pay.dataset.busy = '1'; msg.textContent = 'Opening Stripe\'s secure checkout…'; msg.className = 'fine msg';
-        fetch('/api/checkout', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plan: plan, name: nameIn.value.trim().slice(0, 32), agree: box.checked }) })
+        fetch('/api/checkout', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plan: plan, name: nameIn.value.trim().slice(0, 32), agree: box.checked, human: window.RyuuHuman ? RyuuHuman.token() : '' }) })
           .then(function (r) { return r.json(); })
           .then(function (j) { if (j.url) { location.href = j.url; return; } throw new Error(j.error || 'Checkout could not be opened.'); })
-          .catch(function (err) { delete pay.dataset.busy; msg.textContent = err.message && !/fetch|network/i.test(err.message) ? err.message : 'Checkout could not be reached. Please try again.'; msg.className = 'fine msg err'; });
+          .catch(function (err) { delete pay.dataset.busy; if (window.RyuuHuman) RyuuHuman.reset(); msg.textContent = err.message && !/fetch|network/i.test(err.message) ? err.message : 'Checkout could not be reached. Please try again.'; msg.className = 'fine msg err'; });
       };
     })();
   </script>
+  <script src="assets/human.js" defer></script>
   <script src="assets/site.js" defer></script>
 </body>
 </html>

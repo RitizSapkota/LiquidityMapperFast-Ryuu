@@ -137,8 +137,8 @@
 
 /* Directive 22 §5.4 (2026-12-09): the returns workbench. */
 .pr-search { height: 30px; padding: 0 10px; width: 150px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; font: inherit; }
-.pr-cmp { height: 30px; padding: 0 12px; color: var(--muted); background: transparent; border: 1px solid var(--line); border-radius: 8px; font: inherit; cursor: pointer; }
-.pr-cmp[aria-pressed="true"] { color: var(--text); border-color: var(--accent); }
+button.pr-cmp { height: 30px; padding: 0 12px; color: var(--muted); background: transparent; border: 1px solid var(--line); border-radius: 8px; font: inherit; cursor: pointer; }
+button.pr-cmp[aria-pressed="true"] { color: var(--text); border-color: var(--accent); }
 .pr-table td[tabindex] { cursor: pointer; } .pr-table td[tabindex]:hover, .pr-table td[tabindex]:focus { outline: 1px solid var(--accent); outline-offset: -1px; }
 .pr-statchart { margin: 6px 0 12px; color: var(--muted); } .pr-bars { width: 100%; height: auto; display: block; }
 .pr-key { display: flex; gap: 14px; font-size: 12px; margin-top: 4px; } .pr-key i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }

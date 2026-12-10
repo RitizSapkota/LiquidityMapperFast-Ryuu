@@ -61,6 +61,8 @@
     (function () {
       var q = new URLSearchParams(location.search), msg = document.getElementById('msg'), p1 = document.getElementById('pass'), p2 = document.getElementById('pass2'), go = document.getElementById('go');
       var nameIn = document.getElementById('dname'), acct = null;
+      // Ryuu (2026-12-10): where to go after the first setup (password first sends members here on their way to a page). Paths on this site only.
+      var nx = q.get('next') || '', next = /^\/(?!\/)[^\s]*$/.test(nx) ? nx : '';
       var say = function (text, kind) { msg.textContent = text; msg.className = 'fine msg' + (kind ? ' ' + kind : ''); };
       document.querySelectorAll('.eye').forEach(function (b) {
         b.onclick = function () { var f = document.getElementById(b.getAttribute('aria-controls')), show = f.type === 'password'; f.type = show ? 'text' : 'password'; b.textContent = show ? 'Hide' : 'Show'; b.setAttribute('aria-pressed', String(show)); };
@@ -79,6 +81,7 @@
         document.getElementById('email').value = a.email || '';
         nameIn.value = a.displayName || '';
         var first = q.get('first') || !a.hasPassword;
+        if (q.get('first') && a.hasPassword && next && !q.get('reset')) { location.replace(next); return; }
         document.getElementById('title').textContent = q.get('reset') ? 'Choose a new password' : first ? 'Set up your account' : 'Your account';
         document.getElementById('pass-lbl').textContent = a.hasPassword ? 'New password (leave empty to keep yours)' : 'Choose a password';
         go.textContent = first ? 'Save and continue' : 'Save';
@@ -107,7 +110,7 @@
             if (!j.ok) return;
             if (body.displayName) acct.displayName = j.displayName || body.displayName;
             if (body.password) { acct.hasPassword = true; p1.value = p2.value = ''; p1.oninput(); document.getElementById('pass-lbl').textContent = 'New password (leave empty to keep yours)'; }
-            if (first) setTimeout(function () { location.href = '/members'; }, 1400);
+            if (first && acct.hasPassword) setTimeout(function () { location.href = next || '/members'; }, 1400);
           })
           .catch(function () { say('Could not reach the server. Check your connection.', 'err'); go.disabled = false; });
       };

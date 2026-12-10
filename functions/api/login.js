@@ -4,6 +4,7 @@
 // Wrong tries are slowed and, after 8 in 15 minutes for one email or 30 from one address, refused for a while. The answer never says whether
 // an email has an account.
 import { json } from '../_lib/stripe.js';
+import { HUMAN_ERROR, humanOk } from '../_lib/human.js';
 import { activeByEmail, grantCookie, memberCookie, ownerCookie, subscriptionActive } from '../_lib/member.js';
 import { db, grantCurrent, isOwnerEmail, normEmail, sameText, validEmail, verifyPassword } from '../_lib/db.js';
 
@@ -26,6 +27,8 @@ export async function onRequestPost({ request, env }) {
   try { body = await request.json(); } catch { /* empty */ }
   const email = normEmail(body.email), password = String(body.password || ''), next = safeNext(body.next);
   if (!validEmail(email) || !password) return json({ error: 'Enter your email and password.' }, 400);
+  // Ryuu (2026-12-10): the "I am human" check, never in the owner's way.
+  if (!(await isOwnerEmail(env, email)) && !(await humanOk(env, request, body.human))) return json({ error: HUMAN_ERROR }, 400);
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
   if ((await fails(`e:${email}`)) >= 8 || (await fails(`i:${ip}`)) >= 30) return json({ error: 'Too many tries. Wait 15 minutes, or use "Email me a sign-in link".' }, 429);
   const wrong = async () => { await Promise.all([addFail(`e:${email}`), addFail(`i:${ip}`)]); await nap(800); return json({ error: WRONG }, 401); };

@@ -8,7 +8,10 @@
 // password lives in Cloudflare). A review session (directive 16 §4) is read-only: nothing is saved.
 import { json, stripe } from '../_lib/stripe.js';
 import { readMember } from '../_lib/member.js';
-import { audit, cleanName, db, hashPassword, normEmail, passwordProblem } from '../_lib/db.js';
+import { audit, cleanName, db, hashPassword, normEmail, passwordProblem, settings } from '../_lib/db.js';
+
+// Ryuu (2026-12-10): this browser's member has a password (read by the password-first check in functions/_middleware.js).
+const PW_COOKIE = 'ryuu_pw=1; Path=/; Max-Age=31536000; Secure; SameSite=Lax';
 
 async function who(env, m) {
   if (m.email) return { email: m.email, customer: null, name: '' };
@@ -42,8 +45,11 @@ export async function onRequestGet({ request, env }) {
     const u = d && email ? await d.prepare('SELECT pass, display_name FROM users WHERE email = ?').bind(email).first() : null;
     hasPassword = !!u?.pass; displayName = cleanName(u?.display_name);
   } catch (e) { console.error('account', e); }
-  return json({ signedIn: true, owner: false, email, name: greetingName(displayName, name, email), displayName, session, hasPassword, passwords: !!d,
-    billing: m.lifetime ? 'lifetime' : m.granted ? 'granted' : 'stripe' });
+  const res = json({ signedIn: true, owner: false, email, name: greetingName(displayName, name, email), displayName, session, hasPassword, passwords: !!d,
+    passwordFirst: (await settings(env)).password_first !== 'off', billing: m.lifetime ? 'lifetime' : m.granted ? 'granted' : 'stripe' });
+  // Ryuu (2026-12-10): a password exists, so the password-first check (functions/_middleware.js) need not look again in this browser.
+  if (hasPassword) res.headers.append('Set-Cookie', PW_COOKIE);
+  return res;
 }
 
 export async function onRequestPost({ request, env }) {
@@ -72,7 +78,9 @@ export async function onRequestPost({ request, env }) {
     if (wantsName) await audit(env, 'name set', email, displayName);
     const message = wantsName && wantsPassword ? `Saved. We will call you ${displayName}, and next time you can sign in with your email and this password.`
       : wantsPassword ? 'Password saved. Next time, sign in with your email and this password.' : `Saved. We will call you ${displayName}.`;
-    return json({ ok: true, message, displayName: wantsName ? displayName : undefined });
+    const res = json({ ok: true, message, displayName: wantsName ? displayName : undefined });
+    if (wantsPassword) res.headers.append('Set-Cookie', PW_COOKIE);
+    return res;
   } catch (err) {
     console.error('account', err);
     return json({ error: 'Could not save just now. Please try again.' }, 502);

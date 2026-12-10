@@ -238,6 +238,9 @@ async function saveSettingsRoute(env, request) {
   // Directive 21 §6.1: one access switch per product.
   for (const g of ['gate_cohorts', 'gate_academy', 'gate_etf', 'gate_screener', 'gate_whales', 'gate_markets', 'gate_flows']) pick(g, (v) => ['everyone', 'full', 'preview', 'members', 'hidden'].includes(v));
   pick('alerts_access', (v) => ['members', 'everyone'].includes(v));
+  // Ryuu (2026-12-10): Sign-in security (Site tab).
+  pick('password_first', (v) => ['on', 'off'].includes(v)); pick('turnstile_on', (v) => ['on', 'off'].includes(v));
+  pick('turnstile_site_key', (v) => v === '' || /^[0-9A-Za-z_-]{10,80}$/.test(v));
   pick('announce_on', (v) => ['on', 'off'].includes(v));
   pick('announce_level', (v) => ['info', 'warn', 'live'].includes(v));
   pick('announce_text', (v) => v.length <= 240);
