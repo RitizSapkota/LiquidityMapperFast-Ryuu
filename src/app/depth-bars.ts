@@ -2,6 +2,7 @@ import type { ColumnsFrame } from './wire.ts';
 import { depthByStore } from './depth-series.ts';
 import { imbalanceFlags } from './panes/pane-cards.ts';
 
+import { barStart, barCeil } from '../shared/series.ts';
 /**
  * The Depth pane's highlight, judged a candle at a time. Each candle is the recording merged over exactly that candle (the columns question
  * with a step of the timeframe: the server and the browser engine align such windows to it), so a candle's bids and asks are the same
@@ -31,8 +32,8 @@ export interface BarSpan { from: number; to: number }
  * recording, and asking for it would push the server's eight days of answer away from the candles before).
  */
 export function neededBars(t0: number, t1: number, tf: number, length: number, until = Infinity): BarSpan {
-  const from = Math.floor(t0 / tf) * tf - length * tf;
-  return { from, to: Math.max(from, Math.min(Math.ceil(t1 / tf) * tf, Math.floor(until / tf) * tf)) };
+  const from = barStart(t0, tf) - length * tf;
+  return { from, to: Math.max(from, Math.min(barCeil(t1, tf), barStart(until, tf))) };
 }
 
 /** Whether a view's candles can be judged one by one, or are too many (a fine timeframe zoomed far out): then each pixel column is. */
@@ -113,13 +114,13 @@ export class DepthBars {
     const key = `${[...ids].sort().join(',')}|${range}|${tf}`;
     if (key !== this.#key) { this.#key = key; this.#have = null; this.#bars.clear(); this.#open.clear(); this.#liveAt = 0; this.version++; }
     if (this.#busy || !ids.length || now - this.#failedAt < 30_000) return;
-    const forming = Math.floor(now / tf) * tf, ask = this.#next(need, tf, now, forming);
+    const forming = barStart(now, tf), ask = this.#next(need, tf, now, forming);
     if (!ask) return;
     this.#busy = true;
     this.read([...ids], ask.from, ask.to, tf).then(frame => {
       if (key !== this.#key) return;
       // The server answers at most eight days of columns: a question it cut short holds only what came back.
-      const got = { from: Math.max(ask.from, Math.ceil(frame.from / tf) * tf), to: ask.to };
+      const got = { from: Math.max(ask.from, barCeil(frame.from, tf)), to: ask.to };
       for (let t = got.from; t < got.to; t += tf) {
         this.#bars.delete(t);
         if (t + tf + SETTLE_MS <= now) this.#open.delete(t); else this.#open.add(t);

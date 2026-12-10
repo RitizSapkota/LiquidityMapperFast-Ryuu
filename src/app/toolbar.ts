@@ -80,8 +80,9 @@ import type { DrawController } from './draw/controller.ts';
 import { gridStepFor } from '../shared/grid.ts';
 import { appsMenu, chartButton, dropMenu, ryuuMenu } from './guide/menus.ts';
 
+import { exchangeHealth } from './guide/venue-mixer.ts';
 /** How a timeframe is said in a tooltip. */
-const TIMEFRAME_NAMES: Readonly<Record<string, string>> = { '1m': t('1-minute'), '5m': t('5-minute'), '15m': t('15-minute'), '30m': t('30-minute'), '1h': t('1-hour'), '4h': t('4-hour'), '1d': t('Daily') };
+const TIMEFRAME_NAMES: Readonly<Record<string, string>> = { '1m': t('1-minute'), '5m': t('5-minute'), '15m': t('15-minute'), '30m': t('30-minute'), '1h': t('1-hour'), '4h': t('4-hour'), '3d': t('3-day'), '1w': t('Weekly'), '1d': t('Daily') };
 /** Why the Spot or Perp filter hides a venue, in the words for that venue's kind (a venue of the other kind, or one that is neither). */
 function hiddenByFilter(venue: string, kind: 'spot' | 'perp' | null, scope: string): string {
   const back = scope === 'spot';
@@ -233,6 +234,18 @@ export class Toolbar {
   });
   /** The Ryuu deck's Theme drop-down: the eight looks, each previewed while pointed at (2026-12-09). */
   #themeMenu(): HTMLElement { return dropMenu(t('Theme'), [{ title: t('Theme'), items: this.#designs }], 'rm-theme', t('The look of the terminal: point at one to preview it')); }
+  #paintHealth(entries: readonly VenueEntry[]): void {
+    const h = [...exchangeHealth(entries)], live = h.filter(([, s]) => s === 'live').length;
+    const worst = h.some(([, s]) => s === 'stale') ? 'stale' : h.some(([, s]) => s === 'catching') ? 'catching' : h.some(([, s]) => s === 'blocked') ? 'blocked' : 'live';
+    this.#healthPill.dataset.state = worst;
+    this.#healthPill.textContent = `● ${live}/${h.length}`;
+    const words: Record<string, string> = { live: t('Live'), catching: t('Catching up'), stale: t('Stale'), blocked: t('Blocked here') };
+    this.#healthList.replaceChildren(...h.map(([k, s]) => el('div', { class: 'vh-row' }, el('i', { class: `vm-health ${s}` }), el('span', { textContent: venueLabel(k) }), el('small', { textContent: words[s] ?? s }))));
+    if (!this.#healthPill.onclick) {
+      this.#healthPill.onclick = (e) => { e.stopPropagation(); const open = this.#healthList.hidden; this.#healthList.hidden = !open; this.#healthPill.setAttribute('aria-expanded', String(open)); };
+      document.addEventListener('pointerdown', (e) => { if (!this.#healthList.hidden && !this.#healthList.contains(e.target as Node) && e.target !== this.#healthPill) { this.#healthList.hidden = true; this.#healthPill.setAttribute('aria-expanded', 'false'); } });
+    }
+  }
   /** The Ryuu deck's Mix drop-down: the venue mixer (point at a venue to hear it alone, click to switch it). Hidden by the back office's mixer switch. */
   #mixMenu(): HTMLElement { this.#mixer.root.classList.add('rm-keep'); return dropMenu(t('Mix'), [{ title: t('Venue mix'), items: [this.#mixer.root] }], 'rm-mix deck-mix', t('Venue mix: switch each exchange in or out of the map, the book and the flow')); }
   #scope = el('div', { class: 'seg scope', tip: t('Which markets the liquidity views draw. A filter on the enabled venues: it never switches a venue on or off.') });
@@ -419,6 +432,9 @@ export class Toolbar {
   #open: { panel: Panel; redraw: () => void } | null = null;
   #language = el('button', { class: 'language-btn', ariaLabel: t('Language'), tip: t('Language: the page uses the language of your browser unless you choose another here') }, el('span', { textContent: language().toUpperCase() }));
   #status = el('span', { class: 'status', tip: t('Connection to the data source: live when frames are arriving.') });
+  /** Ryuu (2026-12-10): the phone and tablet bar's exchange health pill (● live/total), a tap lists each exchange (flag_vhealth). */
+  #healthPill = el('button', { type: 'button', class: 'vh-pill', ariaExpanded: 'false', tip: t('Exchanges streaming now. Tap for each one.') });
+  #healthList = el('div', { class: 'vh-list', hidden: true });
   #brand = el('span', { class: 'brand', textContent: 'Ryuu Terminal' });
   #venuesButton: HTMLElement | null = null;
   /** The Venues button's word, and on the full bar how many of the venues with a book are switched on. */
@@ -550,7 +566,7 @@ export class Toolbar {
         if (chosen) this.store.set(chartChoicePatch(chosen, this.store.state.show)); else if (id === EXTREME_TAGS_ITEM) this.store.set({ extremeTags: !this.store.state.extremeTags }); else if (id === CANDLE_COLOURS_ITEM) this.#openCandleColours();
       } }, 'left', { title: t('Chart type') });
     };
-    for (const tf of Object.keys(TIMEFRAMES)) this.#timeframes.append(el('button', { textContent: tf, tip: t('{timeframe} candles. The footprint, the bar stats and the open-interest bars follow this too.', { timeframe: TIMEFRAME_NAMES[tf] ?? tf }), onclick: () => this.store.set({ timeframe: tf }) }));
+    for (const tf of Object.keys(TIMEFRAMES)) this.#timeframes.append(el('button', { textContent: tf, ...(tf === '3d' || tf === '1w' ? { class: 'tf-long' } : {}), tip: t('{timeframe} candles. The footprint, the bar stats and the open-interest bars follow this too.', { timeframe: TIMEFRAME_NAMES[tf] ?? tf }), onclick: () => this.store.set({ timeframe: tf }) }));
     this.#timeframes.append(this.#chartType);
     for (const [id, label] of LAYERS) {
       const available = AVAILABLE_LAYERS.includes(id), option = new Option(available ? label : `${label} · ${UPCOMING}`, id);
@@ -711,7 +727,7 @@ export class Toolbar {
     void import('./guide/log-setup.ts').then(m => m.dressLogSetup(this.#logSetup));   // its words live with Ryuu's English panels under guide/
     this.#logSetup.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5h3l1.6-2.5h5.8"/><path d="M17 12v7H3V8.5"/><circle cx="10" cy="13.4" r="3"/><path d="M19 3v6M16 6h6"/></svg>';
     this.#shot.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5h3l1.6-2.5h6.8L17 8.5h3V19H4z"/><circle cx="12" cy="13.4" r="3.3"/></svg>';
-    this.venueControl.watch?.(entries => { this.#entries = entries; this.#notice.update(entries); this.#showIdle(this.#drawn); });
+    this.venueControl.watch?.(entries => { this.#entries = entries; this.#mixer.health(entries); this.#paintHealth(entries); this.#notice.update(entries); this.#showIdle(this.#drawn); });
     this.#openFeeds = () => void openVenueDialog(this.venueControl, () => this.#selectionProduct(), () => this.onVenuesApplied());
     // On the full bar the venues are no longer chips beside it: the button opens their switches (and, from there, the feeds); on a phone,
     // whose Settings lists every chip, it chooses the feeds.
@@ -1003,7 +1019,7 @@ export class Toolbar {
       tools.append(this.#collapse);
       this.#deckBreaks = []; this.#fitted = null; this.#fittedOrder = '';
       this.#decks = [
-        ...(this.#marketHost ? [] : [deck('market', t('Market'), [this.#coin, this.#market], [this.#scope, this.#venuesButton!])]),
+        ...(this.#marketHost ? [] : [deck('market', t('Market'), [this.#coin, this.#market], [this.#scope, this.#venuesButton!, this.#healthPill])]),
         deck('time', t('Time'), [this.#timeframes], inCorner ? [] : [this.#recenter]),
         deck('heat', t('Heatmap'), [this.#heatShow, this.#source, ...(LAYER_CHOICE ? [this.#layer] : []), this.#heat.style], [this.#heatSplit]),
         deck('panels', t('Panels'), [this.#toggles]),
@@ -1017,7 +1033,7 @@ export class Toolbar {
       // without a status bar it waits under the bar with the others.
       const notices = host ? this.#statusNotices : null;
       notices?.replaceChildren(this.#update.root);
-      this.root.replaceChildren(...this.#decks, this.#expand, this.#notice.root, this.#coinNotice, this.#invite.root, ...(notices ? [] : [this.#update.root]));
+      this.root.replaceChildren(...this.#decks, this.#healthList, this.#expand, this.#notice.root, this.#coinNotice, this.#invite.root, ...(notices ? [] : [this.#update.root]));
       this.#fit();
       return;
     }
@@ -1029,7 +1045,7 @@ export class Toolbar {
     this.root.replaceChildren(
       el('div', { class: 'tb-bar' },
         // The coin alone (Karl, 2026-10-17): the market is chosen in Settings, where the venues are.
-        el('div', { class: 'tb-row tb-main' }, this.#brand, ...(this.#marketHost ? [] : [this.#coin]), this.#spacer, this.#tapeView, this.#status, this.#flip, this.#more, this.#collapse),
+        el('div', { class: 'tb-row tb-main' }, this.#brand, ...(this.#marketHost ? [] : [this.#coin]), this.#spacer, this.#tapeView, this.#status, this.#healthPill, this.#healthList, this.#flip, this.#more, this.#collapse),
         el('div', { class: 'tb-row tb-time' }, this.#timeframes, this.#recenter)),
       this.#expand, this.#notice.root, this.#coinNotice, this.#invite.root, this.#update.root);
   }

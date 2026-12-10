@@ -1,6 +1,22 @@
 /** Candle and open-interest series aggregated to a display timeframe. Compact array-of-arrays wire form. */
 /** Timeframe name to length in ms. It has no prototype, so a name that merely sounds like an object method ("constructor") is not a timeframe. */
-export const TIMEFRAMES: Readonly<Record<string, number>> = Object.freeze(Object.assign(Object.create(null) as Record<string, number>, { '1m': 60_000, '5m': 300_000, '15m': 900_000, '30m': 1_800_000, '1h': 3_600_000, '4h': 14_400_000, '1d': 86_400_000 }));
+export const TIMEFRAMES: Readonly<Record<string, number>> = Object.freeze(Object.assign(Object.create(null) as Record<string, number>, { '1m': 60_000, '5m': 300_000, '15m': 900_000, '30m': 1_800_000, '1h': 3_600_000, '4h': 14_400_000, '1d': 86_400_000, '3d': 259_200_000, '1w': 604_800_000 }));
+/**
+ * Ryuu (2026-12-10): where each timeframe's candles start, as a shift from 1970-01-01 00:00 UTC (a Thursday). The exchanges start their
+ * 3-day candles a day later than that grid (Binance: 2026-12-07, 2026-12-10, ...) and their weeks on Mondays, four days later. Every other
+ * timeframe divides a day and starts on the grid (shift 0), so for them barStart is the old Math.floor(t / tf) * tf exactly.
+ */
+const DAY_MS = 86_400_000;
+export const tfPhase = (tfMs: number): number => tfMs === 259_200_000 ? DAY_MS : tfMs === 604_800_000 ? 4 * DAY_MS : 0;
+/** The start of the candle of length `tfMs` holding the moment `t`. */
+/**
+ * Ryuu (2026-12-10): the timeframes up to a day, the ones the price line, the volume strip and the price-history service have always used; 3d and
+ * 1w are chart candles only (built from days, on Binance's grid), never asked of the service, whose weeks keep their own grid.
+ */
+export const BASE_TIMEFRAMES: Readonly<Record<string, number>> = Object.freeze(Object.fromEntries(Object.entries(TIMEFRAMES).filter(([, ms]) => ms <= DAY_MS)));
+export const barStart = (t: number, tfMs: number): number => { const p = tfPhase(tfMs); return Math.floor((t - p) / tfMs) * tfMs + p; };
+/** The first candle start at or after `t`. */
+export const barCeil = (t: number, tfMs: number): number => { const p = tfPhase(tfMs); return Math.ceil((t - p) / tfMs) * tfMs + p; };
 /** The length of the timeframe named `name`, or null when there is none (whatever the name is: a request can say anything). */
 export const timeframeMs = (name: unknown): number | null => typeof name === 'string' && Object.hasOwn(TIMEFRAMES, name) ? TIMEFRAMES[name]! : null;
 
@@ -23,14 +39,15 @@ export type Candle = [number, number, number, number, number, number, number, nu
  * once, as the row that came last: summing its volume again would double it. `withBuy`: each candle also carries its taker buys, where every
  * row it is built from had them (the wire form leaves them out).
  */
-export function aggregateCandles(rows: Iterable<CandleRow>, tfMs: number, withBuy = false): Candle[] {
+/** Ryuu (2026-12-10): `phase` 0 keeps the plain grid since 1970 (the price line's weeks); by default 3d and 1w start where Binance's do (`tfPhase`). */
+export function aggregateCandles(rows: Iterable<CandleRow>, tfMs: number, withBuy = false, phase = tfPhase(tfMs)): Candle[] {
   const buckets = new Map<number, Candle & { first: number; last: number; buy: number | null; detail: [number, number, number] | null }>();
   const once = new Map<number, CandleRow>();
   for (const row of rows) if (Number.isFinite(row.start)) once.set(row.start, row);
   for (const row of [...once.values()].sort((a, b) => a.start - b.start)) {
     const { start, open, high, low, close } = row;
     if (![start, open, high, low, close].every(Number.isFinite)) continue;
-    const key = Math.floor(start / tfMs) * tfMs;
+    const key = Math.floor((start - phase) / tfMs) * tfMs + phase;
     const bucket = buckets.get(key);
     const volume = Number.isFinite(row.volume) ? row.volume! : 0, buy = withBuy && Number.isFinite(row.buy) ? row.buy! : null;
     const detail: [number, number, number] | null = withBuy && Number.isFinite(row.trades) && Number.isFinite(row.quote) && Number.isFinite(row.buyQuote) ? [row.trades!, row.quote!, row.buyQuote!] : null;
@@ -85,7 +102,7 @@ export function aggregateOi(rows: Iterable<OiRow>, tfMs: number): OiBar[] {
   points.sort((a, b) => a.t - b.t);
   const buckets = new Map<number, OiBar>();
   for (const p of points) {
-    const key = Math.floor(p.t / tfMs) * tfMs; const bucket = buckets.get(key);
+    const key = barStart(p.t, tfMs); const bucket = buckets.get(key);
     if (!bucket) buckets.set(key, [key, p.o, p.h, p.l, p.c]);
     else { bucket[2] = Math.max(bucket[2], p.h); bucket[3] = Math.min(bucket[3], p.l); bucket[4] = p.c; }
   }

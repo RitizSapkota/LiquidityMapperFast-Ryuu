@@ -15,6 +15,7 @@ import { useMergeKernel } from '../../shared/merge.ts';
 import { loadKernels } from '../kernels.ts';
 import { useBinanceRoutes } from '../../shared/binance-routes.ts';
 
+import { alignState, fetchRates, setAlign, setRates } from '../../shared/quote-align.ts';
 /**
  * The data engine on its own thread: exchange sockets, book valuation, recording and the history requests all run here, and the page
  * receives the same frames and answers a server would send. Nothing in this file talks to a server of ours.
@@ -29,6 +30,20 @@ useBinanceRoutes();
 
 const scope = self as unknown as { postMessage(message: FeedsOut, transfer?: Transferable[]): void; onmessage: ((event: MessageEvent<FeedsIn>) => void) | null };
 const post = (message: FeedsOut, transfer: Transferable[] = []): void => scope.postMessage(message, transfer);
+
+// Ryuu (2026-12-10): USD-aligned prices. The rates are read every minute while alignment is on (median of three sources, quote-align.ts).
+let alignTimer = 0;
+function alignReport(): void {
+  const s = alignState();
+  post({ type: 'align', on: s.on, stale: s.stale, usdt: s.rates?.USDT ?? null, usdc: s.rates?.USDC ?? null });
+}
+function align(on: boolean, quote: string): void {
+  setAlign(on, quote);
+  clearInterval(alignTimer); alignTimer = 0;
+  if (!on) { alignReport(); return; }
+  const read = (): void => { void fetchRates().then(r => { if (r) setRates(r); alignReport(); }); };
+  read(); alignTimer = setInterval(read, 60_000) as unknown as number;
+}
 
 let engine: Engine | null = null;
 let recordings: Recordings | null = null;
@@ -202,6 +217,7 @@ async function answer(call: RpcCall, run: Engine): Promise<{ result: unknown; tr
 scope.onmessage = event => {
   const message = event.data;
   if (message.type === 'visible') { setPageShown(message.shown); return; }
+  if (message.type === 'align') { align(message.on, message.quote); return; }
   if (message.type === 'init') { init(message.selected, message.known, message.persist, message.coin, message.tier, message.database, message.lock, message.history, message.historyHours, message.memory).catch(error => post({ type: 'failed', error: error instanceof Error ? error.message : String(error) })); return; }
   if (!engine) { if (message.type === 'rpc') post({ type: 'rpc', id: message.id, error: 'the engine has not started' }); return; }
   if (message.type === 'select') engine.select(message.selected);

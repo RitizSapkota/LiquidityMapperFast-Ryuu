@@ -16,6 +16,7 @@ import { drawVenueMark } from '../venue-marks.ts';
 import { footprintPerVenue } from '../guide/footprint-venues.ts';
 import { amount, coinText, inCoins } from '../units.ts';
 
+import { barStart, barCeil } from '../../shared/series.ts';
 type Row = [number, number, number];
 /** Trade counts and USD by size bucket (see SIZE_BUCKET_LABELS); only present for bars whose executions were recorded with stats. */
 export interface TradeStats { buyN: number; sellN: number; buy: number[]; sell: number[] }
@@ -225,7 +226,7 @@ export const STATS_MARGIN_BARS = 2_500;
  */
 export function statsMargin(window: Bounds, tfMs: number, now: number): Bounds {
   const bars = (window.t1 - window.t0) / tfMs, side = Math.floor(Math.max(0, Math.min(bars / 2, (STATS_MARGIN_BARS - bars) / 2)));
-  return { ...window, t0: window.t0 - side * tfMs, t1: Math.max(window.t1, Math.min(window.t1 + side * tfMs, Math.ceil(now / tfMs) * tfMs + tfMs)) };
+  return { ...window, t0: window.t0 - side * tfMs, t1: Math.max(window.t1, Math.min(window.t1 + side * tfMs, barCeil(now, tfMs) + tfMs)) };
 }
 
 /**
@@ -236,7 +237,7 @@ export const SUMS_ROW_STEP = 1_000_000;
 
 /** The bars a view asks for: its candles with one each side, [from, to) on whole candles. */
 export function footprintWant(view: Bounds, tfMs: number): { from: number; to: number } {
-  return { from: Math.floor((view.t0 - tfMs) / tfMs) * tfMs, to: Math.ceil((view.t1 + tfMs) / tfMs) * tfMs };
+  return { from: barStart((view.t0 - tfMs), tfMs), to: barCeil((view.t1 + tfMs), tfMs) };
 }
 
 /**
@@ -287,7 +288,7 @@ export class FootprintData {
   refresh(from: number): void {
     const h = this.#held, tfMs = TIMEFRAMES[this.#context.slice(this.#context.lastIndexOf('|') + 1)];
     if (!h || !tfMs) return;
-    h.settled = Math.min(h.settled, Math.max(h.from, Math.floor(from / tfMs) * tfMs)); h.at = -Infinity;
+    h.settled = Math.min(h.settled, Math.max(h.from, barStart(from, tfMs))); h.at = -Infinity;
   }
 
   /**
@@ -359,7 +360,7 @@ export class FootprintData {
       if (recheck) h.rechecked = clock;
       // From the start of the bar an hour back is in (on 4 h or 1 d bars an hour back is inside the bar before): an answer's bars that start
       // before where it was asked are not taken, so a recheck begun inside a bar would leave that bar as it was.
-      ask = { from: Math.min(Math.max(recheck ? Math.floor((h.settled - RECHECK_SPAN_MS) / tfMs) * tfMs : h.settled, h.from), h.to), to: Math.max(want.to, h.to), kind: 'tail' };
+      ask = { from: Math.min(Math.max(recheck ? barStart((h.settled - RECHECK_SPAN_MS), tfMs) : h.settled, h.from), h.to), to: Math.max(want.to, h.to), kind: 'tail' };
     }
     else if (want.from < h.from) ask = { from: want.from, to: h.from, kind: 'older' };
     // Settled bars without the sums of the size lines asked (minutes whose lists the server fills in after it starts) are asked again, once
@@ -378,7 +379,7 @@ export class FootprintData {
       this.tally.answers++;
       // A source that answered only the newest part says where it starts; an older one answers the whole window.
       const reached = Math.max(ask.from, Number.isFinite(body.from) ? body.from! : ask.from), held = this.#held;
-      const settled = Math.floor((now - FOOTPRINT_SETTLE_MS) / tfMs) * tfMs;
+      const settled = barStart((now - FOOTPRINT_SETTLE_MS), tfMs);
       // Bars on another grid than those held (the recorded step changed) cannot sit beside them: start again from this answer.
       const fresh = ask.kind === 'whole' || !held || body.step !== this.step;
       const bars = fresh ? new Map<number, Bar>() : this.bars;

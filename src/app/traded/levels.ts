@@ -2,7 +2,7 @@ import type { ProfileAnswer } from '../../shared/footprint.ts';
 import { levelsOf, rowOf, type ValueLevels } from '../../shared/profile.ts';
 import type { CandleRow } from '../store.ts';
 import { carryPairs, type Carry } from './carry.ts';
-import { dayWindows, lastWindows, minutesOf, monthWindows, sessionWindows, weekWindows, type ProfileWindow } from './sessions.ts';
+import { dayWindows, lastWindows, minutesOf, monthWindows, sessionWindows, weekWindows, yearWindows, type ProfileWindow } from './sessions.ts';
 import { linesSource, recordedCount, resolveZone, type KindSettings, type LineKind, type TradedSettings } from './settings.ts';
 
 /**
@@ -44,7 +44,7 @@ export function touchedAt(price: number, after: number, candles: readonly Candle
 /** Every window of one kind that touches [t0, t1], oldest first, however many: days and weeks start in the settings' zone (`page`: the page's clock). */
 export function periodWindows(s: Pick<KindSettings, 'period' | 'zone' | 'sessions'>, pageZone: 'local' | 'utc', t0: number, t1: number): ProfileWindow[] {
   const zone = resolveZone(s.zone, pageZone);
-  return s.period === 'day' ? dayWindows(zone, t0, t1) : s.period === 'week' ? weekWindows(zone, t0, t1) : s.period === 'month' ? monthWindows(zone, t0, t1)
+  return s.period === 'day' ? dayWindows(zone, t0, t1) : s.period === 'week' ? weekWindows(zone, t0, t1) : s.period === 'month' ? monthWindows(zone, t0, t1) : s.period === 'year' ? yearWindows(zone, t0, t1)
     : sessionWindows(s.sessions, t0, t1, z => resolveZone(z, pageZone));
 }
 
@@ -63,7 +63,7 @@ const DAY_MS = 86_400_000;
  * weekday session skips the weekends, so `count` of them take up to 7/5 as many days, and two more for the weekend at the edge).
  */
 export function linesReach(period: LineKind, count: number): number {
-  return 2 * Math.max(1, count) * (period === 'month' ? 31 : period === 'week' ? 7 : 1) * DAY_MS + 7 * DAY_MS;
+  return 2 * Math.max(1, count) * (period === 'year' ? 366 : period === 'month' ? 31 : period === 'week' ? 7 : 1) * DAY_MS + 7 * DAY_MS;
 }
 /** How much more of the calendar than a frame needs is laid out, either side, so a pan lays it out again only now and then. */
 const LAYOUT_MARGIN = 28 * DAY_MS;
@@ -119,7 +119,7 @@ export class LinesCalendar {
 }
 
 /** How far back from now the calendar is laid out to find a window under way and the one before it: a month and a half is more than the longest. */
-const CARRY_BACK: Readonly<Record<LineKind, number>> = { day: 3 * 86_400_000, week: 15 * 86_400_000, month: 65 * 86_400_000, sessions: 6 * 86_400_000 };
+const CARRY_BACK: Readonly<Record<LineKind, number>> = { day: 3 * 86_400_000, week: 15 * 86_400_000, month: 65 * 86_400_000, year: 735 * 86_400_000, sessions: 6 * 86_400_000 };
 
 /**
  * The previous windows to carry across the ones under way at `now` (`carryPairs`) for one kind, from the whole calendar around now and before
@@ -162,7 +162,7 @@ export function recordedWindowLevels(held: HeldValueArea | undefined, w: { to: n
 /** A window's kind, from its key (`day|…`, `week|…`, `month|…`, `session|…`). */
 export function windowKind(w: Pick<ProfileWindow, 'key'>): LineKind {
   const kind = w.key.slice(0, w.key.indexOf('|'));
-  return kind === 'session' ? 'sessions' : kind === 'week' || kind === 'month' ? kind : 'day';
+  return kind === 'session' ? 'sessions' : kind === 'week' || kind === 'month' || kind === 'year' ? kind : 'day';
 }
 
 /** The windows the recording can still work out: those that began inside what it keeps (`retentionMs` back from the real clock `now`). */
@@ -189,6 +189,8 @@ export function recordedShare(w: { from: number; to: number; minutes: number; co
  */
 export function candleBarMs(s: Pick<KindSettings, 'period' | 'sessions'>): number {
   const off = (time: string): boolean => (minutesOf(time) ?? 0) % 5 !== 0;
+  // Ryuu (2026-12-10): a year from hours (about 8,760 bars, as many as a month of 5-minute ones).
+  if (s.period === 'year') return 3_600_000;
   return s.period === 'sessions' && s.sessions.some(x => x.on && (off(x.start) || off(x.end))) ? 60_000 : 5 * 60_000;
 }
 
@@ -377,5 +379,7 @@ export function windowLabel(w: ProfileWindow, date: (t: number) => string, week:
   const kind = w.key.slice(0, w.key.indexOf('|'));
   if (kind === 'session') return w.name ? `${w.name} ${date(w.from)}` : date(w.from);
   if (kind === 'month') return month(w.from);
+  // Ryuu (2026-12-10): a year by its number (two days in, clear of any zone's offset from UTC).
+  if (kind === 'year') return String(new Date(w.from + 2 * 86_400_000).getUTCFullYear());
   return kind === 'week' ? `${week} ${date(w.from)}` : date(w.from);
 }

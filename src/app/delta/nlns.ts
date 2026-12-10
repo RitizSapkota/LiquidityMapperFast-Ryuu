@@ -5,6 +5,7 @@ import type { OiBar } from '../store.ts';
 import type { CandleFlow } from './candles.ts';
 import { OI_HOLD_MS, heldOiAt } from '../oi-change.ts';
 
+import { barStart } from '../../shared/series.ts';
 /**
  * NL/NS: an estimate of who opened and closed positions. Every position has a long and a short holder, so open interest cannot say which
  * side was new; this gives each change of open interest to the side that traded at market on the same market over the same stretch (its
@@ -125,7 +126,7 @@ function fineParts(starts: readonly number[], index: ReadonlyMap<number, number>
   const sums = starts.map(noParts);
   pieces.forEach((q, j) => {
     if (!q.counted && !q.gap) return;
-    const i = index.get(Math.floor(fine.starts[j]! / tfMs) * tfMs); if (i === undefined) return;
+    const i = index.get(barStart(fine.starts[j]!, tfMs)); if (i === undefined) return;
     const p = sums[i]!; p.gap ||= q.gap;
     if (!q.counted) return;
     // The candle starts from the reading before its first piece; it counts the market once.

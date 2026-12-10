@@ -1,4 +1,4 @@
-import { TIMEFRAMES } from '../shared/series.ts';
+import { BASE_TIMEFRAMES as TIMEFRAMES } from '../shared/series.ts';
 import { PRICE_QUERY_BARS, PRICE_TIMEFRAMES, parsePriceHistory, type PriceHistoryAnswer, type PriceTarget } from '../shared/price-history.ts';
 import type { CandleRow } from './store.ts';
 

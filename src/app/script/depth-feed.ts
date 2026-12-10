@@ -6,6 +6,7 @@ import { settledBefore } from '../column-holds.ts';
 import { marketInfo, type MarketInfo } from './inputs.ts';
 import { binsKept, keptWindows, type DepthBook, type DepthMessage, type DepthTag, type Window } from './depth.ts';
 
+import { barStart } from '../../shared/series.ts';
 /**
  * The page's side of the scripts' order book (`depth.ts`): the recorded windows at the chart's timeframe of every book the heat map adds up
  * (the live books, `state.levels`), over the candles' span as far back as the source keeps them (at most the newest `MAX_WINDOWS`), read
@@ -139,7 +140,7 @@ export class DepthFeed {
       if (since === undefined) this.#gone.set(id, now); else if (now - since >= DROP_AFTER_MS) drop.push(id);
     }
     const retention = this.hub.source.kind === 'browser' ? BROWSER_RETENTION_MS : RETENTION_MS;
-    const forming = Math.floor(now / tf) * tf, from = Math.max(starts[0]!, Math.floor((now - retention) / tf) * tf, forming - (MAX_WINDOWS - 1) * tf);
+    const forming = barStart(now, tf), from = Math.max(starts[0]!, barStart((now - retention), tf), forming - (MAX_WINDOWS - 1) * tf);
     // Windows older than the candles (as the series moves on) are let go, here and in the worker; candles loaded further back are kept.
     const keepFrom = from - tf;
     if (keepFrom < era.keepFrom) era.keepFrom = keepFrom;

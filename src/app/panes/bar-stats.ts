@@ -12,6 +12,7 @@ import { windowsOf } from '../keylevels/levels.ts';
 import type { Liquidation } from '../../shared/liquidations.ts';
 import { coinText, inCoins, unitName } from '../units.ts';
 
+import { barStart } from '../../shared/series.ts';
 /**
  * Per-candle statistics, the Bar stats table under the map. Each definition computes one number per candle from the executions recorded
  * for it (buy and sell USD by price row, trade counts and size buckets), the candle itself and the open-interest bar of the same period.
@@ -375,7 +376,7 @@ export function liquidationBuckets(days: ReadonlyMap<number, LiquidationDay>, id
   }
   for (const day of used) for (const l of days.get(day)!.rows) {
     if (!wanted.has(l.id)) continue;
-    const start = Math.floor(l.t / tfMs) * tfMs, side = l.side === 'short' ? buy : sell, sum = side.get(start);
+    const start = barStart(l.t, tfMs), side = l.side === 'short' ? buy : sell, sum = side.get(start);
     if (sum !== undefined) side.set(start, sum + l.usd);
     if (buyCoin && sellCoin && l.reported > 0) { const into = l.side === 'short' ? buyCoin : sellCoin, held = into.get(start); if (held !== undefined) into.set(start, held + l.usd / l.reported); }
   }

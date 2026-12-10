@@ -1,5 +1,6 @@
 import type { OiBar } from './store.ts';
 
+import { barStart } from '../shared/series.ts';
 /**
  * Open-interest pushes: the source (a server's socket or the browser engine) says the moment a venue has a new reading, and the hub
  * applies it to the bars on screen at once, so the OI pane follows the exchanges instead of waiting for the next clock. The pushes come
@@ -32,7 +33,7 @@ export function takeOiPushes(items: unknown): OiPush[] {
  */
 export function applyOiReading(bars: readonly OiBar[], t: number, base: number, tfMs: number): OiBar[] | null {
   if (!(base > 0) || !Number.isFinite(base)) return null;
-  const bucket = Math.floor(t / tfMs) * tfMs;
+  const bucket = barStart(t, tfMs);
   const last = bars[bars.length - 1];
   if (!last || last[0] < bucket) return [...bars, [bucket, base, base, base, base]];
   if (last[0] === bucket) {

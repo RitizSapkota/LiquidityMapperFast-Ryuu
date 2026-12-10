@@ -9,6 +9,7 @@ import type { RangeSelection } from './selection.ts';
 import type { RangeLine } from './stats.ts';
 import { coinText, inCoins, unitName, units as pageUnits } from '../units.ts';
 
+import { barCeil } from '../../shared/series.ts';
 /** The share of a stretch's volume its delta must reach before the summary reads it against the price (the Bar stats' "delta vs candle" rule). */
 export const DELTA_SHARE_MIN = 0.05;
 
@@ -136,7 +137,7 @@ export function deltaStretch(held: DeltaPaneHeld, sel: Pick<RangeSelection, 't0'
   }
   let who: OiWho | null = null;
   if (held.nlns) { const cs: { c: NlnsCandle }[] = []; for (const i of idx) { const c = held.nlns.get(held.starts[i]!); if (c) cs.push({ c }); } who = sumWho(cs); }
-  const firstStart = Math.ceil(sel.t0 / tf) * tf, expected = Math.max(n, Math.ceil((end - firstStart) / tf));
+  const firstStart = barCeil(sel.t0, tf), expected = Math.max(n, Math.ceil((end - firstStart) / tf));
   return {
     t0: held.starts[first]!, t1: held.starts[last]! + tf, expected, bars: n, held: k, unrecorded: gaps, delta, volume, bought: (volume + delta) / 2, sold: (volume - delta) / 2,
     movement, half, buying, selling, flat, largest, runs: runs.size, cvd, supportLow: Number.isFinite(supportLow) ? supportLow : 0, supportHigh: Number.isFinite(supportHigh) ? supportHigh : 0, price, before, who,

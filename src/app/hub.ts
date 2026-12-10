@@ -41,6 +41,7 @@ import { isPhone } from './device.ts';
 import type { SumRow } from '../shared/print-sums.ts';
 import { ChartPriceHistory } from './price-history.ts';
 import { ColumnHolds, columnReach, columnStepFor, overviewStep, settledBefore, type ColumnDrop } from './column-holds.ts';
+import { barStart } from '../shared/series.ts';
 /** How many VWAP histories are kept before those not asked for in five minutes are let go (one market's lines use up to nine). */
 const VWAP_HISTORIES = 16;
 /** The TPO's histories held at once: the chart market's and its daily candles, and ten other markets'. */
@@ -52,7 +53,7 @@ const SPANS = 64;
 /** The candle histories' requests: a queue per exchange host, which waits after a venue says it was asked too often (`pacedFetcher`). */
 const historyGet = pacedFetcher(webGet);
 
-export const TIMEFRAMES: Readonly<Record<string, number>> = { '1m': 60_000, '5m': 300_000, '15m': 900_000, '30m': 1_800_000, '1h': 3_600_000, '4h': 14_400_000, '1d': 86_400_000 };
+export const TIMEFRAMES: Readonly<Record<string, number>> = { '1m': 60_000, '5m': 300_000, '15m': 900_000, '30m': 1_800_000, '1h': 3_600_000, '4h': 14_400_000, '1d': 86_400_000, '3d': 259_200_000, '1w': 604_800_000 };
 const MINUTE = 60_000;
 /** The most absorption groups one question asks of each instrument (the largest). */
 const ABSORPTION_PER_INSTRUMENT = 4_000;
@@ -195,7 +196,8 @@ const MAP_FIRST_MS = 10_000;
 
 /** The other timeframes in the order they are read ahead: the nearest to the one on screen first, the shorter before the longer. */
 export function prefetchOrder(timeframe: string): string[] {
-  const all = Object.keys(TIMEFRAMES), at = all.indexOf(timeframe);
+  // Ryuu (2026-12-10): the 3-day and weekly candles are read when chosen, not ahead (each is built from days).
+  const all = Object.keys(TIMEFRAMES).filter(tf => TIMEFRAMES[tf]! <= 86_400_000 || tf === timeframe), at = all.indexOf(timeframe);
   if (at < 0) return all;
   return all.filter(tf => tf !== timeframe).sort((a, b) => Math.abs(all.indexOf(a) - at) - Math.abs(all.indexOf(b) - at) || all.indexOf(a) - all.indexOf(b));
 }
@@ -890,7 +892,7 @@ export class Hub {
    */
   #show(key: string, candles: CandleRow[], seriesInstrument: string, timeframe: string, again: boolean, bridge = true): void {
     const tf = TIMEFRAMES[timeframe] ?? 3_600_000, live = this.#liveCandles[seriesInstrument], last = candles[candles.length - 1];
-    const bucket = live ? Math.floor(live[0] / tf) * tf : 0, opens = live !== undefined && (!last || bucket > last[0]) && (bridge || !last || bucket - last[0] <= tf);
+    const bucket = live ? barStart(live[0], tf) : 0, opens = live !== undefined && (!last || bucket > last[0]) && (bridge || !last || bucket - last[0] <= tf);
     // Shown afresh, the open interest is cleared below: forgotten as shown, and a read for it already out is not joined by the load that follows,
     // which shows the bars held at once (joining it left the pane empty until it landed), unless the pane is waiting on that read with nothing to
     // show (`oiReading`, the page's first read under Chosen markets): then the read is the answer, and asking again only queues behind it.
@@ -934,7 +936,7 @@ export class Hub {
     // What is kept is shown at once only while it ends near enough to now to frame (`fit` frames the latest run of candles without a hole
     // wider than three; a page hidden for a while keeps a series of long ago), and without the live candle set past such a hole.
     const held = this.#loaded?.key !== key ? this.#seriesKept.get(key) : undefined, end = held?.candles[held.candles.length - 1]?.[0];
-    const kept = held && end !== undefined && Math.floor(Date.now() / tf) * tf - end <= Math.max(3 * tf, KEPT_GAP_MS) ? held : undefined;
+    const kept = held && end !== undefined && barStart(Date.now(), tf) - end <= Math.max(3 * tf, KEPT_GAP_MS) ? held : undefined;
     if (kept) { this.#liveTrack.current = null; this.#show(key, kept.candles, kept.instrument, timeframe, false, false); this.#fromKept = key; shown?.(); }
     else if (this.#onScreen && this.#onScreen !== key) {
       // Nothing kept of it: the last context's candles (or what the stream added to a screen cleared for one whose read never came) are not
@@ -2141,7 +2143,7 @@ export function keepGrowth(loaded: CandleRow[], shown: readonly CandleRow[], tra
  */
 export function mergeLive(candles: CandleRow[], live: [number, number, number, number, number, number], tfMs: number, track?: { current: LiveTrack | null }): CandleRow[] {
   const [start, open, high, low, close, volume] = live;
-  const bucket = Math.floor(start / tfMs) * tfMs;
+  const bucket = barStart(start, tfMs);
   const last = candles[candles.length - 1];
   if (last && bucket < last[0]) return candles;
   const same = last !== undefined && last[0] === bucket;

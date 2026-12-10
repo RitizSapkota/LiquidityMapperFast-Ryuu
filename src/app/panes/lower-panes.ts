@@ -55,7 +55,7 @@ import { t, tn } from '../i18n.ts';
 import { currentCoin, scaledUsd, unscaledUsd } from '../coin.ts';
 import { inCoins, unitFloor, unitName, units as pageUnits } from '../units.ts';
 import { fetchOiHistory, webGet } from '../../shared/history.ts';
-import { aggregateOi } from '../../shared/series.ts';
+import { aggregateOi, barStart } from '../../shared/series.ts';
 import { BAR_CUT_H, BAR_CUT_PX, barScale, cutGap } from '../bar-scale.ts';
 import { OiLongHistory, oiLongChain, oiLongPeriod, oiLongSeamOf, type OiLongAnchor, type OiLongHeld } from './oi-long.ts';
 import { binanceOiArchive } from '../../shared/oi-archive.ts';
@@ -1556,7 +1556,7 @@ export class OiPane extends TimePane {
    */
   #keep(state: AppState, oi: readonly OiBar[], parts: readonly OiPart[], tf: number, flag: Uint8Array | null, seam: number | null, who: ReadonlyMap<number, NlnsCandle> | null,
     drawn: (OiGrouped & { name: string }) | null = null): void {
-    const key = oiHeldKey(state), replayAt = replaying() ? Math.floor(pageNow() / tf) * tf : null, held = this.#held;
+    const key = oiHeldKey(state), replayAt = replaying() ? barStart(pageNow(), tf) : null, held = this.#held;
     const whoOn = state.oiChange === 'who', candles = drawn ? drawn.candles : state.candles;
     if (held && held.key === key && held.oi === oi && held.parts === (parts.length > 1 ? parts : held.parts) && held.who === who && held.whoOn === whoOn && held.flag === flag && held.candles === candles && held.seam === seam && held.replayAt === replayAt && held.tfMs === tf && held.usdAt === (parts.length > 1 ? 0 : state.oiPrice)) return;
     const aggregated = parts.length > 1, inst = state.oiInstrument, chart = state.seriesInstrument || state.marketId;
@@ -2489,7 +2489,7 @@ export class BarStatsPane extends TimePane {
     if (anyRows) for (const b of rowData.bars.values()) if (near(b.t)) starts.add(b.t);
     const times = [...starts].sort((a, b) => a - b);
     if (!times.length) { this.#say(t('Bar stats appear once executions are recorded for the visible candles.')); this.#table = null; this.#held = null; return []; }
-    const parts = oiPartsUntil(state.oiParts, tfMs, replaying() ? Math.floor(now / tfMs) * tfMs : Infinity);
+    const parts = oiPartsUntil(state.oiParts, tfMs, replaying() ? barStart(now, tfMs) : Infinity);
     // The exchange's own candles (Binance's): the candle delta and the fills read them.
     const taker = defs.some(def => def.id === 'takerDelta' || def.id === 'fills' || def.id === 'avgFill') ? this.heat.takerRows(state, tfMs, times[0]!) : null;
     // Liquidations of the perpetuals counted, whatever the Spot / Perp filter (`liquidationMarkets`, the Flow history's list too: the two share
@@ -2544,7 +2544,7 @@ export class BarStatsPane extends TimePane {
       this.#held = { key: heldKey, tfMs, tf: state.timeframe, input: table.shownInput, inputs: table.shownInputs, times: table.times, defs: table.defs, values: table.shown,
         markets: markets.length, oiMarkets: Math.max(1, state.oiParts.length), coin: coinOf(state),
         candleMarket: chart ? `${venueLabel(chart)} ${chart.split(':').slice(1).join(':')}` : '', quote: state.markets.find(m => (m.instrumentId ?? m.id) === chart)?.quote ?? '',
-        replayAt: replaying() ? Math.floor(now / tfMs) * tfMs : null, answered: sums.answered };
+        replayAt: replaying() ? barStart(now, tfMs) : null, answered: sums.answered };
     }
     const { inputs, values: rowsValues, shown: shownValues, shownInputs } = table, all = table.cover;
     // A row taken at the nearest box edge for some bar (the source had no sums for the size set), or from a cut answer, says so: ≈ before its name.

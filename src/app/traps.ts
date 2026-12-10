@@ -4,6 +4,7 @@ import { price as fmtPrice, usd } from './format.ts';
 import { t } from './i18n.ts';
 import { amount, inCoins } from './units.ts';
 
+import { barStart, barCeil } from '../shared/series.ts';
 /**
  * Rejected aggressive buying or selling on a closed candle, from the candle and its footprint alone.
  *
@@ -378,7 +379,7 @@ export class TrapData {
     this.#busy = true; this.#key = key;
     const generation = this.#generation;
     const requests = [...steps].map(([step, r]) => {
-      const to = Math.ceil(r.to / tfMs) * tfMs, from = Math.max(to - MAX_WINDOW_BARS * tfMs, Math.floor((r.from - (TRAP_PARAMS.baselineLength + 1) * tfMs) / tfMs) * tfMs);
+      const to = barCeil(r.to, tfMs), from = Math.max(to - MAX_WINDOW_BARS * tfMs, barStart((r.from - (TRAP_PARAMS.baselineLength + 1) * tfMs), tfMs));
       return load(inst, tf, from, to, step).then(body => ({ step, body }));
     });
     Promise.all(requests).then(results => {

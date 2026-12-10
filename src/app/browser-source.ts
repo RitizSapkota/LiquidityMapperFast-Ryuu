@@ -155,6 +155,8 @@ export class BrowserSource implements DataSource, VenueControl {
       const message = event.data;
       switch (message.type) {
         case 'ready': this.#started = true; ready(); break;
+        // Ryuu (2026-12-10): the alignment's rates, for the Mix menu's note (guide/venue-mixer.ts).
+        case 'align': dispatchEvent(new CustomEvent('ryuu-align-status', { detail: message })); break;
         case 'recordings': this.persisted = message.persisted; this.#openedAt = Date.now(); break;
         case 'history': this.#historyIn = true; this.#hourBooks = message.hourBooks ?? true; this.#archive?.setInfo(message.tiles ?? null); this.#handlers?.onHistory?.(message.columnsEarly === true); break;
         case 'failed': this.#fail(new Error(message.error)); break;
@@ -199,6 +201,8 @@ export class BrowserSource implements DataSource, VenueControl {
       const visible = () => this.#post({ type: 'visible', shown: document.visibilityState !== 'hidden' });
       visible(); document.addEventListener('visibilitychange', visible);
     }
+    // Ryuu (2026-12-10): the Mix menu's Prices switch (guide/venue-mixer.ts) tells the worker through this event.
+    if (typeof window !== 'undefined') addEventListener('ryuu-align', (e: Event) => { const d = (e as CustomEvent<{ on: boolean; quote: string }>).detail; this.#post({ type: 'align', on: d.on, quote: d.quote }); });
   }
 
   /**

@@ -113,6 +113,16 @@ export function weekWindows(zone: string, t0: number, t1: number): ProfileWindow
 }
 
 /** The calendar months of `zone` (the 1st at 00:00 to the next 1st) that touch [t0, t1], oldest first. */
+/** Ryuu (2026-12-10): the calendar years in `zone` that touch [t0, t1], oldest first (from midnight on 1 January). */
+export function yearWindows(zone: string, t0: number, t1: number): ProfileWindow[] {
+  const out: ProfileWindow[] = [];
+  for (let y = new Date(wallOf(zone, t0).wall).getUTCFullYear(), last = new Date(wallOf(zone, t1).wall).getUTCFullYear(); y <= last && out.length < 50; y++) {
+    const from = fromWall(zone, Date.UTC(y, 0, 1)), to = fromWall(zone, Date.UTC(y + 1, 0, 1));
+    if (to > t0 && from < t1) out.push({ key: `year|${zone}|${from}`, name: '', from, to });
+  }
+  return out;
+}
+
 export function monthWindows(zone: string, t0: number, t1: number): ProfileWindow[] {
   const out: ProfileWindow[] = [];
   const first = new Date(wallOf(zone, t0).wall), last = new Date(wallOf(zone, t1).wall);

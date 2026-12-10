@@ -17,7 +17,7 @@ test('letters by what they type, digits by where they are, and the keys that nee
   assert.equal(kind(press('7', { code: 'Numpad7' })), 'tf:1d');
   assert.equal(kind(press('Home', { code: 'Numpad7' })), 'recenter', 'the numpad with NumLock off: Home, not a timeframe');
   assert.equal(kind(press('ArrowLeft', { code: 'Numpad4' })), null);
-  assert.equal(kind(press('8', { code: 'Digit8' })), null);
+  assert.equal(kind(press('8', { code: 'Digit8' })), 'tf:3d');  // Ryuu (2026-12-10): 8 and 9 are the 3-day and weekly candles
   assert.equal(kind(press('?', { code: 'Slash' })), 'list', 'whatever Shift it took to type');
   assert.equal(kind(press('+', { code: 'NumpadAdd' })), 'zoom');
   assert.equal(kind(press('=', { code: 'Equal' })), 'zoom', 'the + key without Shift on a US keyboard');

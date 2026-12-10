@@ -4015,5 +4015,12 @@
  "The look of the terminal: point at one to preview it": "Вид терминала: наведите, чтобы увидеть",
  "Mix": "Микс",
  "Venue mix": "Микс бирж",
- "Venue mix: switch each exchange in or out of the map, the book and the flow": "Микс бирж: включайте или убирайте каждую биржу из карты, стакана и потока"
+ "Venue mix: switch each exchange in or out of the map, the book and the flow": "Микс бирж: включайте или убирайте каждую биржу из карты, стакана и потока",
+ "3-day": "3 дня",
+ "Weekly": "Неделя (свечи)",
+ "Catching up": "Догоняет",
+ "Stale": "Устарело",
+ "Blocked here": "Здесь заблокировано",
+ "Exchanges streaming now. Tap for each one.": "Биржи в эфире сейчас. Нажмите, чтобы увидеть каждую.",
+ "Years": "Годы"
 }

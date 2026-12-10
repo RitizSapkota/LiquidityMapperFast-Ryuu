@@ -29,6 +29,7 @@ import { pageNow, replaying } from '../replay/clock.ts';
 import type { DeltaPaneHeld } from '../range/delta-lines.ts';
 import { BAR_CUT_H, BAR_CUT_PX, barScale, cutGap, partsWithin } from '../bar-scale.ts';
 
+import { barStart } from '../../shared/series.ts';
 /** Two NL/NS models' candles alike by value (the model is worked out again every second, often to the same figures). */
 function sameModel(a: ReadonlyMap<number, NlnsCandle> | null, b: ReadonlyMap<number, NlnsCandle> | null): boolean {
   if (a === b) return true;
@@ -252,7 +253,7 @@ export class DeltaPane extends TimePane {
     // The Range summary reads the model this drawing used (its candles by start), never working one out itself.
     if (this.#nlnsModel?.model !== candles) this.#nlnsModel = { model: candles, byStart: new Map(candles.map(c => [c.t, c] as const)) };
     const ids = deltaIds(state, this.hub.flow), asked = this.nlns.starts(state, v.t0, v.t1, now);
-    this.#keep({ key: deltaHeldKey(state, ids), mode: 'nlns', tfMs: tf, tf: state.timeframe, reset: s.reset, starts: asked, flows: [], raw: [], candles: [], support: [], markets: ids.length, earliest: null, firsts: [], ...this.#price(state), nlns: this.#nlnsModel.byStart, whose: market, coin, replayAt: replaying() ? Math.floor(now / tf) * tf : null });
+    this.#keep({ key: deltaHeldKey(state, ids), mode: 'nlns', tfMs: tf, tf: state.timeframe, reset: s.reset, starts: asked, flows: [], raw: [], candles: [], support: [], markets: ids.length, earliest: null, firsts: [], ...this.#price(state), nlns: this.#nlnsModel.byStart, whose: market, coin, replayAt: replaying() ? barStart(now, tf) : null });
     const visible = candles.filter(c => c.t + tf >= v.t0 && c.t <= v.t1);
     if (!visible.length) {
       ctx.fillStyle = p.muted; ctx.textAlign = 'left';
@@ -346,7 +347,7 @@ export class DeltaPane extends TimePane {
     const { candles, drawn: coinCandles, earliest, starts, flows, raw, ids, support, firsts } = this.#candles(state, now);
     this.candles = candles;
     // In coins the snapshot carries the candles in coins too, for a Range summary in coins (range/delta-lines.ts `DeltaPaneHeld.coins`).
-    const held: Omit<DeltaPaneHeld, 'candles'> & { candles: readonly DeltaCandle[] } = { key: deltaHeldKey(state, ids), mode: s.style === 'bars' ? 'bars' : 'cvd', tfMs: tf, tf: state.timeframe, reset: s.reset, starts, flows, raw, candles, support, markets: ids.length, earliest, firsts, ...this.#price(state), nlns: null, whose: '', coin: '', replayAt: replaying() ? Math.floor(now / tf) * tf : null };
+    const held: Omit<DeltaPaneHeld, 'candles'> & { candles: readonly DeltaCandle[] } = { key: deltaHeldKey(state, ids), mode: s.style === 'bars' ? 'bars' : 'cvd', tfMs: tf, tf: state.timeframe, reset: s.reset, starts, flows, raw, candles, support, markets: ids.length, earliest, firsts, ...this.#price(state), nlns: null, whose: '', coin: '', replayAt: replaying() ? barStart(now, tf) : null };
     if (coinCandles && this.#coinParts) held.coins = { flows: this.#coinParts.flows, candles: new Map(coinCandles.map(c => [c.t, c] as const)) };
     this.#keep(held);
     // Divergences need the chart's candles to be this market's: a borrowed reference series is another market's price. They are found on the

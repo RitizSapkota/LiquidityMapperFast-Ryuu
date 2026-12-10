@@ -82,7 +82,7 @@ export const DEFAULTS = {
   flag_news: 'everyone', flag_flows: 'everyone', flag_desk: 'everyone', flag_outlook: 'everyone', flag_chart2: 'everyone', flag_etf: 'everyone', flag_cohorts: 'everyone',
   // Directives 18/19 (2026-12-08): the homepage tour video, the cohorts page's Hyperliquid open-data card, and the terminal's Venue Mixer,
   // Visual Tape and footprint Per-Venue / Aggregate switch.
-  flag_tour: 'everyone', flag_hlopen: 'everyone', flag_mixer: 'everyone', flag_vtape: 'everyone', flag_fpvenues: 'everyone',
+  flag_tour: 'everyone', flag_hlopen: 'everyone', flag_mixer: 'everyone', flag_vtape: 'everyone', flag_fpvenues: 'everyone', flag_longtf: 'everyone', flag_vhealth: 'everyone', flag_palign: 'everyone',
   // Directive 20 (2026-12-08): the Clean Chart's cohort layers, Astraeus's Neural Core, the Read This Chart committee and the Academy's
   // Socratic drill.
   flag_cohortchart: 'everyone', flag_orb: 'everyone', flag_committee: 'everyone', flag_drill: 'everyone',

@@ -5,6 +5,7 @@ import { durationText, spanText } from './oi-lines.ts';
 import type { RangeSelection } from './selection.ts';
 import type { GridItem, RangeLine } from './stats.ts';
 
+import { barStart, barCeil } from '../../shared/series.ts';
 /**
  * One script of the Scripts pane as its row was last drawn: hidden, waiting for an answer for the chart as it is, an error, or drawn with
  * its last answer (the candles it ran over, how many of them had closed when it ran, as far as a replay shows them, and the moment it was
@@ -99,7 +100,7 @@ function firstAtOrAfter(time: Float64Array, t: number): number {
 export function scriptStretch(row: Extract<ScriptRowHeld, { state: 'drawn' }>, sel: Pick<RangeSelection, 't0' | 't1'>, now: number): ScriptStretch {
   const { time, tfMs: tf } = row, closed = Math.max(0, Math.min(row.closed, time.length));
   // The candles of the selection that had closed by now, on the timeframe's grid (whole minutes to whole days: the epoch's multiples).
-  const first = Math.ceil(sel.t0 / tf) * tf, openNow = Math.floor(now / tf) * tf;
+  const first = barCeil(sel.t0, tf), openNow = barStart(now, tf);
   const slotEnd = Math.min(sel.t1, openNow);
   const slots = Math.max(0, Math.ceil((slotEnd - first) / tf));
   // The candle under way now (a replay's too: its runs read only the candles closed by its moment).
@@ -214,7 +215,7 @@ export class ScriptRangeSummary {
     if (!held) return [span, note('sc-none', shown ? t('Waiting for a run for this chart.') : t('The Scripts pane has not drawn yet: show it to sum up this selection.'))];
     if (sel.t0 >= now) return [span, note('sc-none', t('This selection has not begun yet.'))];
     // No closed candle starts in the selection (a minute stretch inside one candle, or a replay's candle under way alone): said, no tiles.
-    const tf = held.tfMs, first = Math.ceil(sel.t0 / tf) * tf, openNow = Math.floor(now / tf) * tf;
+    const tf = held.tfMs, first = barCeil(sel.t0, tf), openNow = barStart(now, tf);
     if (Math.min(sel.t1, openNow) <= first) {
       const under = openNow >= first && openNow < sel.t1;
       return [span, note(under ? 'sc-forming' : 'sc-none', under ? t('The candle under way is left out.') : t('No {tf} candle of the Scripts pane starts in this range.', { tf: held.tf }))];

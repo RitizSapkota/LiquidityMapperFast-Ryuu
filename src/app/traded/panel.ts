@@ -44,7 +44,7 @@ export interface TradedSources {
 export function buildTradedPanel(store: Store, tools: HTMLElement, body: HTMLElement, rebuild: () => void, gridStep: () => number, sources: TradedSources = { browser: false, candles: null }): void {
   const s = store.state.traded, kinds = chartKinds(s);
   // The kind whose words the zone row uses: the shortest drawn (a day's words say the week's too).
-  const zoned = (['day', 'week', 'month'] as const).find(k => kinds.includes(k));
+  const zoned = (['day', 'week', 'month', 'year'] as const).find(k => kinds.includes(k));
   const set = (change: Partial<TradedSettings>, again = false): void => { store.set({ traded: { ...store.state.traded, ...change } }); if (again) rebuild(); };
   tools.append(helpButton('traded'));
   const grid = gridStep(), money = (v: number): string => `$${v >= 1 ? usd(v) : v.toPrecision(2)}`;
@@ -98,13 +98,13 @@ export function buildTradedPanel(store: Store, tools: HTMLElement, body: HTMLEle
   );
   if (kinds.length) {
     // The rows below speak for every kind drawn; where they differ, for the first that is not a month (a month is always from candles).
-    const first: LineKind = kinds.find(k => k !== 'month') ?? 'month', k: KindSettings = { ...s, period: first };
+    const first: LineKind = kinds.find(k => k !== 'month' && k !== 'year') ?? kinds[0] ?? 'month', k: KindSettings = { ...s, period: first };
     const target = profileTarget(currentCoin()), market = target ? `${venueLabel(target.id)} ${target.listing.symbol}` : '', source = linesSource(k);
     // What they are worked out from, the zone they start in and how many: one group under the grid, for every period drawn.
-    if (first !== 'month') body.append(selectRow(t('Data source'), t('The recording: the trades of every venue the flow column counts, for as long as it keeps them. Candles: one market\'s, reaching back months, an estimate.'),
+    if (first !== 'month' && first !== 'year') body.append(selectRow(t('Data source'), t('The recording: the trades of every venue the flow column counts, for as long as it keeps them. Candles: one market\'s, reaching back months, an estimate.'),
       [['recorded', t('The recording')], ['candles', target ? t('{market} candles', { market }) : t('Candles')]], s.source, v => set({ source: v === 'candles' ? 'candles' : 'recorded' }, true)));
     // The zone days, weeks and months start in is one for all of them (the Key levels' too): offered when any of them is drawn.
-    if (zoned) body.append(selectRow(t('Period time zone'), zoned === 'month' ? t('The time zone whose midnight on the 1st starts a month.') : t('The time zone whose midnight starts a day, and whose Monday a week.'), ZONES.map(z => [z.zone, z.label] as [string, string]), s.zone, zone => set({ zone })));
+    if (zoned) body.append(selectRow(t('Period time zone'), zoned === 'month' || zoned === 'year' ? t('The time zone whose midnight on the 1st starts a month.') : t('The time zone whose midnight starts a day, and whose Monday a week.'), ZONES.map(z => [z.zone, z.label] as [string, string]), s.zone, zone => set({ zone })));
     // From the recording, only as many as it still holds: a count it cannot work out is not offered.
     const most = source === 'candles' ? mostCount(k) : recordedCount(first, sources.browser ? BROWSER_RETENTION_MS : RETENTION_MS);
     if (most >= 1) body.append(numberRow(t('Periods shown, including current'), t('How many past ones are drawn, the one under way among them (of each session).'), { min: 1, max: most, step: 1, value: Math.min(s.count, most) }, count => set({ count: Math.max(1, Math.min(most, Math.round(count))) })));
@@ -113,7 +113,7 @@ export function buildTradedPanel(store: Store, tools: HTMLElement, body: HTMLEle
     // The recording holds a previous window of a kind only where it can hold two (a page a day, a server a week: no previous week), so with the
     // recording as the source and no kind that can, the switch carries nothing: said, not left looking live.
     const retention = sources.browser ? BROWSER_RETENTION_MS : RETENTION_MS;
-    if (s.carry && s.lines.length && s.source === 'recorded' && !s.lines.some(k => k === 'month' || recordedCount(k, retention) >= 2)) {
+    if (s.carry && s.lines.length && s.source === 'recorded' && !s.lines.some(k => k === 'month' || k === 'year' || recordedCount(k, retention) >= 2)) {
       body.append(note(t('Nothing is carried from the recording for the periods ticked: it holds only the one under way (a server keeps a week of trades, a page a day). Work them out from candles to carry the previous one\'s levels.')));
     }
     if (source === 'recorded') {
@@ -165,7 +165,7 @@ function emphasisRows(store: Store, set: (change: Partial<TradedSettings>, again
 }
 
 /** What each period's row is called. */
-const PERIOD_ROWS: Readonly<Record<LineKind, string>> = { day: t('Days'), week: t('Weeks'), month: t('Months'), sessions: t('Sessions') };
+const PERIOD_ROWS: Readonly<Record<LineKind, string>> = { day: t('Days'), week: t('Weeks'), month: t('Months'), year: t('Years'), sessions: t('Sessions') };
 
 /**
  * The periods grid: the chart window's lines, then a row a period, its lines in the first column (boxes, any of them) and its bar profiles in
@@ -191,8 +191,8 @@ function periodGrid(store: Store, set: (change: Partial<TradedSettings>, again?:
     el('label', { tip: `${windowName} · ${linesHead}` }, windowBox), el('span', { class: 'none', textContent: '—' }));
   for (const k of LINE_KINDS) {
     const name = PERIOD_ROWS[k], on = s.sessions.filter(x => x.on).map(x => x.name).join(', ');
-    const desc = k === 'month' ? t('From candles, split by taker buys (≈)') : k === 'sessions' ? on : '';
-    grid.append(el('span', { class: 'what', ...(k === 'month' ? { tip: t('A month is longer than the recording keeps: its lines come from candles, an estimate marked ≈.') } : {}) },
+    const desc = k === 'month' || k === 'year' ? t('From candles, split by taker buys (≈)') : k === 'sessions' ? on : '';
+    grid.append(el('span', { class: 'what', ...(k === 'month' || k === 'year' ? { tip: t('A month is longer than the recording keeps: its lines come from candles, an estimate marked ≈.') } : {}) },
       el('span', { class: 'name', textContent: name }), ...(desc ? [el('span', { class: 'desc', textContent: desc })] : [])));
     const box = el('input', { type: 'checkbox', checked: s.lines.includes(k), ariaLabel: `${name} · ${linesHead}` });
     box.dataset.focus = `period-lines-${k}`;

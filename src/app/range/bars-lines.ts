@@ -7,6 +7,7 @@ import type { RangeSelection } from './selection.ts';
 import type { GridItem, RangeLine } from './stats.ts';
 import { coinText, unitName } from '../units.ts';
 
+import { barCeil } from '../../shared/series.ts';
 /**
  * What the Bar stats pane worked out last, handed to its Range summary (provider.ts): its table's input, the statistics chosen (in their order)
  * and each one's value per slot, and what it was worked out for. The table holds the candles of the view (and one each side), so a closed
@@ -120,7 +121,7 @@ export interface BarsStretch {
 /** The figures of the chosen statistics over the selection: each by its own rule (sums, pooled ratios, the pooled point of control, counts). */
 export function barsStretch(held: BarsPaneHeld, sel: Pick<RangeSelection, 't0' | 't1'>): BarsStretch | null {
   const tf = held.tfMs, input = held.input, times = held.times, end = held.replayAt !== null ? Math.min(sel.t1, held.replayAt) : sel.t1;
-  const first = Math.ceil(sel.t0 / tf) * tf, expected = Math.max(0, Math.ceil((end - first) / tf));
+  const first = barCeil(sel.t0, tf), expected = Math.max(0, Math.ceil((end - first) / tf));
   if (!expected || !times.length) return null;
   const index = new Map(times.map((s, i) => [s, i] as const)), lo = times[0]!, hi = times[times.length - 1]!;
   // Each candle's minutes (what of it has passed while it is under way): recorded where a bar holds them, none where the table spans the

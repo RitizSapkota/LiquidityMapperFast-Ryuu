@@ -3,6 +3,7 @@ import { levelsOf } from './profile.ts';
 import { KeptCache } from './kept-cache.ts';
 import { Loading } from './loading.ts';
 
+import { barStart } from './series.ts';
 const MINUTE = 60_000, HOUR = 3_600_000;
 const RETENTION_MS = 7 * 24 * 3_600_000;
 /**
@@ -954,7 +955,7 @@ export class FootprintRecorder {
     const lo = Math.max(from, this.#cutoff), hi = Math.min(to, this.now() + 2 * MINUTE);
     if (!(hi > lo)) return from;
     let spent = 0;
-    for (let bar = Math.floor((hi - 1) / tfMs) * tfMs; bar + tfMs > lo; bar -= tfMs) {
+    for (let bar = barStart((hi - 1), tfMs); bar + tfMs > lo; bar -= tfMs) {
       const start = Math.max(bar, lo), end = Math.min(bar + tfMs, hi);
       let cost = 0;
       // A whole hour held added together (bars of whole hours) costs HELD_HOUR_COST; the other minutes one each, four read back.
@@ -981,7 +982,7 @@ export class FootprintRecorder {
     const lo = Math.max(from, this.#cutoff), hi = Math.min(to, heldEnd(series));
     if (!(hi > lo)) return from;
     let spent = 0;
-    for (let bar = Math.floor((hi - 1) / tfMs) * tfMs; bar + tfMs > lo; bar -= tfMs) {
+    for (let bar = barStart((hi - 1), tfMs); bar + tfMs > lo; bar -= tfMs) {
       const start = Math.max(bar, lo), end = Math.min(bar + tfMs, hi);
       let minutes = 0;
       for (const s of series) for (let t = Math.ceil(start / MINUTE) * MINUTE; t < end; t += MINUTE) if (s.has(t)) minutes++;
@@ -1002,7 +1003,7 @@ export class FootprintRecorder {
     if (!(tfMs >= HOUR) || tfMs % HOUR !== 0) return;
     const known = [...new Set(ids)].filter(id => this.#steps.has(id));
     let spent = 0, turn = performance.now();
-    for (let bar = Math.floor((Math.min(to, this.now()) - 1) / tfMs) * tfMs; bar + tfMs > Math.max(from, this.#cutoff); bar -= tfMs) {
+    for (let bar = barStart(Math.min(to, this.now()) - 1, tfMs); bar + tfMs > Math.max(from, this.#cutoff); bar -= tfMs) {
       for (let h = Math.max(bar, Math.ceil(from / HOUR) * HOUR); h + HOUR <= Math.min(bar + tfMs, to); h += HOUR) for (const id of known) {
         if (this.#hourRows(id, h, false)) continue;
         const sums = this.#sums.get(id);
@@ -1043,7 +1044,7 @@ export class FootprintRecorder {
       // A recorded minute counts in its bar (its statistics and size-line sums from memory, held for the whole retention); its rows are added
       // to the bar's on the common grid.
       const take = (t: number): Map<number, [number, number, Float64Array | null]> => {
-        const key = Math.floor(t / tfMs) * tfMs;
+        const key = barStart(t, tfMs);
         let rows = bars.get(key); if (!rows) { rows = new Map(); bars.set(key, rows); }
         let acc = barStats.get(key); if (!acc) { acc = { stats: emptyStats(), withStats: 0, counted: 0, minutes: new Set(), over: new Array<number>(2 * cuts.length).fill(0), known: true, buy: 0, sell: 0, buyCoin: 0, sellCoin: 0 }; barStats.set(key, acc); }
         acc.counted++; acc.minutes.add(t);
@@ -1071,7 +1072,7 @@ export class FootprintRecorder {
           const sum = sums.get(t);
           if (!sum) continue;
           take(t);
-          const acc = barStats.get(Math.floor(t / tfMs) * tfMs)!;
+          const acc = barStats.get(barStart(t, tfMs))!;
           acc.buy += sum.buy; acc.sell += sum.sell; acc.buyCoin += sum.buyCoin; acc.sellCoin += sum.sellCoin;
         }
         continue;

@@ -3,6 +3,7 @@ import type { Kind } from '../scope.ts';
 import { BANDS, bandLabel } from '../size-history/model.ts';
 import type { LaneLine } from './model.ts';
 
+import { barStart, barCeil } from '../../shared/series.ts';
 /**
  * The flow column's Sizes view (Karl, 2026-11-25: "replace the venues with different categories of trade sizes ... plot the CVD for each
  * category ... keep splitting it by spot and perps"): under the same top row and price strip as the Flow view, a row for each of the Flow
@@ -117,7 +118,7 @@ function bandPoints(held: SizeBars, band: number, input: SizeInput, from: number
   const { tfMs } = input, [lo, hi] = BANDS[band]!, t: number[] = [], v: number[] = [], answered = held.answered;
   let unpriced = 0;
   if (!answered || !Number.isFinite(firstBar)) return { t, v, unpriced };
-  const first = Math.max(Math.floor(from / tfMs) * tfMs, Math.ceil(answered.from / tfMs) * tfMs, firstBar), last = Math.min(to, answered.to);
+  const first = Math.max(barStart(from, tfMs), barCeil(answered.from, tfMs), firstBar), last = Math.min(to, answered.to);
   let run = 0, open = false;
   for (let s = first; s < last; s += tfMs) {
     const end = s + tfMs;
@@ -228,7 +229,7 @@ export function buildSizeModel(input: SizeInput): SizeModel {
     return [kind, input[kind], counted ?? input[kind], counted ? input.figures!.tfMs : tfMs];
   });
   // Where each kind's lines start: its first bar held in the window (the slot the window starts in, or later).
-  const starts = kinds.map(([, held]) => held ? firstHeld(held, Math.floor(t0 / tfMs) * tfMs) : Infinity);
+  const starts = kinds.map(([, held]) => held ? firstHeld(held, barStart(t0, tfMs)) : Infinity);
   const priceOf = pricer(input);
   const rows: SizeRow[] = BANDS.map((_, band) => {
     let gross = 0, unknown = 0, coinGross = 0;

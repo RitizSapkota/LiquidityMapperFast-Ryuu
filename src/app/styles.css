@@ -2325,3 +2325,35 @@ html.popout .ws-tabs { display: none; }
 @media (max-width: 700px) { .wl-tab { top: auto; bottom: 200px; transform: rotate(180deg); } .wl-tab.on { right: 92vw; } }
 .toolbar .deck-row > button.wl-star, .toolbar button.wl-star { flex: 0 0 auto; min-width: 0; width: auto; padding: 0 6px; background: none; border-color: transparent; box-shadow: none; color: var(--muted); }
 .toolbar button.wl-star.on, .toolbar button.wl-star:hover { background: none; color: #ffc940; }
+
+/* Ryuu (2026-12-10): the 3-day and weekly candles, hidden while the back office switches them off (flag_longtf). */
+[data-ryuu-off~="longtf"] .tf-long { display: none !important; }
+
+/* Ryuu (2026-12-10): the exchange health dot on each Mix pill (guide/venue-mixer.ts); hidden while flag_vhealth is off. */
+.vm-health { width: 6px; height: 6px; border-radius: 50%; margin-left: 2px; flex: 0 0 auto; background: var(--muted); }
+.vm-health.live { background: #2bd47d; } .vm-health.catching { background: #f5b942; } .vm-health.stale { background: #ff8a3d; } .vm-health.blocked { background: #ff5a5f; }
+[data-ryuu-off~="vhealth"] .vm-health { display: none; }
+
+/* Ryuu (2026-12-10): the Mix menu's Prices switch (guide/venue-mixer.ts); hidden while flag_palign is off. */
+.vm-box { display: grid; gap: 8px; }
+.vm-align { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11px; color: var(--muted); padding-top: 6px; border-top: 1px solid var(--line); }
+.vm-align .seg button { font-size: 11px; padding: 2px 8px; white-space: nowrap; }
+.vm-align-note { flex-basis: 100%; font-size: 10px; color: var(--muted); }
+.vm-align-note:empty { display: none; }
+.vm-align-note.warn { color: #f5b942; }
+[data-ryuu-off~="palign"] .vm-align { display: none; }
+
+/* Ryuu (2026-12-10): the phone/tablet exchange health pill and its list (toolbar.ts #paintHealth); hidden while flag_vhealth is off. */
+.vh-pill { position: relative; font: 600 11px/18px var(--mono, monospace); padding: 0 8px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--text); cursor: pointer; white-space: nowrap; }
+.vh-pill:empty { display: none; }
+.vh-pill[data-state="live"] { color: #2bd47d; } .vh-pill[data-state="catching"] { color: #f5b942; } .vh-pill[data-state="stale"] { color: #ff8a3d; } .vh-pill[data-state="blocked"] { color: #ff5a5f; }
+.vh-list { position: absolute; z-index: 60; right: 8px; top: 44px; min-width: 200px; max-height: 60vh; overflow: auto; padding: 8px; background: var(--panel, #0b0e15); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+.vh-row { display: grid; grid-template-columns: 10px 1fr auto; align-items: center; gap: 8px; padding: 5px 4px; font-size: 12px; }
+.vh-row small { color: var(--muted); }
+[data-ryuu-off~="vhealth"] .vh-pill, [data-ryuu-off~="vhealth"] .vh-list { display: none !important; }
+
+/* Ryuu (2026-12-10): on a PC (mouse) the desktop bar shows the per-exchange dots in Mix; the pill is for touch screens (iPad). The list is fixed under the bar. */
+@media (hover: hover) and (pointer: fine) { .cockpit .vh-pill { display: none; } }
+.vh-list { position: fixed; top: 56px; }
+/* Ryuu (2026-12-10): on a narrow phone the health pill stands in for the plain connection dot (it carries the same live state); the dot returns when flag_vhealth is off. */
+@media (max-width: 480px) { :root:not([data-ryuu-off~="vhealth"]) .tb-main .status { display: none; } .tb-main .vh-pill { padding: 0 6px; } }

@@ -37,7 +37,7 @@ export interface CleanHost {
   hostMarket(market: HTMLElement, type: HTMLElement): void;
 }
 
-const TIMEFRAMES = ['1m', '5m', '15m', '1h', '4h', '1d'] as const;
+const TIMEFRAMES = ['1m', '5m', '15m', '1h', '4h', '1d', '3d', '1w'] as const;
 const LAYOUTS = 'hlm-ryuu-clean-layouts', FIRST = 'hlm-ryuu-clean-v1';
 type Saved = { name: string; timeframe: string; marketId: string; show: Store['state']['show']; indicators: string[]; heat: boolean; liq: boolean };
 

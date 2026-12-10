@@ -3711,5 +3711,12 @@
  "The look of the terminal: point at one to preview it": "ターミナルの外観: ポイントするとプレビュー",
  "Mix": "ミックス",
  "Venue mix": "取引所ミックス",
- "Venue mix: switch each exchange in or out of the map, the book and the flow": "取引所ミックス: 各取引所をマップ・板・フローに含めるか外すか"
+ "Venue mix: switch each exchange in or out of the map, the book and the flow": "取引所ミックス: 各取引所をマップ・板・フローに含めるか外すか",
+ "3-day": "3日",
+ "Weekly": "週足",
+ "Catching up": "追いつき中",
+ "Stale": "古いデータ",
+ "Blocked here": "この地域でブロック",
+ "Exchanges streaming now. Tap for each one.": "現在配信中の取引所。タップで一覧。",
+ "Years": "年"
 }

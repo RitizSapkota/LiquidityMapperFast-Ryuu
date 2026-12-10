@@ -1,3 +1,4 @@
+import { barStart, barCeil } from '../../shared/series.ts';
 /**
  * The Flow history's warm-up (Karl, 2026-11-22: "make it instantly pop up the data"). While the Flow history does not show, the map
  * (`HeatPane.#warmStep`) asks for what it reads first (its bars without rows, `HeatPane.#sizes`, then its liquidation days), once per market list and timeframe, so that switching it on draws at
@@ -95,6 +96,6 @@ export function warmAfter(state: WarmState, sent: boolean | 'done' | 'asked' | '
  * record begins (`cover`), to the end of the candle after the view's last, and never past `now`. Null when that is empty.
  */
 export function warmLiquidationSpan(from: number, viewEnd: number, tfMs: number, now: number, cover: number): { from: number; to: number } | null {
-  const start = Math.max(Math.floor(from / tfMs) * tfMs, cover), end = Math.min(Math.ceil(viewEnd / tfMs) * tfMs + tfMs, now);
+  const start = Math.max(barStart(from, tfMs), cover), end = Math.min(barCeil(viewEnd, tfMs) + tfMs, now);
   return end > start ? { from: start, to: end } : null;
 }

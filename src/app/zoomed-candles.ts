@@ -1,5 +1,6 @@
 import type { CandleRow } from './store.ts';
 
+import { barStart } from '../shared/series.ts';
 /**
  * Candles longer than the chart's, for a view zoomed out until the chart's own would be narrower than CANDLE_LINE_PX (a user, 2026-11-11:
  * "need to be able to see candles on higher zoom outs, and color them accordingly"; until then they turned into the line through the closes,
@@ -28,7 +29,7 @@ function addUp(rows: readonly Row[], tf: number, rowMs: number): Bucket[] {
   const out: Bucket[] = [];
   let b: Bucket | null = null;
   for (const c of rows) {
-    const start = Math.floor(c[0]! / tf) * tf;
+    const start = barStart(c[0]!, tf);
     if (!b || b.row[0] !== start) {
       b = { row: [start, c[1]!, c[2]!, c[3]!, c[4]!, Number.isFinite(c[5]) ? c[5]! : 0], covered: rowMs, head: c[0] === start, first: out.length === 0 };
       out.push(b);
@@ -54,7 +55,7 @@ const opens = (b: Bucket | null): b is Bucket => b !== null && (b.head || !b.fir
 export function zoomedCandles(drawn: readonly CandleRow[], drawnMs: number, tf: number, history: Bars | null, now: number, cut = Infinity): CandleRow[] {
   const own = addUp(drawn, tf, drawnMs);
   const ext = history ? addUp(Number.isFinite(cut) ? history.rows.filter(c => c[0]! + history.ms <= cut) : history.rows, tf, history.ms) : [];
-  const forming = Math.floor(now / tf) * tf, out: CandleRow[] = [];
+  const forming = barStart(now, tf), out: CandleRow[] = [];
   let i = 0, j = 0;
   while (i < own.length || j < ext.length) {
     const s = Math.min(own[i]?.row[0] ?? Infinity, ext[j]?.row[0] ?? Infinity);
@@ -71,7 +72,7 @@ export function zoomedCandles(drawn: readonly CandleRow[], drawnMs: number, tf: 
 
 /** The newest candle of `tf` made of the chart's candles (`drawn`, sorted): those from the start of the one holding the last of them. */
 export function newestCandle(drawn: readonly CandleRow[], tf: number): CandleRow {
-  const start = Math.floor(drawn[drawn.length - 1]![0] / tf) * tf;
+  const start = barStart(drawn[drawn.length - 1]![0], tf);
   let k = drawn.length - 1;
   while (k > 0 && drawn[k - 1]![0] >= start) k--;
   return addUp(drawn.slice(k), tf, 0)[0]!.row;

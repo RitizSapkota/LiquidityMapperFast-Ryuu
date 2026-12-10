@@ -1,6 +1,6 @@
 import { CANDLE_VENUES, fetchCandles, type Fetcher, type HistoryListing } from './history.ts';
 import { instrumentIdFor, type Coin, type MarketVenue } from './coins.ts';
-import { TIMEFRAMES, type Candle } from './series.ts';
+import { BASE_TIMEFRAMES as TIMEFRAMES, type Candle } from './series.ts';
 
 /** Public price context, kept apart from the chart's indicator candles and the local trade/depth recordings. */
 export interface PriceHistoryAnswer {
@@ -146,7 +146,7 @@ export class PriceHistoryCache {
     };
     try {
       const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => { controller.abort(); reject(new Error('Price history timed out')); }, this.deadlineMs); });
-      const rows = await Promise.race([fetchCandles(target.id, tfMs, from, Math.min(to - 1, started), get, target.listing, PAGE_LIMIT, { pageSize: 499, strict: true }), timeout]);
+      const rows = await Promise.race([fetchCandles(target.id, tfMs, from, Math.min(to - 1, started), get, target.listing, PAGE_LIMIT, { pageSize: 499, strict: true, epochGrid: true }), timeout]);
       if (requests >= PAGE_LIMIT && (!rows.length || rows[0]![0] > from + tfMs)) throw new Error('Price history stopped before its window');
       if (rows.some(c => !validPriceCandle(c, tfMs))) throw new Error('Invalid price candles');
       const first = replace ? from : Math.min(from, e.from), last = replace ? to : Math.max(to, e.to);

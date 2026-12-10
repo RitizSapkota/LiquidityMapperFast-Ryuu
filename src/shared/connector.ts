@@ -6,6 +6,7 @@ import type { LiquidationEvent } from './liquidations.ts';
 import { FarPoller, beyond, freshFar, pageShown, type FarBook, type FarSource } from './far-book.ts';
 import { answeredBy } from './binance-routes.ts';
 
+import { priceFactor } from './quote-align.ts';
 export type ConnectorState = 'stopped' | 'connecting' | 'live' | 'error';
 /**
  * `lastError` clears once the venue is live again; `lastFailure` keeps the reason for the most recent reconnect. `everLive` says the venue
@@ -187,13 +188,16 @@ export abstract class BookConnector {
     // Only a trade stamped within the window of its arrival says where the touch is now: the recent trades a venue sends again on a reconnect
     // arrive now but happened before (and a stamp far ahead is a bad clock). The newest of those by its own time.
     if (trade.price > 0 && Math.abs(at - trade.t) <= TOUCH_HINT_MS && (!held || trade.t >= held.t)) this.#lastTrade = { price: trade.price, t: trade.t, at };
-    this.onTrade({ instrumentId: this.instrumentId, ...trade, ...(unit === 1 ? {} : { price: trade.price / unit, amount: trade.amount * unit }) });
+    // Ryuu (2026-12-10): `f` turns this venue's quote into the chart market's when prices are USD-aligned (shared/quote-align.ts); 1 otherwise.
+    const f = priceFactor(this.quote);
+    this.onTrade({ instrumentId: this.instrumentId, ...trade, ...(unit === 1 && f === 1 ? {} : { price: trade.price / unit * f, amount: trade.amount * unit }) });
   }
 
   /** Report a liquidation parsed from this venue's frames (price and amount as listed: converted to one coin here, as a trade's are). */
   protected emitLiquidation(event: Omit<LiquidationEvent, 'instrumentId'>): void {
     const unit = this.unit;
-    this.onLiquidation({ instrumentId: this.instrumentId, ...event, ...(unit === 1 ? {} : { price: event.price / unit, amount: event.amount * unit }) });
+    const f = priceFactor(this.quote);
+    this.onLiquidation({ instrumentId: this.instrumentId, ...event, ...(unit === 1 && f === 1 ? {} : { price: event.price / unit * f, amount: event.amount * unit }) });
   }
 
   /**
@@ -324,7 +328,7 @@ export abstract class BookConnector {
   /** The current book in USD (price x base size, all venues here quote in USD or a USD stable), or null when not fresh and uncrossed. Prices are one coin's. */
   valued(now: number, gridStep?: number): ValuedBook | null {
     if (this.state !== 'live' || now - this.lastUpdate > this.silenceMs() + 10_000 || !this.bookReady(now)) return null;
-    const last = this.coarse ? this.#lastTrade : null, hint = last && Math.abs(now - last.at) <= TOUCH_HINT_MS ? last.price / this.unit : undefined;
+    const last = this.coarse ? this.#lastTrade : null, hint = last && Math.abs(now - last.at) <= TOUCH_HINT_MS ? last.price / this.unit * priceFactor(this.quote) : undefined;
     // The far book only while fresh: one ageing out values the book again without it.
     const far = this.coarse || !this.#far ? null : freshFar(this.#far.latest, now);
     // The cached valuation is of this book only while its coverage is the same and it was merged on the step asked for now (a step not asked
@@ -347,12 +351,12 @@ export abstract class BookConnector {
       // The far book's levels past the WebSocket book's deepest one, after it (the WebSocket book is the authority wherever it reaches).
       const extra = far ? beyond(descending ? far.bids : far.asks, deepest, which) : [], n = count + extra.length;
       const lo = new Float64Array(n), hi = this.coarse ? new Float64Array(n) : lo, usd = new Float64Array(n);
-      const unit = this.unit, coarse = this.coarse;
+      const unit = this.unit, coarse = this.coarse, f = priceFactor(this.quote);
       for (let i = 0; i < count; i++) {
         const k = descending ? count - 1 - i : i, p = prices[k]!, b = coarse ? this.band(p, which, touch) : null;
-        lo[i] = (b ? b.lo : p) / unit; if (b) hi[i] = b.hi / unit; usd[i] = this.usdOf(p, sizes[k]!);
+        lo[i] = (b ? b.lo : p) / unit * f; if (b) hi[i] = b.hi / unit * f; usd[i] = this.usdOf(p, sizes[k]!);
       }
-      extra.forEach(([p, size], k) => { const i = count + k; lo[i] = p / unit; usd[i] = this.usdOf(p, size); });
+      extra.forEach(([p, size], k) => { const i = count + k; lo[i] = p / unit * f; usd[i] = this.usdOf(p, size); });
       return { lo, hi, usd };
     };
     let bids = side(this.bids, true), asks = side(this.asks, false);

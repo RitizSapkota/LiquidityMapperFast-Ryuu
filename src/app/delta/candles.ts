@@ -1,5 +1,6 @@
 import { windowsOf } from '../keylevels/levels.ts';
 
+import { barStart } from '../../shared/series.ts';
 /**
  * The Delta pane's numbers: for each candle of the chart's timeframe, what the taker buys outweighed the sells by over the instruments of the
  * flow column's ALL VENUES lines (`aggregateIds`), from their running deltas (`FlowTrack.cumDelta`: the seconds the page holds and the minutes
@@ -79,7 +80,7 @@ export const MAX_CANDLES = 10_200;
 export function candleStarts(t0: number, t1: number, now: number, tfMs: number, reset: ResetMode, zone: string, max = MAX_CANDLES, whole = false): number[] {
   let from = t0;
   if (reset !== 'none') { const w = windowsOf(reset, zone, t0, t0 + 1)[0]; if (w) from = Math.min(from, w.from); }
-  const first = Math.floor(from / tfMs) * tfMs, last = Math.floor(Math.min(t1, now) / tfMs) * tfMs;
+  const first = barStart(from, tfMs), last = barStart(Math.min(t1, now), tfMs);
   const out: number[] = [];
   const from0 = Math.max(first, last - (max - 1) * tfMs);
   for (let t = from0; t <= last; t += tfMs) out.push(t);

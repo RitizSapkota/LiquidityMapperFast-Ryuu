@@ -243,7 +243,8 @@ export async function fetchCandles(instrumentId: string, tfMs: number, from: num
  * fails the read; 'drop' leaves such bars out and reads on (a history that is asked again every minute would otherwise fail for good on one
  * odd bar). `now`: the clock for a venue that serves only its newest bars.
  */
-export interface CandleReadOptions { pageSize?: number; strict?: boolean | 'drop'; partial?: boolean; buy?: boolean; now?: number }
+/** `epochGrid` (Ryuu, 2026-12-10): weeks on the plain grid since 1970, as the price line and its service keep them, not the chart's Monday weeks. */
+export interface CandleReadOptions { pageSize?: number; strict?: boolean | 'drop'; partial?: boolean; buy?: boolean; now?: number; epochGrid?: boolean }
 /**
  * What a read walking back from `to` found: the candles of [from, to], how far back its pages answered for (`coveredFrom`: the oldest
  * bar's start of a page that holds the venue's newest bars before its end, or a window's start, with or without bars in it), and why it
@@ -297,7 +298,7 @@ export async function readCandles(instrumentId: string, tfMs: number, from: numb
   // (the venue's newest before a quiet stretch) must not make time count as known whose bars were let go (Sol, code review 2026-11-10).
   coveredFrom = Math.max(coveredFrom, from - tfMs);
   const u = market.unit, kept = [...rows.values()].filter(r => r.start >= from - tfMs && r.start <= to);
-  return { rows: aggregateCandles(u === 1 ? kept : kept.map(r => ({ ...r, open: r.open / u, high: r.high / u, low: r.low / u, close: r.close / u, ...(r.volume === undefined ? {} : { volume: r.volume * u }), ...(r.buy === undefined ? {} : { buy: r.buy * u }) })), tfMs, options?.buy === true), coveredFrom, stop };
+  return { rows: aggregateCandles(u === 1 ? kept : kept.map(r => ({ ...r, open: r.open / u, high: r.high / u, low: r.low / u, close: r.close / u, ...(r.volume === undefined ? {} : { volume: r.volume * u }), ...(r.buy === undefined ? {} : { buy: r.buy * u }) })), tfMs, options?.buy === true, options?.epochGrid ? 0 : undefined), coveredFrom, stop };
 }
 
 /**

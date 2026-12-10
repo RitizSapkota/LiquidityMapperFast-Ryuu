@@ -3961,5 +3961,12 @@
  "The look of the terminal: point at one to preview it": "L’aspetto del terminale: punta su uno per l’anteprima",
  "Mix": "Mix",
  "Venue mix": "Mix di exchange",
- "Venue mix: switch each exchange in or out of the map, the book and the flow": "Mix di exchange: includi o escludi ogni exchange da mappa, book e flusso"
+ "Venue mix: switch each exchange in or out of the map, the book and the flow": "Mix di exchange: includi o escludi ogni exchange da mappa, book e flusso",
+ "3-day": "3 giorni",
+ "Weekly": "Settimanale",
+ "Catching up": "In recupero",
+ "Stale": "Non aggiornato",
+ "Blocked here": "Bloccato qui",
+ "Exchanges streaming now. Tap for each one.": "Exchange in streaming ora. Tocca per ciascuno.",
+ "Years": "Anni"
 }

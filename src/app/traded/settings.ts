@@ -19,8 +19,9 @@ import { newAnchorId, readAnchor, readColor, type Anchor, type AnchorRule } from
  *   stretch and in the same look.
  */
 /** A kind of window drawn on the chart. */
-export type LineKind = 'day' | 'week' | 'month' | 'sessions';
-export const LINE_KINDS: readonly LineKind[] = ['day', 'week', 'month', 'sessions'];
+// Ryuu (2026-12-10): 'year' added (Epic 1): a calendar year's POC and value area, from hourly candles like a month's (an estimate marked ≈).
+export type LineKind = 'day' | 'week' | 'month' | 'year' | 'sessions';
+export const LINE_KINDS: readonly LineKind[] = ['day', 'week', 'month', 'year', 'sessions'];
 
 export interface TradedSettings {
   /**
@@ -107,7 +108,7 @@ const LEGACY_TOP: LegacyTop = { on: true, metric: 'volume' };
 
 export const ROW_MULTIPLES = [0.25, 0.5, 1, 2, 5, 10] as const;
 export const SHARES = [50, 60, 68, 70, 75, 80, 85, 90, 95] as const;
-export const MAX_SESSIONS = 8, MAX_COUNT = 20, MAX_MONTHS = 4;
+export const MAX_SESSIONS = 8, MAX_COUNT = 20, MAX_MONTHS = 4, MAX_YEARS = 2;
 
 const DAY = 86_400_000;
 /**
@@ -116,7 +117,7 @@ const DAY = 86_400_000;
  * seven days ago, and none when less than a week is kept (a page reading the exchanges itself keeps a day). Older ones are no longer there.
  */
 export function recordedCount(period: LineKind, retentionMs: number): number {
-  if (period === 'month') return 0;
+  if (period === 'month' || period === 'year') return 0;
   if (period === 'week') return retentionMs >= 7 * DAY ? 1 : 0;
   return Math.max(0, Math.floor(retentionMs / DAY));
 }
@@ -137,9 +138,9 @@ export function chartKinds(s: Pick<TradedSettings, 'lines' | 'profiles'>): LineK
  * What the lines of past days, weeks, months or sessions are worked out from: the setting, but a month always from candles (it is longer
  * than the recording keeps, so no month can be worked out from it; the panel says so rather than offer the choice).
  */
-export const linesSource = (s: Pick<KindSettings, 'period' | 'source'>): TradedSettings['source'] => s.period === 'month' ? 'candles' : s.source;
+export const linesSource = (s: Pick<KindSettings, 'period' | 'source'>): TradedSettings['source'] => s.period === 'month' || s.period === 'year' ? 'candles' : s.source;
 /** How many past ones candles can draw: twenty weeks of them hold four whole months. */
-export const mostCount = (s: Pick<KindSettings, 'period'>): number => s.period === 'month' ? MAX_MONTHS : MAX_COUNT;
+export const mostCount = (s: Pick<KindSettings, 'period'>): number => s.period === 'month' ? MAX_MONTHS : s.period === 'year' ? MAX_YEARS : MAX_COUNT;
 
 /** The zones offered by name: the page's clock, UTC, this computer, and the cities whose markets set the usual sessions. */
 export const ZONES: readonly { zone: string; label: string }[] = [

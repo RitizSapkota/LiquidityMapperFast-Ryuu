@@ -98,6 +98,7 @@ import { useBinanceRoutes } from '../shared/binance-routes.ts';
 import { fileHost, fromLocalServer } from './served.ts';
 import { RunLocalButton } from './run-local/button.ts';
 
+import { switchedOff } from './guide/announce.ts';
 /** The JSON a response holds, or null (a file host's page, an error, another kind of body). */
 async function jsonOf(response: Response): Promise<unknown> {
   if (!response.ok || !(response.headers.get('content-type') ?? '').includes('json')) return null;
@@ -774,7 +775,8 @@ async function main(): Promise<void> {
     if (!hit) return;
     e.preventDefault();
     const a = hit.action;
-    if (a.kind === 'timeframe') store.set({ timeframe: a.tf });
+    // Ryuu (2026-12-10): keys 8 and 9 (3D, 1W) do nothing while the back office switches long candles off.
+    if (a.kind === 'timeframe' && !((a.tf === '3d' || a.tf === '1w') && switchedOff('longtf'))) store.set({ timeframe: a.tf });
     else if (a.kind === 'recenter') toolbar.onRecenter();
     else if (a.kind === 'now') heat.jumpToNow();
     else if (a.kind === 'zoom') heat.zoomStep(a.dir);

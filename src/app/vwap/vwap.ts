@@ -3,6 +3,7 @@ import { dayWindowsAt, type ProfileWindow } from '../traded/sessions.ts';
 import type { CandleRow } from '../store.ts';
 import type { SumRow } from '../../shared/print-sums.ts';
 
+import { barStart } from '../../shared/series.ts';
 /**
  * The volume-weighted average price from candles: each bar's typical price (high + low + close) / 3 weighted by its volume in coins, summed
  * from a start (a session's, or an anchor's), with the volume-weighted standard deviation of those prices for the bands. A session restarts it
@@ -184,7 +185,7 @@ export function vwapBarMs(spanMs: number, zoneBarMs: number): number {
  */
 export const ANCHOR_REACH_MS = 3_653 * DAY;
 /** The start of the chart's candle of `tfMs` that `t` falls in: an anchor placed on the chart starts where its candle does, not at the minute clicked. */
-export const candleStartAt = (t: number, tfMs: number): number => Math.floor(t / tfMs) * tfMs;
+export const candleStartAt = (t: number, tfMs: number): number => barStart(t, tfMs);
 /** The candle sizes an anchored VWAP is worked out on, finest first: every exchange the lines read serves them or builds them from finer ones. */
 const ANCHOR_BARS: readonly number[] = [MINUTE, 5 * MINUTE, 15 * MINUTE, 30 * MINUTE, HOUR, 4 * HOUR, DAY];
 /**

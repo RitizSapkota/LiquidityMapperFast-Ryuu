@@ -3,6 +3,7 @@ import type { Palette } from '../theme.ts';
 import type { View } from '../view.ts';
 import type { BarMarks } from './marks.ts';
 
+import { barCeil } from '../../shared/series.ts';
 /**
  * What runs on from a closed candle's footprint: its stacked imbalances as zones (a band of rows where one side kept outweighing the other
  * diagonally), until a later candle trades into them, and its point of control while no later candle has traded through it (a naked one).
@@ -46,7 +47,7 @@ export class FootprintRuns {
   #key = '';
   #runs: FootprintRun[] = [];
   get(marksKey: string, marks: ReadonlyMap<number, BarMarks>, candles: readonly CandleRow[], tfMs: number, step: number, now: number, want: { zones: boolean; pocs: boolean }, until = Infinity): FootprintRun[] {
-    const edge = Number.isFinite(until) ? Math.ceil(until / tfMs) * tfMs : Infinity;
+    const edge = Number.isFinite(until) ? barCeil(until, tfMs) : Infinity;
     const last = candles[candles.length - 1];
     const key = `${marksKey}|${step}|${tfMs}|${candles.length}|${last ? `${last[0]}|${last[2]}|${last[3]}` : ''}|${Math.floor(now / tfMs)}|${want.zones}|${want.pocs}|${edge}`;
     if (key !== this.#key) { this.#key = key; this.#runs = runsOf(marks, candles, tfMs, step, now, want, 80, edge); }

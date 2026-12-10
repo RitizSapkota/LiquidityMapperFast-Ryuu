@@ -123,6 +123,7 @@ import type { TpoInfo } from '../tpo/panel.ts';
 import { paneFrames, type PaneJob } from './pane-frames.ts';
 import { HEAD_ALPHA, HEAD_INSET, HEAD_PITCH, PLATE_H, TOOLS_TOP, bodyFont, firstLine, headBand, liqHeading, nameFont, plateTop, roleFont, roleInk, rowNameSize, rowNameTop, splitNamesOf, toolsRight, type HeadLine } from '../map-top.ts';
 
+import { barStart } from '../../shared/series.ts';
 /** The colour of a flag on a candle's wick: amber reads on every theme and is neither side's colour. */
 const TRAP_COLOR = '#f5a524';
 /** The amber a profile with no room is said in, as a column's header says a cut record. */
@@ -196,7 +197,7 @@ export let PROFILE_W = 128;
 export let TRADED_W = 96;
 /** What a column's pointer opens beside it: a row's box at its height, or the header's box for the whole window, opening downward. */
 /** The letter a line's tag on the price axis carries when several kinds are drawn, as the key levels' D, W and M. */
-const KIND_CODE: Record<LineKind | 'view', string> = { view: '', day: 'D', week: 'W', month: 'M', sessions: 'S' };
+const KIND_CODE: Record<LineKind | 'view', string> = { view: '', day: 'D', week: 'W', month: 'M', year: 'Y', sessions: 'S' };
 /** The previous period's levels carried across the one under way: a long dash (the value area's own is [6, 4], an untouched run's dots), faint lines and clearer names. */
 const CARRY_DASH = [12, 5], CARRY_LINE_ALPHA = 0.6;
 const CARRY_WORDS = { poc: t('POC'), vah: t('VAH'), val: t('VAL') } as const;
@@ -1379,7 +1380,7 @@ export class HeatPane {
     // Again when flow arrives: paused before it loaded, the candle under way would otherwise stay without it.
     const tf = TIMEFRAMES[state.timeframe] ?? 3_600_000, at = pageNow(), key = `${tf}|${Math.floor(at / 1000)}|${this.hub.flow.version}`;
     if (this.#atCandles?.key === key && this.#atCandles.src === state.candles) return this.#atCandles.rows;
-    const id = state.seriesInstrument || state.marketId, start = Math.floor(at / tf) * tf, DAY = 86_400_000;
+    const id = state.seriesInstrument || state.marketId, start = barStart(at, tf), DAY = 86_400_000;
     if (Date.now() - start < DAY - 3_600_000) void this.hub.ensureFlow([id], start - 60_000);
     else void this.hub.ensureFlowMinutes([id], Math.floor((start - 3_600_000) / 21_600_000) * 21_600_000, Math.ceil((start + tf + 3_600_000) / 3_600_000) * 3_600_000);
     const track = this.hub.flow.track(id);
@@ -2340,13 +2341,13 @@ export class HeatPane {
   zoomedRows(state: AppState, tf: number): readonly CandleRow[] {
     const drawn = this.candlesDrawn(state), answer = this.#coarseAnswer(state), held = this.#zoomed, chart = TIMEFRAMES[state.timeframe] ?? 3_600_000;
     // The longer candle under way, by the page's clock: when it closes they are made again (a quiet market makes no new chart candle then).
-    const now = pageNow(), forming = Math.floor(now / tf) * tf, cut = replaying() ? Math.floor(now / (answer?.tfMs ?? tf)) : 0;
+    const now = pageNow(), forming = barStart(now, tf), cut = replaying() ? Math.floor(now / (answer?.tfMs ?? tf)) : 0;
     if (held && held.answer === answer && held.tf === tf && held.chart === chart && held.cut === cut && held.forming === forming) {
       if (held.drawn === drawn) return held.rows;
       // A live update of the candle under way (every other row the very same one: a refresh that put new rows at the same times is not one,
       // Sol, review 2026-11-11): only the newest longer candle again, while the chart's candles begin before it (so it is theirs).
       const newest = drawn[drawn.length - 1], last = held.rows[held.rows.length - 1];
-      if (newest && last && sameButLast(held.drawn, drawn) && last[0] === forming && Math.floor(newest[0] / tf) * tf === forming && drawn[0]![0] < last[0]) {
+      if (newest && last && sameButLast(held.drawn, drawn) && last[0] === forming && barStart(newest[0], tf) === forming && drawn[0]![0] < last[0]) {
         const rows = held.rows.slice(0, -1); rows.push(newestCandle(drawn, tf));
         this.#zoomed = { ...held, drawn, rows };
         return rows;
@@ -2886,12 +2887,12 @@ export class HeatPane {
     // A profile by time where the recording reaches, the market's own candles before it (measures/volume-strip.ts, Karl, 2026-10-20): the
     // venues' flow on the candles' boundaries, from a run of the Highlights' length before the screen so their baseline starts on it.
     const now = pageNow(), ids = flowIds(state, this.hub.flow.ids), tracks = ids.flatMap(id => { const k = this.hub.flow.track(id); return k ? [k] : []; }), coins = inCoins();
-    const margin = Math.max(0, state.highlight.length) * tf, asked = askedSpan(Math.floor((v.t0 - margin) / tf) * tf, Math.min(v.t1, now));
+    const margin = Math.max(0, state.highlight.length) * tf, asked = askedSpan(barStart((v.t0 - margin), tf), Math.min(v.t1, now));
     let rows: TimeRows | null = null;
     if (tracks.length && asked.to > asked.from) {
       ensureDeltaFlow(this.hub, flowLoadIds(state, this.hub.flow.ids), asked.from, Date.now());
       // The closed buckets worked out once (again only when the flow loads more or the markets change), the one under way each second.
-      const from = Math.floor(asked.from / tf) * tf, open = Math.max(from, Math.min(asked.to, Math.floor(now / tf) * tf));
+      const from = barStart(asked.from, tf), open = Math.max(from, Math.min(asked.to, barStart(now, tf)));
       // In coins (app/units.ts) the rows carry what the box prints too, from the markets' coin tracks; the bars stay on the dollars.
       const coinTracks = coins ? ids.flatMap(id => { const k = this.hub.flow.track(id, true); return k ? [k] : []; }) : null;
       const made = (a: number, b: number): TimeRows => { const r = flowRows(tracks, a, b, tf, now); return coinTracks ? withFlowCoins(r, coinTracks) : r; };
@@ -2913,7 +2914,7 @@ export class HeatPane {
     if (coarse) {
       // The exchange's candles of the strip's timeframe from the view's start (with the Highlights' run before it), and the chart's added up
       // into it where those are not (yet) there, or for a market whose exchange does not say who bought.
-      const earliest = Math.floor((v.t0 - margin) / tf) * tf;
+      const earliest = barStart((v.t0 - margin), tf);
       const exchange = binance && (since === null || earliest < since) ? this.#coarseTaker.get(this.hub, state, tf, earliest, () => this.invalidate()) : null;
       const held = this.#coarseCandles;
       if (held?.drawn !== drawn || held.exchange !== exchange || held.tf !== tf) this.#coarseCandles = { drawn, exchange, tf, ...coarseCandles(drawn, chartTf, tf, exchange) };
@@ -3869,7 +3870,7 @@ export class HeatPane {
     if (c && c.lines === s.lines && c.profiles === s.profiles && c.sessions === s.sessions && c.zone === s.zone && c.tz === state.timeZone && c.minute === minute) return c.ranks;
     const windows: ProfileWindow[] = [];
     for (const period of chartKinds(s)) {
-      const span = (period === 'month' ? 31 : period === 'week' ? 7 : 1) * 86_400_000;
+      const span = (period === 'year' ? 366 : period === 'month' ? 31 : period === 'week' ? 7 : 1) * 86_400_000;
       for (const w of periodWindows({ ...s, period }, state.timeZone, now - (MAX_COUNT + 2) * span - 3 * 86_400_000, now + 1)) if (w.from <= now) windows.push(w);
     }
     const ranks = ageRanks(windows);
@@ -4256,7 +4257,7 @@ export class HeatPane {
     // With several kinds drawn, a tag on the axis says whose it is (D, W, M, S), as the key levels' do; the lines of a longer period are
     // heavier, so the month's stand out over the days'.
     const many = new Set([...segments, ...carries].map(x => x.kind)).size > 1, code = (kind: LineKind | 'view', what: string, estimate = false): string => { const text = many && kind !== 'view' ? `${KIND_CODE[kind]} ${what}` : what; return estimate ? `≈ ${text}` : text; };
-    const weight = (kind: LineKind | 'view'): number => kind === 'month' ? 1.5 : kind === 'week' ? 1.25 : 1;
+    const weight = (kind: LineKind | 'view'): number => kind === 'year' ? 1.75 : kind === 'month' ? 1.5 : kind === 'week' ? 1.25 : 1;
     const tags: KeyTag[] = [];
     const tag = (key: string, price: number, text: string, rank: number, older: boolean): void => { if (s.tags) tags.push({ key: `vp|${key}`, y: v.yOf(price, ph), rank, text, older, color: p.poc }); };
     const halo = p.dark ? 'rgba(0,0,0,0.55)' : 'rgba(255,255,255,0.75)';
@@ -5401,7 +5402,7 @@ export class HeatPane {
   /** The trap whose wick is under the pointer in the footprint's rows, if any (and only while the footprint is clearly visible). */
   #trapUnder(x: number, t: number, price: number, pw: number): Trap | null {
     if (this.#lodFrame.barAlpha < 0.3 || !this.#traps.traps.length) return null;
-    const tfMs = TIMEFRAMES[this.store.state.timeframe] ?? 3_600_000, start = Math.floor(t / tfMs) * tfMs;
+    const tfMs = TIMEFRAMES[this.store.state.timeframe] ?? 3_600_000, start = barStart(t, tfMs);
     const slot = pw * tfMs / (this.view.t1 - this.view.t0), left = this.view.xOf(start, pw) + footprintLayout(slot).colLeft;
     if (x < left) return null;
     return this.#traps.on(start).find(trap => price >= trap.zoneLow && price <= trap.zoneHigh) ?? null;
@@ -5411,7 +5412,7 @@ export class HeatPane {
   footprintCellUnder(x: number, t: number, price: number, pw: number): { bar: FootprintBar; cell: RowCell; x: number; y: number; w: number; h: number } | null {
     const data = this.footprintData, step = data.step, v = this.view;
     if (!(step > 0) || this.#lodFrame.barAlpha < 0.3) return null;
-    const tfMs = TIMEFRAMES[this.store.state.timeframe] ?? 3_600_000, start = Math.floor(t / tfMs) * tfMs, bar = data.bars.get(start);
+    const tfMs = TIMEFRAMES[this.store.state.timeframe] ?? 3_600_000, start = barStart(t, tfMs), bar = data.bars.get(start);
     if (!bar || (replaying() && start + tfMs > pageNow())) return null;
     const slot = pw * tfMs / (v.t1 - v.t0), layout = footprintLayout(slot), left = v.xOf(start, pw) + layout.colLeft;
     if (x < left || x > left + layout.colWidth) return null;

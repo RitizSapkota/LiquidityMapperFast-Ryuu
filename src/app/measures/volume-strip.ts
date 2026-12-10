@@ -9,7 +9,7 @@ import { emphasisFloor, medianRow, splitStyles } from '../traded/emphasis.ts';
 import { bucketAt, bucketSpan, gapText, timeText, type TimeGap, type TimeRows } from './model.ts';
 import { timeWords } from './registry.ts';
 import { orderLines, type StripOrders } from './strip-orders.ts';
-import { TIMEFRAMES } from '../../shared/series.ts';
+import { BASE_TIMEFRAMES, TIMEFRAMES, barStart } from '../../shared/series.ts';
 
 /**
  * The volume strip along the bottom of the map as a profile by time (Karl, 2026-10-20: "I want the bottom to be a profile as well for
@@ -93,7 +93,7 @@ export const STRIP_HISTORY_BARS = 8_000;
  * where the view begins at or after it.
  */
 export function stripHistoryFrom(first: number, start: number, tf: number, cap = STRIP_HISTORY_BARS): number {
-  const from = Math.floor(start / tf) * tf;
+  const from = barStart(start, tf);
   return from < first ? Math.max(from, first - cap * tf) : Infinity;
 }
 
@@ -112,7 +112,8 @@ export function stripTimeframe(tfMs: number, span: number, pw: number, min = STR
   const own = Object.entries(TIMEFRAMES).find(([, ms]) => ms === tfMs);
   const wide = (ms: number): boolean => !(span > 0 && pw > 0) || pw * ms / span >= min;
   if (!own || wide(tfMs)) return { ms: tfMs, name: own?.[0] ?? '' };
-  const longer = Object.entries(TIMEFRAMES).filter(([, ms]) => ms > tfMs && ms % tfMs === 0).sort((a, b) => a[1] - b[1]);
+  // Ryuu (2026-12-10): a day at the most, so never the 3-day or weekly candles.
+  const longer = Object.entries(BASE_TIMEFRAMES).filter(([, ms]) => ms > tfMs && ms % tfMs === 0).sort((a, b) => a[1] - b[1]);
   const [name, ms] = longer.find(([, ms]) => wide(ms)) ?? longer[longer.length - 1] ?? own;
   return { ms, name };
 }

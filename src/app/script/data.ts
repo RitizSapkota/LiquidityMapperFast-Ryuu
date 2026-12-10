@@ -20,6 +20,7 @@ import { historyTarget, type HistoryTarget, type KeyLevelHistory } from '../keyl
 import type { Coin } from '../../shared/coins.ts';
 import { scriptChunk, scriptStart } from './bars.ts';
 
+import { barStart } from '../../shared/series.ts';
 /**
  * The history behind a market whose own candles say who bought: the coin's Binance perpetual or spot market, under the flow feeds' name
  * (`binancespot:BTCUSDT`) or the chart's alias of it (`binance:BTCUSDT:spot`, the same market and the same history). Null for any other.
@@ -223,7 +224,7 @@ export class ScriptData {
    * candle's close as the price; in a replay only the venues' readings up to its moment). NaN where it was not read.
    */
   static oiChange(state: Pick<AppState, 'oi' | 'oiParts' | 'oiPrice'>, time: Float64Array, close: Float64Array, tf: number, now: number): Float64Array {
-    const parts = oiPartsUntil(state.oiParts, tf, replaying() ? Math.floor(now / tf) * tf : Infinity);
+    const parts = oiPartsUntil(state.oiParts, tf, replaying() ? barStart(now, tf) : Infinity);
     const closes = new Map<number, number>();
     for (let k = 0; k < time.length; k++) if (Number.isFinite(close[k]!)) closes.set(time[k]!, close[k]!);
     const change = oiUsdChangeByTime(state.oi, parts, tf, t => closes.get(t), state.oiPrice);

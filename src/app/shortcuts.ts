@@ -41,7 +41,7 @@ export interface Shortcut {
   repeat?: boolean;
 }
 
-const TIMEFRAMES = ['1m', '5m', '15m', '30m', '1h', '4h', '1d'];
+const TIMEFRAMES = ['1m', '5m', '15m', '30m', '1h', '4h', '1d', '3d', '1w'];
 const toggle = (cap: string, label: string, feature: Feature): Shortcut => ({ group: 'show', caps: [cap], label, keys: [cap.toLowerCase()], action: { kind: 'toggle', feature } });
 
 export const SHORTCUTS: readonly Shortcut[] = [

@@ -3711,5 +3711,12 @@
  "The look of the terminal: point at one to preview it": "터미널 모양: 가리키면 미리보기",
  "Mix": "믹스",
  "Venue mix": "거래소 믹스",
- "Venue mix: switch each exchange in or out of the map, the book and the flow": "거래소 믹스: 각 거래소를 맵, 호가창, 흐름에 넣거나 빼기"
+ "Venue mix: switch each exchange in or out of the map, the book and the flow": "거래소 믹스: 각 거래소를 맵, 호가창, 흐름에 넣거나 빼기",
+ "3-day": "3일",
+ "Weekly": "주봉",
+ "Catching up": "따라잡는 중",
+ "Stale": "오래됨",
+ "Blocked here": "여기서 차단됨",
+ "Exchanges streaming now. Tap for each one.": "지금 스트리밍 중인 거래소. 탭하면 각각 표시.",
+ "Years": "연"
 }

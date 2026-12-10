@@ -54,11 +54,15 @@ export type FeedsIn =
   | { type: 'flush' }
   /** Whether the page is shown (the worker has no document): a hidden page's far books are not read (shared/far-book.ts). */
   | { type: 'visible'; shown: boolean }
+  /** Ryuu (2026-12-10): USD-aligned prices on or off, and the chart market's quote (shared/quote-align.ts). */
+  | { type: 'align'; on: boolean; quote: string }
   | ({ type: 'rpc'; id: number } & RpcCall);
 
 export type FeedsOut =
   /** The engine runs on the venues' sockets: the market list, the venues' candles, the open interest and the flow are answered from now on. */
   | { type: 'ready' }
+  /** Ryuu (2026-12-10): the stablecoin rates in use (null: none yet), and whether they are too old to use (prices then stay raw). */
+  | { type: 'align'; on: boolean; stale: boolean; usdt: number | null; usdc: number | null }
   /** The recordings were opened (or cannot be: nothing is kept this session); the history is still being read. */
   | { type: 'recordings'; persisted: boolean }
   /**

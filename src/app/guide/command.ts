@@ -12,7 +12,7 @@ import { currentCoin, loadCatalogue, switchCoin } from '../coin.ts';
 
 interface Command { word: string; hint: string; run: (store: Store) => void }
 
-const TIMEFRAMES = ['1m', '5m', '15m', '30m', '1h', '4h', '1d'];
+const TIMEFRAMES = ['1m', '5m', '15m', '30m', '1h', '4h', '1d', '3d', '1w'];
 /** Directive 15 §2.1: apps open as tabs inside the terminal (workspace-tabs.ts), never as a browser tab. */
 const tab = (kind: AppKind, screen?: 'MON' | 'MOV' | 'CAL') => (): void => { void import('./workspace-tabs.ts').then(m => m.openApp(kind, screen)); };
 /** What a coin can be followed by (`BTC GP`), and what each does after the coin is open. */

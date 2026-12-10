@@ -25,6 +25,7 @@ import type { Palette } from '../theme.ts';
 import { alphaOf, buildHistory, cardLines, emphasis, heightOf, historyCoins, historyLoading, preRollMs, rowCap, shareDot, slotPrices, type HistoryCoins, type HistoryModel, type HistoryRow } from '../size-history/model.ts';
 import { inCoins, unitName } from '../units.ts';
 
+import { barStart } from '../../shared/series.ts';
 /** The gap between the two rows of context (liquidations, open interest) and the six size rows, in px. */
 const GROUP_GAP = 8;
 /** The share dot's radius, and the thinnest row that has room for it beside its bar (a phone held sideways has thinner ones, without dots). */
@@ -186,7 +187,7 @@ export class SizeHistoryPane extends TimePane {
     const liqTo = Math.min(times[times.length - 1]! + tfMs, Date.now()), liqCover = liquidationCover(this.hub.source.kind, this.hub.recordedSince, Date.now());
     let liquidations: StatInput['liquidations'];
     if (this.hub.source.liquidations && perps) { this.liqDays.ensure('sizes', liqMarkets.join(','), Math.max(times[0]!, liqCover), liqTo); liquidations = this.#liquidations(liqMarkets, times, tfMs, liqCover); }
-    const parts = oiPartsUntil(state.oiParts, tfMs, live ? Infinity : Math.floor(now / tfMs) * tfMs);
+    const parts = oiPartsUntil(state.oiParts, tfMs, live ? Infinity : barStart(now, tfMs));
     const oiHeld = perps ? this.#oi(state, parts, tfMs) : undefined, oi = oiHeld?.usd, oiJudged = tfMs > 60_000, mode = state.sizeBars, h = state.highlight;
     const key = [data.version, state.oi, parts, state.oiPrice, mode, h.on, h.mult, h.length, liquidations, oi, times[0], times.length, times[times.length - 1], tfMs, Math.floor(now / 60_000), perps];
     let held = this.#held;
