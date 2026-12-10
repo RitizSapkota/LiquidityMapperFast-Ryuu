@@ -1,10 +1,14 @@
-import init, { blur_rows, merge_by_distance, raster_columns, spread_levels } from './wasm/hlm_kernels.js';
+import init, { blur_rows, cross_corr, merge_by_distance, persistence_update, raster_columns, spread_levels } from './wasm/hlm_kernels.js';
 
 export interface Kernels {
   spreadLevels(lo: Float64Array, hi: Float64Array, usd: Float64Array, inst: Uint32Array, nInst: number, step: number, bin0: number, nBins: number): Float32Array;
   rasterColumns(args: RasterArgs): Float32Array;
   /** Vertical Gaussian smoothing of a `w * h * 2` raster, `sigma` in rows (under a third of a row returns the input). */
   blurRows(data: Float32Array, w: number, h: number, sigma: number): Float32Array;
+  /** Ryuu (Epic 2): the Committed Book's update (shared/persistence.ts `persistenceUpdate`, its twin); the state arrays are written back. */
+  persistenceUpdate?(age: Float32Array, prev: Float32Array, churn: Float32Array, cur: ArrayLike<number>, traded: ArrayLike<number>, dt: number, decay: number, fullAge: number): Float32Array;
+  /** Ryuu (Epic 2): lead-lag cross-correlation (shared/xvenue.ts `crossCorr`, its twin). */
+  crossCorr?(a: ArrayLike<number>, b: ArrayLike<number>, maxLag: number): Float64Array;
   /** `mergeByDistance` of a point side (shared/merge.ts `MergeKernel`): the buckets' prices then their USD, packed. */
   mergeByDistance(lo: Float64Array, usd: Float64Array, mid: number, step: number, isBid: boolean): Float64Array;
 }
@@ -22,6 +26,8 @@ export function loadKernels(): Promise<Kernels> {
   loading ??= init().then(() => ({
     spreadLevels: (lo, hi, usd, inst, nInst, step, bin0, nBins) => spread_levels(lo, hi, usd, inst, nInst, step, bin0, nBins),
     blurRows: (data, w, h, sigma) => blur_rows(data, w, h, sigma),
+    persistenceUpdate: (age, prev, churn, cur, traded, dt, decay, fullAge) => persistence_update(age, prev, churn, Float32Array.from(cur), Float32Array.from(traded), dt, decay, fullAge),
+    crossCorr: (a, b, maxLag) => cross_corr(Float64Array.from(a), Float64Array.from(b), maxLag),
     mergeByDistance: (lo, usd, mid, step, isBid) => merge_by_distance(lo, usd, mid, step, isBid),
     rasterColumns: a => raster_columns(a.steps, a.colInst, a.colTime, a.colCount, a.bins, a.bid, a.ask, a.stepMs, a.t0, a.t1, a.p0, a.p1, a.w, a.h, a.sigma),
   }));

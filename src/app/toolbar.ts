@@ -435,6 +435,8 @@ export class Toolbar {
   /** Ryuu (2026-12-10): the phone and tablet bar's exchange health pill (● live/total), a tap lists each exchange (flag_vhealth). */
   #healthPill = el('button', { type: 'button', class: 'vh-pill', ariaExpanded: 'false', tip: t('Exchanges streaming now. Tap for each one.') });
   #healthList = el('div', { class: 'vh-list', hidden: true });
+  /** Ryuu (2026-12-10, Epic 2): the cross-venue strip's place under the bar (guide/xstrip.ts, loaded on demand; flag_xstrip). */
+  #xstrip = el('div', { class: 'xstrip-host' });
   #brand = el('span', { class: 'brand', textContent: 'Ryuu Terminal' });
   #venuesButton: HTMLElement | null = null;
   /** The Venues button's word, and on the full bar how many of the venues with a book are switched on. */
@@ -720,6 +722,7 @@ export class Toolbar {
     void import('./guide/watchlist.ts').then(m => m.mountWatchlist(this.#coin));
     void import('./guide/read-chart.ts').then(m => m.setReadSource(this.store, () => this.flow));
     void import('./guide/micro.ts').then(m => this.root.querySelector('.ryuu-legend')?.append(m.microGauges(this.store, () => this.flow)));
+    void import('./guide/xstrip.ts').then(m => this.#xstrip.replaceChildren(m.crossVenueStrip(this.store)));
     this.#simple.onclick = () => { setSimpleView(!simpleView()); lamp(this.#simple, simpleView()); };
     this.#heatShow.onclick = () => { setHeatOff(!heatOff()); lamp(this.#heatShow, !heatOff()); };
     lamp(this.#simple, simpleView()); lamp(this.#heatShow, !heatOff());
@@ -1033,7 +1036,7 @@ export class Toolbar {
       // without a status bar it waits under the bar with the others.
       const notices = host ? this.#statusNotices : null;
       notices?.replaceChildren(this.#update.root);
-      this.root.replaceChildren(...this.#decks, this.#healthList, this.#expand, this.#notice.root, this.#coinNotice, this.#invite.root, ...(notices ? [] : [this.#update.root]));
+      this.root.replaceChildren(...this.#decks, this.#xstrip, this.#healthList, this.#expand, this.#notice.root, this.#coinNotice, this.#invite.root, ...(notices ? [] : [this.#update.root]));
       this.#fit();
       return;
     }
@@ -1047,7 +1050,7 @@ export class Toolbar {
         // The coin alone (Karl, 2026-10-17): the market is chosen in Settings, where the venues are.
         el('div', { class: 'tb-row tb-main' }, this.#brand, ...(this.#marketHost ? [] : [this.#coin]), this.#spacer, this.#tapeView, this.#status, this.#healthPill, this.#healthList, this.#flip, this.#more, this.#collapse),
         el('div', { class: 'tb-row tb-time' }, this.#timeframes, this.#recenter)),
-      this.#expand, this.#notice.root, this.#coinNotice, this.#invite.root, this.#update.root);
+      this.#xstrip, this.#expand, this.#notice.root, this.#coinNotice, this.#invite.root, this.#update.root);
   }
 
   /**

@@ -21,6 +21,8 @@ import { packLt, type ColumnSet, type ColumnsFrame } from './columns.ts';
 import { MAX_COVERAGE_INSTRUMENTS, MAX_COVERAGE_SPAN_MS, TradeCoverage, coverageWindow, coveredMs, depthAnswer, recordedMinutes, tradeAnswer, type CoverageAnswer, type CoverageMetric, type CoverageStore } from './coverage.ts';
 import { RECOVERY_BUDGET, historySource, planRecovery, rebuildOrders, runRecovery, trimUnknown, webHistoryFetch, type HistoryFetch, type HistorySource, type HistoryTrade, type RecoveryBudget, type RecoveryResult } from './recovery.ts';
 
+import { IcebergTracker, type IcebergEpisode } from './iceberg.ts';
+import { PersistenceBook, type CommittedView, type PersistenceKernel } from './persistence.ts';
 /**
  * The whole data plane without a server: it runs the exchange connectors for the selected venues, values their books, records minute
  * columns, executions and large trades, and answers the same questions the server's HTTP API answers (candles, open interest, columns,
@@ -213,6 +215,9 @@ export class Engine {
   #replayAt: number | null = null;
   readonly #clock = (): number => this.#replayAt ?? this.#now();
   readonly #scale: number;
+  /** Ryuu (Epic 2 item 2): refills and displayed-size drops at absorption prices, each on its fill's own venue (shared/iceberg.ts). */
+  readonly iceberg = new IcebergTracker();
+  onIceberg: (episodes: IcebergEpisode[]) => void = () => {};
   /** Absorption groups found and minutes settled since the last pass. */
   onAbsorption: (found: { groups: AbsorptionGroup[]; minutes: AbsorptionMinute[] }) => void = () => {};
   /** Called with the books that changed since the last call (the full current set), about four times a second at most. */
@@ -454,6 +459,45 @@ export class Engine {
   get selected(): string[] { return this.#venues.filter(v => this.#runs.has(v.id)).map(v => v.id); }
 
   /** Every venue the engine knows, with what it is doing now. */
+  /** Ryuu (2026-12-10, Epic 2 item 3): each live book's levels with order counts (Hyperliquid, OKX; Connector.orderLevels), for the page's hover. */
+  orderLevels(max = 200): { id: string; bids: number[]; asks: number[] }[] {
+    const out: { id: string; bids: number[]; asks: number[] }[] = [];
+    for (const run of this.#runs.values()) {
+      if (run.book.state !== 'live') continue;
+      const o = run.book.orderLevels(max);
+      if (o) out.push({ id: run.book.instrumentId, ...o });
+    }
+    return out;
+  }
+  /**
+   * Ryuu (Epic 2 item 1): the Committed Book (shared/persistence.ts), updated once a second from every live book and the fills since; its
+   * kernel is the WASM one once the worker has loaded it (`setPersistenceKernel`), the TypeScript twin until then. Fixed memory throughout.
+   */
+  readonly committed = new PersistenceBook();
+  onCommitted: (view: CommittedView) => void = () => {};
+  #committedAt = 0;
+  readonly #fills = new Float64Array(2 * 16_384);
+  #fillCount = 0;
+  setPersistenceKernel(kernel: PersistenceKernel): void { this.committed.setKernel(kernel); }
+  #committedTrade(price: number, usd: number): void { if (this.#fillCount < this.#fills.length) { this.#fills[this.#fillCount++] = price; this.#fills[this.#fillCount++] = usd; } }
+  #committed(books: readonly ValuedBook[], now: number): void {
+    const mids: number[] = [];
+    let n = 0;
+    for (const b of books) { n += b.bids.usd.length + b.asks.usd.length; if (b.bids.usd.length && b.asks.usd.length) mids.push((b.bids.lo[0]! + b.asks.lo[0]!) / 2); }
+    if (!mids.length) { this.#fillCount = 0; return; }
+    mids.sort((a, z) => a - z);
+    const mid = mids[mids.length >> 1]!, levels = new Float64Array(2 * n);
+    let k = 0;
+    for (const b of books) for (const s of [b.bids, b.asks]) for (let i = 0; i < s.usd.length; i++) { levels[k++] = s.lo[i]!; levels[k++] = s.usd[i]!; }
+    this.committed.update(this.#coin.coin, mid, levels, this.#fills.subarray(0, this.#fillCount), now);
+    this.#fillCount = 0;
+    this.onCommitted(this.committed.view());
+  }
+  /** The displayed USD a taker of `side` meets at `price` on instrument `id`'s own book (a buy meets the asks), or null when it cannot say. */
+  #displayedAt(id: string, side: 'buy' | 'sell', price: number): number | null {
+    for (const run of this.#runs.values()) if (run.book.instrumentId === id) return run.book.displayedUsd(price, side === 'buy' ? 'ask' : 'bid');
+    return null;
+  }
   venueStatus(): VenueStatus[] {
     const live = [...this.#runs.values()].filter(run => run.book.state === 'live').length;
     return this.#venues.map(venue => {
@@ -510,12 +554,16 @@ export class Engine {
     this.absorption.step();
     const found = this.absorption.takeFresh();
     if (found.groups.length || found.minutes.length) this.onAbsorption(found);
+    this.iceberg.sample((id, side, price) => this.#displayedAt(id, side, price), now);
+    const episodes = this.iceberg.take();
+    if (episodes.length) this.onIceberg(episodes);
     const fresh = this.printStream.takeFresh();
     if (fresh.length) this.onPrints(fresh);
     const forced = this.liquidationStream.takeFresh();
     if (forced.length) this.onLiquidations(forced);
     const previous = this.#books;
     this.#books = books;
+    if (now - this.#committedAt >= 1000) { this.#committedAt = now; this.#committed(books, now); }
     if (books.length !== previous.length || books.some((book, i) => book !== previous[i])) this.onLevels(books, now);
     const tick = this.#tick(now);
     if (tick) { const key = JSON.stringify([tick.price, tick.instrumentId, tick.prices, tick.candles]); if (key !== this.#lastTick) { this.#lastTick = key; this.onTick(tick); } }
@@ -588,7 +636,7 @@ export class Engine {
     if (this.footprints.ingest([row]) === 0) return false;
     this.tradeCoverage.trade(trade.instrumentId, trade.tradeId, trade.t, now);
     // The fill joins its market order; prints and size statistics are taken from orders once they are complete (`step`).
-    for (const f of orders.add([{ ...row, order: trade.order }], now)) this.absorption.add(f.instrumentId, f.t, f.price, f.usd, f.side);
+    for (const f of orders.add([{ ...row, order: trade.order }], now)) { this.#committedTrade(f.price, f.usd); this.absorption.add(f.instrumentId, f.t, f.price, f.usd, f.side); this.iceberg.fill(f.instrumentId, f.side, f.price, f.usd, f.t, this.#displayedAt(f.instrumentId, f.side, f.price)); }
     return true;
   }
 

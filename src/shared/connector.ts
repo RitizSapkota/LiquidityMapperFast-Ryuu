@@ -261,7 +261,43 @@ export abstract class BookConnector {
     const socket = this.#socket; this.#socket = null; try { socket?.close(); } catch { /* already closed */ }
     this.#scheduleReconnect();
   }
-  protected reset(): void { this.bids.clear(); this.asks.clear(); this.#lastTrade = null; this.#version++; this.#cached = null; }
+  protected reset(): void { this.bids.clear(); this.asks.clear(); this.bidOrders.clear(); this.askOrders.clear(); this.#lastTrade = null; this.#version++; this.#cached = null; }
+  /**
+   * Ryuu (2026-12-10, Epic 2 item 3): how many orders rest at each price, where the venue publishes it (Hyperliquid's `n`, the 4th field of
+   * OKX's books); empty for every other venue, which publishes no count (nothing is ever guessed). Kept beside `bids` / `asks`, same keys.
+   */
+  protected readonly bidOrders = new Map<number, number>();
+  protected readonly askOrders = new Map<number, number>();
+  /** Set (snapshot: `replace`) or change (update: a count of 0 or a deleted level removes it) one side's order counts. */
+  protected setOrders(side: Map<number, number>, levels: readonly [number, number][], replace: boolean): void {
+    if (replace) side.clear();
+    for (const [p, n] of levels) { if (n > 0) side.set(p, n); else side.delete(p); }
+  }
+  /**
+   * The best `max` levels of each side that carry an order count, best first, flat [price, usd, orders, …], prices as the chart draws them
+   * (unit and alignment applied); null for a venue without counts. What the page sums over a hovered price range (sum USD ÷ sum orders).
+   */
+  /**
+   * Ryuu (Epic 2 item 2): the USD displayed at one price (as the chart draws it) on one side of this book: 0 when no level is there now, null
+   * when the book cannot say (not live, or grouped into bands, where one price is not one level).
+   */
+  displayedUsd(price: number, side: 'bid' | 'ask'): number | null {
+    if (this.state !== 'live' || this.coarse) return null;
+    const map = side === 'bid' ? this.bids : this.asks, raw = price * this.unit / priceFactor(this.quote);
+    let q = map.get(raw);
+    if (q === undefined) for (const [p, s] of map) if (Math.abs(p - raw) <= Math.abs(raw) * 1e-9) { q = s; break; }
+    return q === undefined ? 0 : this.usdOf(raw, q);
+  }
+  orderLevels(max = 200): { bids: number[]; asks: number[] } | null {
+    if (!this.bidOrders.size && !this.askOrders.size) return null;
+    const f = priceFactor(this.quote), unit = this.unit;
+    const side = (book: Map<number, number>, orders: Map<number, number>, desc: boolean): number[] => {
+      const prices = [...orders.keys()].filter(p => (book.get(p) ?? 0) > 0).sort((a, b) => desc ? b - a : a - b).slice(0, max), out: number[] = [];
+      for (const p of prices) out.push(p / unit * f, this.usdOf(p, book.get(p)!), orders.get(p)!);
+      return out;
+    };
+    return { bids: side(this.bids, this.bidOrders, true), asks: side(this.asks, this.askOrders, false) };
+  }
   /** The book changed (and the socket is alive). */
   protected touch(): void { this.#version++; this.alive(); }
   /**

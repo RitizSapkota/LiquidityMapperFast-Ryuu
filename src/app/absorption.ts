@@ -6,6 +6,8 @@ import { t, tn } from './i18n.ts';
 import { scaledUsd } from './coin.ts';
 import type { InfoLine } from './infobox.ts';
 
+import { episodeFor } from '../shared/iceberg.ts';
+import { switchedOff } from './guide/announce.ts';
 /**
  * The page's side of absorption (the rule is in shared/absorption.ts): the threshold each instrument is judged at, and which recorded
  * groups are marks at that threshold. As in the order-flow tools, the threshold that applies now judges the whole history on screen, so
@@ -489,6 +491,14 @@ export function thresholdText(s: AbsorptionSettings, threshold: number): string 
  * The box for one or more marks under the pointer (marks drawn as one icon are on one side, and are summed). Sizes in the page's units
  * (app/units.ts: each mark over its own price); the threshold, a setting, in dollars.
  */
+/** Ryuu (Epic 2 item 2): what the mark's own venue showed at its price while it traded: refills, and traded ÷ displayed drop (flag_iceberg). */
+export function refillLines(m: Pick<AbsorptionMark, 'id' | 'side' | 'price' | 't0'>, e = switchedOff('iceberg') ? null : episodeFor(m.id, m.side, m.price, m.t0)): InfoLine[] {
+  if (!e) return [];
+  const lines: InfoLine[] = [{ label: t('Refills'), text: `↻${e.refills}` }];
+  if (e.hidden) lines.push({ label: t('Efficiency'), text: t('Hidden reload'), bold: true }, { text: t('It traded without the displayed size falling: size was being reloaded that the book did not show.'), color: 'muted', wrap: true });
+  else lines.push({ label: t('Efficiency'), text: `${e.eff!.toFixed(1)}×`, ...(e.eff! >= 1.5 ? { bold: true } : {}) }, { text: t('Traded ÷ how far the displayed size fell. Above 1: more traded than was shown.'), color: 'muted', wrap: true });
+  return lines;
+}
 export function markLines(marks: readonly AbsorptionMark[], s: AbsorptionSettings): InfoLine[] {
   const side = marks[0]!.side, total = inCoins() ? marksCoins(marks) : marks.reduce((a, m) => a + m.usd, 0), lines: InfoLine[] = [];
   lines.push({ text: t('ABSORPTION'), bold: true, color: side === 'sell' ? 'buy' : 'sell' });
@@ -499,6 +509,7 @@ export function markLines(marks: readonly AbsorptionMark[], s: AbsorptionSetting
     lines.push({ label: t('Time'), text: m.t1 > m.t0 ? `${precise(m.t0)} +${m.t1 - m.t0} ms` : precise(m.t0) });
     lines.push({ label: t('Fills'), text: String(m.fills) }, { label: t('Largest window'), text: amount(inUnits(m.peak, m.price)) });
     lines.push({ label: t('Threshold'), text: thresholdText(s, m.threshold) });
+    lines.push(...refillLines(m));
   } else {
     const venues = [...new Set(marks.map(m => venueLabel(m.id)))].join(', ');
     lines.push({ label: t('Marks'), text: tn(marks.length, '{n} mark', '{n} marks', { n: marks.length.toLocaleString('en-US') }), rule: true }, { label: t('Venue'), text: venues });

@@ -600,13 +600,18 @@ abstract class OkxBook extends MarketBook {
     for (const item of data) {
       const d = this.record(item); if (!d) continue;
       const seq = num(d.seqId), prev = num(d.prevSeqId);
-      if (m.action === 'snapshot') { this.replace(this.bids, this.rows(d.bids)); this.replace(this.asks, this.rows(d.asks)); this.#seq = seq; this.touch(); continue; }
+      if (m.action === 'snapshot') { this.replace(this.bids, this.rows(d.bids)); this.replace(this.asks, this.rows(d.asks)); this.#counts(d, true); this.#seq = seq; this.touch(); continue; }
       if (this.#seq < 0) continue;
       if (prev !== this.#seq && prev !== -1) { this.fail(`sequence gap ${this.#seq} -> ${prev}`); return; }
-      this.#seq = seq; this.apply(this.bids, this.rows(d.bids)); this.apply(this.asks, this.rows(d.asks)); this.touch();
+      this.#seq = seq; this.apply(this.bids, this.rows(d.bids)); this.apply(this.asks, this.rows(d.asks)); this.#counts(d, false); this.touch();
     }
   }
   protected override reset() { super.reset(); this.#seq = -1; }
+  /** Ryuu (Epic 2): OKX's rows are [price, size, 0, orders]; a level whose size is 0 is gone, its count with it. */
+  #counts(d: Record<string, unknown>, replace: boolean): void {
+    const read = (rows: unknown): [number, number][] => Array.isArray(rows) ? rows.flatMap(r => Array.isArray(r) && r.length >= 4 ? [[num(r[0]), num(r[1]) > 0 ? num(r[3]) : 0] as [number, number]] : []).filter(([p, n]) => p > 0 && Number.isFinite(n)) : [];
+    this.setOrders(this.bidOrders, read(d.bids), replace); this.setOrders(this.askOrders, read(d.asks), replace);
+  }
 }
 /** OKX USDT swap: sizes are contracts (0.01 BTC each; the coin list carries each swap's, and the instrument list is read again when it answers). */
 export class OkxConnector extends OkxBook {
@@ -819,7 +824,11 @@ export class HyperliquidConnector extends MarketBook {
       const levels = data.levels;
       if (!Array.isArray(levels) || levels.length < 2) return;
       const side = (rows: unknown): [number, number][] => Array.isArray(rows) ? rows.flatMap(r => { const d = this.record(r); return d ? [[num(d.px), num(d.sz)] as [number, number]] : []; }).filter(([p, q]) => p > 0 && q >= 0) : [];
-      this.replace(this.bids, side(levels[0])); this.replace(this.asks, side(levels[1])); this.touch(); return;
+      this.replace(this.bids, side(levels[0])); this.replace(this.asks, side(levels[1]));
+      // Ryuu (Epic 2): `n`, the orders resting in each level.
+      const counts = (rows: unknown): [number, number][] => Array.isArray(rows) ? rows.flatMap(r => { const d = this.record(r); return d && num(d.sz) > 0 ? [[num(d.px), num(d.n)] as [number, number]] : []; }).filter(([p, n]) => p > 0 && n > 0) : [];
+      this.setOrders(this.bidOrders, counts(levels[0]), true); this.setOrders(this.askOrders, counts(levels[1]), true);
+      this.touch(); return;
     }
     if (m.channel === 'trades') {
       for (const item of Array.isArray(m.data) ? m.data : []) {

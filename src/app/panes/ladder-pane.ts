@@ -37,6 +37,15 @@ import { pixelRatio, sharpens } from '../pixel-ratio.ts';
 import { candleTone } from '../candle-colours.ts';
 import { HAND_MS, paneFrames, type PaneJob } from './pane-frames.ts';
 
+import { ordersIn } from '../../shared/order-size.ts';
+import { switchedOff } from '../guide/announce.ts';
+import { committedWeightIn, persistentOnly, setPersistentOnly } from '../../shared/persistence.ts';
+/** Ryuu (Epic 2): a row's counted orders for its popup, unless the Office switched it off (flag_ordsize). */
+const rowOrders = (lo: number, hi: number): Pick<LevelFacts, 'orders'> => {
+  if (switchedOff('ordsize')) return {};
+  const o = ordersIn(lo, hi);
+  return o ? { orders: { avg: o.avg, orders: o.orders, kind: o.kind, venues: o.venues.map(venueLabel) } } : {};
+};
 /** A row's height at rest (a step just chosen); a zoom draws taller rows until it regroups (ladder-zoom.ts). */
 const ROW_H = ROW_PX;
 const HEAD_H = 20;
@@ -544,6 +553,8 @@ export class LadderPane {
       // Mirror's switch (`show.mirror`, its stored name since it was a toolbar switch; Karl, 2026-11-12: out of the Panels deck, where clicking
       // it showed nothing). It works on this book, the map's profile column and the liquidation column alike, as its help says.
       switchRow(t('Mirror'), HELP.mirror.tip, this.store.state.show.mirror, on => this.store.set({ show: { ...this.store.state.show, mirror: on } })),
+      // Ryuu (Epic 2): Liquidity: All | Persistent only (flag_persist hides the switch).
+      ...(switchedOff('persist') ? [] : [switchRow(t('Persistent only'), t('Fade walls that keep appearing and disappearing; walls that have stood show in full. Fills are not counted as pulls.'), persistentOnly(), on => { setPersistentOnly(on); this.store.set({}); })]),
     );
   }
 
@@ -821,7 +832,7 @@ export class LadderPane {
     const change = k.pull ? (isAsk ? k.pull.ask[bin]! : k.pull.bid[bin]!) : NaN, changeSaid = k.pullShown ? (isAsk ? k.pullShown.ask[bin]! : k.pullShown.bid[bin]!) : NaN;
     const sizeSaid = isAsk ? shown.totalAsk[bin]! : shown.totalBid[bin]!;
     const facts: LevelFacts = { low: rowLo, step, mark: o.mark, ask: isAsk, size: sizeSaid, cumulative: (isAsk ? k.cumShown.ask : k.cumShown.bid)[bin] ?? sizeSaid, venues: venues.filter(v => v.usd > 0), ...(o.title ? { title: o.title } : {}),
-      ...(change === change && k.pull ? { pull: { usd: changeSaid, touched: k.pull.touched[bin] === 1, window: windowText(state.pullStack) } } : {}), changes: this.#changesAt(rowIds, isAsk, rowLo, rowLo + step, g, bin) };
+      ...(change === change && k.pull ? { pull: { usd: changeSaid, touched: k.pull.touched[bin] === 1, window: windowText(state.pullStack) } } : {}), changes: this.#changesAt(rowIds, isAsk, rowLo, rowLo + step, g, bin), ...rowOrders(rowLo, rowLo + step) };
     // A venue's part of the level says its own changes and its heat.
     const heatKind = state.ladderCues.heat;
     const cellFacts = (id: string): LevelFacts => {
@@ -1166,7 +1177,9 @@ export class LadderPane {
     const g = usdRows, shown = usdRows.coins ?? usdRows;
     const cum = cumulative(g, o.mark), cumShown = shown === g ? cum : cumulative(shown, o.mark);
     const dominance = state.highlight.on ? imbalanceByDistance(g, cum, markBin) : null;
-    const weight = (bin: number, bidSide: boolean): number => dominance ? dominanceWeight(dominance[bin]!, bidSide) : 1;
+    // Ryuu (Epic 2): Persistent only draws each row by the Committed Book's weight of its walls (never under 0.12: a faded row still shows).
+    const committed = persistentOnly() && !switchedOff('persist');
+    const weight = (bin: number, bidSide: boolean): number => (dominance ? dominanceWeight(dominance[bin]!, bidSide) : 1) * (committed ? Math.max(0.12, committedWeightIn((g.bin0 + bin) * step, (g.bin0 + bin + 1) * step)) : 1);
     // `head` is where the rows start; the labels sit above the balance bar, which takes the last `balanceH` of it.
     // The pull/stack column sits after LEVEL USD, so everything right of it moves along by its width.
     const pull = state.pullStack ? this.#pull.view(o.pullIds, step, g.bin0, g.nBins, state.pullStack) : null;

@@ -15,6 +15,8 @@ import type { Coin } from '../../shared/coins.ts';
 import type { CoverageAnswer, CoverageMetric } from '../../shared/coverage.ts';
 import type { MemoryClass } from '../history-window.ts';
 
+import type { IcebergEpisode } from '../../shared/iceberg.ts';
+import type { CommittedView } from '../../shared/persistence.ts';
 /** What the page asks the feeds worker for; each has an answer of the type in `RpcResult`. */
 export type RpcCall =
   | { method: 'bootstrap' }
@@ -61,6 +63,12 @@ export type FeedsIn =
 export type FeedsOut =
   /** The engine runs on the venues' sockets: the market list, the venues' candles, the open interest and the flow are answered from now on. */
   | { type: 'ready' }
+  /** Ryuu (2026-12-10, Epic 2): order counts per level, [price, usd, orders, …] best first, for the books that publish them (Hyperliquid, OKX). */
+  | { type: 'orders'; books: { id: string; bids: number[]; asks: number[] }[] }
+  /** Ryuu (Epic 2): iceberg refill / efficiency episodes at absorption prices (shared/iceberg.ts). */
+  | { type: 'iceberg'; episodes: IcebergEpisode[] }
+  /** Ryuu (Epic 2): the Committed Book's weights once a second (shared/persistence.ts). */
+  | { type: 'committed'; view: CommittedView }
   /** Ryuu (2026-12-10): the stablecoin rates in use (null: none yet), and whether they are too old to use (prices then stay raw). */
   | { type: 'align'; on: boolean; stale: boolean; usdt: number | null; usdc: number | null }
   /** The recordings were opened (or cannot be: nothing is kept this session); the history is still being read. */

@@ -8,6 +8,12 @@
 export function blur_rows(data: Float32Array, w: number, h: number, sigma: number): Float32Array;
 
 /**
+ * Ryuu (Epic 2 item 4): Pearson correlation of `a[t]` with `b[t + k]` for k in -max_lag..=max_lag (index max_lag + k), over the overlap; 0
+ * where either series is flat or the overlap is under 3. The twin of shared/xvenue.ts `crossCorr`.
+ */
+export function cross_corr(a: Float64Array, b: Float64Array, max_lag: number): Float64Array;
+
+/**
  * `mergeByDistance` for a point side (`lo`, `usd`, nearest first; the caller has checked there are no bands): its levels in buckets
  * that widen with distance from `mid`, each reported at its farthest member and in the order a bucket was first met (the TypeScript
  * Map's), the USD added in the same order, so the result is the same to the last bit; levels past `MAX_DISTANCE` dropped. Returned
@@ -15,6 +21,16 @@ export function blur_rows(data: Float32Array, w: number, h: number, sigma: numbe
  * positive double, so its bit pattern is never the table's empty mark.
  */
 export function merge_by_distance(lo: Float64Array, usd: Float64Array, mid: number, step: number, is_bid: boolean): Float64Array;
+
+/**
+ * Ryuu (2026-12-10, Epic 2 item 1): one update of the Committed Book, per canonical price tick. Stateless: the caller owns every array and
+ * passes them back each time. `age` (seconds a wall has stood), `prev` (its displayed USD at the last update) and `churn` (USD pulled without
+ * trading, decaying by `decay` each update) are updated in place; `cur` is the displayed USD now and `traded` the aggressive USD executed at
+ * each tick since the last update. What traded is taken off a fall first, so an honest fill is never counted as a pull. Churn is weighed
+ * against the wall's own size (never against traded volume, which may be zero). Returns each tick's weight, 0..1: aged and not flickering.
+ * The TypeScript twin is shared/persistence.ts `persistenceUpdate` (the same steps, in the same order).
+ */
+export function persistence_update(age: Float32Array, prev: Float32Array, churn: Float32Array, cur: Float32Array, traded: Float32Array, dt: number, decay: number, full_age: number): Float32Array;
 
 /**
  * Rasterise recorded minute columns into a `w x h` grid of interleaved `[bid, ask]` USD values.
@@ -49,7 +65,9 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly blur_rows: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
+    readonly cross_corr: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
     readonly merge_by_distance: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => void;
+    readonly persistence_update: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: number, p: number, q: number) => void;
     readonly raster_columns: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: number, p: number, q: number, r: number, s: number, t: number, u: number, v: number, w: number) => void;
     readonly spread_levels: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number) => void;
     readonly __wbindgen_add_to_stack_pointer: (a: number) => number;

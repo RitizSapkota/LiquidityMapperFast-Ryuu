@@ -4,6 +4,7 @@ import { amount, signedAmount } from '../units.ts';
 import { t, tn } from '../i18n.ts';
 import { rowEventAt, type CueEvent, type RowEvent } from './book-cues.ts';
 
+import { usd } from '../format.ts';
 /** The events a venue's cells raised, grouped by the publication that raised them (the events of one `pub` together, in the order given: newest publication first). */
 export function byPublication(events: readonly CueEvent[]): CueEvent[][] {
   const out: CueEvent[][] = [];
@@ -44,6 +45,8 @@ export interface LevelFacts {
   changes?: readonly ChangeFact[];
   /** What the heat strip says of the cell the pointer is on. */
   heat?: HeatFact;
+  /** Ryuu (Epic 2): the orders counted in this row on the venues that publish counts (shared/order-size.ts): sum USD / sum orders. */
+  orders?: { avg: number; orders: number; kind: 'few-large' | 'many-small' | 'mixed'; venues: readonly string[] };
 }
 
 /**
@@ -96,12 +99,23 @@ const side = (f: Pick<LevelFacts, 'ask'>): InfoLine => ({ label: t('Side'), text
  * The popup for a whole level (the block of bars at one price, all venues together or one venue's book), with its venues largest first: the
  * first `limit` of them (the Compact book, with room for every piece in its bar, names them all).
  */
+/** Ryuu (Epic 2): the average order size of a row, and whether a few large orders or many small ones make it up (only where counts exist). */
+export function orderLines(f: Pick<LevelFacts, 'orders'>): InfoLine[] {
+  const o = f.orders;
+  if (!o) return [];
+  const lines: InfoLine[] = [{ label: t('Avg order'), text: `$${usd(o.avg)} · ${o.orders} ${t('orders')}` }];
+  if (o.kind === 'few-large') lines.push({ text: t('Few large orders (large for this coin)'), color: 'text', bold: true });
+  else if (o.kind === 'many-small') lines.push({ text: t('Many small orders'), color: 'muted' });
+  lines.push({ text: `${t('Order counts from')} ${o.venues.join(', ')}`, color: 'muted' });
+  return lines;
+}
 export function levelLines(f: LevelFacts, limit = 4): InfoLine[] {
   const lines: InfoLine[] = [
     { text: f.title ?? t('Order book level'), bold: true },
     { label: t('Price'), text: span(f) },
     side(f),
     { label: t('Size'), text: amount(f.size), bold: true },
+    ...orderLines(f),
     { label: t('From the mark'), text: amount(f.cumulative) },
     { label: t('Distance'), text: distanceText(f.low + f.step / 2, f.mark) },
   ];

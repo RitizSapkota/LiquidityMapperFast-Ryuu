@@ -25,6 +25,7 @@ export function allowed(value: string | undefined, who: Role): boolean {
 
 /** Whether the back office switched module `id` off for this person: the terminal's root, or the page that frames this one (the Clean Chart). */
 export function switchedOff(id: string): boolean {
+  if (typeof document === 'undefined') return false; // a worker or a test: nothing is switched off there
   const has = (d: Document): boolean => (d.documentElement.dataset.ryuuOff ?? '').split(' ').includes(id);
   if (has(document)) return true;
   try { return window.parent !== window && has(window.parent.document); } catch { return false; }

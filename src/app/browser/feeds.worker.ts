@@ -1,6 +1,6 @@
 import { BROWSER_RETENTION_MS, Engine } from '../../shared/engine.ts';
 import { browserVenues, restoreSelection } from '../../shared/venues.ts';
-import { setPageShown } from '../../shared/far-book.ts';
+import { pageShown, setPageShown } from '../../shared/far-book.ts';
 import type { Coin } from '../../shared/coins.ts';
 import type { Print } from '../../shared/prints.ts';
 import { openRecordings, type Recordings, type StoredColumn } from './idb.ts';
@@ -101,6 +101,8 @@ async function init(selected: string[] | null, known: string[] | null, persist: 
   const venues = browserVenues(coin);
   const next = new Engine({ coin, tier, venues, deferred: keeps });
   next.onLevels = (books, asOf) => post({ type: 'levels', frame: frameOf(books, asOf) });
+  // Ryuu (2026-12-10, Epic 2): the order counts, once a second while the page is shown (about 10 KB).
+  setInterval(() => { if (engine === next && pageShown()) { const books = next.orderLevels(); if (books.length) post({ type: 'orders', books }); } }, 1000);
   next.onTick = tick => post({ type: 'tick', tick });
   next.onPrints = (items: Print[]) => post({ type: 'prints', items });
   next.onLiquidations = items => post({ type: 'liquidations', items });
@@ -108,6 +110,10 @@ async function init(selected: string[] | null, known: string[] | null, persist: 
   next.onOiLive = (instrumentId, reading) => post({ type: 'oi', instrumentId, t: reading.t, base: reading.base, ...(reading.quote !== undefined ? { quote: reading.quote } : {}) });
   next.onTape = batch => post({ type: 'tape', batch }, [batch.inst.buffer, batch.t.buffer, batch.price.buffer, batch.usd.buffer, batch.lo.buffer, batch.hi.buffer]);
   next.onAbsorption = found => post({ type: 'absorption', groups: found.groups, minutes: found.minutes });
+  next.onIceberg = episodes => post({ type: 'iceberg', episodes });
+  next.onCommitted = view => { if (pageShown()) post({ type: 'committed', view }, [view.weight.buffer, view.wall.buffer]); };
+  // The WASM kernel once it has loaded in this worker (the twin meanwhile, and for good if it cannot load).
+  void import('../kernels.ts').then(m => m.loadKernels()).then(k => { if (k.persistenceUpdate) next.setPersistenceKernel(k.persistenceUpdate); }).catch(() => {});
   next.onStatus = venues => post({ type: 'status', venues });
   next.onRecovered = (id, from, to) => post({ type: 'recovered', id, from, to });
   next.select(restoreSelection(selected, known, venues) ?? venues.filter(v => v.recommended).map(v => v.id));

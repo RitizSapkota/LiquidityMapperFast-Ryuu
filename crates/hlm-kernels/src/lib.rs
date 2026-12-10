@@ -344,6 +344,57 @@ pub fn merge_by_distance(lo: &[f64], usd: &[f64], mid: f64, step: f64, is_bid: b
     price_of
 }
 
+/// Ryuu (2026-12-10, Epic 2 item 1): one update of the Committed Book, per canonical price tick. Stateless: the caller owns every array and
+/// passes them back each time. `age` (seconds a wall has stood), `prev` (its displayed USD at the last update) and `churn` (USD pulled without
+/// trading, decaying by `decay` each update) are updated in place; `cur` is the displayed USD now and `traded` the aggressive USD executed at
+/// each tick since the last update. What traded is taken off a fall first, so an honest fill is never counted as a pull. Churn is weighed
+/// against the wall's own size (never against traded volume, which may be zero). Returns each tick's weight, 0..1: aged and not flickering.
+/// The TypeScript twin is shared/persistence.ts `persistenceUpdate` (the same steps, in the same order).
+#[wasm_bindgen]
+pub fn persistence_update(age: &mut [f32], prev: &mut [f32], churn: &mut [f32], cur: &[f32], traded: &[f32], dt: f32, decay: f32, full_age: f32) -> Vec<f32> {
+    let n = age.len().min(prev.len()).min(churn.len()).min(cur.len()).min(traded.len());
+    let mut w = vec![0f32; n];
+    for i in 0..n {
+        let c = if cur[i] > 0.0 { cur[i] } else { 0.0 };
+        let p = prev[i];
+        let tr = if traded[i] > 0.0 { traded[i] } else { 0.0 };
+        let removed = if p > c { p - c } else { 0.0 };
+        let pulled = if removed > tr { removed - tr } else { 0.0 };
+        let ch = churn[i] * decay + pulled;
+        let a = if c <= 0.0 || pulled > 0.5 * p { 0.0 } else { age[i] + dt };
+        let wall = if c > p { c } else { p };
+        let ratio = if wall > 0.0 { ch / wall } else { 0.0 };
+        let held = if full_age > 0.0 { (a / full_age).min(1.0) } else { 1.0 };
+        w[i] = if c > 0.0 { held * (1.0 - ratio).max(0.0) } else { 0.0 };
+        age[i] = a;
+        prev[i] = c;
+        churn[i] = ch;
+    }
+    w
+}
+
+/// Ryuu (Epic 2 item 4): Pearson correlation of `a[t]` with `b[t + k]` for k in -max_lag..=max_lag (index max_lag + k), over the overlap; 0
+/// where either series is flat or the overlap is under 3. The twin of shared/xvenue.ts `crossCorr`.
+#[wasm_bindgen]
+pub fn cross_corr(a: &[f64], b: &[f64], max_lag: u32) -> Vec<f64> {
+    let n = a.len().min(b.len()) as i64;
+    let l = max_lag as i64;
+    let mut out = vec![0f64; (2 * l + 1) as usize];
+    for k in -l..=l {
+        let i0 = 0i64.max(-k);
+        let i1 = n.min(n - k);
+        let m = i1 - i0;
+        if m < 3 { continue; }
+        let (mut sa, mut sb) = (0f64, 0f64);
+        for i in i0..i1 { sa += a[i as usize]; sb += b[(i + k) as usize]; }
+        let (ma, mb) = (sa / m as f64, sb / m as f64);
+        let (mut cov, mut va, mut vb) = (0f64, 0f64, 0f64);
+        for i in i0..i1 { let x = a[i as usize] - ma; let y = b[(i + k) as usize] - mb; cov += x * y; va += x * x; vb += y * y; }
+        out[(l + k) as usize] = if va > 0.0 && vb > 0.0 { cov / (va * vb).sqrt() } else { 0.0 };
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -587,5 +638,36 @@ mod tests {
         assert_eq!(far, vec![100.5, 1.0]);
         // Nothing to merge, or no step: the side as it came, packed.
         assert_eq!(merge_by_distance(&[1.0, 2.0], &[3.0, 4.0], 0.0, 0.02, true), vec![1.0, 2.0, 3.0, 4.0]);
+    }
+
+    #[test]
+    fn persistence_fills_are_not_pulls() {
+        let (mut age, mut prev, mut churn) = (vec![0f32; 2], vec![0f32; 2], vec![0f32; 2]);
+        // Two walls of 100 stand for 10 updates of 1 s (full age 10 s).
+        for _ in 0..10 { persistence_update(&mut age, &mut prev, &mut churn, &[100.0, 100.0], &[0.0, 0.0], 1.0, 0.9, 10.0); }
+        // Both fall by 40: the first because 40 traded there (a fill), the second with nothing traded (a pull).
+        let w = persistence_update(&mut age, &mut prev, &mut churn, &[60.0, 60.0], &[40.0, 0.0], 1.0, 0.9, 10.0);
+        assert!((w[0] - 1.0).abs() < 1e-6, "an honest fill keeps the wall's weight: {}", w[0]);
+        assert!((w[1] - 0.6).abs() < 1e-6, "a pull of 40 from a wall of 100 dims it to 0.6: {}", w[1]);
+        assert_eq!(churn[0], 0.0);
+    }
+
+    #[test]
+    fn persistence_resets_when_gone_and_never_divides_by_zero() {
+        let (mut age, mut prev, mut churn) = (vec![5f32], vec![0f32], vec![0f32]);
+        let w = persistence_update(&mut age, &mut prev, &mut churn, &[0.0], &[0.0], 1.0, 0.9, 10.0);
+        assert_eq!((w[0], age[0]), (0.0, 0.0));
+        let w = persistence_update(&mut age, &mut prev, &mut churn, &[50.0], &[0.0], 1.0, 0.9, 10.0);
+        assert!(w[0].is_finite() && (w[0] - 0.1).abs() < 1e-6);
+    }
+
+    #[test]
+    fn cross_corr_finds_the_lag() {
+        let a: Vec<f64> = (0..200).map(|i| ((i * 37 % 17) as f64 - 8.0)).collect();
+        let mut b = vec![0f64; 200];
+        for i in 3..200 { b[i] = a[i - 3]; }
+        let c = cross_corr(&a, &b, 5);
+        assert!((c[5 + 3] - 1.0).abs() < 1e-9);
+        assert!(cross_corr(&[1.0, 1.0, 1.0, 1.0], &[1.0, 2.0, 3.0, 4.0], 1).iter().all(|&x| x == 0.0));
     }
 }

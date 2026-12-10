@@ -35,7 +35,25 @@ Side effects handled: the zoomed-out price line, the volume strip and the price-
 
 Already done upstream (not rebuilt): gap resync, settings backup, rolling and anchored VWAPs, scripting, WASM kernels.
 
-## Epic 2 plan: Ryuu Microstructure Intelligence (audit done 2026-12-10, waiting for the owner's GO; no src/ changes yet)
+## Epic 2: Ryuu Microstructure Intelligence (GO 2026-12-10; built, waiting for the owner's review; not published)
+
+Built in the order 4 → 3 → 2 → 1 with Gemini's six refinements. Each item has its own Office switch (Office › Site › feature switches).
+
+| Item | What it does | Where | Office switch |
+|---|---|---|---|
+| 4. Cross-venue strip | USD spot premium (Coinbase USD vs USDT spot, USDT put in USD at the live stablecoin rate); spot-perp basis, raw `(perp − spot) ÷ spot` in bps and $, never annualised; depth impact for three notionals ($500k / $2M / $10M on majors, scaled to the coin's 2 % depth otherwise), ">visible book" when the book runs out | Row under the terminal bar on a PC; a one-line summary that opens on tap on phone/iPad | `flag_xstrip` |
+| 4. Lead-lag | Cross-correlation of 250 ms moves over 2 min, lags up to 2 s, top 4 venues, fixed rings. A leader only if r ≥ 0.35, it beats the mirrored lag by ≥ 0.08 and both venues are fresh; else "No clear leader" | "Leading: …" chip in the strip | `flag_leadlag` |
+| 3. Average order size | True order counts (Hyperliquid `n`, OKX books 4th field). A row's `sum(usd) ÷ sum(orders)`; "few large orders" / "many small orders" judged against this coin's own median and 90th percentile (no fixed $ line) | Order book (ladder) level popup | `flag_ordsize` |
+| 2. Iceberg refills | Per fill venue: displayed size at the absorption price sampled every 200 ms; refills counted, efficiency = traded ÷ displayed drop; a drop under 2 % of traded is "Hidden reload" (never divided) | Absorption circle popup | `flag_iceberg` |
+| 1. Committed Book | Per canonical price tick (≈1 bp, 1-2-5 grid, independent of the view's grouping): wall age, and churn = pulls after subtracting what traded there, weighed against the wall's size. Weight 0..1; "Persistent only" fades flickering walls on the ladder | Ladder settings › "Persistent only" | `flag_persist` |
+
+Kernels: `crates/hlm-kernels` gains `persistence_update` and `cross_corr`. Both are stateless: JS owns every array. Their TypeScript twins are `shared/persistence.ts` and `shared/xvenue.ts`. The feeds worker loads the WASM kernel and uses the twin until it has loaded. Rust toolchain: `F:\Ryuu Capital\tools` (RUSTUP_HOME / CARGO_HOME there, wasm-bindgen 0.2.129 official release binary).
+
+Tests: `tests/ryuu-epic2.test.mts` covers premium/basis, the lead-lag gate, impact tiers and ">visible book", order-size sums and thresholds, iceberg refills and the hidden-reload guard, and the Committed Book (fills ≠ pulls, canonical anchoring). It also runs the WASM ↔ TS parity tests and a 1,000,000-update fixed-memory test. `cargo test`: 15 pass.
+
+Known limits: order counts exist only on Hyperliquid and OKX (others say nothing rather than guess). Iceberg reads native-tick books only (Hyperliquid's grouped book cannot say one price). Refill details are live-only and are not stored in the absorption archive, so no archive version change. The Committed Book draws on the ladder; the heatmap is history and the Committed Book is live, so it is not applied there.
+
+### Original plan (Phase 0 audit)
 
 ### What the code has today (Phase 0 audit)
 

@@ -26,6 +26,32 @@ export function blur_rows(data, w, h, sigma) {
 }
 
 /**
+ * Ryuu (Epic 2 item 4): Pearson correlation of `a[t]` with `b[t + k]` for k in -max_lag..=max_lag (index max_lag + k), over the overlap; 0
+ * where either series is flat or the overlap is under 3. The twin of shared/xvenue.ts `crossCorr`.
+ * @param {Float64Array} a
+ * @param {Float64Array} b
+ * @param {number} max_lag
+ * @returns {Float64Array}
+ */
+export function cross_corr(a, b, max_lag) {
+    try {
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+        const ptr0 = passArrayF64ToWasm0(a, wasm.__wbindgen_export);
+        const len0 = WASM_VECTOR_LEN;
+        const ptr1 = passArrayF64ToWasm0(b, wasm.__wbindgen_export);
+        const len1 = WASM_VECTOR_LEN;
+        wasm.cross_corr(retptr, ptr0, len0, ptr1, len1, max_lag);
+        var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+        var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+        var v3 = getArrayF64FromWasm0(r0, r1).slice();
+        wasm.__wbindgen_export2(r0, r1 * 8, 8);
+        return v3;
+    } finally {
+        wasm.__wbindgen_add_to_stack_pointer(16);
+    }
+}
+
+/**
  * `mergeByDistance` for a point side (`lo`, `usd`, nearest first; the caller has checked there are no bands): its levels in buckets
  * that widen with distance from `mid`, each reported at its farthest member and in the order a bucket was first met (the TypeScript
  * Map's), the USD added in the same order, so the result is the same to the last bit; levels past `MAX_DISTANCE` dropped. Returned
@@ -51,6 +77,47 @@ export function merge_by_distance(lo, usd, mid, step, is_bid) {
         var v3 = getArrayF64FromWasm0(r0, r1).slice();
         wasm.__wbindgen_export2(r0, r1 * 8, 8);
         return v3;
+    } finally {
+        wasm.__wbindgen_add_to_stack_pointer(16);
+    }
+}
+
+/**
+ * Ryuu (2026-12-10, Epic 2 item 1): one update of the Committed Book, per canonical price tick. Stateless: the caller owns every array and
+ * passes them back each time. `age` (seconds a wall has stood), `prev` (its displayed USD at the last update) and `churn` (USD pulled without
+ * trading, decaying by `decay` each update) are updated in place; `cur` is the displayed USD now and `traded` the aggressive USD executed at
+ * each tick since the last update. What traded is taken off a fall first, so an honest fill is never counted as a pull. Churn is weighed
+ * against the wall's own size (never against traded volume, which may be zero). Returns each tick's weight, 0..1: aged and not flickering.
+ * The TypeScript twin is shared/persistence.ts `persistenceUpdate` (the same steps, in the same order).
+ * @param {Float32Array} age
+ * @param {Float32Array} prev
+ * @param {Float32Array} churn
+ * @param {Float32Array} cur
+ * @param {Float32Array} traded
+ * @param {number} dt
+ * @param {number} decay
+ * @param {number} full_age
+ * @returns {Float32Array}
+ */
+export function persistence_update(age, prev, churn, cur, traded, dt, decay, full_age) {
+    try {
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+        var ptr0 = passArrayF32ToWasm0(age, wasm.__wbindgen_export);
+        var len0 = WASM_VECTOR_LEN;
+        var ptr1 = passArrayF32ToWasm0(prev, wasm.__wbindgen_export);
+        var len1 = WASM_VECTOR_LEN;
+        var ptr2 = passArrayF32ToWasm0(churn, wasm.__wbindgen_export);
+        var len2 = WASM_VECTOR_LEN;
+        const ptr3 = passArrayF32ToWasm0(cur, wasm.__wbindgen_export);
+        const len3 = WASM_VECTOR_LEN;
+        const ptr4 = passArrayF32ToWasm0(traded, wasm.__wbindgen_export);
+        const len4 = WASM_VECTOR_LEN;
+        wasm.persistence_update(retptr, ptr0, len0, addHeapObject(age), ptr1, len1, addHeapObject(prev), ptr2, len2, addHeapObject(churn), ptr3, len3, ptr4, len4, dt, decay, full_age);
+        var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+        var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+        var v6 = getArrayF32FromWasm0(r0, r1).slice();
+        wasm.__wbindgen_export2(r0, r1 * 4, 4);
+        return v6;
     } finally {
         wasm.__wbindgen_add_to_stack_pointer(16);
     }
@@ -157,11 +224,32 @@ export function spread_levels(lo, hi, usd, inst, n_inst, step, bin0, nbins) {
 function __wbg_get_imports() {
     const import0 = {
         __proto__: null,
+        __wbg___wbindgen_copy_to_typed_array_88899a52af046901: function(arg0, arg1, arg2) {
+            new Uint8Array(getObject(arg2).buffer, getObject(arg2).byteOffset, getObject(arg2).byteLength).set(getArrayU8FromWasm0(arg0, arg1));
+        },
+        __wbindgen_object_drop_ref: function(arg0) {
+            takeObject(arg0);
+        },
     };
     return {
         __proto__: null,
         "./hlm_kernels_bg.js": import0,
     };
+}
+
+function addHeapObject(obj) {
+    if (heap_next === heap.length) heap.push(heap.length + 1);
+    const idx = heap_next;
+    heap_next = heap[idx];
+
+    heap[idx] = obj;
+    return idx;
+}
+
+function dropObject(idx) {
+    if (idx < 1028) return;
+    heap[idx] = heap_next;
+    heap_next = idx;
 }
 
 function getArrayF32FromWasm0(ptr, len) {
@@ -172,6 +260,11 @@ function getArrayF32FromWasm0(ptr, len) {
 function getArrayF64FromWasm0(ptr, len) {
     ptr = ptr >>> 0;
     return getFloat64ArrayMemory0().subarray(ptr / 8, ptr / 8 + len);
+}
+
+function getArrayU8FromWasm0(ptr, len) {
+    ptr = ptr >>> 0;
+    return getUint8ArrayMemory0().subarray(ptr / 1, ptr / 1 + len);
 }
 
 let cachedDataViewMemory0 = null;
@@ -206,6 +299,21 @@ function getUint32ArrayMemory0() {
     return cachedUint32ArrayMemory0;
 }
 
+let cachedUint8ArrayMemory0 = null;
+function getUint8ArrayMemory0() {
+    if (cachedUint8ArrayMemory0 === null || cachedUint8ArrayMemory0.byteLength === 0) {
+        cachedUint8ArrayMemory0 = new Uint8Array(wasm.memory.buffer);
+    }
+    return cachedUint8ArrayMemory0;
+}
+
+function getObject(idx) { return heap[idx]; }
+
+let heap = new Array(1024).fill(undefined);
+heap.push(undefined, null, true, false);
+
+let heap_next = heap.length;
+
 function passArray32ToWasm0(arg, malloc) {
     const ptr = malloc(arg.length * 4, 4) >>> 0;
     getUint32ArrayMemory0().set(arg, ptr / 4);
@@ -227,6 +335,12 @@ function passArrayF64ToWasm0(arg, malloc) {
     return ptr;
 }
 
+function takeObject(idx) {
+    const ret = getObject(idx);
+    dropObject(idx);
+    return ret;
+}
+
 let WASM_VECTOR_LEN = 0;
 
 let wasmModule, wasmInstance, wasm;
@@ -238,6 +352,7 @@ function __wbg_finalize_init(instance, module) {
     cachedFloat32ArrayMemory0 = null;
     cachedFloat64ArrayMemory0 = null;
     cachedUint32ArrayMemory0 = null;
+    cachedUint8ArrayMemory0 = null;
     return wasm;
 }
 

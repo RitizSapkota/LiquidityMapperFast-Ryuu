@@ -28,6 +28,9 @@ import { depthSinceOf, type ArchiveChange } from './archive/archive-source.ts';
 import { ArchiveClient } from './archive/archive-client.ts';
 import { track } from './quiet.ts';
 
+import { setOrderBooks } from '../shared/order-size.ts';
+import { addEpisodes } from '../shared/iceberg.ts';
+import { setCommitted } from '../shared/persistence.ts';
 /** Where a person's venue choice is kept between visits, and the venues there were when it was made (so ones added since can start). */
 const SELECTION_KEY = 'lmf.venues', KNOWN_KEY = 'lmf.venues.known';
 /** How long the first bootstrap waits for a venue with a price, so the page opens on a market that has data. */
@@ -155,6 +158,10 @@ export class BrowserSource implements DataSource, VenueControl {
       const message = event.data;
       switch (message.type) {
         case 'ready': this.#started = true; ready(); break;
+        // Ryuu (2026-12-10, Epic 2): order counts for the hover's average order size (shared/order-size.ts).
+        case 'orders': setOrderBooks(message.books); break;
+        case 'iceberg': addEpisodes(message.episodes); break;
+        case 'committed': setCommitted(message.view); break;
         // Ryuu (2026-12-10): the alignment's rates, for the Mix menu's note (guide/venue-mixer.ts).
         case 'align': dispatchEvent(new CustomEvent('ryuu-align-status', { detail: message })); break;
         case 'recordings': this.persisted = message.persisted; this.#openedAt = Date.now(); break;

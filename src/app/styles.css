@@ -2357,3 +2357,17 @@ html.popout .ws-tabs { display: none; }
 .vh-list { position: fixed; top: 56px; }
 /* Ryuu (2026-12-10): on a narrow phone the health pill stands in for the plain connection dot (it carries the same live state); the dot returns when flag_vhealth is off. */
 @media (max-width: 480px) { :root:not([data-ryuu-off~="vhealth"]) .tb-main .status { display: none; } .tb-main .vh-pill { padding: 0 6px; } }
+
+/* Ryuu (2026-12-10, Epic 2): the cross-venue strip (guide/xstrip.ts): a row under the bar on a PC, a one-line summary that opens on tap elsewhere. */
+.xstrip-host { flex: 1 1 100%; min-width: 0; }
+.xstrip { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 2px 4px; font: 600 10px/16px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); }
+.xstrip[hidden] { display: none; }
+.xs-toggle { font: inherit; color: var(--accent); background: transparent; border: 1px solid var(--line); border-radius: 3px; padding: 0 6px; cursor: pointer; white-space: pre; }
+.xstrip:not(.open) .xs-body { display: none; }
+.xs-body { display: flex; gap: 4px; flex-wrap: wrap; min-width: 0; }
+.xs-chip { padding: 0 6px; border: 1px solid var(--line); border-radius: 3px; white-space: nowrap; }
+.xs-chip[data-state="up"] { color: var(--bid); } .xs-chip[data-state="down"] { color: var(--ask); }
+.xs-chip.xs-impact[data-state="asks"], .xs-chip.xs-impact[data-state="bids"] { color: var(--caution); }
+.xs-chip[hidden] { display: none; }
+@media (max-width: 820px) { .xs-body { flex-direction: column; align-items: flex-start; } .xs-chip { white-space: normal; } }
+[data-ryuu-off~="xstrip"] .xstrip-host { display: none; }
