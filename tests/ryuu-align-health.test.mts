@@ -27,16 +27,27 @@ test('factors: off, aligned, stale, and the chart market never moves', () => {
   setAlign(false, 'USDT'); setRates(null);
 });
 
-test('rates are read from three sources, a failed one left out', async () => {
+test('rates are read from three independent exchanges, and one down still leaves two independent ones', async () => {
   const answers: Record<string, unknown> = {
     'https://api.exchange.coinbase.com/products/USDT-USD/ticker': { price: '0.9994' },
+    'https://api.exchange.coinbase.com/products/USDT-USDC/ticker': { price: '0.9995' },
     'https://api.kraken.com/0/public/Ticker?pair=USDTUSD,USDCUSD': { result: { USDTZUSD: { c: ['0.9995'] }, USDCUSD: { c: ['0.9999'] } } },
-    'https://api.binance.com/api/v3/ticker/price?symbol=USDCUSDT': { price: '1.0004' },
+    'https://api.gemini.com/v1/pubticker/usdtusd': { bid: '0.9993', ask: '0.9997' },
+    'https://api.gemini.com/v1/pubticker/usdcusd': { bid: '0.9998', ask: '1.0000' },
   };
   const r = await fetchRates(async (u) => answers[u]);
-  assert.ok(r && Math.abs(r.USDT - 0.9995) < 0.0002 && Math.abs(r.USDC - 0.9999) < 0.0003);
-  const partial = await fetchRates(async (u) => { if (u.includes('coinbase')) throw new Error('down'); return answers[u]; });
-  assert.ok(partial && partial.USDT > 0.99);
+  assert.ok(r && Math.abs(r.USDT - 0.9995) < 0.0002 && Math.abs(r.USDC - 0.9999) < 0.0002);
+  for (const down of ['coinbase', 'kraken', 'gemini']) {
+    const seen = new Set<string>();
+    const one = await fetchRates(async (u) => { if (u.includes(down)) throw new Error('unreachable'); seen.add(new URL(u).hostname); return answers[u]; });
+    assert.ok(one && one.USDT > 0.99 && one.USDC > 0.99, `${down} down`);
+    assert.equal(new Set([...seen].map(h => h.split('.').slice(-2)[0])).size, 2);   // two different exchanges answered
+  }
+  // Two down: one exchange alone is never enough, prices stay raw.
+  assert.equal(await fetchRates(async (u) => { if (!u.includes('kraken')) throw new Error('down'); return answers[u]; }), null);
+  // One exchange glitching 8% is outvoted by the other two.
+  const glitch = await fetchRates(async (u) => u.includes('gemini') ? { bid: '1.08', ask: '1.08' } : answers[u]);
+  assert.ok(glitch && Math.abs(glitch.USDT - 0.99945) < 0.0002);
   assert.equal(await fetchRates(async () => { throw new Error('offline'); }), null);
 });
 
@@ -48,4 +59,9 @@ test('exchange health: live wins, then catching up, stale, blocked', () => {
   assert.equal(h.get('okx'), 'stale');
   assert.equal(h.get('coinbase'), 'blocked');
   assert.equal(h.has('kraken'), false);                               // not chosen: no dot
+  // A geo-blocked exchange settles red, even while its other market is still retrying (amber) or failing (orange).
+  const geo = exchangeHealth([e('binance:BTCUSDT', 'blocked'), e('binancespot:BTCUSDT', 'connecting'), e('bybit:BTCUSDT', 'blocked'), e('bybitspot:BTCUSDT', 'error'), e('okx:BTC-USDT-SWAP', 'blocked'), e('okxspot:BTC-USDT', 'live')]);
+  assert.equal(geo.get('binance'), 'blocked');
+  assert.equal(geo.get('bybit'), 'blocked');
+  assert.equal(geo.get('okx'), 'live');                              // any live market keeps it green
 });

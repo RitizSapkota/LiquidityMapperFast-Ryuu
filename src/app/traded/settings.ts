@@ -132,7 +132,12 @@ export function linesCount(s: KindSettings, retentionMs: number): number {
  * drawn on its window's levels, so its windows are worked out either way).
  */
 export function chartKinds(s: Pick<TradedSettings, 'lines' | 'profiles'>): LineKind[] {
-  return [...s.lines, ...(s.profiles && !s.lines.includes(s.profiles) ? [s.profiles] : [])];
+  const all = [...s.lines, ...(s.profiles && !s.lines.includes(s.profiles) ? [s.profiles] : [])];
+  return yearlyOff() ? all.filter(k => k !== 'year') : all;
+}
+/** Ryuu (2026-12-10): the back office's flag_yearvp switches the Years period off (nothing drawn, no row offered); always on outside a page. */
+export function yearlyOff(): boolean {
+  return typeof document !== 'undefined' && (document.documentElement.dataset.ryuuOff ?? '').split(' ').includes('yearvp');
 }
 /**
  * What the lines of past days, weeks, months or sessions are worked out from: the setting, but a month always from candles (it is longer

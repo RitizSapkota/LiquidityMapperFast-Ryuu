@@ -7,6 +7,7 @@ import { toast } from '../toast.ts';
 import { ruleKey, ruleName, type Anchor } from '../anchors/anchors.ts';
 import { anchorWhen, dateField, lineSwatch, periodZoneName, ruleGrid } from '../anchors/controls.ts';
 import { t } from '../i18n.ts';
+import { yearlyOff } from './settings.ts';
 import { LINE_KINDS, MAX_SESSIONS, ROW_MULTIPLES, SESSION_PRESETS, SHARES, ZONES, chartKinds, linesSource, mostCount, newSessionId, profileAnchorOf, recordedCount, restoreProfileAnchor, withProfileAnchor, type KindSettings, type LineKind, type TradedColors, type TradedSettings } from './settings.ts';
 import { ANCHOR_BAR_MS, ANCHOR_EVERY, PROFILE_ANCHOR_REACH_MS, type AnchorSnapshot, type ProfileAnchorStart } from './anchor.ts';
 import type { SessionDef } from './sessions.ts';
@@ -190,6 +191,7 @@ function periodGrid(store: Store, set: (change: Partial<TradedSettings>, again?:
   grid.append(el('span', { class: 'what' }, el('span', { class: 'name', textContent: windowName }), el('span', { class: 'desc', textContent: t('Everything on the chart, as the columns add it up') })),
     el('label', { tip: `${windowName} · ${linesHead}` }, windowBox), el('span', { class: 'none', textContent: '—' }));
   for (const k of LINE_KINDS) {
+    if (k === 'year' && yearlyOff()) continue;
     const name = PERIOD_ROWS[k], on = s.sessions.filter(x => x.on).map(x => x.name).join(', ');
     const desc = k === 'month' || k === 'year' ? t('From candles, split by taker buys (≈)') : k === 'sessions' ? on : '';
     grid.append(el('span', { class: 'what', ...(k === 'month' || k === 'year' ? { tip: t('A month is longer than the recording keeps: its lines come from candles, an estimate marked ≈.') } : {}) },

@@ -18,7 +18,9 @@ export function exchangeHealth(entries: readonly VenueEntry[]): Map<string, Venu
   const out = new Map<string, VenueHealth>();
   for (const [k, list] of by) {
     const st = list.map(e => e.state ?? 'off');
-    out.set(k, st.includes('live') ? 'live' : st.includes('connecting') ? 'catching' : st.includes('error') ? 'stale' : st.every(s => s === 'blocked') ? 'blocked' : 'stale');
+    // A geo-block is decisive (the engine says so only after 3 failures and a refused plain REST probe while others are live): with nothing
+    // live, one blocked market makes the exchange red, even while a sibling market (its spot beside its perp) is still retrying.
+    out.set(k, st.includes('live') ? 'live' : st.includes('blocked') ? 'blocked' : st.includes('connecting') ? 'catching' : 'stale');
   }
   return out;
 }
