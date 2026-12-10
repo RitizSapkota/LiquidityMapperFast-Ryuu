@@ -14,10 +14,10 @@ const source = (o: { live?: boolean; takes?: 'ready' | 'unavailable' | 'missing'
 
 test('the Liq tab\'s foot (short note): the venue, the time and whose data, in no language\'s words; the map\'s note stays whole (Karl, 2026-11-29)', () => {
   const full = liqNote(source(), ALL, AT), short = liqNote(source(), ALL, AT, undefined, true);
-  assert.match(short, /^Hyperliquid · [^·]+ · Powered by MarketLens and HyperTracker · Data: liquiditymapper\.com$/, short);
+  assert.match(short, /^Hyperliquid · [^·]+$/, short);
   assert.ok(full.includes('liquidations and stops') && full.includes('with take profits'), full);
   assert.ok(short.length < full.length - 30, 'about a row shorter');
-  assert.match(liqNote(source({ live: false }), ALL, AT, undefined, true), /^Hyperliquid · [^·]+ · Powered by HyperTracker · Data: liquiditymapper\.com$/, 'a HyperTracker file credits HyperTracker');
+  assert.match(liqNote(source({ live: false }), ALL, AT, undefined, true), /^Hyperliquid · [^·]+$/, 'Ryuu only: no outside credit (owner, 2026-12-10)');
 });
 
 test('the short note keeps every warning: take profits not read, orders hours old, orders absent', () => {

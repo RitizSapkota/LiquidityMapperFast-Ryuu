@@ -1,11 +1,11 @@
 // Ryuu Capital (2026-12-05): the terminal, the member area and the Academy are for paying members only. Everyone else is sent to sign in
-// (pages) or refused (files the pages load). The landing page, join, sign-in, welcome, terms and licences stay public.
+// (pages) or refused (files the pages load). The landing page, join, sign-in, welcome, and terms stay public; the licences page is for members (owner, 2026-12-10).
 import { readMember, clearCookie, reviewCookie, sessionHint } from './_lib/member.js';
 import { db, settings, DEFAULTS, gateMode } from './_lib/db.js';
 import { lifeOffered } from './_lib/stripe.js';
 
 const TERMINAL = /^\/terminal(\/|$)/;
-const PROTECTED = [/^\/members(\.html)?\/?$/, /^\/discord(\.html)?\/?$/, /^\/account(\.html)?\/?$/];
+const PROTECTED = [/^\/licen[cs]es(\.html)?\/?$/, /^\/members(\.html)?\/?$/, /^\/discord(\.html)?\/?$/, /^\/account(\.html)?\/?$/];
 // Directive 21 §5-6 (2026-12-09): the owner's access switch per product (Back Office, Access): everyone, members only, or hidden (a
 // maintenance page; the owner still sees it). Smart Money & Cohorts and the Academy are members-only unless the owner opens them.
 // Each gate covers the page, the script it runs and its API, so a locked tool cannot be read around the page.

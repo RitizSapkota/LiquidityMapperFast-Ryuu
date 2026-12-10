@@ -10,7 +10,8 @@ import type { LevelsKind, LiqLevelsSource, LiqSet } from './liq-levels.ts';
 import type { LiqFamily } from './liq-history.ts';
 import { curveOf, groupName, groupTitle, kindName, kindTitle, ownTakes, pairColumns, takesBeside, type LiqCurve, type LiqPair, type LiqView } from './liq-view.ts';
 import type { LiqGroup, LiqSplit } from './liq-url.ts';
-import { DATA_CREDIT, LIVE_ATTRIBUTION, traderSplit } from './liq-url.ts';
+import { LIVE_ATTRIBUTION, traderSplit } from './liq-url.ts';
+import { ryuuOnly } from './i18n.ts';
 import type { HeadLine } from './map-top.ts';
 import { BALANCED_RATIO, ratioText } from './mirror.ts';
 import { nameList } from './venue-notice.ts';
@@ -249,11 +250,11 @@ export function liqNote(src: Pick<LiqLevelsSource, 'view' | 'takesState' | 'asOf
   const full = noteHead(group, curve, time);
   // The live levels name both sources; "Powered by HyperTracker" stands untranslated in every language, so it is replaced as it is, and the
   // short head takes it from the long one's own words (a pack without them keeps the long head).
-  const credit = live ? LIVE_ATTRIBUTION : /Powered by HyperTracker/.exec(full)?.[0];
-  const said = short && credit ? `Hyperliquid · ${time} · ${credit}` : live ? full.replace('Powered by HyperTracker', LIVE_ATTRIBUTION) : full;
+  // Ryuu (2026-12-10, owner): no outside credit on the chart or the Liq tab; the head says what is drawn and when (t() takes the names out).
+  void live;
+  const said = short ? `Hyperliquid · ${time}` : ryuuOnly(full);
   // The data's credit, on the chart beside the levels, as liquiditymapper.com's terms ask: right after whose data it is, or at the head's end.
-  const whose = /Powered by (MarketLens and )?HyperTracker/.exec(said), cut = whose ? whose.index + whose[0].length : said.length;
-  const head = `${said.slice(0, cut)} · ${DATA_CREDIT}${said.slice(cut)}`;
+  const head = said;
   const parts = [head], orders = src.asOfs().orders, absent = src.ordersAbsent();
   // Liquidations older than OLD_MS are drawn still: said so, right after when they stood.
   const stale = staleWords({ view, liqOld: () => !!src.liqOld?.(), ordersOutOfDate: () => !!src.ordersOutOfDate?.() });

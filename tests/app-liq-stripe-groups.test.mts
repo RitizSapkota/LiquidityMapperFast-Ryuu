@@ -367,16 +367,16 @@ test('beside the two group lanes the note says the profitable traders\' own time
   // Stops alone, theirs an hour behind (not old by the three-hour rule, but not the time everyone's part says).
   const behind = familyService({ [U.triggersGroups]: ordersOf(HOUR) }), stops = setting({ liq: false, takes: false, split: 'groups' });
   await show(behind, stops);
-  assert.equal(noteOf(behind, stops), `Hyperliquid stop orders at ${clock(AS_OF)} · Powered by HyperTracker · Data: liquiditymapper.com · +PnL traders: stops as of ${clock(AS_OF - HOUR)}`);
+  assert.equal(noteOf(behind, stops), `Hyperliquid stop orders at ${clock(AS_OF)} · +PnL traders: stops as of ${clock(AS_OF - HOUR)}`);
   // Their positions an hour behind everyone's (the groups file lagging the levels file).
   const lag = familyService({ [U.groups]: { status: 200, body: aged(groups(FAM.profitable.liq), HOUR) } }), liq = setting({ stops: false, takes: false, split: 'groups' });
   await show(lag, liq);
-  assert.equal(noteOf(lag, liq), `Hyperliquid liquidation levels at ${clock(AS_OF)} · Powered by HyperTracker · Data: liquiditymapper.com · +PnL traders: positions as of ${clock(AS_OF - HOUR)}`);
+  assert.equal(noteOf(lag, liq), `Hyperliquid liquidation levels at ${clock(AS_OF)} · +PnL traders: positions as of ${clock(AS_OF - HOUR)}`);
   // Both families' orders four hours old: each group's "as of" named.
   const both = familyService({ [U.triggers]: { status: 200, body: aged(triggers(FAM.all.stops, FAM.all.takes), 4 * HOUR) }, [U.triggersGroups]: ordersOf(4 * HOUR) });
   await show(both, s);
   const t4 = clock(AS_OF - 4 * HOUR);
-  assert.equal(noteOf(both, s), `Hyperliquid liquidations and stops at ${clock(AS_OF)} · Powered by HyperTracker · Data: liquiditymapper.com · All traders: Stops out of date: no newer order file yet · All traders: stops and take profits as of ${t4} · +PnL traders: Stops out of date: no newer order file yet · +PnL traders: stops as of ${t4}`);
+  assert.equal(noteOf(both, s), `Hyperliquid liquidations and stops at ${clock(AS_OF)} · All traders: Stops out of date: no newer order file yet · All traders: stops and take profits as of ${t4} · +PnL traders: Stops out of date: no newer order file yet · +PnL traders: stops as of ${t4}`);
 });
 
 test('beside the two group lanes a lane with nothing names its group\'s reason; everyone\'s and the profitable traders\' status each said', async () => {

@@ -511,7 +511,7 @@ test('a live file (MarketLens every 5 minutes, 2026-11-24) is asked for again ea
   now += 2_000; src.ensure(BTC, () => {}); await tick();
   assert.equal(asked, 2, 'each minute');
   const note = liqNote(src, FREE_VIEW, src.levels!.asOf);
-  assert.ok(note.includes('Powered by MarketLens and HyperTracker') && !note.includes('Powered by HyperTracker'), note);
+  assert.ok(!/HyperTracker|MarketLens|liquiditymapper/.test(note), note);
   // A HyperTracker file with newer data: its schedule again, and its own attribution.
   const ht = NOW + 10 * MIN;
   answer = doc(SAMPLE, { snapshot: { id: 'a52ae475', asOf: ht, createdAt: ht + 35 * MIN, completedAt: ht + 40 * MIN, fetchedAt: ht + 41 * MIN } });
@@ -519,10 +519,10 @@ test('a live file (MarketLens every 5 minutes, 2026-11-24) is asked for again ea
   assert.equal(asked, 3); assert.equal(src.levels!.asOf, ht); assert.ok(!isLive(src.levels!));
   now += 2 * LIVE_ASK_MS; src.ensure(BTC, () => {}); await tick();
   assert.equal(asked, 3, 'a HyperTracker file is not asked for each minute');
-  assert.ok(liqNote(src, FREE_VIEW, src.levels!.asOf).includes('Powered by HyperTracker'));
+  assert.ok(!liqNote(src, FREE_VIEW, src.levels!.asOf).includes('Powered by'));
   // A live file saying anything else is credited as HyperTracker, never with the text it carries.
   const other = new LiqLevelsSource(async url => url.includes('hyperliquid') ? [] : live(NOW - MIN, 'Buy now'), () => NOW, () => 'http://127.0.0.1:8790/v1/btc/liquidations.json');
   other.ensure(BTC, () => {}); await tick();
   const said = liqNote(other, FREE_VIEW, other.levels!.asOf);
-  assert.ok(said.includes('Powered by HyperTracker') && !said.includes('Buy now'), said);
+  assert.ok(!said.includes('Powered by') && !said.includes('Buy now'), said);
 });

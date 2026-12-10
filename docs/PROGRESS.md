@@ -113,3 +113,5 @@ Known limits: order counts exist only on Hyperliquid and OKX (others say nothing
 - Every item has its own Office switch.
 
 Order proposed: 4 (no Rust needed except lead-lag) → 3 → 2 → 1 (needs the Rust toolchain).
+
+- 2026-12-10 (owner): outside data credits ("Powered by MarketLens and HyperTracker", "Data: liquiditymapper.com") and those names taken off every visible surface (ryuuOnly() in src/app/i18n.ts, liq notes, cohorts page); Licences page members-only; new reticle emblem across site, terminal and icons.

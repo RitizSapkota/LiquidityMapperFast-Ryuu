@@ -1,3 +1,4 @@
+import { ryuuOnly } from '../i18n.ts';
 /**
  * The guide's words in the language of the page. English is the key, as in `i18n.ts`: `tg('Zoomed out')` is "Zoomed out" until the guide's own
  * pack for the language (`src/app/guide/i18n/<code>.json`, fetched when the guide opens) has another word for it. The guide's text and the
@@ -13,5 +14,5 @@ const fill = (text: string, params?: Readonly<Record<string, string | number>>):
 /** `text` in the guide's language, with `{name}` replaced from `params`. */
 export function tg(text: string, params?: Readonly<Record<string, string | number>>): string {
   const word = words[text];
-  return fill(typeof word === 'string' ? word : text, params);
+  return ryuuOnly(fill(typeof word === 'string' ? word : text, params));
 }

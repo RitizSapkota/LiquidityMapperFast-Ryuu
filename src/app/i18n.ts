@@ -51,12 +51,27 @@ export function setLanguage(code: string, words: Pack = {}): void {
 /** The language in use. */
 export const language = (): string => current;
 
+/**
+ * Ryuu (2026-12-10, owner): everything on screen is Ryuu and Ryuu only. Outside data sources' credits ("Powered by …", "Data: …") come off
+ * and their names leave the words, in every language (the names stand untranslated in every pack, so one pass covers them all).
+ */
+export function ryuuOnly(text: string): string {
+  if (!/HyperTracker|MarketLens|liquiditymapper/i.test(text)) return text;
+  return text
+    .replace(/\s*[·•|–-]?\s*Powered by (MarketLens and )?HyperTracker/g, '')
+    .replace(/\s*\((Powered by )?(MarketLens and )?HyperTracker\)/g, '')
+    .replace(/\s*[·•|–-]?\s*Data: (history\.)?liquiditymapper\.com/gi, '')
+    .replace(/(HyperTracker|MarketLens)['’]s\s+/g, '')
+    .replace(/\b(HyperTracker|MarketLens)\b/g, 'Ryuu')
+    .replace(/(history\.)?liquiditymapper\.com/gi, 'ryuucapital.xyz');
+}
+
 const fill = (text: string, params?: Params): string => params ? text.replace(/\{(\w+)\}/g, (whole, name: string) => name in params ? String(params[name]) : whole) : text;
 
 /** `text` in the current language, with `{name}` replaced from `params`. */
 export function t(text: string, params?: Params): string {
   const entry = pack[text];
-  return fill(typeof entry === 'string' ? entry : text, params);
+  return ryuuOnly(fill(typeof entry === 'string' ? entry : text, params));
 }
 
 /**
@@ -77,7 +92,7 @@ export function tn(count: number, one: string, other: string, params: Params = {
   const entry = pack[other];
   // A word the pack does not have is English, whose two forms are the two texts given.
   const text = typeof entry === 'object' ? entry[rules.select(count)] ?? entry.other : typeof entry === 'string' ? entry : count === 1 ? one : other;
-  return fill(text ?? other, { n: count, ...params });
+  return ryuuOnly(fill(text ?? other, { n: count, ...params }));
 }
 
 /** Languages by what a person asked for, most specific first. `zh-TW` and `zh-Hans` both mean the one Chinese pack there is. */

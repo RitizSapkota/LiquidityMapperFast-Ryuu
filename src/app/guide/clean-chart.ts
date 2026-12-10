@@ -455,7 +455,7 @@ function liquidationKey(store: Store): void {
       h('div', { class: 'lk-row' }, ramp(p.candleUp), h('span', {}, 'Shorts liquidated ↑ (forced buying)')),
       h('div', { class: 'lk-row' }, ramp(p.candleDown), h('span', {}, 'Longs liquidated ↓ (forced selling)')),
       h('div', { class: 'lk-scale' }, 'Faint → strong: less → more $ at the level'),
-      h('small', {}, 'Estimated, against the largest levels in view. Data: liquiditymapper.com'));
+      h('small', {}, 'Estimated, against the largest levels in view.'));
   };
   document.body.append(box);
   paint();
