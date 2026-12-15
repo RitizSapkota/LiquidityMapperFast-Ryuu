@@ -144,6 +144,7 @@ import { candleCoverage, candlePriceRange, isCovered, priceBounds, priceOverview
 import { liveCanvas } from '../live-canvas.ts';
 import { pixelRatio, sharpens } from '../pixel-ratio.ts';
 import { TpoLayer, type TpoFrame } from '../tpo/layer.ts';
+import { paintTpo, tpoSessions, tpoStep } from '../tpo/chart.ts';
 import { SECOND_CHART, heatOff } from '../ryuu-extras.ts';
 import type { TpoInfo } from '../tpo/panel.ts';
 import { paneFrames, type PaneJob } from './pane-frames.ts';
@@ -3883,6 +3884,12 @@ export class HeatPane {
     // eight drawing calls and a blurred ring each, on every pointer move: 14 frames a second, 2026-10-30): the candles drawn are then longer
     // ones made of them (`drawnTf`, `zoomedRows`; a user, 2026-11-11: "need to be able to see candles on higher zoom outs"), a few drawing
     // calls for all of them. Only where even those would be too narrow (a view of years with no price history) is it the line through the closes.
+    // Ryuu (2026-12-15, owner): the TPO chart type draws each session as a market profile in place of its candles (tpo/chart.ts).
+    if (type === 'tpo') {
+      const rows = [...this.historyCandles(state), ...state.candles], step = tpoStep(v.p1 - v.p0, ph);
+      paintTpo(ctx, tpoSessions(rows, tf, step, v.t0, v.t1), t => v.xOf(t, pw), pr => v.yOf(pr, ph), { mono: '"JetBrains Mono", ui-monospace, monospace', value: p.dark ? '#dfe7ef' : '#1b2430', text: p.dark ? '#dfe7ef' : '#1b2430', dim: p.dark ? 'rgba(140,155,172,0.55)' : 'rgba(70,82,96,0.5)', poc: '#e8b84a', ib: '#3ad8ff', open: p.dark ? '#9aa5b1' : '#5b6672', close: '#e8b84a' });
+      return;
+    }
     if (type !== 'line' && this.#zoomedShown(state)) { const zoom = this.drawnTf(state); this.#paintZoomed(ctx, state, this.zoomedRows(state, zoom), zoom, pw, ph, type === 'bars' ? 'bars' : type === 'outline' ? 'outline' : hollow ? 'dust' : 'filled'); return; }
     const thin = bar < CANDLE_LINE_PX;
     if (type === 'line' || thin) { this.#paintCloseLine(ctx, state, pw, ph, tf, layout, narrowing, hot, thin); return; }

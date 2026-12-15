@@ -4942,5 +4942,15 @@
  "Where losing traders' liquidations bunch up, and a liquidation profile beside the bubbles": "Dónde se acumulan las liquidaciones de los traders perdedores, y un perfil de liquidaciones junto a las burbujas",
  "Book check reads every exchange's live order book, so it is for members. The free chart runs 5 minutes behind the market.": "Book check lee el libro de órdenes en vivo de cada exchange, por eso es para miembros. El gráfico gratuito va 5 minutos por detrás del mercado.",
  "Clear": "Borrar",
- "Pen: draw freehand on the chart. Ctrl+Z takes the last stroke back, Esc puts the pen down.": "Lápiz: dibuja a mano alzada en el gráfico. Ctrl+Z deshace el último trazo, Esc suelta el lápiz."
+ "Pen: draw freehand on the chart. Ctrl+Z takes the last stroke back, Esc puts the pen down.": "Lápiz: dibuja a mano alzada en el gráfico. Ctrl+Z deshace el último trazo, Esc suelta el lápiz.",
+ "Breaking": "Última hora",
+ "Put this story away": "Ocultar esta noticia",
+ "Centre": "Centrar",
+ "Reset": "Restablecer",
+ "DOM": "DOM",
+ "Clear the traded columns and count again from now": "Vaciar las columnas negociadas y contar de nuevo desde ahora",
+ "DOM: the depth of market ladder, every venue switched on added up, with the trades at each price. Read only.": "DOM: la escalera de profundidad de mercado, sumando todos los mercados activos, con las operaciones en cada precio. Solo lectura.",
+ "Sizes in USD. Read only: no orders are sent from here. Not financial advice.": "Tamaños en USD. Solo lectura: desde aquí no se envían órdenes. No es asesoramiento financiero.",
+ "TPO (market profile)": "TPO (perfil de mercado)",
+ "TPO: each session drawn as a market profile, a letter for every 30 minutes at each price it traded; gold box the point of control, bright rows the value area.": "TPO: cada sesión como perfil de mercado, una letra por cada 30 minutos en cada precio negociado; recuadro dorado el punto de control, filas claras el área de valor."
 }

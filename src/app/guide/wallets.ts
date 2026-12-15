@@ -36,7 +36,7 @@ export function events(fills: readonly Fill[]): { coin: string; what: string; us
 export function mountWallets(): void {
   if (document.documentElement.dataset.preview || document.querySelector('.tw-tab')) return;
   const panel = el('aside', { class: 'tw-panel', ariaLabel: 'Tracked wallets' });
-  const tab = el('button', { type: 'button', class: 'tw-tab', textContent: '★ Wallets', tip: 'Tracked wallets: the Hyperliquid wallets you starred, live.' });
+  const tab = el('button', { type: 'button', class: 'tw-tab', tip: 'Tracked wallets: the Hyperliquid wallets you starred, live.' }, el('i', { class: 'edge-chev', ariaHidden: 'true' }), el('span', { textContent: 'Wallets' }));
   const body = el('div', { class: 'tw-body' });
   const input = el('input', { class: 'tw-input', placeholder: 'Paste a wallet address (0x…)', spellcheck: false, autocomplete: 'off' });
   const add = el('button', { type: 'button', class: 'tw-add', textContent: 'Track' });

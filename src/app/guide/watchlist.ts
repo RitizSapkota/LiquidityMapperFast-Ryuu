@@ -59,7 +59,7 @@ async function quotes(coins: readonly Coin[]): Promise<Map<string, Quote>> {
 /** Mounts the tab and its panel, and a star beside the coin in `starHost` (the toolbar). */
 export function mountWatchlist(starHost?: Element | null): void {
   if (document.querySelector('.wl-tab')) return;
-  const tab = el('button', { type: 'button', class: 'wl-tab', textContent: '☆ Watchlist', tip: 'Watchlist: the coins you starred, with price and 24 h change. Click one to open it.' });
+  const tab = el('button', { type: 'button', class: 'wl-tab', tip: 'Watchlist: the coins you starred, with price and 24 h change. Click one to open it.' }, el('i', { class: 'edge-chev', ariaHidden: 'true' }), el('span', { textContent: 'Watchlist' }));
   const panel = el('aside', { class: 'wl-panel', ariaLabel: 'Watchlist' });
   const input = el('input', { class: 'wl-input', placeholder: 'Add a coin (BTC, SOL, HYPE…)', spellcheck: false, autocomplete: 'off' });
   input.setAttribute('list', 'wl-coins');

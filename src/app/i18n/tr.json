@@ -4849,5 +4849,15 @@
  "Where losing traders' liquidations bunch up, and a liquidation profile beside the bubbles": "Zarardaki traderların likidasyonlarının yığıldığı yer ve balonların yanında bir likidasyon profili",
  "Book check reads every exchange's live order book, so it is for members. The free chart runs 5 minutes behind the market.": "Book check her borsanın canlı emir defterini okur, bu yüzden üyeler içindir. Ücretsiz grafik piyasanın 5 dakika gerisinde çalışır.",
  "Clear": "Temizle",
- "Pen: draw freehand on the chart. Ctrl+Z takes the last stroke back, Esc puts the pen down.": "Kalem: grafiğe serbest çizin. Ctrl+Z son çizgiyi geri alır, Esc kalemi bırakır."
+ "Pen: draw freehand on the chart. Ctrl+Z takes the last stroke back, Esc puts the pen down.": "Kalem: grafiğe serbest çizin. Ctrl+Z son çizgiyi geri alır, Esc kalemi bırakır.",
+ "Breaking": "Son dakika",
+ "Put this story away": "Bu haberi kapat",
+ "Centre": "Ortala",
+ "Reset": "Sıfırla",
+ "DOM": "DOM",
+ "Clear the traded columns and count again from now": "İşlem sütunlarını temizle ve şimdiden yeniden say",
+ "DOM: the depth of market ladder, every venue switched on added up, with the trades at each price. Read only.": "DOM: açık tüm borsaların toplandığı piyasa derinliği merdiveni ve her fiyattaki işlemler. Salt okunur.",
+ "Sizes in USD. Read only: no orders are sent from here. Not financial advice.": "Büyüklükler USD cinsinden. Salt okunur: buradan emir gönderilmez. Yatırım tavsiyesi değildir.",
+ "TPO (market profile)": "TPO (piyasa profili)",
+ "TPO: each session drawn as a market profile, a letter for every 30 minutes at each price it traded; gold box the point of control, bright rows the value area.": "TPO: her seans piyasa profili olarak, işlem gören her fiyata 30 dakikada bir harf; altın çerçeve kontrol noktası, parlak satırlar değer alanı."
 }

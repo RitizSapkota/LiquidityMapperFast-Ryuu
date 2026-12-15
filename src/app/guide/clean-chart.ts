@@ -82,7 +82,7 @@ function writeLayouts(list: Saved[]): void { try { localStorage.setItem(LAYOUTS,
 
 export function mountCleanChart(app: HTMLElement, host: CleanHost): void {
   const { store } = host;
-  document.documentElement.classList.toggle('clean-chart', !showAllTools());
+  document.documentElement.classList.toggle('clean-chart', freeDelayMinutes() > 0 || !showAllTools());
   // The first opening is candles and volume only: the starter scripts, the liquidation levels and the heatmap off (each one click back).
   if (localStorage.getItem(FIRST) === null) {
     try { localStorage.setItem(FIRST, '1'); } catch { /* storage off */ }
@@ -205,7 +205,7 @@ export function mountCleanChart(app: HTMLElement, host: CleanHost): void {
     const s = store.state, p = paletteOf(s.theme);
     const preset = (name: string, colors: CandleColors, type: ChartType): HTMLElement => h('button', { type: 'button', class: 'cc-preset', textContent: name, onclick: () => { store.set({ candleColors: colors, chartType: type, show: { ...store.state.show, candles: true } }); host.redraw(); paint(); } });
     const mono = p.text, hollow = p.bg;
-    const styles = h('div', { class: 'cc-seg' }, ...CHART_TYPES.map(c => h('button', { type: 'button', class: s.chartType === c ? 'on' : '', textContent: ({ candles: 'Solid', outline: 'Hollow', bars: 'Bars', line: 'Line' } as const)[c], onclick: () => { store.set({ chartType: c, show: { ...store.state.show, candles: true } }); paint(); } })));
+    const styles = h('div', { class: 'cc-seg' }, ...CHART_TYPES.filter(c => c !== 'tpo' || freeDelayMinutes() === 0).map(c => h('button', { type: 'button', class: s.chartType === c ? 'on' : '', textContent: ({ candles: 'Solid', outline: 'Hollow', bars: 'Bars', line: 'Line', tpo: 'TPO' } as const)[c], onclick: () => { store.set({ chartType: c, show: { ...store.state.show, candles: true } }); paint(); } })));
     const colour = (label: string, dir: 'up' | 'down', parts: ('body' | 'border' | 'wick')[]): HTMLElement => {
       const cur = store.state.candleColors[dir][parts[0]!] ?? (dir === 'up' ? p.candleUp : p.candleDown);
       const input = h('input', { type: 'color', value: cur });

@@ -78,7 +78,7 @@ async function api<T>(query: string, body?: object): Promise<T> {
 export function mountChat(store: Store): void {
   if (document.querySelector('.ct-tab')) return;
   const dot = el('i', { class: 'ct-dot' });
-  const tab = el('button', { type: 'button', class: 'ct-tab', tip: t('Desk chat: talk market structure with other Ryuu members.') }, t('Chat'), dot);
+  const tab = el('button', { type: 'button', class: 'ct-tab', tip: t('Desk chat: talk market structure with other Ryuu members.') }, el('i', { class: 'edge-chev', ariaHidden: 'true' }), el('span', { textContent: t('Chat') }), dot);
   const panel = el('aside', { class: 'ct-panel', ariaLabel: t('Desk chat') });
   const online = el('span', { class: 'ct-online' });
   const chans = el('div', { class: 'ct-chans', role: 'tablist' });

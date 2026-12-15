@@ -2908,3 +2908,57 @@ html[data-layout="desktop"] .pane-head .fit-cells > .folded { display: none !imp
 .draw-pen.on { color: var(--accent); }
 /* Ryuu (2026-12-15, owner): the free chart is candles, volume, EMA and SMA: no flow, tape, order book or wallet columns. */
 :root[data-access="delayed"] :is(.edge-tab, .tw-tab, .draw-rail, .pen-bar, .pen-sheet) { display: none !important; }
+
+/* Ryuu (2026-12-15, owner): Watchlist, Wallets and Chat tabs drawn like the Order Book's edge tab (chevron over upright vertical words). */
+:is(.wl-tab, .tw-tab, .ct-tab) { writing-mode: horizontal-tb; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 9px 4px; border: 1px solid transparent; border-right: 0; border-radius: 0; background: var(--panel); color: var(--muted); font-family: inherit; font-size: 11px; font-weight: 400; line-height: 1; letter-spacing: normal; }
+:is(.wl-tab, .tw-tab, .ct-tab) > span { writing-mode: vertical-rl; white-space: nowrap; }
+:is(.wl-tab, .tw-tab, .ct-tab) .edge-chev { transform: rotate(135deg); }
+:is(.wl-tab, .tw-tab, .ct-tab):is(:hover, :focus-visible, .on) { color: var(--text); border-color: var(--edge, var(--line)); background: color-mix(in srgb, var(--ui) 14%, var(--panel)); }
+:is(.wl-tab, .tw-tab, .ct-tab).on .edge-chev { transform: rotate(-45deg); }
+.ct-tab .ct-dot { margin: 0; }
+@media (max-width: 700px) { :is(.wl-tab, .tw-tab, .ct-tab) { transform: none; } }
+
+/* Ryuu (2026-12-15, owner): breaking news strip over the foot of the chart (guide/breaking.ts). */
+.brk-bar { position: fixed; left: 50%; bottom: 34px; z-index: 70; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; max-width: min(760px, calc(100vw - 24px)); padding: 6px 6px 6px 0; border: 1px solid color-mix(in srgb, #ff4d5e 55%, var(--line)); background: var(--panel); color: var(--text); font-size: 12px; box-shadow: 0 6px 20px rgba(0, 0, 0, .35); }
+.brk-bar[hidden] { display: none; }
+.brk-tag { align-self: stretch; display: flex; align-items: center; margin: -6px 0; padding: 0 10px; background: #e0303f; color: #fff; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+.brk-title { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: inherit; text-decoration: none; font-weight: 600; }
+.brk-title:hover { text-decoration: underline; }
+.brk-meta { flex: none; color: var(--muted); font-size: 11px; }
+.brk-close { flex: none; width: 24px; height: 24px; border: 0; background: none; color: var(--muted); font-size: 16px; cursor: pointer; }
+.brk-close:hover { color: var(--text); }
+:root[data-ryuu-off~="breaking"] .brk-bar, :root[data-access="delayed"] .brk-bar { display: none !important; }
+@media (max-width: 700px) { .brk-bar { bottom: 64px; } .brk-meta { display: none; } .brk-close { width: 44px; height: 44px; } }
+/* The key strip is on in every theme now: its ticker is clipped to the bar, never widening the page. */
+.desk-strip { overflow: hidden; min-width: 0; max-width: calc(100% + 12px); }
+
+/* Ryuu (2026-12-15, owner): the DOM ladder (guide/dom-ladder.ts), its tab drawn like the Order Book's edge tab. */
+.dm-tab { position: fixed; right: 0; top: calc(50% + 225px); z-index: 60; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 9px 4px; border: 1px solid transparent; border-right: 0; background: var(--panel); color: var(--muted); font-family: inherit; font-size: 11px; line-height: 1; cursor: pointer; }
+.dm-tab > span { writing-mode: vertical-rl; white-space: nowrap; }
+.dm-tab .edge-chev { transform: rotate(135deg); }
+.dm-tab:is(:hover, :focus-visible, .on) { color: var(--text); border-color: var(--edge, var(--line)); background: color-mix(in srgb, var(--ui) 14%, var(--panel)); }
+.dm-tab.on { right: 380px; }
+.dm-tab.on .edge-chev { transform: rotate(-45deg); }
+.dm-panel { position: fixed; top: 0; right: 0; bottom: 0; z-index: 61; width: 380px; max-width: 92vw; display: none; flex-direction: column; gap: 6px; padding: 10px; background: var(--panel); border-left: 1px solid var(--line); color: var(--text); font-size: 11px; }
+.dm-panel.open { display: flex; }
+.dm-tools { display: flex; gap: 4px; align-items: center; }
+.dm-sel, .dm-btn { padding: 3px 6px; border: 1px solid var(--line); background: var(--bg); color: var(--muted); font: inherit; cursor: pointer; }
+.dm-btn:hover, .dm-sel:hover { color: var(--text); }
+.dm-cols, .dm-row { display: grid; grid-template-columns: 1fr 1.1fr 1.2fr 1.1fr 1fr .9fr; }
+.dm-cols { color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: 4px; text-align: center; }
+.dm-body { flex: 1 1 auto; min-height: 0; overflow: hidden; display: flex; flex-direction: column; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.dm-row { flex: 1 1 0; min-height: 13px; max-height: 20px; border-bottom: 1px solid color-mix(in srgb, var(--line) 45%, transparent); }
+.dm-row > span { position: relative; display: flex; align-items: center; justify-content: center; padding: 0 3px; overflow: hidden; white-space: nowrap; }
+.dm-row > span::before { content: ""; position: absolute; top: 1px; bottom: 1px; width: var(--w, 0%); opacity: .28; }
+.dm-bid::before, .dm-sold::before { right: 0; } .dm-ask::before, .dm-bought::before { left: 0; }
+.dm-bid::before { background: var(--bid); } .dm-ask::before { background: var(--ask); }
+.dm-sold::before { background: var(--ask); opacity: .18; } .dm-bought::before { background: var(--bid); opacity: .18; }
+.dm-bid { color: var(--bid); } .dm-ask { color: var(--ask); }
+.dm-px { color: var(--muted); background: color-mix(in srgb, var(--bg) 60%, transparent); }
+.dm-px.bb { color: var(--bid); font-weight: 700; } .dm-px.ba { color: var(--ask); font-weight: 700; }
+.dm-px.last { color: var(--bg); background: #e8b84a; font-weight: 700; }
+.dm-chg.up { color: var(--bid); } .dm-chg.down { color: var(--ask); }
+.dm-foot { margin: 0; color: var(--muted); font-size: 10px; }
+:root[data-ryuu-off~="dom"] :is(.dm-tab, .dm-panel), :root[data-access="delayed"] :is(.dm-tab, .dm-panel) { display: none !important; }
+html[data-layout^="phone"] .dm-tab { min-height: 44px; }
+@media (max-width: 700px) { .dm-tab { top: auto; bottom: 420px; transform: none; } .dm-tab.on { right: 92vw; } .dm-panel { width: 92vw; } }

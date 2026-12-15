@@ -858,6 +858,10 @@ async function main(): Promise<void> {
   }));
   // Ryuu (2026-12-15): wallet bubbles on the full terminal too, switched from Indicators > Ryuu overlays (the clean chart has them in Cohorts).
   // The Cohorts layers of the clean chart come too (2026-12-15, owner: the main chart holds everything), in Indicators > Cohorts.
+  // Ryuu (2026-12-15, owner): breaking news over the chart, once per window (a Chart tab inside the Desk shows the Desk's), members only.
+  if (!EMBEDDED && !freeDelayMinutes()) void import('./guide/breaking.ts').then(m => m.mountBreaking());
+  // Ryuu (2026-12-15, owner): the DOM ladder off the right edge (guide/dom-ladder.ts), fed this page's books and trades; members only.
+  if (!freeDelayMinutes()) void import('./guide/dom-ladder.ts').then(m => m.mountDom(store, take => { const before = hub.onLivePrints; hub.onLivePrints = live => { before(live); take(live); }; }));
   if (!SECOND_CHART && !EMBEDDED) void Promise.all([import('./wallets/bubbles.ts'), import('./guide/cohort-layers.ts')]).then(([m, c]) => {
     const chart = { plotBox: () => heat.plotBox(), yOfPrice: (p: number) => heat.yOfPrice(p), priceAtY: (y: number) => heat.priceAtY(y), mark: () => store.state.mark.price, coin: () => currentCoin().coin };
     const layers = c.mountCohortLayers(store, chart);

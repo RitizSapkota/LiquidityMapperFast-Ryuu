@@ -507,7 +507,7 @@ export function mountDesk(store: Store, toolbar: HTMLElement, venues?: VenueCont
   tick();
 
   addEventListener('keydown', e => {
-    if (document.documentElement.dataset.palette !== 'desk' || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!wanted() || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = keys.find(x => x.code === e.key);
     if (!k) return;
     e.preventDefault();

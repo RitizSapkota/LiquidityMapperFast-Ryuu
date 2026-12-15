@@ -8,7 +8,8 @@ import type { NewsItem } from '../guide/news.ts';
 const KEY = 'ryuu-chartnews-v1', POLL_MS = 30_000;
 export interface ChartNews { t: number; title: string; source: string; impact: NewsItem['impact']; category: NewsItem['category']; symbols: string[]; url: string }
 
-let on = ((): boolean => { try { return localStorage.getItem(KEY) === 'on'; } catch { return false; } })();
+// Ryuu (2026-12-15, owner): on unless the member turned it off.
+let on = ((): boolean => { try { return localStorage.getItem(KEY) !== 'off'; } catch { return true; } })();
 let items: ChartNews[] = [];
 let timer = 0;
 

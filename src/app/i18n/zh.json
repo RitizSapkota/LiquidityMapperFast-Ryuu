@@ -4628,5 +4628,15 @@
  "Where losing traders' liquidations bunch up, and a liquidation profile beside the bubbles": "亏损交易者的清算聚集之处，以及气泡旁的清算分布",
  "Book check reads every exchange's live order book, so it is for members. The free chart runs 5 minutes behind the market.": "Book check 读取每家交易所的实时订单簿，因此仅限会员。免费图表比市场延迟 5 分钟。",
  "Clear": "清除",
- "Pen: draw freehand on the chart. Ctrl+Z takes the last stroke back, Esc puts the pen down.": "画笔：在图表上自由绘制。Ctrl+Z 撤销上一笔，Esc 放下画笔。"
+ "Pen: draw freehand on the chart. Ctrl+Z takes the last stroke back, Esc puts the pen down.": "画笔：在图表上自由绘制。Ctrl+Z 撤销上一笔，Esc 放下画笔。",
+ "Breaking": "突发",
+ "Put this story away": "关闭这条新闻",
+ "Centre": "居中",
+ "Reset": "重置",
+ "DOM": "DOM",
+ "Clear the traded columns and count again from now": "清空成交列，从现在重新计数",
+ "DOM: the depth of market ladder, every venue switched on added up, with the trades at each price. Read only.": "DOM：合并所有已开启交易所的深度阶梯，并显示每个价位的成交。只读。",
+ "Sizes in USD. Read only: no orders are sent from here. Not financial advice.": "数量以美元计。只读：不会从这里发送订单。不构成投资建议。",
+ "TPO (market profile)": "TPO（市场轮廓）",
+ "TPO: each session drawn as a market profile, a letter for every 30 minutes at each price it traded; gold box the point of control, bright rows the value area.": "TPO：每个时段绘制为市场轮廓，每30分钟在成交过的价位写一个字母；金框为控制点，亮行为价值区。"
 }

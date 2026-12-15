@@ -9,15 +9,16 @@ import { t } from './i18n.ts';
  * traded, on a map whose whole point is where real prices are; Renko, Kagi, line break, point and figure and range charts, which give up the
  * time axis the heat map is drawn on; area, baseline, HLC area and columns, which fill over the heat.
  */
-export type ChartType = 'candles' | 'outline' | 'bars' | 'line';
-export const CHART_TYPES: readonly ChartType[] = ['candles', 'outline', 'bars', 'line'];
+export type ChartType = 'candles' | 'outline' | 'bars' | 'line' | 'tpo';
+export const CHART_TYPES: readonly ChartType[] = ['candles', 'outline', 'bars', 'line', 'tpo'];
 
-export const chartTypeName = (c: ChartType): string => ({ candles: t('Candles'), outline: t('Outline candles'), bars: t('OHLC bars'), line: t('Line') })[c];
+export const chartTypeName = (c: ChartType): string => ({ candles: t('Candles'), outline: t('Outline candles'), bars: t('OHLC bars'), line: t('Line'), tpo: t('TPO (market profile)') })[c];
 export const chartTypeTip = (c: ChartType): string => ({
   candles: t('Candles: filled bodies, drawn as outlines while live trades show so the orders inside them stay visible.'),
   outline: t('Outline candles: every body an outline, so the liquidity under the candles shows through.'),
   bars: t('OHLC bars: a line from the low to the high, the open a tick to the left and the close a tick to the right.'),
   line: t('Line: the closes joined, the lightest way to see the price over the heat.'),
+  tpo: t('TPO: each session drawn as a market profile, a letter for every 30 minutes at each price it traded; gold box the point of control, bright rows the value area.'),
 })[c];
 
 export const readChartType = (saved: unknown): ChartType => CHART_TYPES.includes(saved as ChartType) ? saved as ChartType : 'candles';
@@ -50,6 +51,7 @@ const GLYPHS: Record<ChartType, string> = {
   outline: '<path d="M8 3v4M8 16v5M16 5v4M16 15v4"/><rect x="5.5" y="7" width="5" height="9"/><rect x="13.5" y="9" width="5" height="6"/>',
   bars: '<path d="M8 4v16M5 8h3M8 16h3M16 6v12M13 15h3M16 9h3"/>',
   line: '<path d="M3 17l5-6 4 3 4-7 5 4"/>',
+  tpo: '<path d="M4 5h4M4 9h8M4 13h12M4 17h7M4 21h3" stroke-width="2.2"/>',
 };
 export function chartTypeGlyph(c: ChartType): SVGSVGElement {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');

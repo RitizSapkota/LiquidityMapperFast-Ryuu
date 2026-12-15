@@ -62,8 +62,9 @@ function write(key: string, value: string | null): void { try { if (value === nu
 export function heatOff(): boolean { return heatIsOff ??= read(HEAT_OFF) === '1'; }
 export function setHeatOff(off: boolean): void { heatIsOff = off; write(HEAT_OFF, off ? '1' : null); document.documentElement.classList.toggle('heat-off', off); if (typeof dispatchEvent === 'function') dispatchEvent(new Event('ryuu-heat')); }
 /** The clean chart with the terminal's full toolbar shown under its bar. */
-export function showAllTools(): boolean { return read(ALL_TOOLS) === '1'; }
-export function setShowAllTools(on: boolean): void { write(ALL_TOOLS, on ? '1' : null); }
+// Ryuu (2026-12-15, owner): a Chart tab has every Desk tool, so the full toolbar is shown unless the member hid it.
+export function showAllTools(): boolean { return read(ALL_TOOLS) !== '0'; }
+export function setShowAllTools(on: boolean): void { write(ALL_TOOLS, on ? '1' : '0'); }
 export function simpleView(): boolean { return read(SIMPLE) === '1'; }
 export function setSimpleView(on: boolean): void { write(SIMPLE, on ? '1' : '0'); document.documentElement.classList.toggle('ryuu-simple', on); }
 

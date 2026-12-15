@@ -4628,5 +4628,15 @@
  "Where losing traders' liquidations bunch up, and a liquidation profile beside the bubbles": "손실 중인 트레이더의 청산이 몰린 곳과 버블 옆의 청산 프로필",
  "Book check reads every exchange's live order book, so it is for members. The free chart runs 5 minutes behind the market.": "Book check는 각 거래소의 실시간 호가창을 읽으므로 회원 전용입니다. 무료 차트는 시장보다 5분 늦습니다.",
  "Clear": "지우기",
- "Pen: draw freehand on the chart. Ctrl+Z takes the last stroke back, Esc puts the pen down.": "펜: 차트에 자유롭게 그립니다. Ctrl+Z는 마지막 획을 취소하고 Esc는 펜을 내려놓습니다."
+ "Pen: draw freehand on the chart. Ctrl+Z takes the last stroke back, Esc puts the pen down.": "펜: 차트에 자유롭게 그립니다. Ctrl+Z는 마지막 획을 취소하고 Esc는 펜을 내려놓습니다.",
+ "Breaking": "속보",
+ "Put this story away": "이 뉴스 닫기",
+ "Centre": "가운데",
+ "Reset": "초기화",
+ "DOM": "DOM",
+ "Clear the traded columns and count again from now": "체결 열을 지우고 지금부터 다시 집계",
+ "DOM: the depth of market ladder, every venue switched on added up, with the trades at each price. Read only.": "DOM: 켜진 모든 거래소를 합친 호가 사다리와 가격별 체결. 읽기 전용.",
+ "Sizes in USD. Read only: no orders are sent from here. Not financial advice.": "크기는 USD 기준. 읽기 전용: 여기서 주문은 전송되지 않습니다. 투자 조언이 아닙니다.",
+ "TPO (market profile)": "TPO (마켓 프로파일)",
+ "TPO: each session drawn as a market profile, a letter for every 30 minutes at each price it traded; gold box the point of control, bright rows the value area.": "TPO: 각 세션을 마켓 프로파일로 표시, 30분마다 거래된 가격에 글자 하나; 금색 상자는 POC, 밝은 행은 밸류 에어리어."
 }

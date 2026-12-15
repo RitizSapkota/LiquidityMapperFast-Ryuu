@@ -4628,5 +4628,15 @@
  "Where losing traders' liquidations bunch up, and a liquidation profile beside the bubbles": "損失中のトレーダーの清算が集まる場所と、バブル横の清算プロファイル",
  "Book check reads every exchange's live order book, so it is for members. The free chart runs 5 minutes behind the market.": "Book check は各取引所のリアルタイム板を読むため、メンバー向けです。無料チャートは市場より5分遅れです。",
  "Clear": "消去",
- "Pen: draw freehand on the chart. Ctrl+Z takes the last stroke back, Esc puts the pen down.": "ペン：チャートに手書きで描きます。Ctrl+Zで直前の線を取り消し、Escでペンを置きます。"
+ "Pen: draw freehand on the chart. Ctrl+Z takes the last stroke back, Esc puts the pen down.": "ペン：チャートに手書きで描きます。Ctrl+Zで直前の線を取り消し、Escでペンを置きます。",
+ "Breaking": "速報",
+ "Put this story away": "このニュースを閉じる",
+ "Centre": "中央へ",
+ "Reset": "リセット",
+ "DOM": "DOM",
+ "Clear the traded columns and count again from now": "約定列をクリアして今から数え直す",
+ "DOM: the depth of market ladder, every venue switched on added up, with the trades at each price. Read only.": "DOM：有効な取引所をすべて合算した板の価格ラダーと、各価格の約定。表示のみ。",
+ "Sizes in USD. Read only: no orders are sent from here. Not financial advice.": "サイズはUSD。表示のみで、ここから注文は送信されません。投資助言ではありません。",
+ "TPO (market profile)": "TPO（マーケットプロファイル）",
+ "TPO: each session drawn as a market profile, a letter for every 30 minutes at each price it traded; gold box the point of control, bright rows the value area.": "TPO：各セッションをマーケットプロファイルで表示。30分ごとに取引された価格へ文字を記入。金枠がPOC、明るい行がバリューエリア。"
 }

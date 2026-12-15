@@ -1,3 +1,4 @@
+import { freeDelayMinutes } from './delayed.ts';
 import { TIMEFRAMES } from './hub.ts';
 import { DESIGNS, PALETTES, THEME_ORDER, paletteOf, themeKey } from './theme.ts';
 import { loadCustomThemes, registerCustomThemes } from './custom-themes.ts';
@@ -263,7 +264,7 @@ export class Toolbar {
   #keyStrip = ((): HTMLButtonElement => {
     const root = document.documentElement, b = el('button', { type: 'button', class: 'led-btn keystrip-btn', textContent: t('Key strip'), tip: t('The function keys and live tickers under the bar, in the colours of any theme. Wall St always shows them.') });
     const paint = (): void => { b.dataset.state = root.dataset.keystrip === 'on' ? 'on' : 'off'; };
-    try { if (localStorage.getItem('ryuu-keystrip') === 'on') root.dataset.keystrip = 'on'; } catch { /* storage off */ }
+    try { if (localStorage.getItem('ryuu-keystrip') !== 'off') root.dataset.keystrip = 'on'; } catch { /* storage off */ }
     b.onclick = () => { const on = root.dataset.keystrip !== 'on'; if (on) root.dataset.keystrip = 'on'; else delete root.dataset.keystrip; try { localStorage.setItem('ryuu-keystrip', on ? 'on' : 'off'); } catch { /* storage off */ } paint(); };
     paint();
     return b;
@@ -689,7 +690,7 @@ export class Toolbar {
       // colours (a panel). A type draws the price that way, Hidden takes it away and keeps the type (chartChoicePatch).
       // A switch after them: the highest and the lowest price on screen tagged with their prices (chart-extremes.ts, on by default).
       const state = this.store.state;
-      const items: MenuItem[] = [...CHART_TYPES.map(id => ({ id, label: chartTypeName(id) })), { id: CHART_HIDDEN, label: chartChoiceName(CHART_HIDDEN) },
+      const items: MenuItem[] = [...CHART_TYPES.filter(id => id !== 'tpo' || !freeDelayMinutes()).map(id => ({ id, label: chartTypeName(id) })), { id: CHART_HIDDEN, label: chartChoiceName(CHART_HIDDEN) },
         { id: EXTREME_TAGS_ITEM, label: t('High and low prices'), checked: state.extremeTags, tip: t('The highest and the lowest price of the candles on screen, each with a small tag of its exact price.') },
         { id: CANDLE_COLOURS_ITEM, label: t('Candle colours…'), action: true }];
       openMenu(this.#chartType, items, chartChoiceOf(state.chartType, state.show.candles), { onPreview: id => this.onPreviewChartType(readChartChoice(id)), onSelect: id => {

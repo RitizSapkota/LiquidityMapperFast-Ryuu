@@ -5019,5 +5019,15 @@
  "Where losing traders' liquidations bunch up, and a liquidation profile beside the bubbles": "Где скапливаются ликвидации убыточных трейдеров, и профиль ликвидаций рядом с пузырями",
  "Book check reads every exchange's live order book, so it is for members. The free chart runs 5 minutes behind the market.": "Book check читает живой стакан каждой биржи, поэтому он для участников. Бесплатный график отстаёт от рынка на 5 минут.",
  "Clear": "Очистить",
- "Pen: draw freehand on the chart. Ctrl+Z takes the last stroke back, Esc puts the pen down.": "Перо: рисуйте от руки на графике. Ctrl+Z отменяет последний штрих, Esc убирает перо."
+ "Pen: draw freehand on the chart. Ctrl+Z takes the last stroke back, Esc puts the pen down.": "Перо: рисуйте от руки на графике. Ctrl+Z отменяет последний штрих, Esc убирает перо.",
+ "Breaking": "Срочно",
+ "Put this story away": "Скрыть эту новость",
+ "Centre": "По центру",
+ "Reset": "Сброс",
+ "DOM": "DOM",
+ "Clear the traded columns and count again from now": "Очистить столбцы сделок и считать заново с этого момента",
+ "DOM: the depth of market ladder, every venue switched on added up, with the trades at each price. Read only.": "DOM: лестница глубины рынка, все включённые площадки вместе, со сделками на каждой цене. Только просмотр.",
+ "Sizes in USD. Read only: no orders are sent from here. Not financial advice.": "Объёмы в USD. Только просмотр: отсюда ордера не отправляются. Не финансовый совет.",
+ "TPO (market profile)": "TPO (рыночный профиль)",
+ "TPO: each session drawn as a market profile, a letter for every 30 minutes at each price it traded; gold box the point of control, bright rows the value area.": "TPO: каждая сессия как рыночный профиль, буква за каждые 30 минут на каждой цене сделок; золотая рамка — точка контроля, яркие строки — зона стоимости."
 }
