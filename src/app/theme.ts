@@ -25,6 +25,8 @@ export interface Palette {
   vwap: string;
   /** Its buy and sell are the colour-blind safe pair (blue and orange): the TPO's ramps, which end in amber, change for it (tpo/paint.ts). */
   colourSafe?: true;
+  /** The size heatmap's ramp (heatmap/ramp.ts): the thermal `classic` unless the theme names one of Ryuu Capital's own. */
+  heat?: 'classic' | 'ryuu' | 'amber' | 'thermal';
   /** The clean chart keeps this theme's candle colours instead of the usual chart green and red (Ryuu Sapphire's blue and red). */
   ownCandles?: true;
 }
@@ -46,13 +48,13 @@ export const PALETTES: Record<string, Palette> = {
   // obsidian black with jade and cyan, the colours of the logo.
   ryuu: { label: 'Ryuu Phosphor', dark: true, frame: 'textmode', bg: '#030805', panel: '#06100a', text: '#7dffb4', muted: '#3fbf78', line: '#12402a', accent: '#5cffa3', ui: '#2bff88',
     bid: '#2bff88', bidSoft: '#0b4a2a', ask: '#ff6b6b', askSoft: '#5a1a1d', candleUp: '#22d97a', candleDown: '#ff7a6b', poc: '#3ee0ff', level: '#d8e6dc', vwap: '#ffe066' },
-  obsidian: { label: 'Ryuu Obsidian', dark: true, frame: 'editor', bg: '#07090e', panel: '#0b0e15', text: '#e8edf7', muted: '#8f99ad', line: '#1c2230', accent: '#2bffb0', ui: '#3ad8ff',
-    bid: '#2bffb0', bidSoft: '#0b4a3a', ask: '#ff4d6d', askSoft: '#5c1a28', candleUp: '#20e3a2', candleDown: '#ff4d6d', poc: '#b18cff', level: '#c9d1e0', vwap: '#ffd166' },
+  obsidian: { label: 'Ryuu Obsidian', dark: true, frame: 'editor', heat: 'ryuu', bg: '#050709', panel: '#0a0e12', text: '#edf2f7', muted: '#7d8a99', line: '#1a222b', accent: '#14f195', ui: '#3ad8ff',
+    bid: '#14f195', bidSoft: '#0a4632', ask: '#ff4d5e', askSoft: '#5c1a24', candleUp: '#14f195', candleDown: '#ff4d5e', poc: '#b18cff', level: '#c9d1e0', vwap: '#ffd166' },
   // Ryuu Sapphire (2026-12-09): the clean chart look, near-black with blue rising and red falling candles and quiet chrome.
-  sapphire: { label: 'Ryuu Sapphire', dark: true, frame: 'editor', ownCandles: true, bg: '#0b0d12', panel: '#10131a', text: '#e6e9f0', muted: '#8a93a6', line: '#1d2230', accent: '#3d8bff', ui: '#3d8bff',
+  sapphire: { label: 'Ryuu Sapphire', dark: true, frame: 'editor', heat: 'ryuu', ownCandles: true, bg: '#0b0d12', panel: '#10131a', text: '#e6e9f0', muted: '#8a93a6', line: '#1d2230', accent: '#3d8bff', ui: '#3d8bff',
     bid: '#3d8bff', bidSoft: '#11284d', ask: '#f0455a', askSoft: '#4d1820', candleUp: '#2f7dff', candleDown: '#f0455a', poc: '#b18cff', level: '#c9d1e0', vwap: '#ffd166' },
   // Crimson is black lacquer with the dragon's red and gold; Frost is the light one, ice white with deep teal.
-  crimson: { label: 'Ryuu Crimson', dark: true, frame: 'editor', bg: '#0a0606', panel: '#100909', text: '#f3e9e4', muted: '#a8928a', line: '#2a1a18', accent: '#e8b04a', ui: '#ff5a4e',
+  crimson: { label: 'Ryuu Crimson', dark: true, frame: 'editor', heat: 'ryuu', bg: '#0a0606', panel: '#100909', text: '#f3e9e4', muted: '#a8928a', line: '#2a1a18', accent: '#e8b04a', ui: '#ff5a4e',
     bid: '#33d69f', bidSoft: '#0e4434', ask: '#ff4f4f', askSoft: '#5a1616', candleUp: '#33d69f', candleDown: '#ff4f4f', poc: '#c79bff', level: '#d9c7bf', vwap: '#ffd27a' },
   frost: { label: 'Ryuu Frost', dark: false, frame: 'editor', bg: '#f7fafc', panel: '#ffffff', text: '#0b1220', muted: '#4a5568', line: '#d8e0ea', accent: '#0b7a75', ui: '#1f5fbf',
     bid: '#0a8a63', bidSoft: '#cdeee2', ask: '#c2263c', askSoft: '#f6d3d8', candleUp: '#0a8a63', candleDown: '#c2263c', poc: '#6b3fd1', level: '#4a5568', vwap: '#a15c00' },
@@ -66,7 +68,7 @@ export const PALETTES: Record<string, Palette> = {
   // the exact desk values: obsidian #0a0c0e, panels #101214, #262c34 hairlines, amber #ff9900 for focus, cyan #38bdf8 for what can be clicked.
   // Directive 22 §3.1 (2026-12-09): renamed Wall St (the id stays 'desk' so saved choices keep it): #1E293B grid lines, the green #00CC00
   // status bar, amber #FF9900 for focus, inputs and the active badges.
-  desk: { label: 'Wall St', dark: true, frame: 'editor', bg: '#000000', panel: '#0a0c0e', text: '#e6e9ed', muted: '#8f98a6', line: '#1e293b', accent: '#ff9900', ui: '#ff9900',
+  desk: { label: 'Wall St', dark: true, frame: 'editor', heat: 'amber', bg: '#000000', panel: '#0a0c0e', text: '#e6e9ed', muted: '#8f98a6', line: '#1e293b', accent: '#ff9900', ui: '#ff9900',
     bid: '#00e676', bidSoft: '#0a3b29', ask: '#ff3b30', askSoft: '#4a1616', candleUp: '#00e676', candleDown: '#ff3b30', poc: '#3b9eff', level: '#a7b0bc', vwap: '#36d6e7',
     chrome: { face: '#181c22', title: '#181c22', bar: '#00cc00', barText: '#000000' } },
   classic: { label: 'Classic 95', dark: false, frame: 'bevel', bg: '#ffffff', panel: '#ffffff', text: '#000000', muted: '#444444', line: '#dfdfdf', accent: '#000080', ui: '#000080',
@@ -80,7 +82,7 @@ export const PALETTES: Record<string, Palette> = {
     bid: '#00ffda', bidSoft: '#0d5a4f', ask: '#ff4d57', askSoft: '#6b1c22', candleUp: '#00d9b8', candleDown: '#ff4d4d', poc: '#c4a7ff', level: '#e6e1cf', vwap: '#f4e04d' },
   darker: { label: t('Darker'), dark: true, frame: 'editor', bg: '#0c0c0e', panel: '#111315', text: '#d9e2df', muted: '#7d8785', line: '#252b2c', accent: '#36d27c', ui: '#5b9bff',
     bid: '#28cf72', bidSoft: '#0f4a2c', ask: '#f05d67', askSoft: '#5a2329', candleUp: '#28cf72', candleDown: '#f05d67', poc: '#c4a7ff', level: '#d9e2df', vwap: '#f4e04d' },
-  midnight: { label: 'Midnight', dark: true, frame: 'editor', bg: '#1a1b26', panel: '#16161e', text: '#c0caf5', muted: '#8089b3', line: '#292e42', accent: '#7aa2f7', ui: '#7aa2f7',
+  midnight: { label: 'Midnight', dark: true, frame: 'editor', heat: 'ryuu', bg: '#1a1b26', panel: '#16161e', text: '#c0caf5', muted: '#8089b3', line: '#292e42', accent: '#7aa2f7', ui: '#7aa2f7',
     bid: '#73daca', bidSoft: '#1c4a45', ask: '#f7768e', askSoft: '#5a2a3a', candleUp: '#9ece6a', candleDown: '#f7768e', poc: '#bb9af7', level: '#a9b1d6', vwap: '#e6d36a' },
   mocha: { label: 'Mocha', dark: true, frame: 'editor', bg: '#1e1e2e', panel: '#181825', text: '#cdd6f4', muted: '#a6adc8', line: '#313244', accent: '#cba6f7', ui: '#89b4fa',
     bid: '#a6e3a1', bidSoft: '#2f4a35', ask: '#f38ba8', askSoft: '#5a2c3c', candleUp: '#a6e3a1', candleDown: '#f38ba8', poc: '#cba6f7', level: '#bac2de', vwap: '#f9e2af' },
@@ -112,7 +114,7 @@ export const PALETTES: Record<string, Palette> = {
     bid: '#8abeb7', bidSoft: '#3e4f4e', ask: '#cc6666', askSoft: '#523436', candleUp: '#b5bd68', candleDown: '#cc6666', poc: '#b294bb', level: '#969896', vwap: '#f0c674' },
   maxcontrast: { label: t('High contrast'), dark: true, frame: 'editor', bg: '#000000', panel: '#1e1e1e', text: '#ffffff', muted: '#989898', line: '#646464', accent: '#2fafff', ui: '#2fafff',
     bid: '#00d3d0', bidSoft: '#003f3e', ask: '#ff5f59', askSoft: '#4d1d1b', candleUp: '#44bc44', candleDown: '#ff5f59', poc: '#b6a0ff', level: '#989898', vwap: '#d0bc00' },
-  amber: { label: 'Amber', dark: true, frame: 'textmode', bg: '#000000', panel: '#0a0700', text: '#ffa800', muted: '#b27600', line: '#5c3c00', accent: '#ffa800', ui: '#ffd080',
+  amber: { label: 'Amber', dark: true, frame: 'textmode', heat: 'amber', bg: '#000000', panel: '#0a0700', text: '#ffa800', muted: '#b27600', line: '#5c3c00', accent: '#ffa800', ui: '#ffd080',
     bid: '#ffd080', bidSoft: '#4d3e26', ask: '#c25e00', askSoft: '#3a1c00', candleUp: '#ffd080', candleDown: '#c25e00', poc: '#ffffff', level: '#8c5c00', vwap: '#ffe9b8' },
   bluemode: { label: 'Blue Mode', dark: true, frame: 'textmode', bg: '#0000aa', panel: '#0000aa', text: '#ffff55', muted: '#aaaaaa', line: '#aaaaaa', accent: '#ffffff', ui: '#55ffff',
     bid: '#55ff55', bidSoft: '#1a4d90', ask: '#ff5555', askSoft: '#4d1a90', candleUp: '#55ff55', candleDown: '#ff5555', poc: '#ff55ff', level: '#aaaaaa', vwap: '#55ffff' },
@@ -138,6 +140,8 @@ export const DEFAULT_THEME = 'frost';
 export const PHONE_DARK_THEME = 'obsidian';
 /** Ryuu Capital: the theme every visitor opens in until they pick one, on a desktop and on a phone alike (store.ts `autoTheme`). */
 export const FIRST_THEME = 'obsidian';
+/** The themes that wear Ryuu Capital's own skin (ryuu-skin.css): flat chrome, hairlines, no boxed decks. */
+export const RYUU_SKIN: ReadonlySet<string> = new Set(['obsidian', 'sapphire', 'crimson']);
 
 /** Ids written by earlier builds, mapped to the current ones so a saved choice survives the rename. */
 const THEME_ALIASES: Readonly<Record<string, string>> = { legacyLight: 'light', darkSurf: 'dark', darkTerminal: 'terminal', darkerDark: 'darker' };
@@ -228,6 +232,42 @@ function surface(p: Palette, to: string, amount: number): string {
   return tone;
 }
 
+/** Hue of a #rrggbb colour in degrees, or null for a grey (which has none to confuse). */
+export function hueOf(hex: string): number | null {
+  const [r, g, b] = rgb(hex), max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+  if (d < 0.08) return null;
+  const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return (h * 60 + 360) % 360;
+}
+/** The smallest angle between two hues. */
+export const hueGap = (a: number, b: number): number => { const d = Math.abs(a - b) % 360; return Math.min(d, 360 - d); };
+
+/** Hues closer than this (degrees) are read as the same colour. */
+const NEAR_HUE = 30;
+/** A redder purple for the colour-blind safe themes: to a red-green deficiency a violet is their buy blue. */
+const PLUS_SAFE = { light: '#8b1a9b', dark: '#cc79a7' } as const;
+/** The violet of Plus, on a light page and on a dark one, and the orchid that stands in where a theme's own accent is near it. */
+const PLUS_HUES = { light: ['#7c3aed', '#a21caf'], dark: ['#a67cff', '#ee8cf0'] } as const;
+/**
+ * The edge and the glow of what is Plus on the top bar (positions.css): one violet in every theme, never near the buy or sell colour, the amber
+ * of a caution or the accent (`ui`: the keyboard's ring and, on a dark Editor theme, what is switched on). Where the violet is near one of
+ * them, the orchid, then the theme's own profile colour; the text colour, which has no hue to mistake, last. Classic 95 and text
+ * mode start from their profile colour, one of the few such a screen has. Each stands 3:1 clear of the panel and of a button's face.
+ */
+export function plusTone(p: Palette): string {
+  const face = chromeFor(p).face;
+  const legible = (base: string): string => {
+    let amount = 0, tone = base;
+    while (amount < 1 && Math.min(contrastRatio(tone, p.panel), contrastRatio(tone, face)) < 3) { amount = Math.min(1, amount + 0.04); tone = mixHex(base, p.text, amount); }
+    return tone;
+  };
+  const taken = [p.bid, p.ask, p.candleUp, p.candleDown, p.ui, CAUTION].map(hueOf).filter(h => h !== null);
+  const clear = (tone: string): boolean => { const h = hueOf(tone); return h === null || taken.every(other => hueGap(h, other) >= NEAR_HUE); };
+  const page = p.dark ? 'dark' : 'light', violets = PLUS_HUES[page];
+  const seeds = p.colourSafe ? [PLUS_SAFE[page], p.poc] : p.frame === 'textmode' || p.frame === 'bevel' ? [p.poc, ...violets] : [...violets, p.poc];
+  return seeds.map(legible).find(clear) ?? p.text;
+}
+
 /** A dark theme's title bar: part of the way from the panel to the text colour, eased back until the text stays well readable on it. */
 function darkBar(p: Palette): string {
   let a = 0.26, tone = mixHex(p.panel, p.text, a);
@@ -271,7 +311,7 @@ function derivedChrome(p: Palette, s: number): Omit<Chrome, 'warn' | 'caution'> 
  */
 export function themeVars(palette: Palette): Record<string, string> {
   return { bg: palette.bg, panel: palette.panel, text: palette.text, muted: palette.muted, line: palette.line, accent: palette.accent,
-    bid: palette.bid, 'bid-soft': palette.bidSoft, ask: palette.ask, 'ask-soft': palette.askSoft, ui: palette.ui, onUi: textOn(palette.ui, 1, palette),
+    bid: palette.bid, 'bid-soft': palette.bidSoft, ask: palette.ask, 'ask-soft': palette.askSoft, ui: palette.ui, onUi: textOn(palette.ui, 1, palette), plus: plusTone(palette),
     'candle-up': palette.candleUp, 'candle-down': palette.candleDown, ...chromeFor(palette) };
 }
 
@@ -291,6 +331,8 @@ export function applyTheme(name: string, preview = false): Palette {
   if (preview) return palette;
   root.dataset.frame = palette.frame;
   root.dataset.palette = name;
+  // Ryuu Capital: the house themes draw the flat institutional skin (ryuu-skin.css) instead of the boxed decks.
+  if (RYUU_SKIN.has(name)) root.dataset.skin = 'ryuu'; else delete root.dataset.skin;
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', themeColorOf(palette));
   return palette;
 }

@@ -6,7 +6,7 @@ import { AdapterTransportError } from '../src/adapters/common.mts';
 
 const jsonResponse = (payload: unknown) => new Response(JSON.stringify(payload), { headers: { 'content-type': 'application/json' } });
 
-test('HyperTracker descriptors require explicit paths for unverified layer exports', () => {
+test('Ryuu descriptors require explicit paths for unverified layer exports', () => {
   const positions = buildHyperTrackerRequest('positionsHeatmap');
   assert.match(positions.pathname, /positions\/heatmap/);
   assert.equal(positions.kind, 'positionsHeatmap');
@@ -69,7 +69,7 @@ test('legacy heatmap request fails before transport or quota spend', async () =>
   assert.equal(ledger.snapshot().used, 0);
 });
 
-test('HyperTracker normalizer preserves bins, sides, USD units, and incompleteness', () => {
+test('Ryuu normalizer preserves bins, sides, USD units, and incompleteness', () => {
   const snapshot = normalizeHyperTrackerSnapshot({ levels: [
     { priceBinStart: '76000', priceBinEnd: '76100', liquidationValue: '1200000', positionsCount: 12, side: 'long' },
     { price: '78000', notionalUsd: '900000', positionsCount: 4, side: 'short' },
@@ -77,7 +77,7 @@ test('HyperTracker normalizer preserves bins, sides, USD units, and incompletene
   assert.equal(snapshot.complete, false); assert.equal(snapshot.coverage, 'provider-sampled'); assert.equal(snapshot.units, 'USD notional'); assert.equal(snapshot.levels.length, 2); assert.equal(snapshot.levels[0].priceLow, 76000); assert.equal(snapshot.levels[0].side, 'long'); assert.equal(snapshot.levels[1].side, 'short');
 });
 
-test('HyperTracker normalizer filters other coins and preserves provider identities', () => {
+test('Ryuu normalizer filters other coins and preserves provider identities', () => {
   const snapshot = normalizeHyperTrackerSnapshot({ levels: [
     { id: 'pos-a', coin: 'BTC', price: 80000, notionalUsd: 10, side: 'short' },
     { id: 'pos-b', coin: 'BTC', price: 80000, notionalUsd: 20, side: 'short' },
@@ -90,12 +90,12 @@ test('HyperTracker normalizer filters other coins and preserves provider identit
   const anonymous = snapshot.levels.find(level => level.price === 81000); assert.ok(anonymous); assert.equal(anonymous.id, 'liquidation-BTC-short-81000-single-single');
 });
 
-test('HyperTracker normalizer preserves unknown source time as null', () => {
+test('Ryuu normalizer preserves unknown source time as null', () => {
   const snapshot = normalizeHyperTrackerSnapshot({ levels: [{ price: 80000, notionalUsd: 10, side: 'short' }] }, { coin: 'BTC', layer: 'liquidation', sourceTimestamp: null, receivedAt: 1234, revision: 'unverified' });
   assert.equal(snapshot.sourceTimestamp, null); assert.equal(snapshot.levels[0].sourceTimestamp, undefined);
 });
 
-test('HyperTracker provenance rejects coercible malformed times but preserves decimal and ISO times', () => {
+test('Ryuu provenance rejects coercible malformed times but preserves decimal and ISO times', () => {
   for (const sourceTimestamp of [true, false, [], {}, '0x10', '', 'not-a-time', '2026-09-19T12:00:00', '2026-09-19 12:00:00', '2026-02-31T12:00:00Z', '2025-02-29T12:00:00Z', '2026-09-19T24:00:00Z']) {
     assert.equal(hyperTrackerSourceTimestamp({ sourceTimestamp }), null);
     assert.throws(() => normalizeHyperTrackerSnapshot({ sourceTimestamp, levels: [] }, { layer: 'liquidation' }), AdapterTransportError);
@@ -106,7 +106,7 @@ test('HyperTracker provenance rejects coercible malformed times but preserves de
   assert.equal(hyperTrackerSourceTimestamp({ timestamp: '2024-02-29T12:00:00Z' }), Date.parse('2024-02-29T12:00:00Z'));
 });
 
-test('HyperTracker validator rejects malformed envelopes, units, timestamps, and rows', () => {
+test('Ryuu validator rejects malformed envelopes, units, timestamps, and rows', () => {
   assert.throws(() => validateHyperTrackerPayload({ ok: true }, { kind: 'stopLoss' }), AdapterTransportError);
   assert.throws(() => validateHyperTrackerPayload({ levels: [], units: 'base' }, { kind: 'takeProfit' }), AdapterTransportError);
   assert.throws(() => validateHyperTrackerPayload({ levels: [], sourceTimestamp: 'not-a-time' }), AdapterTransportError);
@@ -116,7 +116,7 @@ test('HyperTracker validator rejects malformed envelopes, units, timestamps, and
   assert.throws(() => validateHyperTrackerPayload({ levels: [{ price: 80_000, notionalUsd: Infinity, side: 'short' }] }, { kind: 'liquidation' }), AdapterTransportError);
 });
 
-test('HyperTracker validator distinguishes a valid empty snapshot', () => {
+test('Ryuu validator distinguishes a valid empty snapshot', () => {
   const result = validateHyperTrackerPayload({ levels: [], complete: true, units: 'USD', sourceTimestamp: 1_700_000_000_000 }, { kind: 'liquidation' });
   assert.deepEqual(result, { rows: [], empty: true, units: 'USD notional' });
 });
@@ -187,12 +187,12 @@ test('order pagination is explicit and never silently marked complete', () => {
   assert.throws(() => hyperTrackerCompleteness({ orders: [] }, { kind: 'stopLoss' }), AdapterTransportError);
 });
 
-test('HyperTracker payload validation rejects row collections above the bounded limit', () => {
+test('Ryuu payload validation rejects row collections above the bounded limit', () => {
   const rows = Array.from({ length: MAX_HYPERTRACKER_RESPONSE_ROWS + 1 }, () => ({ price: 1, notionalUsd: 1, side: 'long' }));
   assert.throws(() => validateHyperTrackerPayload({ levels: rows }, { kind: 'liquidation' }), new RegExp(`${MAX_HYPERTRACKER_RESPONSE_ROWS} rows`));
 });
 
-test('HyperTracker client rejects an oversized streamed body and cancels the reader', async () => {
+test('Ryuu client rejects an oversized streamed body and cancels the reader', async () => {
   const ledger = new QuotaLedger({ limit: 10 });
   let canceled = false;
   const body = new ReadableStream<Uint8Array>({
@@ -205,7 +205,7 @@ test('HyperTracker client rejects an oversized streamed body and cancels the rea
   assert.equal(ledger.snapshot().used, 5, 'failed response bodies remain charged under the existing quota contract');
 });
 
-test('HyperTracker client rejects an oversized declared body before reading it', async () => {
+test('Ryuu client rejects an oversized declared body before reading it', async () => {
   let canceled = false;
   const body = new ReadableStream<Uint8Array>({
     start(controller) { controller.enqueue(new TextEncoder().encode('{}')); },
@@ -215,7 +215,7 @@ test('HyperTracker client rejects an oversized declared body before reading it',
   await assert.rejects(() => client.request('orders', { path: '/api/external/orders/latest' }), (error) => error instanceof AdapterTransportError && error.message.includes(`${MAX_HYPERTRACKER_RESPONSE_BYTES} bytes`));
   assert.equal(canceled, true);
 });
-test('HyperTracker client spends before transport and charges failures', async () => {
+test('Ryuu client spends before transport and charges failures', async () => {
   const ledger = new QuotaLedger({ limit: 5 }); let seen: { url: RequestInfo | URL; options?: RequestInit } | undefined;
   const client = new HyperTrackerClient({ token: 'test-token', networkEnabled: true, ledger, fetchImpl: async (url, options) => { seen = { url, options }; return jsonResponse({ levels: [] }); } });
   await client.request('orders', { path: '/api/external/orders/latest' }); assert.equal(ledger.snapshot().used, 5); assert.ok(seen?.options); assert.match(new Headers(seen.options.headers).get('authorization') ?? '', /^Bearer /); await assert.rejects(() => client.request('orders', { path: '/api/external/orders/latest' }), AdapterTransportError);

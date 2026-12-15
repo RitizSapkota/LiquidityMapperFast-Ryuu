@@ -1,6 +1,8 @@
 /chart /terminal/?chart=2 302
 /chart/ /terminal/?chart=2 302
 /backoffice /office 301
+/discord /chat 301
+/discord.html /chat 301
 /backoffice/ /office 301
 /intelligence/cohorts /cohorts 302
 /live-flow /flows 302

@@ -115,3 +115,12 @@ Known limits: order counts exist only on Hyperliquid and OKX (others say nothing
 Order proposed: 4 (no Rust needed except lead-lag) → 3 → 2 → 1 (needs the Rust toolchain).
 
 - 2026-12-10 (owner): outside data credits ("Powered by MarketLens and HyperTracker", "Data: liquiditymapper.com") and those names taken off every visible surface (ryuuOnly() in src/app/i18n.ts, liq notes, cohorts page); Licences page members-only; new reticle emblem across site, terminal and icons.
+
+## Epic 4: Member Desk Chat (`flag_chat`) (2026-12-15; built in lt-sync, not committed, waiting for the owner's review)
+- Owner decisions: Discord removed now; D1 + polling first (Durable Objects and R2 images later on the same tables); the spec's five
+  channels; no DMs; moderation = delete / pin / mute / ban / desk role plus an Office word list (links allowed).
+- Server: `functions/_lib/chat.js` (rules + tables), `functions/api/chat.js` (members only via `readMember`; review sessions read only;
+  visitors 401 -> the terminal's locked preview). Plain text only; per-user burst limit (5 in 15 s) and per-channel slow mode.
+- Member area: `/chat` (`site/chat.html`, `assets/chat.js`, `assets/chat.css`). Terminal: Chat tab on the right edge (`src/app/chat/`).
+- Office: Site > Feature switches > Member Desk Chat, and a Chat tab (channel modes, slow mode, blocked words, people).
+- Legal: `docs/legal/desk-chat-terms-privacy-DRAFT.md` for the lawyer. Tests: `tests/ryuu-chat.test.mts`.

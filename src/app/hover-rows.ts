@@ -14,6 +14,7 @@ import type { LevelsFrame } from './wire.ts';
 import { venueLabel } from './venues.ts';
 import type { LevelsKind } from './liq-levels.ts';
 import { countLabel, sideTitle, splitText, topLabel } from './liq-words.ts';
+import { liqWalletLines } from './liq-box.ts';
 import { BALANCED_RATIO, ratioWords } from './mirror.ts';
 
 /** An amount as the boxes write it: "$1.2M", or "13.2 BTC" in coins. */
@@ -119,6 +120,12 @@ export function depthHereLine(count: number, of: number): InfoLine {
   return { text: t('Depth coverage here: {count}/{n} books', { count: String(count), n: String(of) }), color: 'muted' };
 }
 
+/** Mirror off: what rests from the price to the row under the pointer, on its side; `clipped` where the price lies outside what one grouping holds. */
+export function depthToHere(total: number, side: 'bid' | 'ask', clipped: boolean): InfoLine[] {
+  const runs: InfoRun[] = [{ text: `${t('From the price to here')}  `, color: 'muted' }, { text: dollars(total), color: side === 'bid' ? 'below' : 'above', value: true }];
+  return [{ text: runs.map(r => r.text).join(''), runs }, ...(clipped ? [{ text: t('part of the range is outside the data'), color: 'muted' as const }] : [])];
+}
+
 /** The band from the price to the pointer and its mirror: which side is heavier and by how much (`depthBandVerdict`), their totals where no pill shows them, and how far the feeds reach. */
 export interface DepthBand { bid: number; ask: number; pct: string; reach: { bid: number; ask: number; of: number }; totals: boolean; clipped: boolean }
 
@@ -203,6 +210,8 @@ export interface LiqCard {
   kind: LevelsKind; side: 'long' | 'short'; lo: number; hi: number; step: number;
   /** What still stands in the row, and what the snapshot put there (`total`): the count and the largest are the snapshot's. */
   level: number; total: number; split: { liq: number; stops: number } | null; positions: number; top: number;
+  /** The largest one's share of the row, the dollars' in either units. */
+  share?: number;
   below: number; above: number; pct: string; totals: boolean;
   /** Liq + stops: each side's band total in its two parts (`mirrorSplits`), as the box said them before the card. */
   bandSplit: { long: string; short: string } | null;
@@ -220,8 +229,12 @@ export function liqCardLines(f: LiqCard): InfoLine[] {
   const lines: InfoLine[] = [{ text: title + span, runs: [{ text: title, color, bold: true }, { text: span, bold: true }] },
     { label: t('At this level'), text: taken ? t('{left} of {total}', { left: dollars(f.level), total: dollars(f.total) }) : dollars(f.level), bold: true }];
   if (f.split && f.level > 0) lines.push({ text: splitText(f.split, f.level), color: 'muted', wrap: true });
-  if (f.positions > 0) lines.push({ label: countLabel(f.kind), text: String(f.positions) });
-  if (f.top > 0 && f.total > 0) lines.push({ label: topLabel(f.kind), text: dollars(f.top) });
+  if (f.kind === 'liq') {
+    if (f.positions > 0) lines.push(...liqWalletLines(f.positions, f.top, f.total, f.share));
+  } else {
+    if (f.positions > 0) lines.push({ label: countLabel(f.kind), text: String(f.positions) });
+    if (f.top > 0 && f.total > 0) lines.push({ label: topLabel(f.kind), text: dollars(f.top) });
+  }
   // Whose orders the band's two sides are: take profits keep the shorts' below the price (the arrays' long side) and the longs' above (Sol,
   // review 2026-11-20: the ratio of a take-profit band read them the wrong way round).
   const takes = f.kind === 'takes', longs = takes ? f.above : f.below, shorts = takes ? f.below : f.above;

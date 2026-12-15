@@ -122,7 +122,7 @@ test('a desktop map\'s plates keep their rows, and where the recording begins mo
 });
 
 const measure10 = (words: string): number => words.length * 5.6;
-const NOTE = 'Hyperliquid liquidations and stops at 21:45 · Powered by HyperTracker · with take profits';
+const NOTE = 'Hyperliquid liquidations and stops at 21:45 · Powered by Ryuu · with take profits';
 
 test('on a short map the note under the legend ends above the volume strip\'s names: fewer lines, one at least (the phone held sideways, 844 x 207)', () => {
   const ph = 138, foot = stripNamesTop(ph, volumeBand(ph));

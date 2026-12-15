@@ -25,11 +25,17 @@ test('a first visit starts with no pane under the map, the flow column beside it
 });
 
 test('a first visit on a desktop shows the take profits in the liquidation column; a phone, and a save that holds a choice, keep theirs (2026-12-02)', () => {
-  assert.deepEqual(defaultLiqLevels(1920), { on: true, column: true, liq: true, stops: false, takes: true, group: 'all', split: 'none' });
+  assert.deepEqual(defaultLiqLevels(1920), { on: true, column: true, liq: true, stops: false, takes: true, group: 'all', split: 'none', apart: false, scale: 'auto' });
   assert.equal(defaultLiqLevels(390).takes, false);
   saved(null, () => assert.equal(initialState(false, false).liqLevels.takes, true, 'a first visit at 1600 px'));
   const held = { on: true, column: true, liq: true, stops: false, takes: false, group: 'all', split: 'none' };
   saved({ liqLevels: held }, () => assert.equal(initialState(false, false).liqLevels.takes, false, 'a saved choice is kept'));
+});
+
+test('a first visit has the absorption marks off on every screen; a returning visitor keeps the switch as saved (2026-12-13)', () => {
+  for (const [phone, touch] of [[false, false], [true, true], [false, true]] as const) saved(null, () => assert.equal(initialState(phone, touch).absorption.on, false));
+  for (const on of [true, false]) for (const defaultsRev of [undefined, DEFAULTS_REV]) saved({ defaultsRev, absorption: { on, mode: 'auto', k: 10, sdMinutes: 30, fixedUsd: 250_000, volume: true } }, () => assert.equal(initialState().absorption.on, on));
+  saved(null, () => { const s = initialState(); assert.deepEqual([s.show.bubbles, s.liquidations.on], [true, true], 'the trades and the liquidations stay on'); });
 });
 
 test('a save written under the old defaults (Depth and Open interest both on, no revision) has them off once; a choice is kept', () => {
@@ -216,4 +222,31 @@ test('Ryuu Capital: sizes stay in dollars by default (upstream switched to coins
   saved({ defaultsRev: DEFAULTS_REV, units: 'coin' }, () => assert.equal(initialState(true, true).units, 'coin'));
   saved({ defaultsRev: DEFAULTS_REV, units: 'yen' }, () => assert.equal(initialState(false, false).units, 'usd', 'anything else reads as the default'));
   assert.ok(!(LAYOUT_KEYS as readonly string[]).includes('units'), 'never in a layout');
+});
+
+test('revision 11: Colour scale opens on Spot and perps apart on every screen (Karl, 2026-12-10); classic in an older save reads as apart once', () => {
+  assert.ok(DEFAULTS_REV >= 11);
+  const screens = [[false, false], [true, true], [true, false], [false, true]] as const;
+  saved(null, () => { for (const [phone, touch] of screens) assert.equal(initialState(phone, touch).heat.scale, 'apart', `a first visit (${phone}, ${touch})`); });
+  saved({ defaultsRev: 10, heat: { style: 'size', auto: true, contrast: 50, smooth: 'auto', scale: 'classic', lit: 1 } }, () => {
+    for (const [phone, touch] of screens) assert.equal(initialState(phone, touch).heat.scale, 'apart', 'rev 10 + classic -> apart');
+  });
+  saved({ defaultsRev: 10, heat: { style: 'size', auto: true, contrast: 50, smooth: 'auto', scale: 'walls', lit: 1.5 } }, () => {
+    for (const [phone, touch] of screens) assert.equal(initialState(phone, touch).heat.scale, 'walls', 'rev 10 + walls -> walls');
+  });
+  saved({ defaultsRev: 10, heat: { style: 'size', auto: true, contrast: 50, smooth: 'auto' } }, () => {
+    assert.equal(initialState(false, false).heat.scale, 'apart', 'older save with no scale -> apart');
+  });
+  saved({ defaultsRev: 5 }, () => {
+    assert.equal(initialState(false, false).heat.scale, 'apart', 'older save with no heat -> apart');
+  });
+  saved({ defaultsRev: 11, heat: { style: 'size', auto: true, contrast: 50, smooth: 'auto', scale: 'classic', lit: 1 } }, () => {
+    for (const [phone, touch] of screens) assert.equal(initialState(phone, touch).heat.scale, 'classic', 'rev 11 + classic -> classic');
+  });
+  saved({ defaultsRev: DEFAULTS_REV, heat: { style: 'size', auto: true, contrast: 50, smooth: 'auto', scale: 'walls', lit: 1 } }, () => {
+    assert.equal(initialState(false, false).heat.scale, 'walls', 'rev 11 + walls -> walls');
+  });
+  saved({ defaultsRev: DEFAULTS_REV, heat: { style: 'size', auto: true, contrast: 50, smooth: 'auto', scale: 'unknown', lit: 1 } }, () => {
+    assert.equal(initialState(false, false).heat.scale, 'apart', 'unknown scale -> apart');
+  });
 });

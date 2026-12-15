@@ -1,0 +1,90 @@
+/* Ryuu Capital (Epic 4, 2026-12-15): the Member Desk Chat page (/chat). Calm and dense: no glow, no animation but the jump-to-pin flash. */
+/* The page is exactly one screen: the member bar on top, then the app, whose chat scrolls inside itself. */
+body.chat-page { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; }
+.chat-page .app { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+.chat-page .side { position: static; height: auto; min-height: 0; overflow-y: auto; }
+.chat-page .side nav a[hidden] { display: none; }
+.chat-page .chat-main { padding: 0; display: block; min-height: 0; }
+.chat { display: grid; grid-template-columns: 220px 1fr; height: 100%; min-height: 0; border-left: 1px solid var(--line); }
+.ch-side { display: flex; flex-direction: column; gap: 10px; padding: 18px 10px; border-right: 1px solid var(--line); background: var(--panel); min-height: 0; overflow: auto; }
+.ch-brand { display: flex; flex-direction: column; gap: 2px; padding: 0 8px 8px; border-bottom: 1px solid var(--line); }
+.ch-brand b { font: 600 15px var(--font-display); letter-spacing: .02em; }
+.ch-online { font: 12px var(--font-mono); color: var(--muted); }
+.ch-online::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--accent); vertical-align: 1px; }
+.ch-chans { display: grid; gap: 2px; }
+.ch-chan { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 6px; width: 100%; padding: 8px 10px; border: 0; border-radius: 6px; background: none; color: var(--muted); font: 13.5px var(--font-mono); text-align: left; cursor: pointer; }
+.ch-chan:hover { background: var(--panel-2); color: var(--text); }
+.ch-chan.on { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--text); box-shadow: inset 2px 0 0 var(--accent); }
+.ch-chan.unread, .ch-chan.at { color: var(--text); font-weight: 600; }
+.ch-chan span { white-space: nowrap; }
+.ch-chan small { flex-basis: 100%; color: var(--muted); font-size: 10.5px; font-weight: 400; }
+.ch-chan i { margin-left: auto; font-style: normal; color: var(--accent); font-weight: 700; }
+.ch-chan.at i { color: #04110c; background: var(--accent); border-radius: 9px; padding: 0 6px; font-size: 11px; }
+.ch-term { margin-top: auto; padding: 8px; font-size: 12.5px; color: var(--muted); text-decoration: none; }
+.ch-term:hover { color: var(--accent); }
+.ch-legal { margin: 0; padding: 0 8px; font-size: 11px; color: var(--muted); }
+.ch-legal a { color: var(--muted); }
+/* The site's footer would push the chat off the screen; its legal links sit under the channels instead. */
+.chat-page .legal-foot { display: none; }
+.ch-room { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.ch-head { padding: 14px 20px 10px; border-bottom: 1px solid var(--line); }
+.ch-head h1 { margin: 0; font: 600 18px var(--font-mono); }
+.ch-head p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+.ch-notice { margin: 0; padding: 6px 20px; font-size: 12px; color: var(--muted); background: color-mix(in srgb, var(--panel-2) 70%, transparent); border-bottom: 1px solid var(--line); }
+.ch-pins { display: grid; gap: 2px; padding: 6px 20px; border-bottom: 1px solid var(--line); }
+.ch-pin { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12.5px; color: var(--muted); text-decoration: none; }
+.ch-pin b { color: var(--gold); font-weight: 600; }
+.ch-feed { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 20px 14px; display: flex; flex-direction: column; gap: 2px; overscroll-behavior: contain; }
+.ch-day { align-self: center; margin: 12px 0 6px; padding: 2px 10px; border: 1px solid var(--line); border-radius: 999px; font: 11px var(--font-mono); color: var(--muted); }
+.ch-empty { margin: auto; color: var(--muted); font-size: 14px; }
+.ch-msg { position: relative; padding: 6px 10px; border-radius: 6px; }
+.ch-msg:hover, .ch-msg:focus-within { background: color-mix(in srgb, var(--panel-2) 80%, transparent); }
+.ch-msg.flash { background: color-mix(in srgb, var(--gold) 14%, transparent); }
+.ch-msg header { display: flex; align-items: baseline; gap: 8px; }
+.ch-name { padding: 0; border: 0; background: none; color: var(--text); font: 600 13.5px var(--font-body, inherit); cursor: pointer; }
+.ch-msg.mine .ch-name { color: var(--accent); }
+.ch-msg time { font: 11px var(--font-mono); color: var(--muted); }
+.ch-badge { padding: 0 5px; border-radius: 3px; font: 600 10px var(--font-mono); letter-spacing: .06em; text-transform: uppercase; border: 1px solid; }
+.ch-badge.owner { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 50%, transparent); }
+.ch-badge.desk { color: var(--ui); border-color: color-mix(in srgb, var(--ui) 50%, transparent); }
+.ch-pinned { font: 10.5px var(--font-mono); color: var(--gold); }
+.ch-msg p { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.45; }
+.ch-quote { margin: 0 0 3px; padding-left: 8px; border-left: 2px solid var(--line); color: var(--muted); font-size: 12.5px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ch-at { color: var(--ui); font-weight: 600; }
+.ch-at.me { color: #04110c; background: var(--accent); border-radius: 3px; padding: 0 3px; }
+.ch-chip { display: inline-block; padding: 0 6px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: 4px; font: 12px var(--font-mono); color: var(--accent); text-decoration: none; }
+.ch-chip:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.ch-tools { position: absolute; top: 2px; right: 6px; display: none; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+.ch-msg:hover .ch-tools, .ch-msg:focus-within .ch-tools { display: flex; }
+.ch-tools:empty { display: none !important; }
+.ch-tools button { padding: 3px 8px; border: 0; border-radius: 4px; background: none; color: var(--muted); font-size: 12px; cursor: pointer; }
+.ch-tools button:hover { background: var(--panel-2); color: var(--text); }
+.ch-note { margin: 0; padding: 6px 20px; font-size: 13px; color: var(--muted); }
+.ch-note.bad { color: var(--ask); }
+.ch-reply { display: flex; align-items: center; gap: 8px; margin: 0 20px; padding: 6px 10px; border: 1px solid var(--line); border-bottom: 0; border-radius: 6px 6px 0 0; font-size: 12.5px; color: var(--muted); }
+.ch-reply span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ch-reply button { border: 0; background: none; color: var(--muted); font-size: 17px; cursor: pointer; }
+.ch-why { margin: 0 20px 16px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 6px; color: var(--muted); font-size: 13px; text-align: center; }
+.ch-compose { display: flex; gap: 10px; align-items: flex-end; margin: 0 20px 16px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.ch-compose:focus-within { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
+.ch-compose textarea { flex: 1; min-width: 0; resize: none; max-height: 160px; border: 0; outline: 0; background: none; color: var(--text); font: 14px/1.45 var(--font-body, inherit); }
+.ch-send { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.ch-send span { font: 11px var(--font-mono); color: var(--muted); }
+.chat.off .ch-compose, .chat.off .ch-feed { display: none; }
+/* Tablet and phone: the member menu folds away, the channels become a row of tabs above the room. */
+@media (max-width: 860px) {
+  .chat-page .side nav, .chat-page .side .me { display: none; }
+  .chat-page .side { padding: 10px 16px; flex-direction: row; align-items: center; }
+  .chat-page .app { grid-template-rows: auto minmax(0, 1fr); }
+  .chat { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); border-left: 0; border-top: 1px solid var(--line); }
+  .ch-side { flex-direction: row; align-items: center; padding: 6px 10px; border-right: 0; border-bottom: 1px solid var(--line); overflow-x: auto; overflow-y: hidden; }
+  .ch-brand { flex: none; border-bottom: 0; padding: 0 8px 0 0; }
+  .ch-chans { display: flex; gap: 4px; }
+  .ch-chan { width: auto; flex-wrap: nowrap; white-space: nowrap; padding: 8px 10px; min-height: 40px; }
+  .ch-chan small, .ch-term, .ch-legal { display: none; }
+  .ch-head, .ch-feed, .ch-notice, .ch-pins, .ch-note { padding-left: 12px; padding-right: 12px; }
+  .ch-compose, .ch-reply, .ch-why { margin-left: 10px; margin-right: 10px; }
+  .ch-tools { position: static; display: flex; margin-top: 4px; width: max-content; border: 0; background: none; padding: 0; }
+  .ch-tools button { min-height: 32px; }
+  .ch-compose textarea { font-size: 16px; }
+}

@@ -1,0 +1,190 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import fs from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { DatabaseSync } from 'node:sqlite';
+import { chipFor, pieces, unread } from '../src/app/chat/text.ts';
+
+// Epic 4 (Member Desk Chat): the rules in functions/_lib/chat.js, the API end to end on an in-memory SQLite standing in for D1, the
+// terminal's message pieces, and the Office switch. Pages Functions are plain JavaScript loaded from the repository (tests run from its root).
+const fn = (p: string): Promise<any> => import(pathToFileURL(path.resolve(p)).href);
+const chat = await fn('functions/_lib/chat.js');
+const api = await fn('functions/api/chat.js');
+const member = await fn('functions/_lib/member.js');
+const dbLib = await fn('functions/_lib/db.js');
+
+/** A D1-shaped wrapper over node:sqlite: prepare/bind/first/all/run and batch. */
+function d1(): any {
+  const db = new DatabaseSync(':memory:');
+  const stmt = (sql: string, args: unknown[] = []): any => ({
+    bind: (...a: unknown[]) => stmt(sql, a),
+    first: async () => (db.prepare(sql).get(...(args as never[])) ?? null),
+    all: async () => ({ results: db.prepare(sql).all(...(args as never[])) }),
+    run: async () => { const r = db.prepare(sql).run(...(args as never[])); return { meta: { changes: r.changes } }; },
+  });
+  return { prepare: (sql: string) => stmt(sql), batch: async (list: any[]) => Promise.all(list.map(s => s.all())), raw: db };
+}
+
+const env: any = { RYUU_DB: d1(), SESSION_SECRET: 'test-secret-for-chat', OWNER_PASSCODE: 'owner-passcode-long-enough' };
+const cookieOf = (setCookie: string): string => setCookie.split(';')[0]!;
+const alice = cookieOf(await member.memberCookie(env, 'cus_alice', 'sub_alice'));
+const bob = cookieOf(await member.memberCookie(env, 'cus_bob', 'sub_bob'));
+const owner = cookieOf(await member.ownerCookie(env));
+
+async function call(cookie: string | null, query = '', body?: object): Promise<{ status: number; j: any }> {
+  const request = new Request(`https://ryuu.test/api/chat${query ? `?${query}` : ''}`, {
+    method: body ? 'POST' : 'GET', headers: { ...(cookie ? { Cookie: cookie } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+  const r = body ? await api.onRequestPost({ request, env }) : await api.onRequestGet({ request, env });
+  return { status: r.status, j: await r.json() };
+}
+const setFlag = async (v: string): Promise<void> => dbLib.saveSettings(env, { flag_chat: v });
+
+test('chat rules: text is cleaned, capped and never markup-bearing', () => {
+  assert.equal(chat.cleanText('  hi\u0000 there\r\n\n\n\nok  '), 'hi there\n\nok');
+  assert.equal(chat.cleanText('a‮b'), 'ab', 'direction overrides are dropped');
+  assert.equal([...chat.cleanText('x'.repeat(5000))].length, chat.MAX_LEN);
+  assert.equal(chat.cleanText('<b>bold</b>'), '<b>bold</b>', 'kept as text; the pages draw it with textContent');
+});
+
+test('chat rules: the word list matches whole words in any case, not parts of words', () => {
+  const words = chat.parseWords('Scam\n pump , scam');
+  assert.deepEqual(words, ['scam', 'pump']);
+  assert.equal(chat.blockedWord('this is a SCAM!', words), 'scam');
+  assert.equal(chat.blockedWord('scampi for lunch', words), '');
+  assert.equal(chat.blockedWord('pumpkin', words), '');
+});
+
+test('chat rules: who may post where, and why not', () => {
+  const base = { body: 'hello', mode: 'open', role: 'member', muted: 0, banned: 0, now: 1_000_000, words: [], recent: 0, lastHere: 0, slow: 0 };
+  assert.equal(chat.postProblem(base), '');
+  assert.equal(chat.postProblem({ ...base, mode: 'readonly' }), 'readonly');
+  assert.equal(chat.postProblem({ ...base, mode: 'readonly', role: 'desk' }), '');
+  assert.equal(chat.postProblem({ ...base, mode: 'locked', role: 'desk' }), 'locked');
+  assert.equal(chat.postProblem({ ...base, mode: 'locked', role: 'owner' }), '');
+  assert.equal(chat.postProblem({ ...base, banned: 1 }), 'banned');
+  assert.equal(chat.postProblem({ ...base, role: 'review' }), 'review');
+  assert.equal(chat.postProblem({ ...base, muted: 2_000_000 }), 'muted');
+  assert.equal(chat.postProblem({ ...base, body: '' }), 'empty');
+  assert.equal(chat.postProblem({ ...base, recent: chat.BURST.n }), 'burst');
+  assert.equal(chat.postProblem({ ...base, slow: 30, lastHere: 1_000_000 - 5_000 }), 'slow');
+  assert.equal(chat.postProblem({ ...base, role: 'owner', recent: 99 }), '', 'the owner is not rate limited');
+  for (const code of ['banned', 'review', 'locked', 'readonly', 'muted', 'empty', 'blocked', 'burst', 'slow']) assert.ok(chat.PROBLEMS[code]({ muted: 0, slow: 5 }));
+});
+
+test('chat rules: names are the member\'s own, or a neutral tag; nobody may pose as Ryuu or the desk', async () => {
+  assert.equal(await chat.displayName('Satoshi N.', 'cus_1'), 'Satoshi N.');
+  assert.match(await chat.displayName('', 'cus_1'), /^Member [0-9a-f]{4}$/);
+  assert.match(await chat.displayName('Ryuu Capital', 'cus_1'), /^Member /);
+  assert.match(await chat.displayName('<script>', 'cus_1'), /^script$|^Member /);
+  assert.equal(await chat.displayName('', 'cus_1'), await chat.displayName('', 'cus_1'), 'the same person keeps the same tag');
+});
+
+test('chat API: visitors are refused, members read and post, and replies quote', async () => {
+  await setFlag('members');
+  const v = await call(null, 'heads=1');
+  assert.equal(v.status, 401); assert.equal(v.j.locked, true);
+  const h = await call(alice, 'heads=1');
+  assert.equal(h.status, 200);
+  assert.deepEqual(h.j.channels.map((c: any) => c.id), ['announcements', 'general-desk', 'btc-orderflow', 'altcoin-flow', 'chart-markups']);
+  assert.equal(h.j.channels[0].canPost, false, 'announcements is for the desk');
+  assert.equal(h.j.channels[1].canPost, true);
+  const p = await call(alice, '', { action: 'post', ch: 'general-desk', body: '  Bid wall at 96k is holding  ' });
+  assert.equal(p.status, 200); assert.equal(p.j.message.body, 'Bid wall at 96k is holding');
+  assert.equal(p.j.message.who, undefined, 'members never see account ids');
+  const r = await call(bob, '', { action: 'post', ch: 'general-desk', body: '@' + h.j.me.name + ' agreed', reply: p.j.message.id });
+  assert.equal(r.j.message.reply.body, 'Bid wall at 96k is holding');
+  const list = await call(alice, 'ch=general-desk');
+  assert.deepEqual(list.j.messages.map((m: any) => m.mine), [true, false]);
+  const since = await call(alice, `heads=1&since=${p.j.message.id}`);
+  assert.deepEqual(since.j.mentions, ['general-desk'], 'Bob mentioned Alice');
+  const ann = await call(alice, '', { action: 'post', ch: 'announcements', body: 'hi' });
+  assert.equal(ann.status, 400); assert.equal(ann.j.code, 'readonly');
+  const after = await call(alice, `ch=general-desk&after=${p.j.message.id}`);
+  assert.equal(after.j.messages.length, 1);
+});
+
+test('chat API: rate limit, word list, slow mode and channel locks from the owner', async () => {
+  const conf = await call(owner, '', { action: 'conf', words: 'rugpull', channels: { 'altcoin-flow': { mode: 'open', slow: 60 }, 'chart-markups': { mode: 'locked', slow: 0 } } });
+  assert.equal(conf.status, 200);
+  const bad = await call(bob, '', { action: 'post', ch: 'btc-orderflow', body: 'total RUGPULL incoming' });
+  assert.equal(bad.j.code, 'blocked');
+  assert.equal((await call(bob, '', { action: 'post', ch: 'altcoin-flow', body: 'one' })).status, 200);
+  assert.equal((await call(bob, '', { action: 'post', ch: 'altcoin-flow', body: 'two' })).j.code, 'slow');
+  assert.equal((await call(bob, '', { action: 'post', ch: 'chart-markups', body: 'x' })).j.code, 'locked');
+  assert.equal((await call(owner, '', { action: 'post', ch: 'chart-markups', body: 'Owner review' })).status, 200);
+  let code = '';
+  for (let i = 0; i < 8 && !code; i++) code = (await call(bob, '', { action: 'post', ch: 'btc-orderflow', body: `msg ${i}` })).j.code ?? '';
+  assert.equal(code, 'burst');
+  await call(owner, '', { action: 'conf', words: '', channels: {} });
+});
+
+test('chat API: delete, pin, mute, ban and the desk role', async () => {
+  const mine = await call(alice, '', { action: 'post', ch: 'btc-orderflow', body: 'delete me' });
+  const theirs = (await call(bob, 'ch=btc-orderflow')).j.messages.find((m: any) => !m.mine && m.body === 'delete me');
+  assert.ok(theirs);
+  assert.equal((await call(bob, '', { action: 'delete', id: mine.j.message.id })).status, 403, 'not your message');
+  assert.equal((await call(bob, '', { action: 'pin', id: mine.j.message.id, on: true })).status, 403);
+  assert.equal((await call(owner, '', { action: 'pin', id: mine.j.message.id, on: true })).status, 200);
+  assert.equal((await call(alice, 'ch=btc-orderflow')).j.pins[0].id, mine.j.message.id);
+  const first = (await call(alice, 'ch=btc-orderflow')).j.messages[0].id;
+  assert.equal((await call(alice, '', { action: 'delete', id: mine.j.message.id })).status, 200);
+  const after = await call(alice, `ch=btc-orderflow&after=${mine.j.message.id}&from=${first}`);
+  assert.deepEqual(after.j.removed, [mine.j.message.id]); assert.equal(after.j.pins.length, 0);
+
+  assert.equal((await call(alice, '', { action: 'mute', id: 1, minutes: 60 })).status, 403, 'owner only');
+  const people = await call(owner, 'people=1');
+  const bobRow = people.j.people.find((p: any) => p.who === 'cus_bob');
+  assert.ok(bobRow);
+  assert.equal((await call(owner, '', { action: 'mute', who: 'cus_bob', minutes: 30 })).status, 200);
+  assert.equal((await call(bob, '', { action: 'post', ch: 'general-desk', body: 'hi' })).j.code, 'muted');
+  await call(owner, '', { action: 'mute', who: 'cus_bob', minutes: 0 });
+  assert.equal((await call(owner, '', { action: 'ban', who: 'cus_bob', on: true })).status, 200);
+  const banned = await call(bob, '', { action: 'post', ch: 'general-desk', body: 'hi' });
+  assert.equal(banned.status, 403); assert.equal(banned.j.code, 'banned');
+  await call(owner, '', { action: 'ban', who: 'cus_bob', on: false });
+  assert.equal((await call(owner, '', { action: 'role', who: 'cus_bob', role: 'desk' })).status, 200);
+  const desk = await call(bob, '', { action: 'post', ch: 'announcements', body: 'Desk briefing: funding flat.' });
+  assert.equal(desk.status, 200); assert.equal(desk.j.message.role, 'desk');
+});
+
+test('chat API: the Office switch, on and off', async () => {
+  await setFlag('off');
+  assert.equal((await call(alice, 'heads=1')).status, 403);
+  assert.equal((await call(owner, 'heads=1')).status, 403);
+  await setFlag('owner');
+  assert.equal((await call(alice, 'heads=1')).status, 403);
+  assert.equal((await call(owner, 'heads=1')).status, 200);
+  await setFlag('everyone');
+  assert.equal((await call(null, 'heads=1')).status, 401, 'everyone still means members: visitors see the locked preview');
+  assert.equal((await call(alice, 'heads=1')).status, 200);
+  await setFlag('members');
+  assert.equal(dbLib.DEFAULTS.flag_chat, 'members');
+  const office = fs.readFileSync('site/office.html', 'utf8');
+  assert.match(office, /name="flag_chat"/);
+  assert.match(office, /data-tab="chat"/);
+});
+
+test('chat in the terminal: message pieces, chart chips and unread', () => {
+  assert.deepEqual(pieces('look at [BTC · 15m] @Ana ok', 'ana'), [
+    { kind: 'text', text: 'look at ' }, { kind: 'chip', coin: 'BTC', tf: '15m' }, { kind: 'text', text: ' ' },
+    { kind: 'mention', text: '@Ana', me: true }, { kind: 'text', text: ' ok' }]);
+  assert.deepEqual(pieces('[SOL]'), [{ kind: 'chip', coin: 'SOL', tf: '' }]);
+  assert.deepEqual(pieces('<img src=x onerror=alert(1)>'), [{ kind: 'text', text: '<img src=x onerror=alert(1)>' }], 'markup stays text');
+  assert.equal(pieces('hi @Member 1a2b')[1]!.kind === 'mention' && (pieces('hi @Member 1a2b')[1] as { text: string }).text, '@Member 1a2b');
+  assert.equal(chipFor('eth', '4h'), '[ETH · 4h]');
+  assert.equal(chipFor('BTC', 'weird'), '[BTC]');
+  assert.equal(unread({ a: 5 }, { a: 4 }, 'a'), true);
+  assert.equal(unread({ a: 5 }, { a: 5 }, 'a'), false);
+  assert.equal(unread({}, {}, 'a'), false);
+});
+
+test('chat: Discord is gone from the member area and /discord leads to the chat', () => {
+  const members = fs.readFileSync('site/members.html', 'utf8');
+  assert.doesNotMatch(members, /discord\.html|Claim Discord/);
+  assert.match(members, /href="\/chat"/);
+  assert.match(fs.readFileSync('site/_redirects', 'utf8'), /^\/discord \/chat 301$/m);
+  assert.ok(!fs.existsSync('functions/api/discord.js'));
+});

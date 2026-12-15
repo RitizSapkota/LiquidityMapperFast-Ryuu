@@ -92,6 +92,16 @@ export function ryuuMenu(workspace: HTMLElement[], resources: HTMLElement[], set
   ], 'rm-ryuu', 'Workspace, resources and your account');
 }
 
+/**
+ * The clean chart as a candle icon at the bar's left (owner, 2026-12-14: "the Chart button as a candle icon on the left"). `label` is its
+ * tooltip and spoken name in the page's language.
+ */
+export function chartIcon(label: string): HTMLElement {
+  const b = el('button', { type: 'button', class: 'chart-go chart-icon', ariaLabel: label, tip: label, onclick: () => { void import('./workspace-tabs.ts').then(m => m.openApp('chart')); } } as Partial<HTMLButtonElement> & { tip: string });
+  b.innerHTML = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M4.5 1.5v3.5M4.5 11v3.5M11.5 1v3M11.5 10v5"/><rect x="2.5" y="5" width="4" height="6" rx=".5"/><rect x="9.5" y="4" width="4" height="6" rx=".5" fill="currentColor"/></svg>';
+  return b;
+}
+
 export function chartButton(): HTMLElement {
   return el('button', { type: 'button', class: 'chart-go', textContent: 'Chart', tip: 'Open the clean chart', onclick: () => { void import('./workspace-tabs.ts').then(m => m.openApp('chart')); } } as Partial<HTMLButtonElement> & { tip: string });
 }

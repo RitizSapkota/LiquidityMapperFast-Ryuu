@@ -32,7 +32,7 @@ function measuringCanvas(): { g: CanvasRenderingContext2D; texts: Written[] } {
   }) as unknown as CanvasRenderingContext2D;
   return { g, texts };
 }
-const theme = { bg: '#fff', panel: '#fff', text: '#000', muted: '#777', line: '#ddd', bid: '#00f', ask: '#f60', ui: '#26f', dark: false, lut: new Uint8Array(1024) };
+const theme = { bg: '#fff', panel: '#fff', text: '#000', muted: '#777', line: '#ddd', bid: '#00f', ask: '#f60', ui: '#26f', plus: '#8a3ffc', dark: false, lut: new Uint8Array(1024) };
 
 test('the Mirror picture says what the profile box says: the heavier side by its price side, about even, only one side', () => {
   const th = { ask: 'ask', bid: 'bid', text: 'text', muted: 'muted' };
@@ -184,4 +184,29 @@ test('inline markup turns into parts and never into markup', () => {
   ]);
   assert.equal(plain('<b>x</b> **y**'), '<b>x</b> y', 'angle brackets stay text');
   assert.equal(plain('no markup'), 'no markup');
+});
+
+test('the Plus self-healing figure draws cleanly across widths, themes and animation phases and describes each region', () => {
+  const scene = SCENES['plus-heal'];
+  assert.ok(scene, 'plus-heal scene is registered');
+  const darkTheme = { ...theme, bg: '#0f1115', panel: '#151821', text: '#e8eaed', dark: true };
+  for (const th of [theme, darkTheme]) {
+    for (const w of [280, 600]) {
+      for (const u of [0.05, 0.35, 0.62, 0.94]) {
+        const { g, texts } = measuringCanvas();
+        // Add createLinearGradient stub for the luminous scan beam
+        const grad = { addColorStop: () => {} };
+        const cg = new Proxy(g, { get: (target, key) => key === 'createLinearGradient' ? () => grad : Reflect.get(target, key) });
+        scene.draw(cg, w, scene.height, u, th, { x: w / 2, y: 120 });
+        assert.ok(texts.length >= 4, `expected labels at w=${w} u=${u}`);
+      }
+    }
+  }
+  assert.match(scene.describe!(600, scene.height, 300, 100) ?? '', /restored by Plus/);
+  assert.match(scene.describe!(600, scene.height, 80, 100) ?? '', /computer was on/);
+  assert.match(scene.describe!(600, scene.height, 300, 210) ?? '', /Flat CVD lines/);
+  assert.match(scene.describe!(600, scene.height, 80, 210) ?? '', /Spot and Perp CVD/);
+  assert.match(scene.describe!(600, scene.height, 300, 288) ?? '', /up to 48 h back/);
+  assert.match(scene.describe!(600, scene.height, 80, 288) ?? '', /SQLite database/);
+  assert.equal(scene.describe!(600, scene.height, 2, 100), null);
 });

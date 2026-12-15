@@ -14,11 +14,13 @@ import { layoutInfo, type InfoColor, type InfoLine, type InfoRow } from '../info
  * the largest block of late as they come and go: `PaneTable`), so that a table with lines does not stand low (Karl, 2026-11-21), and those lines are held
  * while a pointer reads another moment or rests on the pane: a moment with more lines or fewer (a pointer moving between candles, or onto the table, which
  * reads the newest) shifts nothing a row can be clicked on (review 2026-11-21); the columns and the place across are what they are without any lines. A
- * pane hides its hover card only beside a table that is complete (`TablePlace.complete`: its titles, its foot, the columns the card needs and every line),
- * since that table says all the card would (Karl, 2026-11-21: the card had gone wherever a table was drawn, and with it what only the card said); beside a
- * partial table, with Table off, or with no table, the card is there. The Depth and Open Interest panes hide their card wherever their table is drawn
- * (Karl, 2026-11-22: with Table on, no pop-up; the pop-up only with Table off; 2026-12-05, the OI pane's card came and went from candle to candle),
- * where the lines do not fit saying them in brief (`TableSpec.brief`): Depth the one thing only its lines said there, Open Interest its figures.
+ * pane hides its hover card wherever its table is drawn, complete or not; the card opens only with Table off or where no table is drawn (Karl, 2026-11-22
+ * for Depth: with Table on, no pop-up; 2026-12-05 for Open Interest, whose card came and went from candle to candle; every pane since 2026-12-06, the
+ * positions pane's tables since 2026-12-10). From 2026-11-21 to 12-06 the card stayed beside a table that was not complete (`TablePlace.complete`: its
+ * titles, its foot, the columns the card needs and every line), which no longer decides anything about the card. Where the lines do not fit, a table says
+ * them in brief (`TableSpec.brief` / `briefs`: Depth the one thing only its lines said there, Open Interest its figures, the positions pane its nets); a
+ * pane without a brief draws its rows alone there, and if what only its lines say ever matters in a short pane, the remedy is a brief, never the card
+ * back (Karl, 2026-12-10).
  */
 
 /** One cell: its words and, where it has one, its colour (else the text colour). */
@@ -28,7 +30,22 @@ export interface TableCell {
   bar?: number | undefined;
   /** The figure in the heavier face (a reading past the history's 95th percentile, or under its 5th). */
   bold?: boolean | undefined;
+  /**
+   * A row's name only: a box before it in its line's colour, filled while the line is drawn and hollow while it is hidden (line-isolate.ts), on
+   * the rows that show or hide a line with a click. Counted in the column's width.
+   */
+  box?: { color: string; on: boolean } | undefined;
+  /** The least width of the cell's column, for a cell that draws (`paint`) rather than says: its text, often none, is measured as well. */
+  minW?: number | undefined;
+  /**
+   * A small graphic in the cell's box (its column's width, the row's height, plot coordinates), drawn before its text: the positions pane's
+   * split of a value between the sides and its place among the usual. The canvas's state is put back after it.
+   */
+  paint?: ((ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) => void) | undefined;
 }
+
+/** The room a row name's box takes (`TableCell.box`): the box and the gap after it. */
+export const BOX_W = 13;
 
 export interface TableSpec {
   /** The column titles, the first over the rows' names (usually empty). */
@@ -37,6 +54,11 @@ export interface TableSpec {
   rows: readonly (readonly TableCell[])[];
   /** What is said under the rows (the time read, the units). */
   foot: string;
+  /**
+   * No foot row: the table says its moment elsewhere (the positions pane, on the line of its view buttons over the rows). Complete then with its titles
+   * and columns alone.
+   */
+  footless?: boolean;
   /** The fewest columns kept beside the plot: fewer would not say what the table is for, and it goes on a plate. */
   minCols: number;
   /**
@@ -47,8 +69,10 @@ export interface TableSpec {
   plateMin?: number;
   /** The row lit as the one chosen; -1 for none. */
   focus: number;
-  /** A row lit as one under the pointer is (the band under the pointer on the plot), unless the pointer is over another row. */
-  lit?: number;
+  /** The row (or rows) lit as one under the pointer is (the band under the pointer on the plot), unless the pointer is over another row. */
+  lit?: number | readonly number[];
+  /** The card's line lit so, by its label (a lane pointed at, whose figure that line is). */
+  litLine?: string | null;
   /**
    * What the pane's card says of the moment read that the rows do not (`tableLines`), drawn under the foot after a hairline: a label at the left
    * and its value at the lines' right edge, a plain line at the left, a long sentence wrapped to the lines' width, the card's own hairlines kept.
@@ -62,11 +86,23 @@ export interface TableSpec {
    */
   brief?: readonly InfoLine[];
   /**
+   * Shorter fallbacks tried in order after `lines` (and `brief`, if set) do not fit under the rows, each laid out whole or not at all; any fallback
+   * leaves the table incomplete. Used by the Open Interest pane (`oiTableBriefs`) so a flagged big candle (`Unusual`), extra rows (`Takers even`,
+   * `Side unknown`), a narrow strip or a short pane sheds notes and secondary rows instead of dropping the whole summary (including NL/NS).
+   */
+  briefs?: readonly (readonly InfoLine[])[];
+  /**
    * Whether the table keeps room under its rows for one row of `brief` (a hairline and a row): its rows close up for it first (down to 12 px, with
    * their titles and foot) where the pane holds them and it, and stand in the middle with that room under them in every frame. Set by the table, never
    * by the moment (a moment with no brief must not move the rows): the Depth pane's, so its rank row has a place in the pane's usual height.
    */
   briefRoom?: boolean;
+  /**
+   * Up to how many summary rows a table keeps a geometry-based floor for (stepping down to 1 if shorter): closes rows down to 12 px so the largest
+   * fitting count up to `briefRows` fits with titles, foot and hairline on every frame (including a first hover before any rest frame), independent
+   * of the hovered moment so venue rows never jump. Used by the Open Interest pane (4 in NL/NS, 2 in Net).
+   */
+  briefRows?: number;
   /**
    * The fewest columns a complete table keeps: those that say something the card says (Funding's APR and premium, Long/Short's shares, Depth's
    * bands and ×), by default all of them. A table whose card's figures are all in its lines (Open Interest, the Liquidity Tracker and Delta, whose
@@ -107,12 +143,30 @@ export interface TablePlace {
   /** Each column's width (its widest title or figure), for what is drawn across a column behind a figure (`TableCell.bar`). */
   widths?: number[];
   summary: readonly InfoRow[]; summaryW: number; summaryH: number; complete: boolean;
+  /** The room kept over the rows (`TableHost.top`): a plate reaches over it, so what the pane lays there stands on the plate too. */
+  above?: number;
 }
+
+/** Whether a point (plot coordinates) is on a table as drawn: the room over its rows, its titles, rows, foot and the lines under them, which on a plate are set to its right edge. */
+export const onPlace = (at: Pick<TablePlace, 'left' | 'width' | 'plate' | 'y0' | 'height' | 'summaryW' | 'summaryH' | 'above'> | null, x: number, y: number): boolean => {
+  if (!at) return false;
+  const wide = Math.max(at.width, at.summaryW), left = at.plate ? at.left + at.width - wide : at.left;
+  return x >= left && x <= left + wide && y >= at.y0 - (at.above ?? 0) && y <= at.y0 + at.height + at.summaryH;
+};
 
 /** The colours a table is painted in: the side colours colour the card's lines (a palette without them paints those in the text colour). */
 export type TablePalette = Pick<Palette, 'panel' | 'line' | 'text' | 'muted'> & Partial<Pick<Palette, 'bid' | 'ask' | 'candleUp' | 'candleDown'>>;
 
 const GAP = 7, PAD = 5;
+/** The widest stretch of a wrapped line in pieces between two of its gaps: where it wraps, it wraps only at a gap (infobox.ts `layoutInfo`). */
+function widestStretch(line: InfoLine, measure: Measure): number {
+  let widest = 0, w = 0;
+  for (const run of line.runs ?? []) {
+    if (run.gap) { widest = Math.max(widest, w); w = 0; continue; }
+    w += measure(run.text, run.bold ?? line.bold === true);
+  }
+  return Math.max(widest, w);
+}
 const ROW_HEIGHTS = [15, 14, 13, 12] as const;
 /** Minimum plot width (px) for a right-aligned plate table to stay visible at rest (matches heat-pane's NARROW_PLOT: phones and tight splits stay hover-only). */
 export const PLATE_REST_PLOT = 420;
@@ -135,6 +189,8 @@ const SEP = 5, RULE = 4;
  * adds up the rest in the last one, so the table is never left out for having too many rows (`placeTable` draws none where a row each does not fit).
  */
 export const tableRowCap = (h: number): number => Math.max(0, Math.min(8, Math.floor((h - 4) / 13) - 2));
+/** The most rows a table without a foot (`TableSpec.footless`) shows with its titles over them in `h` px: `placeTable`'s rule at its smallest row height. */
+export const titledRowsFit = (h: number): number => Math.max(0, Math.floor((h - 4) / ROW_HEIGHTS[ROW_HEIGHTS.length - 1]!) - 1);
 
 /** A figure of a table in a side's colour, a little towards the text colour so that it reads at this size. */
 export const tableInk = (side: string, p: Pick<Palette, 'text'>): string => mixHex(side, p.text, 0.2);
@@ -177,7 +233,9 @@ export function ratioCell(first: number, second: number, p: Pick<Palette, 'bid' 
 }
 
 type Measure = (text: string, bold?: boolean) => number;
-type PlaceSpec = Pick<TableSpec, 'heads' | 'rows' | 'minCols' | 'plateMin' | 'lines' | 'brief' | 'briefRoom' | 'cardCols'>;
+type PlaceSpec = Pick<TableSpec, 'heads' | 'rows' | 'minCols' | 'plateMin' | 'lines' | 'brief' | 'briefs' | 'briefRoom' | 'briefRows' | 'cardCols' | 'footless'>;
+const fallbacks = (spec: Pick<PlaceSpec, 'brief' | 'briefs'>): readonly (readonly InfoLine[])[] =>
+  spec.briefs?.length ? (spec.brief?.length ? [spec.brief, ...spec.briefs] : spec.briefs) : spec.brief?.length ? [spec.brief] : [];
 
 /**
  * Where a table goes in `room`, or null where it does not fit. `measure` is the width of a text in the pane's font (`bold`: in its heavier face). The rows
@@ -194,9 +252,9 @@ type PlaceSpec = Pick<TableSpec, 'heads' | 'rows' | 'minCols' | 'plateMin' | 'li
 export function placeTable(measure: Measure, room: TableRoom, spec: PlaceSpec, lift = 0): TablePlace | null {
   const at = rowsIn(measure, room, spec);
   if (!at) return null;
-  const { rowH, titles, foot, cols, left, plate, widths, width, height, framed, under, kept } = at, lines = spec.lines ?? [];
-  // A table that keeps room for its brief stands with at least that room under it, whatever stood at rest (`TableSpec.briefRoom`).
-  const under0 = Math.max(lift, kept ? SEP + rowH : 0);
+  const { rowH, titles, foot, cols, left, plate, widths, width, height, framed, under, keptRows } = at, lines = spec.lines ?? [];
+  // A table that keeps room for its brief(s) stands with at least that room under it, whatever stood at rest (`TableSpec.briefRoom` / `briefRows`).
+  const under0 = Math.max(lift, keptRows > 0 ? SEP + keptRows * rowH : 0);
   const centred = under0 > 0 ? Math.max(0, Math.round(room.h / 2 - (height + under0) / 2)) : Math.round(room.h / 2 - height / 2);
   const y0 = plate && room.plateTop && (room.plateTopX === undefined || left < room.plateTopX) ? Math.max(room.plateTop, centred) : centred;
   const first = y0 + (titles ? rowH : 0), rights: number[] = [];
@@ -209,24 +267,29 @@ export function placeTable(measure: Measure, room: TableRoom, spec: PlaceSpec, l
   };
   const laid = fits(lines);
   if (laid) return { ...rowsOnly, ...laid, complete: true };
-  const brief = fits(spec.brief);
-  return brief ? { ...rowsOnly, ...brief, complete: false } : { ...rowsOnly, complete: false };
+  for (const alt of fallbacks(spec)) {
+    const shown = fits(alt);
+    if (shown) return { ...rowsOnly, ...shown, complete: false };
+  }
+  return { ...rowsOnly, complete: false };
 }
 
 /**
  * How much room a table keeps under its rows so that they and `rest`, the lines it says at rest, stand in the middle of the pane together: the height
  * those lines take where they would be drawn with the rows so placed (the titles, the foot, the columns the card needs, room across and in the height),
- * else the height their brief takes (`restBrief`, `TableSpec.brief`) where that is drawn instead, else 0. `PaneTable` works it out at rest only and
- * holds it; `placeTable` takes it as it is.
+ * else the height the first fitting brief takes (`restBrief` / `restBriefs`, `TableSpec.brief` / `TableSpec.briefs`), else 0. `PaneTable` works it out
+ * at rest only and holds it; `placeTable` takes it as it is.
  */
-export function restLift(measure: Measure, room: TableRoom, spec: PlaceSpec, rest: readonly InfoLine[], restBrief: readonly InfoLine[] = []): number {
+export function restLift(measure: Measure, room: TableRoom, spec: PlaceSpec, rest: readonly InfoLine[], restBrief: readonly InfoLine[] = [], restBriefs?: readonly (readonly InfoLine[])[]): number {
   const at = rowsIn(measure, room, spec);
-  return at ? liftUnder(at, room, rest, restBrief) : 0;
+  const extra = restBriefs ?? spec.briefs ?? [];
+  const alts = extra.length ? (restBrief.length ? [restBrief, ...extra] : extra) : restBrief.length ? [restBrief] : [];
+  return at ? liftUnder(at, room, rest, alts) : 0;
 }
 
 /** `restLift` for rows already placed. */
-function liftUnder(at: NonNullable<ReturnType<typeof rowsIn>>, room: TableRoom, rest: readonly InfoLine[], brief: readonly InfoLine[] = []): number {
-  for (const shown of [rest, brief]) {
+function liftUnder(at: NonNullable<ReturnType<typeof rowsIn>>, room: TableRoom, rest: readonly InfoLine[], briefs: readonly (readonly InfoLine[])[] = []): number {
+  for (const shown of [rest, ...briefs]) {
     const laid = at.framed && shown.length ? at.under(shown) : null;
     if (laid && leaves(room, at.height, laid.summaryH)) return laid.summaryH;
   }
@@ -249,7 +312,7 @@ const leaves = (room: TableRoom, height: number, lift: number): boolean => Math.
  */
 function rowsIn(measure: Measure, room: TableRoom, spec: PlaceSpec) {
   const k = spec.rows.length, n = spec.heads.length;
-  const widths = spec.heads.map((head, c) => Math.max(measure(head), ...spec.rows.map(row => measure(row[c]?.text ?? '', row[c]?.bold === true))));
+  const widths = spec.heads.map((head, c) => Math.max(measure(head), ...spec.rows.map(row => Math.max(row[c]?.minW ?? 0, measure(row[c]?.text ?? '', row[c]?.bold === true) + (row[c]?.box ? BOX_W : 0)))));
   const width = (cols: number): number => widths.slice(0, cols).reduce((a, b) => a + b, 0) + GAP * (cols - 1) + PAD * 2;
   const free = room.w - room.axisW - room.plotW;
   const rightEdge = room.w - room.axisW - 4;
@@ -272,28 +335,39 @@ function rowsIn(measure: Measure, room: TableRoom, spec: PlaceSpec) {
   }
   // Complete only with the titles over the figures, the foot that says the moment read and the columns that say what the card says.
   const enough = cols >= Math.min(n, Math.max(spec.minCols, spec.cardCols ?? n));
-  let rowH = 0, titles = true, foot = true, kept = false;
-  // Room kept for the brief (`TableSpec.briefRoom`): the titles, the rows, the foot, a hairline and one row more, closed up together where they fit,
-  // and only for a table framed to say it (one that is not says no lines, so its rows would close up for nothing).
-  if (spec.briefRoom && enough) for (const h of ROW_HEIGHTS) if ((k + 3) * h + SEP + 4 <= room.h) { rowH = h; kept = true; break; }
-  if (!rowH) fit: for (const [withTitles, withFoot] of [[true, true], [false, true], [false, false]] as const) {
+  let rowH = 0, titles = true, foot = true, keptRows = 0;
+  // Room kept for the brief(s) (`TableSpec.briefRoom` for 1 row; `TableSpec.briefRows` stepping down to 1): titles, rows, foot, hairline and r
+  // summary rows closed up together where they fit, only for a framed table (an unframed one draws no lines).
+  const wantRows = spec.briefRows && spec.briefRows > 0 ? Math.floor(spec.briefRows) : spec.briefRoom ? 1 : 0, footless = spec.footless === true;
+  if (footless) foot = false;
+  if (wantRows > 0 && enough) {
+    keep: for (let r = wantRows; r >= 1; r--) {
+      for (const h of ROW_HEIGHTS) if ((k + (footless ? 1 : 2) + r) * h + SEP + 4 <= room.h) { rowH = h; keptRows = r; break keep; }
+    }
+  }
+  const tries = footless ? [[true, false], [false, false]] as const : [[true, true], [false, true], [false, false]] as const;
+  if (!rowH) fit: for (const [withTitles, withFoot] of tries) {
     for (const h of ROW_HEIGHTS) if ((k + (withTitles ? 1 : 0) + (withFoot ? 1 : 0)) * h + 4 <= room.h) { rowH = h; titles = withTitles; foot = withFoot; break fit; }
   }
   if (!rowH) return null;
   const height = (k + (titles ? 1 : 0) + (foot ? 1 : 0)) * rowH;
-  const framed = titles && foot && enough;
+  const framed = titles && (foot || footless) && enough;
   /** Lines laid out under the rows, as wide as the widest that does not wrap and never narrower than the rows; null where the strip is narrower. */
   const under = (shown: readonly InfoLine[]): Pick<TablePlace, 'summary' | 'summaryW' | 'summaryH'> | null => {
-    // A wrapped line's label stays on a row of its own, so it must fit across too.
-    const natural = Math.max(0, ...shown.map(line => line.wrap === true ? (line.label !== undefined ? measure(line.label) : 0)
-      : (line.label !== undefined ? measure(line.label) + 2 * GAP : 0) + measure(line.text, line.bold === true)));
-    const summaryW = Math.max(width(cols), natural + 2 * PAD);
-    if (summaryW > (plate ? maxPlateW : strip)) return null;
+    // A wrapped line's label stays on a row of its own, so it must fit across too. A wrapped line in pieces widens the lines up to the room
+    // there is before it wraps (two such lines, one wrapped and one not, read as unlike), and wraps only at its gaps, so its widest stretch
+    // between two of them must fit across.
+    const piecesW = (line: InfoLine): number => (line.runs ?? []).reduce((w, r) => w + measure(r.text, r.bold ?? line.bold === true), 0);
+    const natural = (whole: boolean): number => Math.max(0, ...shown.map(line => line.wrap === true ? (line.label !== undefined ? measure(line.label) : line.runs ? (whole ? piecesW(line) : widestStretch(line, measure)) : 0)
+      : (line.label !== undefined ? measure(line.label) + 2 * GAP : 0) + (line.runs ? piecesW(line) : measure(line.text, line.bold === true))));
+    const limit = plate ? maxPlateW : strip, whole = Math.max(width(cols), natural(true) + 2 * PAD);
+    const summaryW = whole <= limit ? whole : Math.max(width(cols), natural(false) + 2 * PAD);
+    if (summaryW > limit) return null;
     const summary = layoutInfo((text, bold) => measure(text, bold), shown, summaryW - 2 * PAD).rows;
     // The first line's hairline is the one over them.
     return { summary, summaryW, summaryH: SEP + summary.length * rowH + summary.filter((row, i) => row.rule && i > 0).length * RULE };
   };
-  return { rowH, titles, foot, cols, left, plate, widths, width: width(cols), height, framed, under, kept: kept && framed };
+  return { rowH, titles, foot, cols, left, plate, widths, width: width(cols), height, framed, under, keptRows: framed ? keptRows : 0 };
 }
 
 /** The heavier face of a canvas font ("11px sans" -> "600 11px sans"), for the card's bold lines. */
@@ -338,11 +412,13 @@ function inkOf(color: InfoColor, p: TablePalette): string {
  * the foot, and the card's lines under a hairline (labels muted at the left, their values at the lines' right edge in their colours, bold where the card
  * has them bold).
  */
-export function paintTable(ctx: CanvasRenderingContext2D, p: TablePalette, at: TablePlace, spec: TableSpec, hover: number): void {
+export function paintTable(ctx: CanvasRenderingContext2D, p: TablePalette, at: TablePlace, spec: TableSpec, hover: number | readonly number[]): void {
+  const under = (j: number): boolean => typeof hover === 'number' ? j === hover : hover.includes(j);
   const k = spec.rows.length, wide = at.summary.length ? Math.max(at.width, at.summaryW) : at.width, tall = at.height + (at.summary.length ? at.summaryH : 0);
   // A right-aligned plate widens leftward when its summary lines exceed the rows' width, so its right edge stays clear of the price axis.
   const boxLeft = at.plate ? at.left + at.width - wide : at.left;
-  if (at.plate) { ctx.fillStyle = p.panel; ctx.globalAlpha = 0.9; ctx.fillRect(boxLeft, at.y0 - 2, wide, tall + 4); ctx.globalAlpha = 1; ctx.strokeStyle = p.line; ctx.strokeRect(boxLeft + 0.5, at.y0 - 1.5, wide - 1, tall + 3); }
+  const above = at.above ?? 0;
+  if (at.plate) { ctx.fillStyle = p.panel; ctx.globalAlpha = 0.9; ctx.fillRect(boxLeft, at.y0 - 2 - above, wide, tall + 4 + above); ctx.globalAlpha = 1; ctx.strokeStyle = p.line; ctx.strokeRect(boxLeft + 0.5, at.y0 - 1.5 - above, wide - 1, tall + 3 + above); }
   ctx.textAlign = 'right'; ctx.fillStyle = p.muted;
   if (at.titles) {
     // The rows' own title, where a table gives one (its width is in the first column's already): the Long/Short pane names Hyperliquid over
@@ -352,11 +428,19 @@ export function paintTable(ctx: CanvasRenderingContext2D, p: TablePalette, at: T
   }
   for (let j = 0; j < k; j++) {
     const y = at.first + j * at.rowH, row = spec.rows[j]!, mid = y + at.rowH / 2;
-    if (j === spec.focus || j === hover) { ctx.fillStyle = p.text; ctx.globalAlpha = j === spec.focus ? 0.1 : 0.05; ctx.fillRect(at.left + 2, y, at.width - 4, at.rowH); ctx.globalAlpha = 1; }
-    ctx.textAlign = 'left'; ctx.fillStyle = row[0]!.color ?? (j === spec.focus ? p.text : p.muted); ctx.fillText(row[0]!.text, at.left + PAD, mid);
+    if (j === spec.focus || under(j)) { ctx.fillStyle = p.text; ctx.globalAlpha = j === spec.focus ? 0.1 : 0.05; ctx.fillRect(at.left + 2, y, at.width - 4, at.rowH); ctx.globalAlpha = 1; }
+    const box = row[0]!.box;
+    if (box) {
+      // Filled in the line's colour while it is drawn, an outline of it while it is hidden: the row's mark and its switch in one.
+      const s = 9, bx = Math.round(at.left + PAD) + 0.5, by = Math.round(mid - s / 2) + 0.5;
+      ctx.strokeStyle = box.color; ctx.lineWidth = 1;
+      if (box.on) { ctx.fillStyle = box.color; ctx.fillRect(bx - 0.5, by - 0.5, s, s); } else ctx.strokeRect(bx, by, s - 1, s - 1);
+    }
+    ctx.textAlign = 'left'; ctx.fillStyle = row[0]!.color ?? (j === spec.focus ? p.text : p.muted); ctx.fillText(row[0]!.text, at.left + PAD + (box ? BOX_W : 0), mid);
     ctx.textAlign = 'right';
     for (let c = 1; c < at.cols; c++) {
       const cell = row[c]!, base = ctx.font;
+      if (cell.paint) { const w = at.widths?.[c] ?? 0; ctx.save(); cell.paint(ctx, at.rights[c]! - w, y, w, at.rowH); ctx.restore(); }
       ctx.fillStyle = cell.color ?? p.text;
       // How unusual the figure is: a faint fill behind it, from the column's left edge as far across as its rank (a spreadsheet's data bar).
       if (cell.bar !== undefined && Number.isFinite(cell.bar)) {
@@ -378,8 +462,14 @@ export function paintTable(ctx: CanvasRenderingContext2D, p: TablePalette, at: T
     at.summary.forEach((row, i) => {
       if (row.rule && i > 0) { rule(y + RULE / 2); y += RULE; }
       const mid = y + at.rowH / 2;
+      if (row.label !== undefined && row.label === spec.litLine) { ctx.fillStyle = p.text; ctx.globalAlpha = 0.05; ctx.fillRect(sumLeft + 2, y, at.summaryW - 4, at.rowH); ctx.globalAlpha = 1; }
       if (row.label !== undefined) { ctx.textAlign = 'left'; ctx.fillStyle = p.muted; ctx.fillText(row.label, sumLeft + PAD, mid); }
-      if (row.text) {
+      if (row.runs) {
+        // A line in pieces, each in its own colour and weight, one after another from the left.
+        let x = sumLeft + PAD; ctx.textAlign = 'left';
+        for (const run of row.runs) { ctx.font = run.bold ?? row.bold ? heavy : base; ctx.fillStyle = inkOf(run.color ?? row.color, p); ctx.fillText(run.text, x, mid); x += ctx.measureText(run.text).width; }
+        ctx.font = base;
+      } else if (row.text) {
         ctx.font = row.bold ? heavy : base; ctx.fillStyle = inkOf(row.color, p);
         if (row.label !== undefined) { ctx.textAlign = 'right'; ctx.fillText(row.text, right, mid); } else { ctx.textAlign = 'left'; ctx.fillText(row.text, sumLeft + PAD, mid); }
         ctx.font = base;
@@ -396,7 +486,11 @@ export function paintTable(ctx: CanvasRenderingContext2D, p: TablePalette, at: T
  * and goes when a finger pins, scrubs or lets go of a reading there, or another Depth pane takes the reading. Such tables light one row on the page at a time
  * (`litTable`).
  */
-export interface TableHost { canvas: HTMLCanvasElement; left: () => number; rangeGesture: () => boolean; invalidate: () => void; defer?: (paint: () => void) => void; holdTap?: boolean }
+/**
+ * `top`, when given, keeps that many px over the table's rows for what the pane lays over them there (the positions pane's view buttons): the table is
+ * placed in the pane's height less it and stands that much lower, so the two together stand in the middle.
+ */
+export interface TableHost { canvas: HTMLCanvasElement; left: () => number; rangeGesture: () => boolean; invalidate: () => void; defer?: (paint: () => void) => void; holdTap?: boolean; top?: () => number }
 
 /**
  * The table (`TableHost.holdTap`) whose row is lit, under the pointer or held by a finger's tap: one on the page, so one Depth band is lit at a time. A
@@ -447,7 +541,12 @@ export class PaneTable {
   }
 
   /** No table this frame (a pane calls it before it draws, so that one it does not draw takes no pointer). */
-  clear(): void { this.#at = null; }
+  clear(): void { this.#drew = this.#at !== null; this.#at = null; }
+  /** Whether the frame before drew the table: a pane reads `hovered` for its lines before it draws the table again. */
+  #drew = false;
+
+  /** The row under a mouse pointer (lit as such), or -1: a pane whose rows are its lines brings that row's line forward (line-isolate.ts). */
+  get hovered(): number { return this.#at || this.#drew ? this.#hover : -1; }
 
   /**
    * The cell lit under the pointer, or held by a finger's tap: its row and its column (0 the row's name, then the columns in the heads' order), or
@@ -463,9 +562,9 @@ export class PaneTable {
    * set the room its rows keep under them from then on (`#lift`).
    */
   draw(ctx: CanvasRenderingContext2D, p: TablePalette, room: TableRoom, spec: TableSpec): TablePlace | null {
-    const measure = measureOn(ctx);
-    if (room.rest === true && !room.pointing) this.#takeRest(measure, room, spec);
-    const at = placeTable(measure, room, spec, this.#lift);
+    const measure = measureOn(ctx), top = this.#top(), inner = top ? { ...room, h: room.h - top } : room;
+    if (room.rest === true && !room.pointing) this.#takeRest(measure, inner, spec);
+    const placed = placeTable(measure, inner, spec, this.#lift), at = placed && top ? { ...placed, y0: placed.y0 + top, first: placed.first + top, above: top } : placed;
     this.#at = at; this.#rows = spec.rows.length;
     if (at) {
       const hover = this.#hover >= 0 ? this.#hover : spec.lit ?? -1;
@@ -493,7 +592,30 @@ export class PaneTable {
    * its lines still set the room a plate keeps under its rows when a pointer brings one, as `draw` does for every other pane.
    */
   observe(ctx: CanvasRenderingContext2D, room: TableRoom, spec: TableSpec): void {
-    if (room.rest === true && !room.pointing) this.#takeRest(measureOn(ctx), room, spec);
+    const top = this.#top();
+    if (room.rest === true && !room.pointing) this.#takeRest(measureOn(ctx), top ? { ...room, h: room.h - top } : room, spec);
+  }
+  /** The room kept over the rows (`TableHost.top`), whole px, 0 without. */
+  #top(): number { const top = this.host.top?.() ?? 0; return Number.isFinite(top) && top > 0 ? Math.round(top) : 0; }
+
+  /**
+   * The label of the card's line under the pointer, as last drawn, or null. The lines are not the table's to own (`owns`): the time read stays read,
+   * so a pane may light what a line names, as long as that changes nothing the lines say.
+   */
+  lineAt(pointer: { x: number; y: number } | null): string | null {
+    const at = this.#at;
+    if (!at || !pointer || !at.summary.length) return null;
+    const box = this.host.canvas.getBoundingClientRect(), x = pointer.x - box.left - this.host.left(), y = pointer.y - box.top;
+    const left = at.plate ? at.left + at.width - at.summaryW : at.left;
+    if (x < left || x > left + at.summaryW) return null;
+    let top = at.y0 + at.height + SEP;
+    for (let i = 0; i < at.summary.length; i++) {
+      const row = at.summary[i]!;
+      if (row.rule && i > 0) top += RULE;
+      if (y >= top && y < top + at.rowH) return row.label ?? null;
+      top += at.rowH;
+    }
+    return null;
   }
 
   /** Whether a press at `x` is the table's: over a table whose rows take a click; one only read lets a drag move the time axis as over the plot. */
@@ -527,7 +649,7 @@ export class PaneTable {
     const lines = spec.lines ?? [], now = this.now(), rows = rowsIn(measure, { ...room, pointing: true }, spec);
     const key = `${room.h}\u0001${spec.heads.join('\u0001')}\u0001${spec.restKey ?? ''}`;
     if (key !== this.#restKey) { this.#restKey = key; this.#stood = []; this.#saying = null; this.#misfit = null; }
-    const lift = rows ? Math.max(liftUnder(rows, room, lines, spec.brief ?? []), longestUnder(rows, room, spec.restLines ?? [])) : 0, said = this.#saying;
+    const lift = rows ? Math.max(liftUnder(rows, room, lines, fallbacks(spec)), longestUnder(rows, room, spec.restLines ?? [])) : 0, said = this.#saying;
     if (said && (said.lift === lift ? now : said.last) - said.since >= REST_STAND_MS) this.#stand(said.lift, now);
     this.#saying = said?.lift === lift ? { lift, since: said.since, last: now } : { lift, since: now, last: now };
     const stood = this.#stood;

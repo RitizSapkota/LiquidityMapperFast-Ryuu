@@ -9,7 +9,7 @@ const AT = Date.UTC(2026, 10, 29, 23, 25);
 const ALL: LiqView = { liq: true, stops: true, takes: true, group: 'all' };
 const source = (o: { live?: boolean; takes?: 'ready' | 'unavailable' | 'missing' | 'loading'; old?: boolean; absent?: boolean } = {}) => ({
   view: ALL, takesState: o.takes ?? 'ready', asOfs: () => ({ liq: AT, orders: o.old ? AT - 3 * 3_600_000 : AT }), ordersOld: () => !!o.old,
-  ordersAbsent: () => !!o.absent, attribution: () => o.live === false ? 'Powered by HyperTracker' : LIVE_ATTRIBUTION,
+  ordersAbsent: () => !!o.absent, attribution: () => o.live === false ? 'Powered by Ryuu' : LIVE_ATTRIBUTION,
 }) as unknown as Parameters<typeof liqNote>[0];
 
 test('the Liq tab\'s foot (short note): the venue, the time and whose data, in no language\'s words; the map\'s note stays whole (Karl, 2026-11-29)', () => {

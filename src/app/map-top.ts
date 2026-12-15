@@ -2,9 +2,12 @@
  * The map's top strip as one system (Karl, 2026-11-21: "each layer came at a different time, so now it looks not coherent"; of three
  * proposals, same layout with one style, one grid, one grid with History in the levels panel, he chose the grid with History kept on the map,
  * where people see it). Every column beside the map has the same heading: its name on the corner tools'
- * row (the liquidation column's levels button, "Profile" for the book's column, the measure's name for a Volume profile column), then its
+ * row (the liquidation column's levels button, "Profile" for the book's column, the measure's name for a Volume profile column; under a drawn
+ * split each column's title over its own column, the levels button a settings button at the column's right end: 2026-12-03), then its
  * figures from one line under that row, 12 px a line, so the same figure stands at the same height in every column; notes come after the
- * figures. What stands there has three roles, each with one look:
+ * figures. What a profile's scale is stands under the column instead, on the time axis's strip, empty there (`footScale`; Karl, 2026-12-13: four
+ * lines of maxima over the profiles hid them, and pointing at the column's ends says the totals). What stands there has three roles, each
+ * with one look:
  * - a control (pressed) is a map button (`styles.css`): the corner tools, the levels button, History; 26 px tall, 23 in the Bevel frame;
  * - a name (what a column, a sub-column or a lane is) is `nameFont` in the text colour;
  * - a figure or a note (how much; why) is `bodyFont`, muted; a warning (a group's orders not on the server, a measure's record cut short) is
@@ -70,25 +73,11 @@ export function liqHeading(frame: string | undefined, lines: number, history: bo
 }
 
 /**
- * The split's two names on the levels button, which under a drawn split is as wide as the column (`room` px, its left edge at the column's
- * inset): each name stands as far into its own sub-column as the first does into the left one (the button's inset, its border `border` and
- * its left padding `pad`), the divider on the sub-columns' own (`subX` px from the column's left edge), neither name past the divider or
- * the arrow in the button's right padding (`arrow`). Positions are from the left of the button's padding box, where its absolutely placed
- * children are measured from.
+ * What a column's longest bar holds, said under the column: the first of `words` that fits `room` px, '' where none does, never cut (a cut
+ * figure is another figure). It stands on the time axis's strip, so it covers no level. Each column says its own: columns on scales of their
+ * own draw bars of one length for different amounts (owner, 2026-11-21).
  */
-export function splitNames(o: { subX: number; room: number; border: number; pad: number; arrow: number }): { firstMax: number; divider: number; secondLeft: number; secondMax: number } {
-  const divider = o.subX - HEAD_INSET - o.border, into = HEAD_INSET + o.border + o.pad, secondLeft = divider + into;
-  return { firstMax: Math.max(0, divider - o.pad - 4), divider, secondLeft, secondMax: Math.max(0, o.room - 2 * o.border - o.arrow - secondLeft) };
-}
-/**
- * The same for any number of sub-columns (`subXs` each divider's place from the column's left edge, left to right): the first name's widest,
- * then each divider, and each later name's left and widest (the last one's up to the arrow).
- */
-export function splitNamesOf(o: { subXs: readonly number[]; room: number; border: number; pad: number; arrow: number }): { firstMax: number; dividers: number[]; lefts: number[]; maxes: number[] } {
-  const into = HEAD_INSET + o.border + o.pad, dividers = o.subXs.map(x => x - HEAD_INSET - o.border), lefts = dividers.map(d => d + into);
-  const end = o.room - 2 * o.border - o.arrow;
-  return { firstMax: Math.max(0, (dividers[0] ?? end) - o.pad - 4), dividers, lefts, maxes: lefts.map((l, i) => Math.max(0, (i < lefts.length - 1 ? dividers[i + 1]! - o.pad - 4 : end) - l)) };
-}
+export const footScale = (measure: (text: string) => number, words: readonly string[], room: number): string => words.find(text => measure(text) <= room) ?? '';
 
 /** What a line of a heading is: a name (whose levels), a note (what the curve leaves out), or a warning. */
 export type HeadRole = 'name' | 'note' | 'warn';

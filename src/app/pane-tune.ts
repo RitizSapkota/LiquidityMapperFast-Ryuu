@@ -40,7 +40,7 @@ export function foldCount(count: number, avail: number, need: (k: number) => num
   return count;
 }
 
-export function addTune(head: HTMLElement, rest: readonly HTMLElement[], title: string, options: { fold?: boolean } = {}): Tune {
+export function addTune(head: HTMLElement, rest: readonly HTMLElement[], title: string, options: { fold?: boolean; keep?: number } = {}): Tune {
   head.classList.add('tuned');
   for (const node of rest) node.classList.add('rest');
   let sheet: Sheet | null = null, panel: Panel | null = null, folded = 0;
@@ -88,7 +88,9 @@ export function addTune(head: HTMLElement, rest: readonly HTMLElement[], title: 
     head.classList.add('tune-measuring');
     // The row's width with the last k folded, at its controls' own widths (none shrinks), with the figures' least room.
     const need = (k: number): number => { set(k); return head.getBoundingClientRect().width + gap + READOUT_MIN_PX; };
-    const k = foldCount(rest.length, avail, need);
+    // `keep` (Ryuu, 2026-12-15): the last few that always wait behind the key on a desktop, so a busy header stays one clean row.
+    // A header without figures (the order book) folds exactly those and lets the rest wrap as before.
+    const k = options.keep != null ? Math.min(options.keep, rest.length) : foldCount(rest.length, avail, need);
     head.classList.remove('tune-measuring');
     set(k);
   };

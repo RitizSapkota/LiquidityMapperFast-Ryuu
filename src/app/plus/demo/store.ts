@@ -20,7 +20,7 @@ export interface DemoLevels {
   readonly stops: boolean;
   /** Take-profit levels (never added into the curve). */
   readonly takes: boolean;
-  /** Whose levels: every trader's, or HyperTracker's profitable traders'. */
+  /** Whose levels: every trader's, or Ryuu's profitable traders'. */
   readonly traders: DemoTraders;
 }
 export interface DemoStore {

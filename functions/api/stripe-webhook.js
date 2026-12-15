@@ -5,7 +5,7 @@
 //   the UK subscription emails (directive 16 §2.1, functions/_lib/lifecycle.js): the cancellation confirmation with the date access ends,
 //   and the end-of-contract notice. In Stripe → Webhooks, this endpoint must listen to these three events and checkout.session.completed.
 // Needs: STRIPE_WEBHOOK_SECRET (Stripe Dashboard → Developers → Webhooks → this endpoint → Signing secret), STRIPE_SECRET_KEY.
-// Optional: a KV namespace bound as MEMBERS (where members are kept), RESEND_API_KEY + EMAIL_FROM (+ SUPPORT_EMAIL, DISCORD_URL) for the email.
+// Optional: a KV namespace bound as MEMBERS (where members are kept), RESEND_API_KEY + EMAIL_FROM (+ SUPPORT_EMAIL) for the email.
 import { DEFAULT_FROM, siteOrigin } from '../_lib/site.js';
 import { json, verifyWebhook } from '../_lib/stripe.js';
 import { db } from '../_lib/db.js';
@@ -25,7 +25,7 @@ async function sendWelcome(env, origin, to, sessionId) {
   if (!env.RESEND_API_KEY || !to) return 'skipped';
   const site = (env.SITE_URL || origin).replace(/\/+$/, '');
   const mail = renderWelcome({
-    siteUrl: `${site}/`, logoUrl: `${site}/assets/logo-email.png`, discordUrl: env.DISCORD_URL || `${site}/discord.html`,
+    siteUrl: `${site}/`, logoUrl: `${site}/assets/logo-email.png`, chatUrl: `${site}/chat`,
     terminalUrl: `${site}/members.html#terminal`, academyUrl: `${site}/academy.html`, supportEmail: env.SUPPORT_EMAIL || 'support@ryuucapital.example',
   });
   const res = await fetch('https://api.resend.com/emails', {

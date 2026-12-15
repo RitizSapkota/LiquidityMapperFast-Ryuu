@@ -71,7 +71,7 @@ export const cancelledMail = (origin, endsMs, price) => brandMail({
   origin, subject: 'Your Ryuu Membership is cancelled', label: 'CANCELLATION CONFIRMED', heading: 'Your cancellation is confirmed.',
   paras: [
     `You have cancelled your Ryuu Membership (${price}). **No further payments will be taken.**`,
-    `Your access continues until **${longDate(endsMs)}**, the end of the period you have already paid for. After that the terminal, the member area and the private Discord close.`,
+    `Your access continues until **${longDate(endsMs)}**, the end of the period you have already paid for. After that the terminal, the member area and the members' desk chat close.`,
     'Changed your mind? You can restart your membership from the member area before that date, or join again at any time.',
     'Keep this email as written confirmation that your subscription contract ends on that date.',
   ],
@@ -82,7 +82,7 @@ export const endedMail = (origin, endedMs, price) => brandMail({
   origin, subject: 'Your Ryuu Membership has ended', label: 'MEMBERSHIP ENDED', heading: 'Your membership has ended.',
   paras: [
     `Your Ryuu Membership (${price}) ended on **${longDate(endedMs)}**. Your subscription contract is now over and **no further payments will be taken**.`,
-    'Your access to the terminal, the member area and the private Discord has closed. Your saved layouts stay in your own browser.',
+    'Your access to the terminal, the member area and the desk chat has closed. Your saved layouts stay in your own browser.',
     'Thank you for being a member. You are welcome back any time.',
   ],
   button: { text: 'Rejoin Ryuu Capital', href: `${origin}/join` },

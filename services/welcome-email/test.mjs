@@ -35,7 +35,7 @@ test('the email is Ryuu Capital only: its links stay on the site, and it names n
   const html = await readFile(join(cfg.outbox, 'pay_3.html'), 'utf8');
   const { text, subject } = renderWelcome(cfg.links);
   for (const s of [html, text, subject]) assert.ok(!/whop|liquiditymapper|karl|binance|hypertracker|marketlens/i.test(s), 'another brand is named');
-  assert.match(html, /href="https:\/\/ryuu\.test\/discord\.html"/);
+  assert.match(html, /href="https:\/\/ryuu\.test\/chat"/);
   assert.match(html, /Welcome to Ryuu Capital\./);
   const links = [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]).filter((h) => !h.startsWith('mailto:'));
   assert.ok(links.every((h) => h.startsWith('https://ryuu.test/')), `a link leaves the site: ${links.join(', ')}`);

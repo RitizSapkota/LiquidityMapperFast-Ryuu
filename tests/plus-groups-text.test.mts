@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /**
- * Plus ships with two trader groups, everyone and HyperTracker's profitable traders (Karl, 2026-11-18). A group that was removed must not be
+ * Plus ships with two trader groups, everyone and Ryuu's profitable traders (Karl, 2026-11-18). A group that was removed must not be
  * named anywhere a visitor or a reader of the repository's pages could meet it: the page's code and its language packs, the Guide and the
  * help (both in src/app), README.md, docs/reference.md and docs/plus.md. Words that merely contain the letters ("provenance") are not the name.
  */

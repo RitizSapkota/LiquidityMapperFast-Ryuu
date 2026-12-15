@@ -6,8 +6,10 @@ import { LiquidationBook, fromWire as liquidationFromWire, type Liquidation } fr
 import { LIQUIDATIONS_PER_ANSWER } from '../shared/liquidations.ts';
 import { FlowBook } from './flow-book.ts';
 import type { AppState, Store, CandleRow, Market, OiBar } from './store.ts';
-import type { WorkerIn, WorkerOut, RasterStats } from './worker/raster.worker.ts';
-import type { CellShare } from './cell-sources.ts';
+import type { WorkerIn, WorkerOut, RasterGroup, RasterStats } from './worker/raster.worker.ts';
+import type { HeatScale } from './heatmap/scales.ts';
+import type { RasterPurpose } from './heatmap/scale-preview.ts';
+import type { CellAnswer } from './cell-sources.ts';
 import type { DepthNow } from './depth-series.ts';
 import type { Bounds } from './view.ts';
 import type { LtParams, LtSeries } from './lt.ts';
@@ -36,6 +38,7 @@ import { pacedFetcher } from './paced-get.ts';
 import { scriptChunk } from './script/bars.ts';
 import { ANCHOR_REACH_MS, ROLLING_MAX_BARS } from './vwap/vwap.ts';
 import { LiqLevelsSource } from './liq-levels.ts';
+import type { ChartHistory } from './archive/chart-history.ts';
 import { TapeRing, tapeCapacity } from './tape/ring.ts';
 import { isPhone } from './device.ts';
 import type { SumRow } from '../shared/print-sums.ts';
@@ -99,8 +102,14 @@ function answered(sets: readonly { id: string; step: number }[], ids: readonly s
   return ids.map(id => byId.get(id) ?? { id, step: 0 });
 }
 
+/**
+ * The colour scale's part of a raster request (`Hub.raster`; heatmap/scales.ts): `lit` a fraction, `spot` the spot markets among those
+ * enabled, `auto` / `force` / `spanP` what the page's own window would follow (`nextBaseline`), `view` the part of the raster on screen.
+ * Left out, the raster is Classic.
+ */
+export interface RasterScale { scale: HeatScale; lit?: number; spot?: string[]; auto?: boolean; force?: boolean; spanP?: number; view?: Bounds; preview?: boolean }
 /** `coins`: the grid and its percentiles are in coins (app/units.ts), as the request asked; else in dollars. */
-export interface RasterResult { id: number; w: number; h: number; data: Float32Array; stats: RasterStats; bounds: Bounds; coins: boolean }
+export interface RasterResult { id: number; w: number; h: number; data: Float32Array; stats: RasterStats; bounds: Bounds; coins: boolean; scale?: HeatScale; score?: Float32Array | null; groups?: RasterGroup[]; purpose?: RasterPurpose; viewKey?: string; dataVersion?: number }
 
 /** Owns data loading: bootstrap, live socket, candles, OI, recorded columns and the raster worker. */
 /**
@@ -135,7 +144,7 @@ export const OI_RECENT_BARS = 500;
  */
 export const OI_OLDER_MAX_BARS = 3_000;
 /** How long the view must stay before older bars are asked for: a zoom passing through asks nothing. */
-const OI_REACH_SETTLE_MS = 400;
+const OI_REACH_SETTLE_MS = 120;
 /** An older read that brought nothing back where history was expected is asked again this much later, this many times at most. */
 const OI_OLDER_RETRY_MS = 60_000, OI_OLDER_TRIES = 3;
 /** Two runs of bars by time, oldest first, `b`'s bar where both have one. */
@@ -185,6 +194,8 @@ const COLUMN_STEP_SETTLE_MS = 200;
 const COLUMN_FILES_WAIT_MS = 6_000;
 /** Where the columns drawn cover less than this of the view, others stand in until its own are in (`Hub.#coarserColumns`). */
 const STAND_IN_SHARE = 0.6;
+/** The long history's overview is asked for at most this often, whatever its answer lacked (a book that has joined since). */
+const OVERVIEW_EVERY_MS = 15_000;
 /**
  * On the server's page the map's first columns are read before the other history (open interest, the volume profile and value areas, the
  * bubbles and liquidations, the flow's minutes, the flow strip's sizes and price), or this long at most (`Hub.mapFirst`): the books are known
@@ -224,7 +235,9 @@ export class Hub {
   readonly worker: Worker;
   #ready: Promise<void>;
   #rasterId = 0;
-  #inflight = new Map<number, Bounds>();
+  #inflight = new Map<number, { bounds: Bounds; scale: HeatScale; purpose: RasterPurpose; viewKey: string; dataVersion: number }>();
+  /** True while a heatmap raster request is running in the worker. */
+  get rasterBusy(): boolean { return this.#inflight.size >= 1; }
   /**
    * The recorded columns the worker holds, by step and instrument (see `ColumnHolds`): each instrument is asked for on its own account, so a
    * book that comes or goes, or a zoom back to a step held, does not ask the source for the whole window of every instrument again.
@@ -272,7 +285,7 @@ export class Hub {
   #loaded: { key: string; instrument: string } | null = null;
   #oiKey = '';
   /** Counts the requests for the series and for open interest, so an answer can tell whether it is still the one wanted (the key names the context, not the request). */
-  #seriesGen = 0; #oiGen = 0;
+  #seriesGen = 0; #oiGen = 0; #olderGen = 0;
   /** The live candles of the latest tick, so an answer that arrives after them can be brought up to date with them. */
   #liveCandles: TickMessage['candles'] = {};
   /** The live minutes folded into the display candle, when it spans more than one. */
@@ -319,6 +332,8 @@ export class Hub {
   onTape: () => void = () => {};
   /** A gap of a market was filled from its venue's trade history over [from, to) (the browser engine's recovery): never a flash or a sound. */
   onRecovered: (id: string, from: number, to: number) => void = () => {};
+  /** The local server committed healed SQLite history over `[from, to)` for `ids`: invalidate browser gap caches and refresh panes. */
+  onHealed: (from: number, to: number, ids: string[]) => void = () => {};
   /** The live connection's handle, so the dust can be asked for or stopped. */
   #live: { close(): void; tape(on: boolean): void } | null = null;
   /** The live stream has been asked for and has not opened yet (the page's first seconds). */
@@ -530,9 +545,10 @@ export class Hub {
   /** Called when the flow book changed (new seconds or history), about once a second. */
   onFlowChanged: () => void = () => {};
   #flowLoading = false;
+  #flowGen = 0;
   /** Whether the source answers older flow a minute at a time ('unavailable': the browser engine, which keeps a day, or a server from before). */
   flowMinutesState: 'ready' | 'unavailable' = 'ready';
-  #flowMinutesLoading = false; #flowMinutesRetryAt = 0;
+  #flowMinutesLoading = false; #flowMinutesRetryAt = 0; #flowMinutesGen = 0;
   /** The window the print book was last filled for, and the smallest order it was asked from. */
   /** The window of history the print book was last answered for, from which smallest size, and whether the answer was cut to its largest. */
   #printsWindow: { t0: number; t1: number; min: number; cut: boolean; live: boolean } | null = null;
@@ -548,7 +564,7 @@ export class Hub {
   readonly ltLane: LtLane;
   /** Called when the lane holds something new (or failed), so the pane draws again. */
   onLtLane: () => void = () => {};
-  #cellWaiters = new Map<number, (items: CellShare[]) => void>();
+  #cellWaiters = new Map<number, (answer: CellAnswer) => void>();
   /** Bumped whenever new recorded columns reach the worker, so derived series know to recompute. */
   columnsVersion = 0;
   /** Step of the recorded columns the worker currently holds. */
@@ -635,6 +651,56 @@ export class Hub {
     if (metric === 'volume') this.ensureTraded(ids, from, to, step, live, period);
     else this.ensureMetricProfile(metric, ids, from, to, step, live, period, thresholds);
   }
+  /** A membership's older history (archive/chart-history.ts), on a page that has one. */
+  older: Pick<ChartHistory, 'first' | 'flowFirst'> | null = null;
+  /** The source has more than it answered (the older history came), or Plus was revoked (`revoked = true`). */
+  olderChanged(revoked = false): void {
+    this.#flowMinutesGen++;
+    if (revoked) {
+      this.#flowGen++;
+      this.flow.clear();
+      this.prints.clear();
+      this.liquidations.clear();
+      this.#printsWindow = null; this.#liquidationsWindow = null;
+      this.#flowMinutesRetryAt = 0;
+      this.onFlowChanged(); this.onPrintsChanged(); this.onLiquidationsChanged();
+      return;
+    }
+    this.flow.forgetMinutes();
+    this.#flowMinutesRetryAt = 0; this.#printsWindow = null; this.#liquidationsWindow = null; this.onFlowChanged();
+  }
+  /** Flow history changed (a server gap-healing file landed or `through` advanced for a pending flow gap): reload flow without disturbing unrelated panes. */
+  flowChanged(): void {
+    this.#flowGen++; this.#flowMinutesGen++;
+    this.flow.invalidate(); this.flow.forgetMinutes();
+    this.#flowMinutesRetryAt = 0;
+    this.onFlowChanged();
+  }
+  #healGen = 0;
+  /** The local server committed healed SQLite history over `[from, to)` for `ids`: drop browser gap caches first, then refresh affected views. */
+  healed(from: number, to: number, ids: string[]): void {
+    this.#healGen++;
+    this.onHealed(from, to, ids);
+    this.ltLane.invalidateRange(from, to, ids);
+    this.#flowGen++; this.#flowMinutesGen++;
+    this.flow.invalidate(); this.flow.forgetMinutes();
+    this.#flowMinutesRetryAt = 0;
+    this.#printsWindow = null; this.#liquidationsWindow = null;
+    if (this.whale) this.whale.at = 0;
+    if (ids.length) {
+      for (const id of ids) this.#dropValueAreas(id, from, to);
+    } else {
+      this.valueAreas.clear(); this.windowProfiles.clear();
+    }
+    this.#tradedAsked = '';
+    this.#columns.expireRange(from, to, ids);
+    this.#columnsStale = true;
+    this.onFlowChanged();
+    this.onPrintsChanged();
+    this.onLiquidationsChanged();
+    this.onTraded();
+    this.onColumns();
+  }
   /** Oldest recorded depth minute across instruments (ms), or 0 when nothing is recorded. */
   recordedSince = 0;
   /**
@@ -648,10 +714,19 @@ export class Hub {
     const archive = this.source.archiveFirst?.() ?? null;
     return archive !== null && archive > 0 && (this.recordedSince <= 0 || archive < this.recordedSince) ? archive : this.recordedSince;
   }
+  /** Where the depth begins for framing a view (`HeatPane.fit`): as `depthSince`, the long history counted from when it is known to be coming. */
+  framedSince(): number {
+    const ahead = this.source.archiveAhead?.() ?? null;
+    return ahead !== null && ahead > 0 && (this.recordedSince <= 0 || ahead < this.recordedSince) ? ahead : this.recordedSince;
+  }
+  /** Where the long history begins became known: a view nobody has moved is framed on it. */
+  onDepthFrom: () => void = () => {};
   /** Instrument with candle history to fall back to when the selected market has none. */
   #reference = '';
   /** Instruments with an open-interest series to fall back to, best first. */
   #oiReferences: string[] = [];
+  /** Authoritative per-book price grid steps reported by bootstrap (used when archive tiles fill an empty server window). */
+  #bootSteps: Record<string, number> = {};
 
   constructor(readonly store: Store, readonly source: DataSource, options: { paced?: boolean } = {}) {
     this.#paced = options.paced === true;
@@ -673,13 +748,19 @@ export class Hub {
         if (message.type === 'ready') resolve();
         else if (message.type === 'error') console.error('raster worker:', message.message);
         else if (message.type === 'lt') { this.#ltWaiters.get(message.id)?.({ times: message.times, bid: message.bid, ask: message.ask, estimated: message.estimated, stepMs: message.stepMs, ...(message.parts ? { parts: message.parts } : {}), ...(message.approx ? { approx: message.approx } : {}) }); this.#ltWaiters.delete(message.id); }
-        else if (message.type === 'cell') { this.#cellWaiters.get(message.id)?.(message.items); this.#cellWaiters.delete(message.id); }
+        else if (message.type === 'cell') { this.#cellWaiters.get(message.id)?.({ items: message.items, reach: message.reach }); this.#cellWaiters.delete(message.id); }
         else if (message.type === 'depth') { this.#depthWaiters.get(message.id)?.({ k: message.k, bid: message.bid, ask: message.ask, bidCoin: message.bidCoin, askCoin: message.askCoin, present: message.present, centred: message.centred, mid: message.mid, stepMs: message.stepMs, newest: message.newest }); this.#depthWaiters.delete(message.id); }
         else {
-          const bounds = this.#inflight.get(message.id);
+          const inflight = this.#inflight.get(message.id);
           this.#inflight.delete(message.id);
           this.busyMs = message.busyMs;
-          if (bounds) this.onRaster({ id: message.id, w: message.w, h: message.h, data: message.data, stats: message.stats, bounds, coins: message.coins === true });
+          if (inflight) this.onRaster({
+            id: message.id, w: message.w, h: message.h, data: message.data, stats: message.stats,
+            bounds: inflight.bounds, coins: message.coins === true,
+            scale: message.scale ?? inflight.scale,
+            score: message.score ?? null, groups: message.groups,
+            purpose: inflight.purpose, viewKey: inflight.viewKey, dataVersion: inflight.dataVersion,
+          });
         }
       };
     });
@@ -702,6 +783,7 @@ export class Hub {
     }
     const boot = await this.source.bootstrap(expected ? { prefer: expected } : undefined);
     if (Number.isFinite(boot.now) && boot.now > 0) this.#sourceSkew = Date.now() - boot.now;
+    this.#bootSteps = { ...(boot.steps ?? {}) };
     const marketId = this.store.state.marketId || defaultMarket(boot.markets, boot.markInstrumentId);
     this.#noteRecorded(boot.recorded);
     this.#reference = boot.markInstrumentId; this.#oiReferences = boot.oiReferences ?? [];
@@ -730,13 +812,16 @@ export class Hub {
       onAbsorption: (groups, minutes) => { this.absorption.add(groups); this.absorption.addMinutes(minutes); this.onAbsorptionChanged(); },
       // The large orders of the stretch are in the recording now, not among the fresh ones: the window held is asked for again.
       onRecovered: (id, from, to) => { this.#printsWindow = null; this.#dropValueAreas(id, from, to); this.onRecovered(id, from, to); },
+      // Local server committed healed SQLite history: invalidate gap caches and refresh affected panes with authoritative local rows.
+      onHealed: (from, to, ids) => this.healed(from, to, ids),
       // The browser's recordings came after its feeds: the flow held is the live seconds alone, the open interest lacks the readings kept
       // (read whole once, then only its newest bars), and the recording begins earlier than it said. Columns answered from the newest
       // recordings alone (`columnsEarly`) are asked for whole again, as when the long history's tiles come (drawn meanwhile).
       onHistory: columnsEarly => {
-        this.flow.invalidate(); this.onFlowChanged(); this.#oiGen++; this.#oiHeld = null; this.#oiPool.clear(); void this.loadOi().catch(() => undefined); void this.refreshMarkets();
+        this.flow.invalidate(); this.onFlowChanged(); this.#oiGen++; this.#olderGen++; this.#oiHeld = null; this.#oiPool.clear(); this.#oiOlder = null; this.#olderEmpty = null; this.#olderWant = null; void this.loadOi().catch(() => undefined); void this.refreshMarkets();
         if (columnsEarly) { this.#columns.expireWhole(); this.#columnsStale = true; this.onColumns(); }
       },
+      onDepthFrom: () => this.onDepthFrom(),
       onPrints: items => {
         const live = items.flatMap(row => { const p = fromWire(row); return p ? [p] : []; });
         const fresh = this.prints.add(live);
@@ -1294,9 +1379,14 @@ export class Hub {
     const floor = (Math.floor(now / tf) - OI_RECENT_BARS - OI_OLDER_MAX_BARS) * tf;
     const want = Math.max(floor, (Math.floor(t0 / tf) - 1) * tf), older = this.#olderFor(key);
     const held = older ? older.from : (Math.floor(now / tf) - OI_RECENT_BARS) * tf;
-    if (want >= held || this.#olderReading === key) { if (this.#reachTimer && want >= held) { clearTimeout(this.#reachTimer); this.#reachTimer = null; } return; }
+    if (want >= held) { if (this.#reachTimer) { clearTimeout(this.#reachTimer); this.#reachTimer = null; } return; }
     // An older read that came back empty where history was expected waits a minute before it is asked again.
     if (this.#olderEmpty?.key === key && now < this.#olderEmpty.retryAt) return;
+    // While an older read is already in flight, remember the deepest requested timestamp so it chains immediately on completion.
+    if (this.#olderReading === key) {
+      this.#olderWant = this.#olderWant?.key === key ? { key, want: Math.min(this.#olderWant.want, want) } : { key, want };
+      return;
+    }
     if (this.#reachTimer) clearTimeout(this.#reachTimer);
     // Up to the recent candles' first bar included: a page's Binance read answers the newest 500 readings of the recent window's 501, so that bar
     // may be in neither read otherwise.
@@ -1307,6 +1397,8 @@ export class Hub {
   #reachTimer: ReturnType<typeof setTimeout> | null = null;
   /** The key an older read is under way for. */
   #olderReading: string | null = null;
+  /** The deepest older timestamp asked for while `#olderReading` is in flight, chained immediately when it completes. */
+  #olderWant: { key: string; want: number } | null = null;
   /** An older read for `key` that came back empty where history was expected: when it may be asked again, and how often it was. */
   #olderEmpty: { key: string; from: number; retryAt: number; tries: number } | null = null;
   /**
@@ -1319,11 +1411,12 @@ export class Hub {
   /** Reads every market on screen over [from, to) and puts what comes before the bars held. */
   async #loadOiOlder(key: string, from: number, to: number): Promise<void> {
     const parts = this.#oiHeldParts(this.#oiTf); if (!parts) return;
-    const timeframe = this.store.state.timeframe;
+    const timeframe = this.store.state.timeframe, gen = this.#olderGen;
     this.#olderReading = key;
     try {
       const read = await Promise.all(parts.map(async part => ({ id: part.id, usdAt: part.usdAt, bars: await this.oiSeries(part.id, timeframe, from, to, part.usdAt).then(series => series.bars, (): OiBar[] => []) })));
-      if (this.#oiKey !== key) return;
+      // Another choice, or the recordings landed meanwhile and this was asked before them: the view's next drawing asks again.
+      if (this.#oiKey !== key || this.#olderGen !== gen) return;
       // Nothing came back for any market, though one had readings where the window ends (its history should go on before it): a failure as a
       // page's sources report one (an empty answer), asked again a minute later, three times, before the window is taken as having none.
       const got = read.some(r => r.bars.some(b => b[0] >= from && b[0] < to)), expected = parts.some(part => (part.bars[0]?.[0] ?? Infinity) <= to + this.#oiTf);
@@ -1346,7 +1439,17 @@ export class Hub {
       if (merged.every((part, i) => part === held[i])) return;
       if (merged.length > 1) this.store.set({ oiParts: merged, oi: oiSumOf(merged, this.#oiTf).bars });
       else this.store.set({ oi: [...merged[0]!.bars] });
-    } finally { if (this.#olderReading === key) this.#olderReading = null; }
+    } finally {
+      if (this.#olderReading === key) this.#olderReading = null;
+      const next = this.#olderWant?.key === key ? this.#olderWant.want : null;
+      if (next !== null) {
+        this.#olderWant = null;
+        const older = this.#olderFor(key), now = Date.now();
+        if (this.#oiKey === key && older && next < older.from && !(this.#olderEmpty?.key === key && now < this.#olderEmpty.retryAt)) {
+          void this.#loadOiOlder(key, next, older.from);
+        }
+      }
+    }
   }
 
   /**
@@ -1453,10 +1556,10 @@ export class Hub {
     if (have && have.min === minUsd && have.t0 <= view.t0 && (have.live || have.t1 >= Math.min(view.t1, Date.now())) && !narrower) return;
     const span = view.t1 - view.t0, from = Math.floor(view.t0 - span * 0.5), to = Math.ceil(Math.min(view.t1 + span * 0.1, Date.now() + MINUTE)), live = to >= Date.now();
     this.#printsLoading = true;
-    const connection = this.#connection;
-    // An answer may add its prints whenever it comes, but it covers the window only for the connection it was asked on: one asked before the stream broke says nothing about the time the stream was down.
+    const connection = this.#connection, healGen = this.#healGen;
+    // An answer may add its prints whenever it comes, but it covers the window only for the connection & heal rev it was asked on.
     // The book keeps a live window open-ended, so the orders the stream adds after it are kept like the window's own.
-    this.source.prints(from, to, minUsd).then(rows => { this.prints.add(rows, { from, to: live ? Infinity : to }); if (connection === this.#connection) this.#printsWindow = { t0: from, t1: to, min: minUsd, cut: rows.length >= PRINTS_PER_ANSWER, live }; this.onPrintsChanged(); }, () => { /* the next frame retries */ }).finally(() => { this.#printsLoading = false; });
+    this.source.prints(from, to, minUsd).then(rows => { this.prints.add(rows, { from, to: live ? Infinity : to }); if (connection === this.#connection && healGen === this.#healGen) this.#printsWindow = { t0: from, t1: to, min: minUsd, cut: rows.length >= PRINTS_PER_ANSWER, live }; this.onPrintsChanged(); }, () => { /* the next frame retries */ }).finally(() => { this.#printsLoading = false; });
   }
 
   /**
@@ -1537,10 +1640,10 @@ export class Hub {
     if (have && have.min === minUsd && have.t0 <= view.t0 && (have.live || have.t1 >= Math.min(view.t1, Date.now())) && !narrower) return;
     const span = view.t1 - view.t0, from = Math.floor(view.t0 - span * 0.5), to = Math.ceil(Math.min(view.t1 + span * 0.1, Date.now() + MINUTE)), live = to >= Date.now();
     this.#liquidationsLoading = true;
-    const connection = this.#connection;
+    const connection = this.#connection, healGen = this.#healGen;
     source.liquidations(from, to, minUsd).then(rows => {
       this.liquidations.add(rows, { from, to: live ? Infinity : to }); this.liquidationsState = 'ready';
-      if (connection === this.#connection) this.#liquidationsWindow = { t0: from, t1: to, min: minUsd, cut: rows.length >= LIQUIDATIONS_PER_ANSWER, live };
+      if (connection === this.#connection && healGen === this.#healGen) this.#liquidationsWindow = { t0: from, t1: to, min: minUsd, cut: rows.length >= LIQUIDATIONS_PER_ANSWER, live };
       this.onLiquidationsChanged();
     }, () => { this.liquidationsState = 'unavailable'; this.#liquidationsRetryAt = Date.now() + 15_000; this.onLiquidationsChanged(); }).finally(() => { this.#liquidationsLoading = false; });
   }
@@ -1769,12 +1872,18 @@ export class Hub {
     if (this.#flowLoading) return;
     const need = this.flow.missing(ids, from);
     if (!need.length) return;
+    const gen = this.#flowGen;
     this.#flowLoading = true; this.flow.begin(need);
     try {
       const to = Date.now() + MINUTE;
       for (let i = 0; i < need.length; i += 40) {
         const part = need.slice(i, i + 40);
-        try { this.flow.load(await this.source.flow(part, from, to), part, from); } catch { this.flow.fail(part); }
+        if (gen !== this.#flowGen) { this.flow.fail(need.slice(i)); break; }
+        try {
+          const frame = await this.source.flow(part, from, to);
+          if (gen !== this.#flowGen) { this.flow.fail(need.slice(i)); break; }
+          this.flow.load(frame, part, from);
+        } catch { this.flow.fail(part); }
       }
       this.onFlowChanged();
     } finally { this.#flowLoading = false; }
@@ -1791,11 +1900,18 @@ export class Hub {
     if (this.#flowMinutesLoading || Date.now() < this.#flowMinutesRetryAt) return;
     const need = this.flow.minutesMissing(ids, from, to);
     if (!need.length) return;
+    const gen = this.#flowMinutesGen;
     this.#flowMinutesLoading = true;
     try {
-      for (let i = 0; i < need.length; i += 40) { const part = need.slice(i, i + 40); this.flow.loadMinutes(await source.flowMinutes(part, from, to), part, from, to); }
-      this.flowMinutesState = 'ready';
-    } catch { this.flowMinutesState = 'unavailable'; this.#flowMinutesRetryAt = Date.now() + 60_000; }
+      for (let i = 0; i < need.length; i += 40) {
+        if (gen !== this.#flowMinutesGen) break;
+        const part = need.slice(i, i + 40);
+        const frame = await source.flowMinutes(part, from, to);
+        if (gen !== this.#flowMinutesGen) break;
+        this.flow.loadMinutes(frame, part, from, to);
+      }
+      if (gen === this.#flowMinutesGen) this.flowMinutesState = 'ready';
+    } catch { if (gen === this.#flowMinutesGen) { this.flowMinutesState = 'unavailable'; this.#flowMinutesRetryAt = Date.now() + 60_000; } }
     finally { this.#flowMinutesLoading = false; this.onFlowChanged(); }
   }
 
@@ -1855,6 +1971,7 @@ export class Hub {
       for (const ask of asks) {
         // A zoom to another step since the load began: that step's own load follows, and the rest of this one would only hold it up.
         if (stepMs !== this.#columnsWanted) break;
+        const healGen = this.#healGen;
         // The map's own load (`early`): a browser source may answer it from its newest recordings, and says so when its history lands.
         const frame = await this.source.columns(ask.ids, ask.from, ask.to, stepMs, false, true);
         let whole = frame.instruments, wholeIds = ask.ids;
@@ -1865,15 +1982,14 @@ export class Hub {
           const other = new Set(holds.gridChanged(stepMs, frame.instruments));
           const tails = frame.instruments.filter(set => !other.has(set.id));
           whole = []; wholeIds = [...other];
-          holds.recordTail(stepMs, answered(tails, ask.ids.filter(id => !other.has(id))), settled, clock);
+          if (healGen === this.#healGen) holds.recordTail(stepMs, answered(tails, ask.ids.filter(id => !other.has(id))), settled, clock);
           if (tails.length) this.#postColumns({ type: 'columnsTail', stepMs, from: ask.from, instruments: tails }, stepMs);
           // What the other steps hold for these markets was recorded on the old grid too.
           if (other.size) this.#forgetColumns(holds.forgetElsewhere(stepMs, wholeIds));
           if (other.size) whole = (await this.source.columns(wholeIds, reach.from, Math.min(Date.now() - this.#sourceSkew + MINUTE, reach.to), stepMs, false, true)).instruments;
         }
-        // Every instrument asked for is held from here on, answered or not: one a source leaves out is not asked for again on every frame
-        // (and has nothing in the worker: what it held for it is forgotten).
-        if (wholeIds.length) {
+        // Fence hold recording against a concurrent `healed()` so pre-heal responses cannot re-pin stale gaps.
+        if (wholeIds.length && healGen === this.#healGen) {
           const got = new Set(whole.map(set => set.id)), had = holds.at(stepMs), left = wholeIds.filter(id => !got.has(id) && had.has(id));
           holds.recordWhole(stepMs, answered(whole, wholeIds), reach, settled, clock);
           if (left.length) this.#forgetColumns([{ stepMs, ids: left }]);
@@ -1916,7 +2032,7 @@ export class Hub {
       const ids = group.ids.filter(holding);
       if (!ids.length) continue;
       const grids: Record<string, number> = {};
-      for (const id of ids) grids[id] = this.#columns.at(stepMs).get(id)?.grid ?? 0;
+      for (const id of ids) grids[id] = this.#columns.at(stepMs).get(id)?.grid || this.#bootSteps[id] || 0;
       const frame = await source.archiveRange(ids, group.from, group.to, stepMs, grids);
       answered = true; if (frame.partial) partial = true;
       const sets = frame.instruments.filter(set => holding(set.id));
@@ -1927,9 +2043,10 @@ export class Hub {
       }
       const same = sets.filter(set => !other.has(set.id));
       if (!same.length) continue;
+      if (frame.fillOnly) this.#columns.noteGrid(stepMs, same);
       const buffers = new Set<ArrayBuffer>();
-      for (const set of same) for (const array of [set.bins, set.bid, set.ask]) if (array.buffer instanceof ArrayBuffer) buffers.add(array.buffer);
-      this.#post({ type: 'columnsRange', stepMs, from: group.from, to: group.to, instruments: same }, [...buffers]);
+      for (const set of same) for (const array of [set.bins, set.bid, set.ask, set.lt]) if (array?.buffer instanceof ArrayBuffer) buffers.add(array.buffer);
+      this.#post({ type: 'columnsRange', stepMs, from: group.from, to: group.to, instruments: same, ...(frame.fillOnly ? { fillOnly: true } : {}) }, [...buffers]);
       if (stepMs === this.#columnsDrawn) this.#columnsChanged();
     }
     // The last of the files is in: the step that waited for them can be read.
@@ -1951,21 +2068,22 @@ export class Hub {
     const step = overviewStep(archive, now, this.source.archiveMinStep?.() ?? undefined);
     // The view's own columns are as coarse: they are as quick.
     if (step <= stepMs || holds.share(ids, t0, t1, step) > 0.98) return;
-    void this.#loadOverview([...ids], archive, step).catch(error => { this.#overviewRetryAt = performance.now() + 15_000; console.warn('long history:', error); });
+    void this.#loadOverview([...ids], archive, step).catch(error => console.warn('long history:', error));
   }
 
   async #loadOverview(ids: string[], first: number, step: number): Promise<void> {
     this.#overviewLoading = true;
     try {
       const clock = Date.now(), now = clock - this.#sourceSkew, from = Math.floor(first / step) * step, to = (Math.floor(now / step) + 1) * step;
+      const healGen = this.#healGen;
       const frame = await this.source.columns(ids, from, Math.min(now + MINUTE, to), step, false, true);
       this.#overview = step;
       this.#columnsComing.delete(step);
       if (frame.partial) this.#columnsPartial(step);
-      this.#columns.recordWhole(step, answered(frame.instruments, ids), { from, to }, settledBefore(now, step), clock);
+      if (healGen === this.#healGen) this.#columns.recordWhole(step, answered(frame.instruments, ids), { from, to }, settledBefore(now, step), clock);
       if (frame.instruments.length) this.#postColumns({ type: 'columns', stepMs: step, instruments: frame.instruments }, step);
       this.#forgetColumns(this.#columns.evict(step, this.#columnsDrawn, this.#columnsWanted, step));
-    } finally { this.#overviewLoading = false; }
+    } finally { this.#overviewLoading = false; this.#overviewRetryAt = performance.now() + OVERVIEW_EVERY_MS; }
     this.onColumns();
   }
 
@@ -2042,10 +2160,10 @@ export class Hub {
     return new Promise(resolve => { this.#depthWaiters.set(id, resolve); this.#post({ type: 'depth', id, enabled, t0, t1, w, radii: [...radii] }); });
   }
 
-  /** What each enabled instrument holds in the map cell [t0, t1) x [p0, p1). */
-  cell(enabled: string[], t0: number, t1: number, p0: number, p1: number): Promise<CellShare[]> {
+  /** What each enabled instrument holds in the map cell [t0, t1) x [p0, p1), and with `reach`, how many of their books reached its prices. */
+  cell(enabled: string[], t0: number, t1: number, p0: number, p1: number, reach = false): Promise<CellAnswer> {
     const id = ++this.#rasterId + 3_000_000;
-    return new Promise(resolve => { this.#cellWaiters.set(id, resolve); this.#post({ type: 'cell', id, enabled, t0, t1, p0, p1 }); });
+    return new Promise(resolve => { this.#cellWaiters.set(id, resolve); this.#post({ type: 'cell', id, enabled, t0, t1, p0, p1, reach }); });
   }
 
   /**
@@ -2060,12 +2178,20 @@ export class Hub {
   /** New minutes may have been recorded: the next `loadColumns` asks again for the windows that could have changed. */
   invalidateColumns(): void { this.#columnsStale = true; }
 
-  /** Ask the worker for a grid covering `bounds`, in coins with `coins` (app/units.ts). Returns false when too many requests are already running. */
-  raster(enabled: string[], bounds: Bounds, w: number, h: number, smooth: boolean, coins = false): boolean {
+  /**
+   * Ask the worker for a grid covering `bounds`, in coins with `coins` (app/units.ts), coloured by `scale` (Classic without). Returns false
+   * when too many requests are already running.
+   */
+  raster(
+    enabled: string[], bounds: Bounds, w: number, h: number, smooth: boolean, coins = false, scale?: RasterScale,
+    meta?: { purpose?: RasterPurpose; viewKey?: string; dataVersion?: number },
+  ): boolean {
     if (this.#inflight.size >= 1) return false;
     const id = ++this.#rasterId;
-    this.#inflight.set(id, { ...bounds });
-    this.#post({ type: 'raster', id, enabled, ...bounds, w, h, smooth, coins });
+    const reqScale: HeatScale = scale?.scale ?? 'classic';
+    const purpose: RasterPurpose = meta?.purpose ?? 'draw';
+    this.#inflight.set(id, { bounds: { ...bounds }, scale: reqScale, purpose, viewKey: meta?.viewKey ?? '', dataVersion: meta?.dataVersion ?? 0 });
+    this.#post({ type: 'raster', id, enabled, ...bounds, w, h, smooth, coins, ...(scale ?? { scale: 'classic' }) });
     return true;
   }
 }

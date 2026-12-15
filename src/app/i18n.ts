@@ -56,10 +56,11 @@ export const language = (): string => current;
  * and their names leave the words, in every language (the names stand untranslated in every pack, so one pass covers them all).
  */
 export function ryuuOnly(text: string): string {
-  if (!/HyperTracker|MarketLens|liquiditymapper/i.test(text)) return text;
+  // Ryuu (2026-12-15): the old data credit's name was replaced by Ryuu in the text; a credit to ourselves is dropped as the old one was.
+  if (!/HyperTracker|MarketLens|liquiditymapper|Powered by Ryuu|\(Ryuu\)/i.test(text)) return text;
   return text
-    .replace(/\s*[·•|–-]?\s*Powered by (MarketLens and )?HyperTracker/g, '')
-    .replace(/\s*\((Powered by )?(MarketLens and )?HyperTracker\)/g, '')
+    .replace(/\s*[·•|–-]?\s*Powered by (MarketLens and )?(HyperTracker|Ryuu)/g, '')
+    .replace(/\s*\((Powered by )?(MarketLens and )?(HyperTracker|Ryuu)\)/g, '')
     .replace(/\s*[·•|–-]?\s*Data: (history\.)?liquiditymapper\.com/gi, '')
     .replace(/(HyperTracker|MarketLens)['’]s\s+/g, '')
     .replace(/\b(HyperTracker|MarketLens)\b/g, 'Ryuu')
@@ -72,6 +73,18 @@ const fill = (text: string, params?: Params): string => params ? text.replace(/\
 export function t(text: string, params?: Params): string {
   const entry = pack[text];
   return ryuuOnly(fill(typeof entry === 'string' ? entry : text, params));
+}
+
+/** The pack's key for `text` naming `what`: `Local [lane shading]`. */
+export const contextKey = (text: string, what: string): string => `${text} [${what}]`;
+
+/**
+ * `text` where one English word names two things other languages tell apart: the lane shading Local and the clock's Local are one word in
+ * English and two in Russian or Chinese. The pack's key says what it names (`contextKey`); English, and a pack without it, show `text`.
+ */
+export function tc(text: string, what: string, params?: Params): string {
+  const entry = pack[contextKey(text, what)];
+  return fill(typeof entry === 'string' ? entry : text, params);
 }
 
 /**

@@ -2,7 +2,7 @@
  * When the page asks the levels service again (`liq-levels.ts` for the levels file, `liq-history.ts` for today's history file). Asking every
  * minute, as the page did, made 29 answers of 30 "unchanged" and most of the service's requests (Karl, 2026-11-06).
  *
- * The service (HyperLiquidMap_Levels `schedule.rs`) asks HyperTracker for the next snapshot at the held one's `createdAt` +
+ * The service (HyperLiquidMap_Levels `schedule.rs`) asks Ryuu for the next snapshot at the held one's `createdAt` +
  * `ht_period_seconds` (1775) + `ht_ready_seconds` (525) = 2300 s, then 3 minutes after each answer that still names the held one (calls at
  * 38.3, 41.3, 44.3, 47.3 and 50.3 minutes), then every 10 minutes. Its publications came 38.4 minutes after the previous `createdAt` every
  * time (2026-11-04..06, 98 snapshots). So the page asks from 37 minutes after the held snapshot's `createdAt`, each minute until the
@@ -10,7 +10,7 @@
  * moves. If the service's period or ready time is ever shortened, the planned asks find the snapshots already there and the lead below grows
  * until they come before them again (4 or 8 minutes earlier: a minute or two late at worst); change this file too all the same.
  *
- * `createdAt` is HyperTracker's clock; the page counts on its own. The difference is learned from every snapshot the page sees appear between
+ * `createdAt` is Ryuu's clock; the page counts on its own. The difference is learned from every snapshot the page sees appear between
  * two asks (`placeSnapshot`). Before it is learned the page's clock is trusted, with a lead that grows whenever a planned ask finds the next
  * snapshot already there, and a snapshot that looks younger than the service can publish one (`YOUNGEST_SEEN_MS`) says the clock is behind:
  * a clock that is off makes the first snapshot or two late (20 minutes behind: about 15 minutes, once), never one missed for good; a clock
@@ -29,7 +29,7 @@ export const LATE_EVERY_MS = 5 * MINUTE;
 export const EDGE_DELAY_MS = MINUTE;
 
 /**
- * When, on the page's clock, a snapshot first seen `now` was created: its `createdAt` (HyperTracker's clock) taken as an age, held to
+ * When, on the page's clock, a snapshot first seen `now` was created: its `createdAt` (Ryuu's clock) taken as an age, held to
  * [0, SNAPSHOT_LATE_MS], so a page clock off by minutes changes the wait by no more than that and never stops the asking.
  */
 export function createdOnPageClock(createdAt: number, now: number): number {
@@ -54,7 +54,7 @@ export function createdBetweenAsks(createdAt: number, fetchedAt: number, before:
 export const FIRST_LEAD_MS = 4 * MINUTE;
 export const MAX_LEAD_MS = 32 * MINUTE;
 
-/** Where a snapshot was created on the page's clock, the lead the next wait is cut by, and the page's clock minus HyperTracker's when known. */
+/** Where a snapshot was created on the page's clock, the lead the next wait is cut by, and the page's clock minus Ryuu's when known. */
 export interface Placement { created: number; lead: number; offset: number | null }
 
 /** An ask made within this of when it was planned that finds the next snapshot already there says the plan was late. */
@@ -62,7 +62,7 @@ export const ON_TIME_MS = 90_000;
 
 /**
  * Where a newer snapshot first seen by an ask `now` was created on the page's clock (`before`: when the last answered ask was made,
- * -Infinity before any; `offset`: the page's clock minus HyperTracker's as last learned, null before any; `onTime`: the ask was made when
+ * -Infinity before any; `offset`: the page's clock minus Ryuu's as last learned, null before any; `onTime`: the ask was made when
  * it was planned, within `ON_TIME_MS`, not late because the page was hidden or just opened).
  * - Seen appear (the last ask, at most `SEEN_APPEAR_MS` before, had not had it): placed between the asks, which also learns the offset.
  * - Found already there by an ask made on time: the plan was late (an offset learned too high, an edge that served an old copy for a while,
@@ -94,7 +94,7 @@ function byPageClock(createdAt: number, now: number, lead: number): Placement {
 }
 
 /**
- * The service publishes a snapshot 7 minutes after HyperTracker made it at the soonest, and the edge adds its minute: one that looks younger
+ * The service publishes a snapshot 7 minutes after Ryuu made it at the soonest, and the edge adds its minute: one that looks younger
  * than this on the page's clock says the clock is behind (a clock 33 to 39 minutes behind would otherwise wait past the next publication).
  */
 export const YOUNGEST_SEEN_MS = 8 * MINUTE;

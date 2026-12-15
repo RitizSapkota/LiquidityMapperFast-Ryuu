@@ -1,5 +1,5 @@
-import type { Bounds } from '../view.ts';
-import { t } from '../i18n.ts';
+/** Time/price viewport mapped onto the heatmap canvas. */
+export interface Bounds { t0: number; t1: number; p0: number; p1: number }
 
 export interface HeatStyle {
   bid: [number, number, number]; bidSoft: [number, number, number];
@@ -11,6 +11,16 @@ export interface HeatStyle {
    * coins (app/units.ts), whose window is then in coins too. The floors written for dollars are this, so the two pictures are the same.
    */
   floor?: number;
+  /** Position shift for pre-scored grids ('apart' / 'walls'): 0.75 * (contrast - 50) / 50. */
+  shift?: number;
+  /**
+   * A pre-scored grid drawn with straight alpha, each cell its colour at alpha `a` (Walls, whose colours were chosen so): every other picture
+   * keeps the shader's colour times `a` at `a`², blended over a cleared canvas that is not premultiplied, which draws a faint cell darker
+   * (grey edges on a light theme). Only cells under 0.06 of the ramp have an alpha under 1, so the rest of the picture is the same.
+   */
+  straight?: boolean;
+  /** Key bands: pre-scored cells under this score are left empty and the rest spread over the whole ramp, with a soft edge (0 or absent = off). */
+  cut?: number;
 }
 
 /** What draws the map's heatmap: WebGL2 (`HeatGL`), or a 2D canvas where the browser gives the page no WebGL2 (`HeatCanvas`, canvas.ts). */
@@ -24,8 +34,13 @@ export interface HeatRenderer {
   readonly maxSize: number;
   /** What the last grid covers. */
   readonly coverage: Bounds | null;
-  /** A grid of `w` x `h` cells, two floats each (bids, asks), row 0 the lowest price, covering `bounds`. The renderer may keep `grid`: never change it after. */
-  upload(grid: Float32Array, w: number, h: number, bounds: Bounds): void;
+  /** A grid of `w` x `h` cells, two floats each (bids, asks), row 0 the lowest price, covering `bounds`, plus optional precomputed ramp scores (`w * h`). The renderer may keep `grid`/`score`: never change them after. */
+  upload(grid: Float32Array, w: number, h: number, bounds: Bounds, score?: Float32Array | null): void;
+  /** Optional named GPU texture slots: upload into `slot` (selecting it for drawing only when `select` is true), switch to a populated slot without re-uploading, and free unused slots. */
+  uploadSlot?(slot: string, grid: Float32Array, w: number, h: number, bounds: Bounds, score?: Float32Array | null, select?: boolean): void;
+  useSlot?(slot: string): boolean;
+  dropSlot?(slot: string): void;
+  dropSlots?(keep?: string): void;
   resize(width: number, height: number, dpr: number): void;
   clear(): void;
   draw(view: Bounds, style: HeatStyle): void;
@@ -43,10 +58,13 @@ precision highp sampler2D;
 in vec2 uv; out vec4 color;
 uniform sampler2D grid;
 uniform sampler2D lut;
+uniform sampler2D scoreTex;
 uniform vec4 view;   // t0, t1, p0, p1 of the screen
 uniform vec4 tex;    // t0, t1, p0, p1 covered by the texture
-uniform vec4 range;  // min, max, opacity, mode (0 = size ramp, 1 = two hues)
+uniform vec4 range;  // min, max, opacity, mode (0 = size ramp, 1 = two hues, 2 = pre-scored ramp)
 uniform float dollar;  // a dollar in the grid's units: 1, or a dollar's worth of coin (the floors below were written for dollars)
+uniform float shift;   // contrast shift added to pre-scored ramp positions
+uniform float cut;     // Key bands: scores under it are left empty (0 = off)
 uniform vec3 bidC, bidS, askC, askS;
 void main() {
   float t = mix(view.x, view.y, uv.x);
@@ -54,7 +72,22 @@ void main() {
   vec2 q = vec2((t - tex.x) / (tex.y - tex.x), (p - tex.z) / (tex.w - tex.z));
   if (q.x < 0.0 || q.x >= 1.0 || q.y < 0.0 || q.y >= 1.0) discard;
   ivec2 size = textureSize(grid, 0);
-  vec2 v = texelFetch(grid, ivec2(q * vec2(size)), 0).rg;
+  ivec2 cell = ivec2(q * vec2(size));
+  if (range.w > 1.5) {
+    float sc = texelFetch(scoreTex, cell, 0).r;
+    if (sc <= -1e8) discard;
+    float s = sc + shift;
+    if (s <= 0.0) discard;
+    if (cut > 0.0) {
+      if (s < cut) discard;
+      float r = clamp((s - cut) / max(1.0 - cut, 1e-3), 0.0, 1.0);
+      color = vec4(texture(lut, vec2(r, 0.5)).rgb, (0.12 + 0.88 * smoothstep(0.0, 0.5, r)) * range.z);
+      return;
+    }
+    color = vec4(texture(lut, vec2(clamp(s, 0.0, 1.0), 0.5)).rgb, smoothstep(0.0, 0.06, s) * range.z);
+    return;
+  }
+  vec2 v = texelFetch(grid, cell, 0).rg;
   float total = v.r + v.g;
   if (total <= 0.0) discard;
   if (range.w < 0.5) {
@@ -72,38 +105,42 @@ void main() {
   color = vec4(c, pow(a, 0.75) * range.z);
 }`;
 
+interface GlSlot {
+  texture: WebGLTexture;
+  scoreTex: WebGLTexture;
+  bounds: Bounds | null;
+  size: [number, number];
+  hasScore: boolean;
+}
+
 /** Draws a bid/ask USD grid texture as a colour-mapped heatmap. */
 export class HeatGL implements HeatRenderer {
   readonly kind = 'webgl2' as const;
   readonly gl: WebGL2RenderingContext;
   #program: WebGLProgram;
-  #texture: WebGLTexture;
+  #slots = new Map<string, GlSlot>();
+  #active = '';
   #lut: WebGLTexture;
   #loc: Record<string, WebGLUniformLocation | null> = {};
-  #bounds: Bounds | null = null;
-  #size: [number, number] = [0, 0];
 
   constructor(readonly canvas: HTMLCanvasElement) {
     const gl = canvas.getContext('webgl2', { premultipliedAlpha: false, alpha: true, antialias: false, preserveDrawingBuffer: true });
-    if (!gl) throw new Error(t('WebGL2 is required for the heatmap'));
+    if (!gl) throw new Error('WebGL2 is required for the heatmap');
     this.gl = gl;
     // A context that cannot draw the heatmap (a lost one, a shader the driver refuses) is let go at once: the page draws it without WebGL.
     try {
       const compile = (type: number, source: string) => {
         const shader = gl.createShader(type)!; gl.shaderSource(shader, source); gl.compileShader(shader);
-        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader) || t('shader compile failed'));
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader) || 'shader compile failed');
         return shader;
       };
       const program = gl.createProgram()!;
       gl.attachShader(program, compile(gl.VERTEX_SHADER, VERT)); gl.attachShader(program, compile(gl.FRAGMENT_SHADER, FRAG));
       gl.linkProgram(program);
-      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) || t('program link failed'));
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) || 'program link failed');
       this.#program = program;
-      for (const name of ['grid', 'lut', 'view', 'tex', 'range', 'dollar', 'bidC', 'bidS', 'askC', 'askS']) this.#loc[name] = gl.getUniformLocation(program, name);
-      this.#texture = gl.createTexture()!;
-      gl.bindTexture(gl.TEXTURE_2D, this.#texture);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      for (const name of ['grid', 'lut', 'scoreTex', 'view', 'tex', 'range', 'dollar', 'shift', 'cut', 'bidC', 'bidS', 'askC', 'askS']) this.#loc[name] = gl.getUniformLocation(program, name);
+      this.#slots.set('', this.#makeSlot());
       this.#lut = gl.createTexture()!;
       gl.bindTexture(gl.TEXTURE_2D, this.#lut);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -116,6 +153,25 @@ export class HeatGL implements HeatRenderer {
     }
   }
 
+  #makeSlot(): GlSlot {
+    const { gl } = this;
+    const texture = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const scoreTex = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, scoreTex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, 1, 1, 0, gl.RED, gl.FLOAT, new Float32Array([-1e9]));
+    return { texture, scoreTex, bounds: null, size: [0, 0], hasScore: false };
+  }
+
+  #deleteSlot(slot: GlSlot): void {
+    this.gl.deleteTexture(slot.texture);
+    this.gl.deleteTexture(slot.scoreTex);
+  }
+
   /** Install the 256×1 RGBA8 colour ramp used by the 'size' style. */
   setLut(rgba: Uint8Array): void {
     const { gl } = this;
@@ -125,14 +181,65 @@ export class HeatGL implements HeatRenderer {
   }
 
   get maxSize(): number { return this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE) as number; }
-  get coverage(): Bounds | null { return this.#bounds; }
+  get coverage(): Bounds | null { return this.#slots.get(this.#active)?.bounds ?? null; }
 
-  upload(grid: Float32Array, w: number, h: number, bounds: Bounds): void {
+  upload(grid: Float32Array, w: number, h: number, bounds: Bounds, score: Float32Array | null = null): void {
+    this.uploadSlot(this.#active, grid, w, h, bounds, score, true);
+  }
+
+  uploadSlot(slot: string, grid: Float32Array, w: number, h: number, bounds: Bounds, score: Float32Array | null = null, select = true): void {
     const { gl } = this;
-    gl.bindTexture(gl.TEXTURE_2D, this.#texture);
+    let entry = this.#slots.get(slot);
+    if (!entry) { entry = this.#makeSlot(); this.#slots.set(slot, entry); }
+    gl.bindTexture(gl.TEXTURE_2D, entry.texture);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, w, h, 0, gl.RG, gl.FLOAT, grid);
-    this.#bounds = bounds; this.#size = [w, h];
+    if (score && score.length === w * h) {
+      gl.bindTexture(gl.TEXTURE_2D, entry.scoreTex);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, w, h, 0, gl.RED, gl.FLOAT, score);
+      entry.hasScore = true;
+    } else {
+      if (entry.hasScore) {
+        gl.bindTexture(gl.TEXTURE_2D, entry.scoreTex);
+        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, 1, 1, 0, gl.RED, gl.FLOAT, new Float32Array([-1e9]));
+      }
+      entry.hasScore = false;
+    }
+    entry.bounds = bounds; entry.size = [w, h];
+    if (select) {
+      if (slot !== '' && this.#active === '' && this.#slots.has('')) {
+        this.#deleteSlot(this.#slots.get('')!);
+        this.#slots.delete('');
+      }
+      this.#active = slot;
+    }
+  }
+
+  useSlot(slot: string): boolean {
+    const entry = this.#slots.get(slot);
+    if (!entry || !entry.bounds || entry.size[0] === 0) return false;
+    this.#active = slot;
+    return true;
+  }
+
+  dropSlot(slot: string): void {
+    if (slot === this.#active) return;
+    const entry = this.#slots.get(slot);
+    if (!entry) return;
+    this.#deleteSlot(entry);
+    this.#slots.delete(slot);
+  }
+
+  dropSlots(keep?: string): void {
+    const keepKey = keep !== undefined && this.#slots.has(keep) ? keep : this.#active;
+    for (const [key, entry] of [...this.#slots]) {
+      if (key === keepKey) continue;
+      this.#deleteSlot(entry);
+      this.#slots.delete(key);
+    }
+    if (this.#slots.has(keepKey)) this.#active = keepKey;
   }
 
   resize(width: number, height: number, dpr: number): void {
@@ -150,17 +257,23 @@ export class HeatGL implements HeatRenderer {
     const { gl } = this;
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-    if (!this.#bounds || this.#size[0] === 0) return;
+    const active = this.#slots.get(this.#active);
+    if (!active || !active.bounds || active.size[0] === 0) return;
     gl.useProgram(this.#program);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, active.scoreTex);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.#lut);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.#texture);
-    const b = this.#bounds, l = this.#loc;
-    gl.uniform1i(l.grid!, 0); gl.uniform1i(l.lut!, 1);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, active.texture);
+    const b = active.bounds, l = this.#loc;
+    gl.uniform1i(l.grid!, 0); gl.uniform1i(l.lut!, 1); gl.uniform1i(l.scoreTex!, 2);
     // Absolute epoch-ms exceed float32 precision (~2 min at 1.8e12); send everything relative to the view origin.
     gl.uniform4f(l.view!, 0, view.t1 - view.t0, 0, view.p1 - view.p0);
     gl.uniform4f(l.tex!, b.t0 - view.t0, b.t1 - view.t0, b.p0 - view.p0, b.p1 - view.p0);
-    gl.uniform4f(l.range!, style.min, style.max, style.opacity, style.mode === 'size' ? 0 : 1);
+    const mode = style.mode === 'size' ? (active.hasScore ? 2 : 0) : 1;
+    gl.uniform4f(l.range!, style.min, style.max, style.opacity, mode);
+    if (mode === 2 && style.straight) gl.blendFunc(gl.ONE, gl.ZERO); else gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.uniform1f(l.dollar!, style.floor ?? 1);
+    gl.uniform1f(l.shift!, style.shift ?? 0);
+    gl.uniform1f(l.cut!, style.cut ?? 0);
     gl.uniform3fv(l.bidC!, style.bid); gl.uniform3fv(l.bidS!, style.bidSoft);
     gl.uniform3fv(l.askC!, style.ask); gl.uniform3fv(l.askS!, style.askSoft);
     gl.drawArrays(gl.TRIANGLES, 0, 3);

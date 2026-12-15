@@ -24,7 +24,7 @@ const settle = async (): Promise<void> => { for (let i = 0; i < 4; i++) await ti
 const pnl = (s: Partial<LiqLevelSettings> = {}): LiqLevelSettings => readLiqLevels({ liq: true, stops: true, takes: false, split: 'pnl', ...s });
 
 test('+PnL | −PnL is a fourth split, a split of traders: saved and read back, drawn where liquidations or stops are on', () => {
-  assert.deepEqual(LIQ_SPLITS, ['none', 'kinds', 'groups', 'pnl', 'cohorts']);
+  assert.deepEqual(LIQ_SPLITS, ['none', 'kinds', 'groups', 'pnl', 'cohorts', 'groupsLosing'], 'Everyone | −PnL since 2026-12-03 (app-liq-builder.test.mts)');
   assert.equal(readLiqLevels({ liq: true, split: 'pnl' }).split, 'pnl');
   assert.deepEqual(['none', 'kinds', 'groups', 'pnl', 'cohorts'].map(s => traderSplit(s as 'none')), [false, false, true, true, true]);
   assert.equal(splitFor('pnl', { liq: true, stops: false }), 'pnl'); assert.equal(splitFor('pnl', { liq: false, stops: true }), 'pnl');
@@ -33,11 +33,11 @@ test('+PnL | −PnL is a fourth split, a split of traders: saved and read back, 
 
 test('its two columns: the +PnL traders then everyone else, both of the chosen kinds, each with its own take profits, on one dollar scale', () => {
   const pair = splitPair(pnl({ takes: true }), true)!;
-  assert.deepEqual(pair, { split: 'pnl', left: { liq: true, stops: true, takes: true, group: 'profitable' }, right: { liq: true, stops: true, takes: true, group: 'losing' } });
+  assert.deepEqual(pair, { split: 'pnl', cols: [{ liq: true, stops: true, takes: true, group: 'profitable' }, { liq: true, stops: true, takes: true, group: 'losing' }], left: { liq: true, stops: true, takes: true, group: 'profitable' }, right: { liq: true, stops: true, takes: true, group: 'losing' } });
   assert.equal(ownTakes(pair), true); assert.equal(sharedScale(pair), true);
-  // The other splits keep their rules: the take profits with the left column; Everyone | +PnL on a scale each.
+  // The other splits keep their rules: the take profits with the left column; Everyone | +PnL on one scale too since 2026-12-09.
   const groups = splitPair(readLiqLevels({ liq: true, stops: true, takes: true, split: 'groups' }), true)!, kinds = splitPair(readLiqLevels({ liq: true, stops: true, takes: true, split: 'kinds' }), true)!;
-  assert.equal(ownTakes(groups), false); assert.equal(groups.right.takes, false); assert.equal(sharedScale(groups), false);
+  assert.equal(ownTakes(groups), false); assert.equal(groups.right.takes, false); assert.equal(sharedScale(groups), true);
   assert.equal(ownTakes(kinds), false); assert.equal(sharedScale(kinds), true);
   assert.equal(splitPair(pnl(), false), null, 'without Plus nothing is split');
 });
@@ -64,7 +64,7 @@ test('its words: named from the groups\' own names, each column captioned by its
   assert.deepEqual(subNames(pair), ['+PnL', '−PnL']);
   assert.equal(pairSummary(pair), 'Left: +PnL · Right: −PnL · Curve: Liq + stops · TP curve');
   assert.equal(pairSummary(splitPair(readLiqLevels({ liq: true, stops: true, takes: true, split: 'groups' }), true)!), 'Left: Everyone · Right: +PnL · Curve: Liq + stops · TP curve on the left');
-  assert.equal(pairDescription(pair), 'Left column: +PnL traders. Right column: −PnL traders. Curve: Liquidation and stop levels. Take-profit bars shown.');
+  assert.equal(pairDescription(pair), 'Left column: +PnL traders. Right column: −PnL traders. Curve: Liquidation and stop levels. Take profits shown.');
   assert.equal(narrowFor(pair), 'Too narrow to split: Everyone');
   assert.equal(narrowFor({ split: 'kinds' }), 'Too narrow to split: Liq + stops');
   assert.equal(depthUnderSplit('pnl'), 'Under +PnL | −PnL the Depth pane draws everyone\'s levels.');
@@ -73,15 +73,16 @@ test('its words: named from the groups\' own names, each column captioned by its
 
 test('the stripe under +PnL | −PnL: a lane for each group with room, everyone\'s take profits by the live edge, everyone\'s levels in one lane without room', () => {
   const pair = splitPair(pnl({ takes: true }), true)!;
-  assert.deepEqual(stripePlan(pair, true), { two: true, captions: ['Liq + stops · +PnL', 'Liq + stops · −PnL'], takes: 'Take profits · Everyone', whose: ['+PnL', '−PnL'], takesWhose: 'Everyone', standalone: true });
-  assert.deepEqual(stripePlan(pair, false), { two: false, captions: ['Liq + stops · Everyone'], takes: 'Take profits · Everyone', whose: [null, null], takesWhose: null, standalone: false });
+  const two = stripePlan(pair, 300), one = stripePlan(pair, 0), captions = (p: typeof two): string[] => p.lanes.map(l => l.caption);
+  assert.deepEqual([captions(two), two.lanes.map(l => l.whose), two.takes, two.takesWhose, two.standalone], [['Liq + stops · +PnL', 'Liq + stops · −PnL'], ['+PnL', '−PnL'], 'Take profits · Everyone', 'Everyone', true]);
+  assert.deepEqual([captions(one), one.lanes[0]!.whose, one.takes, one.standalone], [['Liq + stops · Everyone'], null, 'Take profits · Everyone', false]);
   // Everyone | +PnL as it was.
   const groups = splitPair(readLiqLevels({ liq: true, stops: true, takes: true, split: 'groups' }), true)!;
-  assert.deepEqual(stripePlan(groups, true).captions, ['Liq + stops · Everyone', 'Liq + stops · +PnL']);
-  assert.equal(stripePlan(groups, true).takes, 'Take profits · Everyone');
+  assert.deepEqual(captions(stripePlan(groups, 300)), ['Liq + stops · Everyone', 'Liq + stops · +PnL']);
+  assert.equal(stripePlan(groups, 300).takes, 'Take profits · Everyone');
 });
 
-test('a column\'s largest row is its own levels\' alone: its take profits are a dashed curve on a scale of their own (2026-11-30), never in LEVEL MAX', () => {
+test('a column\'s largest row is its own levels\' alone: its take profits are a dashed curve on a scale of their own (2026-11-30), never in the bars\' scale', () => {
   const sc = (maxLevel: number, maxCum = 10): { maxLevel: number; maxCum: number } => ({ maxLevel, maxCum });
   assert.deepEqual(ownScales(sc(5), sc(3)), [sc(5), sc(3)]);
   assert.deepEqual(ownScales(null, sc(3)), [null, sc(3)], 'a column with nothing to draw has no maxima');
@@ -93,23 +94,22 @@ function model(choice: LiqLevelSettings, member = true): LevelsModel & { writes:
   return { writes, get: () => c, set: change => { writes.push(change); c = readLiqLevels({ ...c, ...change }); for (const l of listeners) l(); }, subscribe: l => { listeners.add(l); return () => { listeners.delete(l); }; }, member: () => member };
 }
 
-test('the levels control: +PnL | −PnL is offered under Split; under it no group is chosen and a group pressed ends it; an opener that draws one series says so', () => {
+test('the levels control: +PnL | −PnL by turning on +PnL and −PnL and Everyone off under Profiles; each column\'s group shows on, and one left is that group alone; an opener that draws one series says so', () => {
   assert.deepEqual(pressSplit(readLiqLevels({ liq: false, stops: false, takes: true }), 'pnl', true), { change: { split: 'pnl', liq: true } }, 'liquidations come on, as for Everyone | +PnL');
   assert.deepEqual(pressSplit(pnl(), 'pnl', false), 'plus');
-  assert.deepEqual(pressGroup(pnl(), 'profitable', true), { change: { group: 'profitable', split: 'none' } });
+  assert.deepEqual(pressGroup(pnl(), 'profitable', true), { change: { group: 'profitable', split: 'none', apart: false } });
   const done = new FakePage().install();
   try {
     const m = model(readLiqLevels({ liq: true, stops: true, takes: false, group: 'all' }));
     const c = createLevelsControl(m, { locked: () => { throw new Error('no lock for a member'); } });
-    const root = c.root as unknown as FakeElement, opts = root.querySelectorAll('.lv-opt'), radios = root.querySelectorAll('.lv-radio');
-    assert.deepEqual(opts.map(o => o.querySelector('.lv-opt-label')!.textContent), ['None', 'Liquidations | Stops', 'Everyone | +PnL', '+PnL | −PnL', 'Everyone | +PnL | −PnL']);
-    opts[3]!.click();
-    assert.deepEqual(m.writes.at(-1), { split: 'pnl' });
-    assert.deepEqual(opts.map(o => o.getAttribute('aria-checked')), ['false', 'false', 'false', 'true', 'false']);
-    assert.deepEqual(radios.map(r => r.getAttribute('aria-checked')), ['false', 'false', 'false'], 'no group chosen: each column has its own');
-    assert.equal(root.querySelector('.lv-sum')!.textContent, 'Left: +PnL · Right: −PnL · Curve: Liq + stops');
-    radios[2]!.click();
-    assert.deepEqual(m.writes.at(-1), { group: 'losing', split: 'none' }, 'a group pressed ends the split');
+    const root = c.root as unknown as FakeElement, groups = (): FakeElement[] => root.querySelectorAll('.lv-cell[data-surface="profiles"]');
+    assert.deepEqual(groups().map(r => r.dataset.group), ['all', 'profitable', 'losing']);
+    groups()[1]!.click(); groups()[2]!.click(); groups()[0]!.click();
+    assert.deepEqual(m.writes.slice(-3), ['groups', 'cohorts', 'pnl'].map(split => ({ split, apart: false, laneGroups: ['all'] })));
+    assert.deepEqual(groups().map(r => r.getAttribute('aria-checked')), ['false', 'true', 'true'], 'each column\'s group shows on');
+    assert.equal(root.querySelector('.lv-sum')!.textContent, 'Left: +PnL · Right: −PnL · Curve: Liq + stops · Both columns on one dollar scale', 'and their one scale, which the map\'s heading no longer says (2026-12-03)');
+    groups()[1]!.click();
+    assert.deepEqual(m.writes.at(-1), { group: 'losing', split: 'none', apart: false, laneGroups: ['all'] }, 'one group left: that group alone');
     c.destroy();
     // Opened from the first Depth pane (one series whatever the split): the live line says what it draws, the note why.
     const d = model(pnl());
@@ -127,7 +127,7 @@ test('the levels control: +PnL | −PnL is offered under Split; under it no grou
     kc.destroy();
     const n = model(pnl());
     const nc = createLevelsControl(n, { locked: () => {}, oneSeries: () => null });
-    assert.equal((nc.root as unknown as FakeElement).querySelector('.lv-sum')!.textContent, 'Left: +PnL · Right: −PnL · Curve: Liq + stops');
+    assert.equal((nc.root as unknown as FakeElement).querySelector('.lv-sum')!.textContent, 'Left: +PnL · Right: −PnL · Curve: Liq + stops · Both columns on one dollar scale');
     nc.destroy();
   } finally { done(); }
 });
@@ -135,16 +135,16 @@ test('the levels control: +PnL | −PnL is offered under Split; under it no grou
 // The service's files, as app-liq-losing.test.mts serves them: everyone's and the +PnL traders' of one snapshot, and their orders.
 type Bins = number[][];
 const snap = (asOf: number): Record<string, number> => ({ asOf, createdAt: asOf + 35 * MIN, fetchedAt: asOf + 41 * MIN });
-const free = (bins: Bins): Record<string, unknown> => ({ v: 2, coin: 'BTC', venue: 'hyperliquid', attribution: 'Powered by HyperTracker',
+const free = (bins: Bins): Record<string, unknown> => ({ v: 2, coin: 'BTC', venue: 'hyperliquid', attribution: 'Powered by Ryuu',
   snapshot: { id: 'x', ...snap(AS_OF), completedAt: AS_OF }, mark: 100, positions: 10, withLiquidation: 8, longSize: 1, shortSize: 1, step: 10, bins, beyond: { longUsd: 0, shortUsd: 0 } });
-const groups = (profitable: Bins): Record<string, unknown> => ({ v: 1, coin: 'BTC', venue: 'hyperliquid', attribution: 'Powered by HyperTracker',
+const groups = (profitable: Bins): Record<string, unknown> => ({ v: 1, coin: 'BTC', venue: 'hyperliquid', attribution: 'Powered by Ryuu',
   snapshot: { id: 'x', ...snap(AS_OF), completedAt: AS_OF }, mark: 100, step: 10,
   groups: { profitable: { positions: 4, withLiquidation: 4, longSize: 1, shortSize: 1, bins: profitable, beyond: { longUsd: 0, shortUsd: 0 } } } });
 const kind = (bins: Bins, orders: number): Record<string, unknown> => ({ orders, wallets: orders, bins, beyond: { longUsd: 0, shortUsd: 0 }, cut: { longUsd: 0, shortUsd: 0 } });
-const triggers = (stops: Bins, takes: Bins): Record<string, unknown> => ({ v: 1, coin: 'BTC', venue: 'hyperliquid', attribution: 'Powered by HyperTracker',
+const triggers = (stops: Bins, takes: Bins): Record<string, unknown> => ({ v: 1, coin: 'BTC', venue: 'hyperliquid', attribution: 'Powered by Ryuu',
   snapshot: { ...snap(AS_OF), ordersAt: AS_OF }, mark: 100, markFrom: 'positions', step: 10, orders: 9, triggers: 8, entries: 0, unsized: { orders: 0, wallets: 0 },
   stops: kind(stops, 6), takes: kind(takes, 4) });
-const triggerGroups = (stops: Bins, takes: Bins): Record<string, unknown> => ({ v: 1, coin: 'BTC', venue: 'hyperliquid', attribution: 'Powered by HyperTracker',
+const triggerGroups = (stops: Bins, takes: Bins): Record<string, unknown> => ({ v: 1, coin: 'BTC', venue: 'hyperliquid', attribution: 'Powered by Ryuu',
   snapshot: { ...snap(AS_OF), ordersAt: AS_OF }, mark: 100, markFrom: 'positions', step: 10,
   groups: { profitable: { stops: kind(stops, 2), takes: kind(takes, 1), unsized: { orders: 0, wallets: 0 } } } });
 const ALL: Bins = [[7, 0, 150, 0, 0, 3, 0, 100, 0], [8, 50, 100, 0, 0, 2, 0, 100, 0], [12, 0, 0, 0, 300, 0, 4, 0, 200], [13, 0, 0, 80, 0, 0, 1, 0, 80]];
@@ -184,11 +184,9 @@ test('the source under +PnL | −PnL: everyone\'s as its one series, the −PnL 
 
 test('the painters take the left column from its own set and each column\'s take profits under +PnL | −PnL (map, stripe, phone tab)', () => {
   const heat = fs.readFileSync('src/app/panes/heat-pane.ts', 'utf8'), stripe = fs.readFileSync('src/app/liq-stripe.ts', 'utf8'), tab = fs.readFileSync('src/app/panes/liq-pane.ts', 'utf8');
-  assert.match(heat, /const sets: \(LiqSet \| null\)\[\] = cols\.map\(\(col, i\) => i === n - 1 \? src\.right : i === 0 \? leftSet\(src, pair\) : src\.setOf\(col\)\);/);
-  assert.match(heat, /const shared = sharedScale\(pair\)/);
-  assert.match(stripe, /const leftLaneSet = \(src: LiqLevelsSource, plan: StripePlan, pair: LiqPair \| null\): LiqSet => plan\.two && pair \? leftSet\(src, pair\) : src;/);
-  assert.match(stripe, /painted\.lanes = \{ levels: lanes\.levels, takes: lanes\.takes, whose: plan\.whose\[0\], takesWhose: plan\.takesWhose, set: own \? null : left \};/);
-  assert.match(heat, /const stands = stripeStands\(src, plan, pair\);/);
+  assert.match(heat, /const sets: \(LiqSet \| null\)\[\] = cols\.map\(col => \{ const key = viewKey\(col\); return key === own \? src : key === rightKey \? right : src\.setOf\(col\); \}\);/);
+  assert.match(heat, /const runs = scaleRuns\(pair\), own = ownScalesOf\(profs\)/);
+  assert.match(stripe, /return !view \|\| key === viewKey\(src\.view\) \? src : right && key === viewKey\(right\.view\) \? right : src\.setOf\(view\);/);
   // The phone's columns (2026-11-29): each column's set its own (`#setOf`), its own take profits beside it, one dollar scale across the columns
   // with a small column drawn larger by a round factor its badge says (`magnifier`).
   assert.match(tab, /const set = this\.#setOf\(view, right\), why = whyOf\(set\), s = why \? null : set\.standing\(\), takes = takesBeside\(view\);/);
@@ -196,10 +194,11 @@ test('the painters take the left column from its own set and each column\'s take
   // One dollar scale across the columns, never a column drawn larger (Sol and the owner's rule of 2026-11-21: a small column reads small).
   assert.match(tab, /const maxLevel = Math\.max\(1, \.\.\.cols\.map\(c => c\.prof\?\.maxLevel \?\? 0\)\), maxCum = Math\.max\(1, \.\.\.cols\.map\(c => c\.prof\?\.maxCum \?\? 0\)\), maxTake = Math\.max\(1, \.\.\.cols\.map\(c => c\.tprof\?\.maxCum \?\? 0\)\);/);
   assert.doesNotMatch(tab, /magnifier/);
-  // Each opener tells the control what it draws (Sol, review 2026-11-27): the column where too narrow, the Depth pane. The phone's Liq tab
-  // opens none: its buttons are the control (2026-11-29).
-  assert.match(heat, /oneSeries: \(\) => \{ const pair = liveSplit\(this\.store\.state\.liqLevels\); return pair && !liqSplitDrawn\(this\.store\.state\) \? narrowFor\(pair\) : null; \}/);
-  assert.doesNotMatch(tab, /toggleLevels\(/);
+  // Each opener tells the control what it draws (Sol, review 2026-11-27): the column where too narrow, the Depth pane. The phone's Liq tab's
+  // buttons are the control (2026-11-29); it opens the control only at Scales (2026-12-09), where its own note by the buttons already says
+  // what does not fit.
+  assert.match(heat, /const pair = liveSplit\(this\.store\.state\.liqLevels\), drawn = drawnSplit\(this\.store\.state\);\n\s+return !pair \? null : !drawn \? narrowFor\(pair\) : pairKey\(drawn\) !== pairKey\(pair\) \? narrowFor\(pair, drawn\) : null;/);
+  assert.deepEqual(tab.match(/toggleLevels\([^\n]*/g), ['toggleLevels(scales, this.store, { depthFrom: null, scales: true }));']);
   assert.match(fs.readFileSync('src/app/panes/lower-panes.ts', 'utf8'), /\{ oneSeries: \(\) => \{ const under = this\.setup\.allUnder\(\); return under \? depthUnderSplit\(under\) : ''; \}, depthFrom: this\.setup\.id \}/);
 });
 
@@ -208,12 +207,12 @@ test('a Depth pane\'s plus beside its menu adds a Depth panel, shown while one c
   // The page's item is also a button (MenuItem.button), and the layout shows it beside the menu of a pane under the map while it is offered.
   assert.match(main, /\[\{ id: 'add-depth', label: t\('Add a Depth panel'\), button: true \}\]/);
   assert.match(layout, /const add = m\.kind === 'strip' \? el\('button', \{ type: 'button', class: 'pane-add', hidden: true, onclick: \(\) => \{ const item = this\.#buttonItem\(m\.id\); if \(item\) this\.onPaneItem\(m\.id, item\.id\); \} \}\) : null;/);
-  assert.match(layout, /const tools = el\('div', \{ class: 'pane-tools' \}, \.\.\.\(max \? \[max\] : \[\]\), \.\.\.\(add \? \[add\] : \[\]\), more, \.\.\.\(m\.closable \? \[close\] : \[\]\)\);/);
+  assert.match(layout, /const tools = el\('div', \{ class: 'pane-tools' \}, \.\.\.\(max \? \[max\] : \[\]\), \.\.\.\(data \? \[data\] : \[\]\), \.\.\.\(add \? \[add\] : \[\]\), more, \.\.\.\(m\.closable \? \[close\] : \[\]\)\);/);
   assert.match(layout, /#buttonItem\(id: string\): MenuItem \| null \{ return this\.paneItems\(id\)\.find\(item => item\.button\) \?\? null; \}/);
   assert.match(layout, /button\.hidden = !item;/);
   // Shown and hidden again with every layout of the page (a copy added or closed, the phone's layout, the Depth switch).
   assert.match(main, /arrange\.rebuild\(\);\n\s+arrange\.refreshPaneItems\(\);/);
   // It keeps the header's room and draws a plus; hidden, it takes none.
   assert.match(css, /\.pane-add\[hidden\] \{ display: none; \}/);
-  assert.match(css, /\.pane-head\.has-tools:has\(> \.pane-tools > \.pane-add:not\(\[hidden\]\)\):has\(> \.pane-tools > \.pane-range\):has\(> \.pane-tools > \.pane-max\) \{ padding-right: 120px; \}/);
+  assert.match(css, /\.pane-head\.has-tools:has\(> \.pane-tools > \.pane-add:not\(\[hidden\]\)\):has\(> \.pane-tools > \.pane-range\):has\(> \.pane-tools > \.pane-max\) \{ padding-right: calc\(120px \+ var\(--data-room, 0px\)\); \}/);
 });

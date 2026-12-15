@@ -11,6 +11,7 @@ import { CANDLE_COLORS_DEFAULT, readCandleColors, type CandleColors } from '../c
 import { CHART_TYPES, type ChartType } from '../chart-type.ts';
 import { CROSS_STYLES, chartLook, setChartLook, type CrossStyle } from '../chart-look.ts';
 import { mountCohortLayers, PARTS } from './cohort-layers.ts';
+import { mountWalletBubbles, bubblesMenuWords } from '../wallets/bubbles.ts';
 
 /**
  * Ryuu Capital (2026-12-06): the clean chart (`/chart`, the second chart). A slim bar over the map takes the place of the terminal's decks:
@@ -331,13 +332,16 @@ export function mountCleanChart(app: HTMLElement, host: CleanHost): void {
 
   // Directive 20 §3.2 (2026-12-08): the Hyperliquid wallet-group layers (cohort-layers.ts), from free public data; each off until chosen.
   const cohortLayers = mountCohortLayers(store, host.chart);
+  // Ryuu (2026-12-15): wallet bubbles (wallets/bubbles.ts), in the same menu; their lane steps left of the liquidity bars when both are on.
+  const bubbles = mountWalletBubbles(store, host.chart, { barsOn: () => cohortLayers.on('bars') });
   const cohorts = h('button', { type: 'button', class: 'cc-btn ryuu-flag-cohortchart', title: 'Cohorts: If Price Gets Here, cohort liquidity bars, Winners vs Rekt flow, positioning strip' }, icon('<circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M3 19c.8-3 2.8-4.5 5-4.5s4.2 1.5 5 4.5M13 15.2c.9-.5 1.9-.7 3-.7 2.2 0 4.2 1.5 5 4.5"/>'), h('span', {}, 'Cohorts'), h('i', { class: 'cc-count' }));
   cohorts.dataset.id = 'coh';
-  const paintCohorts = (): void => { const n = PARTS.filter(x => cohortLayers.on(x.key)).length; cohorts.querySelector('.cc-count')!.textContent = n ? String(n) : ''; };
+  const paintCohorts = (): void => { const n = PARTS.filter(x => cohortLayers.on(x.key)).length + Number(bubbles.on()); cohorts.querySelector('.cc-count')!.textContent = n ? String(n) : ''; };
   cohorts.onclick = () => menu(cohorts, box => {
     box.classList.add('cc-wide');
     box.append(h('div', { class: 'cc-head' }, 'Cohorts · Hyperliquid wallet groups'),
       ...PARTS.map(x => check(x.title, x.sub, cohortLayers.on(x.key), v => { cohortLayers.set(x.key, v); paintCohorts(); })),
+      (() => { const w = bubblesMenuWords(), c = check(w.title, w.sub, bubbles.on(), v => { bubbles.set(v); paintCohorts(); }); c.classList.add('ryuu-flag-wbubbles'); return c; })(),
       h('p', { class: 'cc-note' }, 'The 30 largest accounts of each group (Money Printer to Giga-Rekt, Leviathan to Shrimp), read live from the Hyperliquid public API. Describes positioning; not a signal. Not financial advice.'));
   });
   paintCohorts();

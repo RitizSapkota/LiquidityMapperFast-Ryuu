@@ -1,10 +1,10 @@
 /**
- * Hyperliquid's long and short sides by HyperTracker's groups of wallets (the levels service's `sides.rs`, 2026-11-27), for the Long/Short
+ * Hyperliquid's long and short sides by Ryuu's groups of wallets (the levels service's `sides.rs`, 2026-11-27), for the Long/Short
  * pane.
  *
  * Hyperliquid publishes no long/short ratio, and in coins its two sides are always equal: every contract has a long and a short holder. Each
- * HyperTracker snapshot of every wallet's BTC position (about every 29 minutes, the positions some 35 minutes old) tells how many wallets are
- * long and how many short, and the dollars on each side: for all wallets, and by HyperTracker's own bands of all-time PnL and of size, each
+ * Ryuu snapshot of every wallet's BTC position (about every 29 minutes, the positions some 35 minutes old) tells how many wallets are
+ * long and how many short, and the dollars on each side: for all wallets, and by Ryuu's own bands of all-time PnL and of size, each
  * wallet in the bands that snapshot gives it. The service keeps a row per snapshot, placed at the moment it fetched it (`fetchedAt`: when a
  * page could first have shown it), a file per UTC day and a rollup of a row per four hours, all under its paid prefix (free while Plus is).
  *
@@ -14,6 +14,7 @@
 import type { LsPoint } from '../shared/long-short.ts';
 import { usd } from './format.ts';
 import { t } from './i18n.ts';
+import { nickname } from './trader-names.ts';
 import { liqLevelsUrl } from './liq-url.ts';
 import { isRefusal, linkedWebFetch, type LiqFetch } from './liq-history.ts';
 import { HOLD_PERIODS } from './panes/ls-window.ts';
@@ -41,13 +42,13 @@ const DAYS_KEPT = 64;
 /** Fixed groups' files held at most: the ones read longest ago go first. */
 const FIXED_KEPT = 8;
 
-/** A band: its HyperTracker id and its edges in dollars (null: open). */
+/** A band: its Ryuu id and its edges in dollars (null: open). */
 export interface HlBand { id: number; lo: number | null; hi: number | null }
-/** HyperTracker's all-time PnL bands in the files' order, the most profit first. 8 to 11 are the profitable traders. */
+/** Ryuu's all-time PnL bands in the files' order, the most profit first. 8 to 11 are the profitable traders. */
 export const PNL_BANDS: readonly HlBand[] = [
   { id: 8, lo: 1e6, hi: null }, { id: 9, lo: 1e5, hi: 1e6 }, { id: 10, lo: 1e4, hi: 1e5 }, { id: 11, lo: 0, hi: 1e4 },
   { id: 12, lo: -1e4, hi: 0 }, { id: 13, lo: -1e5, hi: -1e4 }, { id: 14, lo: -1e6, hi: -1e5 }, { id: 15, lo: null, hi: -1e6 }];
-/** HyperTracker's size bands in the files' order, the smallest first (its documentation bands them by perp equity; the files' own equity does not keep to those edges). */
+/** Ryuu's size bands in the files' order, the smallest first (its documentation bands them by perp equity; the files' own equity does not keep to those edges). */
 export const SIZE_BANDS: readonly HlBand[] = [
   { id: 16, lo: 0, hi: 250 }, { id: 1, lo: 250, hi: 1e4 }, { id: 2, lo: 1e4, hi: 5e4 }, { id: 3, lo: 5e4, hi: 1e5 },
   { id: 4, lo: 1e5, hi: 5e5 }, { id: 5, lo: 5e5, hi: 1e6 }, { id: 6, lo: 1e6, hi: 5e6 }, { id: 7, lo: 5e6, hi: null }];
@@ -71,7 +72,7 @@ export function fixedUrls(levelsUrl: string): { index: string; day: (day: string
 
 /**
  * A fixed group's later snapshot: when a page could first show it, and the sides of the wallets that were +PnL and −PnL at the anchor, wherever
- * their all-time PnL has gone since (HyperTracker sorts every wallet again each snapshot by a PnL that counts its open positions, so a rally
+ * their all-time PnL has gone since (Ryuu sorts every wallet again each snapshot by a PnL that counts its open positions, so a rally
  * alone moves long holders into +PnL; these groups keep their members). A member that closed is in neither side.
  */
 export interface HlFixedRow { createdAt: number; fetchedAt: number; pos: HlCell; neg: HlCell }
@@ -239,8 +240,22 @@ export function hlAt(line: Pick<HlLine, 'points' | 'cells' | 'periodMs'>, time: 
 
 const bandOf = (key: string): HlBand | undefined =>
   key.startsWith('pnl') ? PNL_BANDS.find(b => `pnl${b.id}` === key) : key.startsWith('size') ? SIZE_BANDS.find(b => `size${b.id}` === key) : undefined;
-/** Dollars as a band's edge: `$10K`, `−$1M`. */
-const money = (v: number): string => `${v < 0 ? '−' : ''}$${usd(Math.abs(v))}`;
+
+/**
+ * A group as a newcomer would name it: by what its traders made or lost, or by the size of their accounts; by its nickname where the visitor asked
+ * for those (trader-names.ts). Every Plus surface that names a group in words takes it from here.
+ */
+export function traderName(key: string): string {
+  const nick = nickname(key);
+  if (nick) return nick;
+  const money = (v: number | null): string => `$${usd(Math.abs(v ?? 0))}`;
+  const size = SIZE_BANDS.find(b => `size${b.id}` === key);
+  if (size) return size.hi === null ? t('{v}+ account', { v: money(size.lo) }) : size.lo === 0 ? t('Under {v} account', { v: money(size.hi) }) : t('{lo}–{hi} account', { lo: money(size.lo), hi: money(size.hi) });
+  const band = PNL_BANDS.find(b => `pnl${b.id}` === key);
+  if (!band) return key;
+  if (band.lo !== null && band.lo >= 0) return band.hi === null ? t('Made {v}+', { v: money(band.lo) }) : band.lo === 0 ? t('Made up to {v}', { v: money(band.hi) }) : t('Made {lo}–{hi}', { lo: money(band.lo), hi: money(band.hi) });
+  return band.lo === null ? t('Lost {v}+', { v: money(band.hi) }) : band.hi === 0 ? t('Lost up to {v}', { v: money(band.lo) }) : t('Lost {lo}–{hi}', { lo: money(band.hi), hi: money(band.lo) });
+}
 
 /** A line's name in the popup and the table. */
 export function hlName(key: string): string {
@@ -249,11 +264,7 @@ export function hlName(key: string): string {
   if (key === 'neg') return t('−PnL');
   if (key === 'posFixed') return t('+PnL, fixed');
   if (key === 'negFixed') return t('−PnL, fixed');
-  const band = bandOf(key);
-  if (!band) return key;
-  if (band.hi === null) return t('{v} and more', { v: money(band.lo ?? 0) });
-  if (band.lo === null) return t('{v} and less', { v: money(band.hi) });
-  return t('{lo} to {hi}', { lo: money(band.lo), hi: money(band.hi) });
+  return traderName(key);
 }
 
 /**
@@ -316,6 +327,11 @@ export class HlSides {
   /** Whether the service refused the page's pass: nothing more is asked. */
   get refused(): boolean { return this.#refused; }
   /**
+   * Whether the files can be asked for as of `now`, as `ensure` asks them: the levels service's address, a pass (none needed while Plus is free) and
+   * no refusal. What offers a view drawn from them (the Long/Short pane's Net exposure by PnL) asks this, never a rule of its own.
+   */
+  readable(now: number): boolean { return sidesUrls(this.levelsUrl()) !== null && this.pass(now) !== null && !this.#refused; }
+  /**
    * Whether a file a view of [t0, t1] reads could not be read at its last asking (it is asked again a minute later) and nothing of it is held:
    * not a day the service says it has none of (404: before its history, or a day not written).
    */
@@ -324,6 +340,17 @@ export class HlSides {
     if (t1 - t0 > HL_MAX_DAYS * DAY) return bad(this.#rollup);
     for (let day = Math.floor(t0 / DAY) * DAY; day <= t1; day += DAY) if (bad(this.#days.get(day))) return true;
     return false;
+  }
+
+  /**
+   * Whether every file the rows of [from, to] come from has been read (a view wider than `HL_MAX_DAYS` days, `wide`, reads the rollup): what a gap
+   * between two rows is judged by. A day the service says it has none of (404) counts as read; one still loading or that failed does not.
+   */
+  holds(from: number, to: number, wide: boolean): boolean {
+    const read = (held: Held | null | undefined): boolean => !!held && (held.ok || !!held.none);
+    if (wide) return read(this.#rollup);
+    for (let day = Math.floor(from / DAY) * DAY; day <= to; day += DAY) if (!read(this.#days.get(day))) return false;
+    return true;
   }
 
   /** Ask for what a view of [t0, t1] needs and is not held fresh as of `now`; `changed` is called when an answer lands. */

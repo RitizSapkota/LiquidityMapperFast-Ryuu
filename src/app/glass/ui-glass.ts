@@ -2,11 +2,12 @@ import { el } from '../dom.ts';
 import { STRIDE, type TapeRing } from '../tape/ring.ts';
 import { chromeFor, rgb, type Palette } from '../theme.ts';
 import { scaledUsd } from '../coin.ts';
-import { CELL, ENERGY_MAX, WAVE_GLSL, WAVE_STRENGTH_DEFAULT, WaveField, pulseFor, strengthGain, type WaveRegion } from './waves.ts';
+import { CELL, ENERGY_MAX, WAVE_GLSL, WAVE_STRENGTH_DEFAULT, WaveField, pulseFor, roomGain, roomOf, strengthGain, type WaveRegion } from './waves.ts';
 import { PRESS, PUSH_WIDTH, WAKE_BREAK_MS, WAKE_WIDTH, pushAmp, wakeAmp } from './touch.ts';
 import { built, startProgram, uniforms, type Building } from '../gl-build.ts';
 import { liveCanvas } from '../live-canvas.ts';
 import { pixelRatio, sharpens } from '../pixel-ratio.ts';
+import { isCoarse, isPhone } from '../device.ts';
 
 /**
  * The Glass material (Karl, 2026-10-16): the bars and panels around the chart become glass, and the market's large orders send light
@@ -45,6 +46,13 @@ const PREVIEW_MS = 1_000;
 const SURFACES: readonly (readonly [string, 'bar' | 'panel', 'glass' | 'wall'])[] = [['.toolbar', 'bar', 'glass'], ['.statusbar', 'bar', 'glass'], ['.splitter', 'bar', 'wall'], ['.dock', 'bar', 'glass'], ['.panel', 'panel', 'glass'], ['.menu', 'panel', 'glass']];
 /** How far from the order the light still reaches a piece of glass (CSS px), and how fast it falls off on the way. */
 const REACH = 700, FALLOFF = 650;
+/**
+ * A key that is a lens of its own in the bar (a phone's Waves key, toolbar.ts `#waves`; Karl, 2026-12-10: the key answers the live waves more
+ * strongly than the bar around it): its glass is drawn again over the bar's, the waves in it `LENS_GAIN` times as strong and more of their light let
+ * through under its face (`LENS_CAP` against the bar's 0.1 to 0.12), so a wave crossing the bar is seen to catch there first. It is not a
+ * surface: the waves cross it as they cross the bar (the medium), and it neither counts among the pieces of glass nor moves the layout key.
+ */
+const LENS = '.waves-btn', LENS_GAIN = 2.2, LENS_CAP = 0.36, LENS_TOUCH_CAP = 0.6;
 /** The chrome a hand touches the water through (glass/touch.ts): the glass itself, never the data. */
 const HAND_GLASS = SURFACES.map(([selector]) => selector).join(', ');
 
@@ -144,6 +152,8 @@ export class UiGlass {
   #field: WaveField | null = null; #mediumKey = '';
   /** How strongly the market's waves are drawn (`strengthGain` of the person's Strength). */
   #gain = strengthGain(WAVE_STRENGTH_DEFAULT);
+  /** How much room the waves have (glass/waves.ts ROOM_AREA): 1 but on a touch screen in a phone's arrangement, whose waves are calmer. */
+  #room = 1;
   #on = false; #frame = 0; #last = 0; #poll = 0; #key = '';
   /** The clock the shader's times are counted from, moved up whenever the glass is dark again (a float holds a short time exactly). */
   #base = 0;
@@ -418,6 +428,8 @@ export class UiGlass {
   #size(): void {
     const dpr = this.#dpr(), w = Math.max(1, Math.round(window.innerWidth * dpr)), h = Math.max(1, Math.round(window.innerHeight * dpr));
     if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
+    this.#room = isPhone() && isCoarse() ? roomOf(window.innerWidth, window.innerHeight) : 1;
+    this.#field?.setRoom(this.#room);
     if (this.#field && (this.#field.cols !== Math.max(4, Math.ceil(window.innerWidth / CELL)) || this.#field.rows !== Math.max(4, Math.ceil(window.innerHeight / CELL)))) { this.#field.resize(window.innerWidth, window.innerHeight); this.#mediumKey = ''; }
   }
 
@@ -465,7 +477,7 @@ export class UiGlass {
       gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, field ? field.previous : null); gl.activeTexture(gl.TEXTURE0);
       gl.uniform1i(loc.get('waves') ?? null, 3); gl.uniform1i(loc.get('wavesPrev') ?? null, 4); gl.uniform1i(loc.get('hasWaves') ?? null, waving ? 1 : 0);
       gl.uniform2f(loc.get('waveCells') ?? null, field?.cols ?? 1, field?.rows ?? 1); gl.uniform1f(loc.get('waveCssH') ?? null, window.innerHeight);
-      gl.uniform1f(loc.get('waveGain') ?? null, this.#gain);
+      gl.uniform1f(loc.get('waveGain') ?? null, this.#gain * roomGain(this.#room));
       gl.uniform3fv(loc.get('buyC') ?? null, buyC); gl.uniform3fv(loc.get('sellC') ?? null, sellC); gl.uniform3fv(loc.get('touchC') ?? null, touchC);
     };
     // The open screen first, the whole of it, while waves run; the glass is drawn over it where the chrome is.
@@ -492,6 +504,19 @@ export class UiGlass {
       gl.uniform4f(u('rect'), r.x, r.y, r.w, r.h);
       gl.uniform3fv(u('tint'), r.kind === 'panel' ? panel : face);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    // The lens, over the bar it stands in (none where it is not shown, nor behind a classic key's solid face).
+    const lens = document.documentElement.dataset.frame === 'bevel' ? null : document.querySelector<HTMLElement>(LENS)?.getBoundingClientRect();
+    if (lens && lens.width >= 1 && lens.height >= 1 && this.#surfaces.some(r => r.kind === 'bar' && lens.left >= r.x - 1 && lens.right <= r.x + r.w + 1 && lens.top >= r.y - 1 && lens.bottom <= r.y + r.h + 1)) {
+      const x0 = Math.max(0, Math.floor(lens.left * dpr)), x1 = Math.min(W, Math.ceil(lens.right * dpr)), y0 = Math.max(0, Math.floor(lens.top * dpr)), y1 = Math.min(H, Math.ceil(lens.bottom * dpr));
+      if (x1 > x0 && y1 > y0) {
+        gl.scissor(x0, H - y1, x1 - x0, y1 - y0);
+        gl.uniform4f(u('rect'), lens.left, lens.top, lens.width, lens.height);
+        gl.uniform1f(u('cap'), LENS_CAP); gl.uniform1f(u('touchCap'), LENS_TOUCH_CAP);
+        gl.uniform1f(u('waveGain'), this.#gain * roomGain(this.#room) * LENS_GAIN);
+        gl.uniform3fv(u('tint'), face);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
     }
     gl.disable(gl.SCISSOR_TEST);
   }

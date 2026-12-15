@@ -11,8 +11,9 @@ import { controlListeners, paidPart, popoverPlace, pressGroup, pressPart, shownC
 import { holdPanelControl, releaseLiqLevelPanel } from '../src/app/liq-panel.ts';
 import { Store, initialState, readSettings } from '../src/app/store.ts';
 import { carriedSettings } from '../src/app/layouts/layouts.ts';
-import { columnNotes, liqNote, liqWhy, ordersAbsent, readFailed, splitAmounts, splitNotes, splitText, takesLeftOut } from '../src/app/liq-words.ts';
-import { dollars, mirrorSplits, probeBoxLines, readingTexts, stripeBoxLines } from '../src/app/liq-box.ts';
+import { columnNotes, columnTip, liqNote, liqWhy, ordersAbsent, readFailed, splitAmounts, partsText, splitNotes, splitText, takesLeftOut } from '../src/app/liq-words.ts';
+import { dollars, liqWalletLines, mirrorSplits, phoneProbeFacts, probeBoxLines, probeColumnsLines, readingTexts, stripeBoxLines, takesWithShare } from '../src/app/liq-box.ts';
+import { setUnits } from '../src/app/units.ts';
 import { usd } from '../src/app/format.ts';
 import { DepthRangeSummary, depthHeldKey, type DepthPaneHeld } from '../src/app/range/depth-lines.ts';
 import { LiqPane } from '../src/app/panes/liq-pane.ts';
@@ -39,15 +40,15 @@ const tick = (): Promise<void> => new Promise(r => setTimeout(r, 0));
 const snap = (asOf = AS_OF): Record<string, number> => ({ asOf, createdAt: asOf + 35 * MIN, fetchedAt: asOf + 41 * MIN });
 
 /** The free file (format 2). */
-const free = (bins: number[][], asOf = AS_OF): Record<string, unknown> => ({ v: 2, coin: 'BTC', venue: 'hyperliquid', attribution: 'Powered by HyperTracker',
+const free = (bins: number[][], asOf = AS_OF): Record<string, unknown> => ({ v: 2, coin: 'BTC', venue: 'hyperliquid', attribution: 'Powered by Ryuu',
   snapshot: { id: 'x', ...snap(asOf), completedAt: asOf + 40 * MIN }, mark: 100, positions: 10, withLiquidation: 8, longSize: 1, shortSize: 1, step: 10, bins, beyond: { longUsd: 0, shortUsd: 0 } });
 /** The groups file (format 1): bins shaped as the free file's. */
-const groups = (profitable: number[][], proven: number[][] | null, asOf = AS_OF): Record<string, unknown> => ({ v: 1, coin: 'BTC', venue: 'hyperliquid', attribution: 'Powered by HyperTracker',
+const groups = (profitable: number[][], proven: number[][] | null, asOf = AS_OF): Record<string, unknown> => ({ v: 1, coin: 'BTC', venue: 'hyperliquid', attribution: 'Powered by Ryuu',
   snapshot: { id: 'x', ...snap(asOf), completedAt: asOf + 40 * MIN }, mark: 100, step: 10,
   groups: { profitable: { positions: 3, withLiquidation: 3, longSize: 1, shortSize: 1, bins: profitable, beyond: { longUsd: 0, shortUsd: 0 } },
     proven: proven === null ? null : { positions: 2, withLiquidation: 2, longSize: 1, shortSize: 1, bins: proven, beyond: { longUsd: 0, shortUsd: 0 }, night: '2026-11-14' } } });
 /** The orders file (format 1): a bin [k, longWhole, longSized, shortWhole, shortSized, longOrders, shortOrders, longTop, shortTop], `long*` closing longs. */
-const triggers = (stops: number[][], takes: number[][], asOf = AS_OF): Record<string, unknown> => ({ v: 1, coin: 'BTC', venue: 'hyperliquid', attribution: 'Powered by HyperTracker',
+const triggers = (stops: number[][], takes: number[][], asOf = AS_OF): Record<string, unknown> => ({ v: 1, coin: 'BTC', venue: 'hyperliquid', attribution: 'Powered by Ryuu',
   snapshot: { ...snap(asOf), ordersAt: asOf }, mark: 100, markFrom: 'positions', step: 10, orders: 9, triggers: 8, entries: 0, unsized: { orders: 0, wallets: 0 },
   stops: { orders: 4, wallets: 4, bins: stops, beyond: { longUsd: 0, shortUsd: 0 }, cut: { longUsd: 0, shortUsd: 0 } },
   takes: { orders: 4, wallets: 4, bins: takes, beyond: { longUsd: 0, shortUsd: 0 }, cut: { longUsd: 0, shortUsd: 0 } } });
@@ -143,13 +144,13 @@ test('liquidations and stops added together: bin by bin, each part counted from 
 });
 
 test('one choice for the page: the free view without Plus, the choice kept; old saves read as the free view', () => {
-  assert.deepEqual(readLiqLevels(undefined), { on: true, column: true, liq: true, stops: false, takes: false, group: 'all', split: 'none' });
-  assert.deepEqual(readLiqLevels({ on: false, column: true }), { on: false, column: true, liq: true, stops: false, takes: false, group: 'all', split: 'none' }, 'a save from before the choice');
-  assert.deepEqual(readLiqLevels({ liq: false, stops: true, takes: true, group: 'profitable', split: 'none' }), { on: true, column: true, liq: false, stops: true, takes: true, group: 'profitable', split: 'none' });
+  assert.deepEqual(readLiqLevels(undefined), { on: true, column: true, liq: true, stops: false, takes: false, group: 'all', split: 'none', apart: false, scale: 'auto' });
+  assert.deepEqual(readLiqLevels({ on: false, column: true }), { on: false, column: true, liq: true, stops: false, takes: false, group: 'all', split: 'none', apart: false, scale: 'auto' }, 'a save from before the choice');
+  assert.deepEqual(readLiqLevels({ liq: false, stops: true, takes: true, group: 'profitable', split: 'none' }), { on: true, column: true, liq: false, stops: true, takes: true, group: 'profitable', split: 'none', apart: false, scale: 'auto' });
   // A group the page no longer offers, saved before (in the settings or a layout): everyone's, never the profitable traders'.
-  assert.deepEqual(readLiqLevels({ liq: true, stops: false, takes: true, group: 'proven' }), { on: true, column: true, liq: true, stops: false, takes: true, group: 'all', split: 'none' });
+  assert.deepEqual(readLiqLevels({ liq: true, stops: false, takes: true, group: 'proven' }), { on: true, column: true, liq: true, stops: false, takes: true, group: 'all', split: 'none', apart: false, scale: 'auto' });
   assert.deepEqual(readLiqLevels({ liq: true, stops: true, group: 'Proven' }).group, 'all');
-  assert.deepEqual(readLiqLevels({ kind: 'all', takes: 'yes', group: 'rich' }), { on: true, column: true, liq: true, stops: false, takes: false, group: 'all', split: 'none' }, 'anything else reads as the free view');
+  assert.deepEqual(readLiqLevels({ kind: 'all', takes: 'yes', group: 'rich' }), { on: true, column: true, liq: true, stops: false, takes: false, group: 'all', split: 'none', apart: false, scale: 'auto' }, 'anything else reads as the free view');
   const chosen = readLiqLevels({ liq: true, stops: true, takes: true, group: 'profitable' });
   assert.deepEqual(effectiveView(chosen, false), FREE_VIEW, 'no Plus: the free view is drawn');
   assert.deepEqual(effectiveView(chosen, true), { liq: true, stops: true, takes: true, group: 'profitable' });
@@ -268,8 +269,14 @@ test('history rows of every family are read field by field; of the groups only t
   const roll = readRollup({ hours: 4, edges: ROLLUP_EDGES, rows: [plusRow(5, part({ 9: [1, 2] }, 13), part({}, 13))] }, 'orders')!;
   assert.equal(roll.rows.length, 1); assert.equal(roll.hours, 4); assert.equal(roll.edges.length, 13);
   assert.equal(readRollup({ hours: 4, edges: [2, 1], rows: [] }, 'orders'), null);
-  // Every preset band is a whole bucket of the rollups; a band between two of their edges is not.
-  for (const bands of Object.values(PRESET_BANDS)) for (const r of bands) assert.ok(bandOnEdge(ROLLUP_EDGES, r) >= 0, `±${r * 100} %`);
+  // Every band of the order book's presets and of the levels' Log is a whole bucket of the rollups; a band between two of their edges is not:
+  // views that wide draw Standard without ±15 %, Medium without ±3 and ±7.5 %, Narrow without ±1.5, ±3 and ±4 % (each preset keeps its widest).
+  const off = (bands: readonly number[]): number[] => bands.filter(r => bandOnEdge(ROLLUP_EDGES, r) < 0).map(r => Number((r * 100).toFixed(4)));
+  for (const preset of ['near', 'balanced', 'wide', 'log'] as const) assert.deepEqual(off(PRESET_BANDS[preset]), [], preset);
+  assert.deepEqual(off(PRESET_BANDS.standard), [15]);
+  assert.deepEqual(off(PRESET_BANDS.medium), [3, 7.5]);
+  assert.deepEqual(off(PRESET_BANDS.narrow), [1.5, 3, 4]);
+  for (const bands of Object.values(PRESET_BANDS)) assert.ok(bandOnEdge(ROLLUP_EDGES, bands[bands.length - 1]!) >= 0, `±${bands[bands.length - 1]! * 100} %`);
   assert.equal(bandOnEdge(ROLLUP_EDGES, 0.004), -1, '±0.4 % reads no rollup bucket');
   assert.deepEqual(familiesFor(FREE_VIEW), ['free']);
   assert.deepEqual(familiesFor(view({ group: 'profitable' })), ['groups']);
@@ -365,23 +372,23 @@ test('the levels control: three switches with one always on, Traders only with l
   assert.equal(levelsSummary({ liq: false, stops: false, takes: true, group: 'all' }), 'Curve: Take profits');
   assert.equal(levelsSummary({ liq: false, stops: true, takes: true, group: 'all' }), 'Curve: Stops · TP curve');
   assert.equal(levelsSummary(FREE_VIEW), 'Curve: Liquidations');
-  assert.equal(levelsDescription({ liq: true, stops: true, takes: true, group: 'profitable' }), 'Curve: Liquidation and stop levels. Take-profit bars shown. Traders: +PnL.');
+  assert.equal(levelsDescription({ liq: true, stops: true, takes: true, group: 'profitable' }), 'Curve: Liquidation and stop levels. Take profits shown. Traders: +PnL.');
   assert.equal(levelsDescription({ liq: false, stops: false, takes: true, group: 'all' }), 'Curve: Take-profit levels. Traders: Everyone.');
 });
 
 test('a saved choice in an older form reads as the three switches; anything else, a save from before the choice too, as the free view; every way back goes through the reader', () => {
-  const on = { on: true, column: true }, freeView = { ...on, liq: true, stops: false, takes: false, group: 'all', split: 'none' };
-  assert.deepEqual(readLiqLevels({ kind: 'liq', takes: true, group: 'profitable', split: 'none' }), { ...on, liq: true, stops: false, takes: true, group: 'profitable', split: 'none' });
-  assert.deepEqual(readLiqLevels({ kind: 'stops', takes: false, group: 'all', split: 'none' }), { ...on, liq: false, stops: true, takes: false, group: 'all', split: 'none' });
-  assert.deepEqual(readLiqLevels({ kind: 'both', takes: true, group: 'all', on: false }), { on: false, column: true, liq: true, stops: true, takes: true, group: 'all', split: 'none' });
+  const on = { on: true, column: true }, freeView = { ...on, liq: true, stops: false, takes: false, group: 'all', split: 'none', apart: false, scale: 'auto' };
+  assert.deepEqual(readLiqLevels({ kind: 'liq', takes: true, group: 'profitable', split: 'none' }), { ...on, liq: true, stops: false, takes: true, group: 'profitable', split: 'none', apart: false, scale: 'auto' });
+  assert.deepEqual(readLiqLevels({ kind: 'stops', takes: false, group: 'all', split: 'none' }), { ...on, liq: false, stops: true, takes: false, group: 'all', split: 'none', apart: false, scale: 'auto' });
+  assert.deepEqual(readLiqLevels({ kind: 'both', takes: true, group: 'all', on: false }), { on: false, column: true, liq: true, stops: true, takes: true, group: 'all', split: 'none', apart: false, scale: 'auto' });
   assert.deepEqual(readLiqLevels({ kind: 'everything', takes: true, group: 'profitable' }), freeView, 'an unknown kind: the free view');
   assert.deepEqual(readLiqLevels({ liq: false, stops: false, takes: false, group: 'profitable' }), freeView, 'none on: the free view');
   assert.deepEqual(readLiqLevels({ liq: 'yes', stops: 1 }), freeView);
   assert.deepEqual(readLiqLevels('garbage'), freeView);
-  assert.deepEqual(readLiqLevels({ liq: false, stops: false, takes: true }), { ...on, liq: false, stops: false, takes: true, group: 'all', split: 'none' }, 'take profits alone are a choice');
+  assert.deepEqual(readLiqLevels({ liq: false, stops: false, takes: true }), { ...on, liq: false, stops: false, takes: true, group: 'all', split: 'none', apart: false, scale: 'auto' }, 'take profits alone are a choice');
   // A saved page, a saved layout or a layouts file (readSettings), and a backup (it writes the save, then the page reads it).
-  assert.deepEqual(readSettings({ liqLevels: { kind: 'both', takes: true } }).liqLevels, { ...on, liq: true, stops: true, takes: true, group: 'all', split: 'none' });
-  assert.deepEqual(carriedSettings({ liqLevels: { kind: 'stops' } } as never).liqLevels, { ...on, liq: false, stops: true, takes: false, group: 'all', split: 'none' });
+  assert.deepEqual(readSettings({ liqLevels: { kind: 'both', takes: true } }).liqLevels, { ...on, liq: true, stops: true, takes: true, group: 'all', split: 'none', apart: false, scale: 'auto' });
+  assert.deepEqual(carriedSettings({ liqLevels: { kind: 'stops' } } as never).liqLevels, { ...on, liq: false, stops: true, takes: false, group: 'all', split: 'none', apart: false, scale: 'auto' });
   assert.deepEqual(readSettings({ liqLevels: { liq: false, stops: false, takes: false } }).liqLevels, freeView);
 });
 
@@ -454,7 +461,7 @@ test('where the server has no profitable orders (404 or 503) they are not availa
     assert.equal(s.src.state, 'ready'); assert.equal(s.src.levels!.kind, 'liq'); assert.deepEqual([...s.src.levels!.k], [7]);
     assert.ok(s.src.ordersAbsent()); assert.equal(s.src.takes, null); assert.equal(s.src.takesState, 'missing');
     assert.ok(liqNote(s.src, all, AS_OF).includes(ordersAbsent('profitable')), 'the note under the legend says it');
-    assert.deepEqual(columnNotes(all, true, false, s.src.ordersAbsent()), [{ text: ordersAbsent('profitable'), role: 'warn' }], 'and the column\'s heading, as a warning');
+    assert.deepEqual(columnNotes(all, true, s.src.ordersAbsent()), [{ text: ordersAbsent('profitable'), role: 'warn' }], 'and the column\'s heading, as a warning');
     // Everyone's view is untouched by it.
     s.src.ensure(BTC, () => {}, view({ liq: true, stops: true })); await tick();
     assert.equal(s.src.levels!.kind, 'both'); assert.ok(!s.src.ordersAbsent());
@@ -527,13 +534,13 @@ test('the take-profit overlay is never cached across its two modes: alone they a
 test('every write of the levels\' setting keeps one kind on, and a present switch that is not a boolean is the free view, never a paid one', async () => {
   const store = new Store(initialState()), on = { on: true, column: true };
   store.set({ liqLevels: { ...store.state.liqLevels, liq: false, stops: false, takes: false } });
-  assert.deepEqual(store.state.liqLevels, { ...on, liq: true, stops: false, takes: false, group: 'all', split: 'none' }, 'all three off, written by code: the free view');
+  assert.deepEqual(store.state.liqLevels, { ...on, liq: true, stops: false, takes: false, group: 'all', split: 'none', apart: false, scale: 'auto' }, 'all three off, written by code: the free view');
   store.set({ liqLevels: { ...store.state.liqLevels, liq: false, takes: true } });
   assert.equal(curveOf(store.state.liqLevels), 'takes'); assert.equal(store.state.liqLevels.takes, true, 'take profits alone stay a choice');
-  const free = { ...on, liq: true, stops: false, takes: false, group: 'all', split: 'none' };
+  const free = { ...on, liq: true, stops: false, takes: false, group: 'all', split: 'none', apart: false, scale: 'auto' };
   assert.deepEqual(readLiqLevels({ liq: 'invalid', stops: true, takes: true, group: 'profitable' }), free, 'a malformed switch: the free view');
   assert.deepEqual(readLiqLevels({ liq: true, stops: 1 }), free);
-  assert.deepEqual(readLiqLevels({ liq: false, stops: true }), { ...on, liq: false, stops: true, takes: false, group: 'all', split: 'none' }, 'a missing switch is off');
+  assert.deepEqual(readLiqLevels({ liq: false, stops: true }), { ...on, liq: false, stops: true, takes: false, group: 'all', split: 'none', apart: false, scale: 'auto' }, 'a missing switch is off');
   assert.deepEqual(carriedSettings({ liqLevels: { liq: 'yes', stops: true, takes: true, group: 'profitable' } } as never).liqLevels, free, 'nor through a layout');
 });
 
@@ -572,6 +579,10 @@ test('the popover goes under its button, inside the window, and above it where t
   assert.deepEqual(popoverPlace({ left: 100, top: 40, bottom: 66 }, { w: 312, h: 300 }, win), { left: 100, top: 72 });
   assert.deepEqual(popoverPlace({ left: 900, top: 40, bottom: 66 }, { w: 312, h: 300 }, win), { left: 680, top: 72 }, 'shifted in from the right edge');
   assert.deepEqual(popoverPlace({ left: 100, top: 700, bottom: 726 }, { w: 312, h: 300 }, win), { left: 100, top: 394 }, 'above');
+  // From the settings button at a split column's right end (2026-12-03): its right edge on the button's, over the columns it chooses.
+  assert.deepEqual(popoverPlace({ left: 600, right: 626, top: 40, bottom: 66 }, { w: 312, h: 300 }, win, true), { left: 314, top: 72 });
+  assert.deepEqual(popoverPlace({ left: 100, right: 126, top: 40, bottom: 66 }, { w: 312, h: 300 }, win, true), { left: 8, top: 72 }, 'kept inside the window\'s left edge');
+  assert.deepEqual(popoverPlace({ left: 600, top: 40, bottom: 66 }, { w: 312, h: 300 }, win, true), { left: 600, top: 72 }, 'no right edge given: its left edge, as before');
 });
 
 test('the note says when the orders are well behind the liquidations, and why a view draws nothing; both on two grids is not added up', async () => {
@@ -626,22 +637,24 @@ test('Liq + stops apart: each part what still stands of it, the two always addin
   assert.equal(splitText({ liq: 200_500_000, stops: 130_100_000 }), 'Total $330.6M = liquidations $200.5M + stops $130.1M', 'the total is the parts added');
 });
 
-test('the column\'s heading after its figures: the group where the button had no room for it, first, then that the take profits are not in the curve, each in its role', () => {
-  assert.equal(takesLeftOut(), 'Take profits are dashed, on a scale of their own.');
+test('the column\'s heading after its figures: the group where the button had no room for it, then a warning; how the take profits are drawn is the button\'s tip\'s', () => {
+  assert.equal(takesLeftOut(), 'Take profits are dashed, on a scale of their own.'); assert.equal(takesLeftOut(true), 'Take profits are dashed, on the same scale as the levels.');
   const texts = (lines: readonly { text: string }[]): string[] => lines.map(line => line.text);
   const profitable = { liq: true, stops: false, takes: true, group: 'profitable' } as const;
-  assert.deepEqual(columnNotes(profitable, false, true), [{ text: '+PnL traders', role: 'name' }, { text: 'Take profits are dashed, on a scale of their own.', role: 'note' }], 'both: the group line first, a name, then a note');
-  assert.deepEqual(texts(columnNotes(profitable, true, true)), ['Take profits are dashed, on a scale of their own.'], 'the group already on the button: not said twice');
-  assert.deepEqual(texts(columnNotes({ liq: true, stops: true, takes: false, group: 'profitable' }, false, false)), ['+PnL traders']);
-  assert.deepEqual(columnNotes({ liq: true, stops: false, takes: false, group: 'all' }, false, false), [], 'everyone: nothing to add');
-  assert.deepEqual(texts(columnNotes({ liq: false, stops: true, takes: false, group: 'profitable' }, false, true)), ['+PnL traders', 'Take profits are dashed, on a scale of their own.'], "the profitable traders' stops are theirs too");
+  // Karl, 2026-12-13 ("a lot of text in this block and it obstructs the vision of the profiles"): the sentence was two lines here.
+  assert.deepEqual(columnNotes(profitable, false), [{ text: '+PnL traders', role: 'name' }], 'the group, a name');
+  assert.deepEqual(columnNotes(profitable, true), [], 'the group already on the button: not said twice');
+  assert.deepEqual(texts(columnNotes({ liq: true, stops: true, takes: false, group: 'profitable' }, false)), ['+PnL traders']);
+  assert.deepEqual(columnNotes({ liq: true, stops: false, takes: false, group: 'all' }, false), [], 'everyone: nothing to add');
+  assert.equal(columnTip(profitable, 'Curve: Liquidation levels.'), 'Curve: Liquidation levels. Take profits are dashed, on a scale of their own. Press to choose what the levels show.');
+  assert.equal(columnTip(profitable, 'Curve: Liquidation levels.', true), 'Curve: Liquidation levels. Take profits are dashed, on the same scale as the levels. Press to choose what the levels show.');
+  assert.equal(columnTip({ ...profitable, takes: false }, 'Curve: Liquidation levels.'), 'Curve: Liquidation levels. Press to choose what the levels show.', 'no take profits, nothing of them');
   // A split chosen with no room for it says so first, a note; a group's orders missing is a warning, last.
-  assert.deepEqual(columnNotes(profitable, false, true, true, 'Too narrow to split: Liq + stops'), [{ text: 'Too narrow to split: Liq + stops', role: 'note' }, { text: '+PnL traders', role: 'name' },
-    { text: 'Take profits are dashed, on a scale of their own.', role: 'note' }, { text: ordersAbsent('profitable'), role: 'warn' }]);
-  // A drawn split: whose both columns are (a name), what both add up under Everyone | +PnL (a name), then the notes.
+  assert.deepEqual(columnNotes(profitable, false, true, 'Too narrow to split: Liq + stops'), [{ text: 'Too narrow to split: Liq + stops', role: 'note' }, { text: '+PnL traders', role: 'name' }, { text: ordersAbsent('profitable'), role: 'warn' }]);
+  // A drawn split: whose both columns are (a name), what both add up under Everyone | +PnL (a name), then the warnings.
   const kinds = splitPair({ liq: true, stops: true, takes: true, group: 'profitable', split: 'kinds' }, true)!, groups = splitPair({ liq: true, stops: true, takes: false, group: 'all', split: 'groups' }, true)!;
-  assert.deepEqual(splitNotes(kinds, true, true), [{ text: '+PnL traders', role: 'name' }, { text: 'Take profits are dashed, on a scale of their own.', role: 'note' }, { text: ordersAbsent('profitable'), role: 'warn' }]);
-  assert.deepEqual(splitNotes(groups, false, false), [{ text: 'Liquidation and stop levels', role: 'name' }], 'Everyone | +PnL: what both curves add up');
+  assert.deepEqual(splitNotes(kinds, true), [{ text: '+PnL traders', role: 'name' }, { text: ordersAbsent('profitable'), role: 'warn' }]);
+  assert.deepEqual(splitNotes(groups, false), [{ text: 'Liquidation and stop levels', role: 'name' }], 'Everyone | +PnL: what both curves add up');
 });
 
 test('a split writes its three amounts in the total\'s unit and precision, the parts adding up to the total as printed', () => {
@@ -693,15 +706,71 @@ test('the stripe\'s box and the phone\'s finger write every amount in dollars', 
   // Liquidations alone (no parts): the level, the way there, the largest and the two parts, each with its "$".
   const plain = stripeBoxLines(row, 'liq', 100, src.standing(), null, side => row[side + 'Left' as 'longLeft'] > 0);
   for (const label of ['At this level', 'If price gets here']) assert.match(lineAfter(plain, label).figure.text, /^\$\d/, label);
-  assert.match(plain.find(l => l.label === 'Largest position')!.text, /^\$\d[\d.]*[KMB]? \(\d+%\)$/);
+  assert.match(plain.find(l => l.label === 'Largest wallet')!.text, /^\$\d[\d.]*[KMB]? \(\d+%\)$/);
+  assert.match(plain.find(l => l.label === '3 other wallets')!.text, /^\$\d/);
   assert.match(plain.find(l => l.label === 'Isolated / cross margin')!.text, /^\$\S+ \/ \$\S+$/);
   // A level partly gone: both of its amounts in dollars.
   const part: LiqRow = { ...row, longLeft: row.long * 0.5 };
   assert.match(lineAfter(stripeBoxLines(part, 'liq', 100, src.standing(), null, () => true), 'At this level').figure.text, /^\$\S+ of \$\S+$/);
   // The phone's finger.
   const probe = probeBoxLines({ kind: 'liq', side: 'long', at: 85, price: 100, way: 2_080_000, other: 300_000, level: 1_040_000, lo: 80, hi: 90, positions: 2, top: 900_000, parts: null });
-  for (const label of ['If price gets here', 'At this level', 'Largest position', 'Same distance, other side']) assert.match(probe.find(l => l.label === label)!.text, /^\$\d/, label);
+  for (const label of ['If price gets here', 'At this level', 'Largest wallet', '1 other wallet', 'Same distance, other side']) assert.match(probe.find(l => l.label === label)!.text, /^\$\d/, label);
   assert.equal(dollars(1_040_000), '$1M');
+});
+
+test('liquidation level pop-ups show one trader vs a crowd, in dollars or coins, on a taken level, and leave stops/takes/both alone', () => {
+  const mkRow = (over: Partial<LiqRow>): LiqRow => ({
+    p0: 80, p1: 90, long: 5_000_000, longIso: 2_000_000, longWallets: 5, longTop: 3_600_000, longOne: false,
+    longFirst: NaN, longGone: NaN, longLeft: 5_000_000,
+    short: 0, shortIso: 0, shortWallets: 0, shortTop: 0, shortOne: false, shortFirst: NaN, shortGone: NaN, shortLeft: 0,
+    ...over,
+  });
+  // One wallet alone.
+  const one = stripeBoxLines(mkRow({ longWallets: 1, longTop: 5_000_000 }), 'liq', 100, null, null, side => side === 'long');
+  assert.equal(lineAfter(one, 'Wallets').figure.text, '1 wallet holds all of it');
+  assert.equal(one.find(l => l.label === 'Largest wallet'), undefined);
+  // Two wallets (singular "other wallet") and several wallets (plural).
+  const two = stripeBoxLines(mkRow({ longWallets: 2 }), 'liq', 100, null, null, side => side === 'long');
+  assert.equal(lineAfter(two, 'Largest wallet').figure.text, '$3.6M (72%)');
+  assert.equal(lineAfter(two, '1 other wallet').figure.text, '$1.4M');
+  const five = stripeBoxLines(mkRow({ longWallets: 5 }), 'liq', 100, null, null, side => side === 'long');
+  assert.equal(lineAfter(five, 'Largest wallet').figure.text, '$3.6M (72%)');
+  assert.equal(lineAfter(five, '4 other wallets').figure.text, '$1.4M');
+  // Largest unknown (NaN): wallet count alone.
+  const unknown = stripeBoxLines(mkRow({ longWallets: 5, longTop: NaN }), 'liq', 100, null, null, side => side === 'long');
+  assert.equal(lineAfter(unknown, 'Wallets').figure.text, '5');
+  assert.equal(unknown.find(l => l.label === 'Largest wallet'), undefined);
+  // A level partly taken by price: share and remainder are of the whole total, not what still stands.
+  const taken = stripeBoxLines(mkRow({ longWallets: 2, longLeft: 1_000_000 }), 'liq', 100, null, null, side => side === 'long');
+  assert.equal(lineAfter(taken, 'At this level').figure.text, '$1M of $5M');
+  assert.equal(lineAfter(taken, 'Largest wallet').figure.text, '$3.6M (72%)');
+  assert.equal(lineAfter(taken, '1 other wallet').figure.text, '$1.4M');
+  // In coin mode: share and remainder use the printed coin units.
+  setUnits('coin');
+  try {
+    const coinRow = mkRow({ long: 50, longLeft: 50, longIso: 20, longWallets: 2, longTop: 36 });
+    const inCoin = stripeBoxLines(mkRow({ longWallets: 2 }), 'liq', 100, null, null, side => side === 'long', null, coinRow);
+    assert.equal(lineAfter(inCoin, 'Largest wallet').figure.text, '36 BTC (72%)');
+    assert.equal(lineAfter(inCoin, '1 other wallet').figure.text, '14 BTC');
+  } finally { setUnits('usd'); }
+  // Phone finger probe: one wallet, two wallets, unknown top, remainder never negative if top exceeds standing level.
+  const base = { kind: 'liq' as const, side: 'long' as const, at: 85, price: 100, way: 10_000_000, other: 2_000_000, level: 5_000_000, lo: 80, hi: 90, positions: 2, top: 3_600_000, parts: null };
+  assert.equal(lineAfter(probeBoxLines({ ...base, positions: 1, top: 5_000_000 }), 'Wallets').figure.text, '1 wallet holds all of it');
+  assert.equal(lineAfter(probeBoxLines(base), 'Largest wallet').figure.text, '$3.6M (72%)');
+  assert.equal(lineAfter(probeBoxLines(base), '1 other wallet').figure.text, '$1.4M');
+  assert.equal(lineAfter(probeBoxLines({ ...base, positions: 4, top: NaN }), 'Wallets').figure.text, '4');
+  assert.deepEqual(liqWalletLines(3, 6_000_000, 5_000_000), [{ label: 'Largest wallet', text: '$6M (100%)' }, { label: '2 other wallets', text: '$0' }]);
+  // Stops, take profits and Liq + stops stay unchanged.
+  const stops = stripeBoxLines(mkRow({ longWallets: 2 }), 'stops', 100, null, null, side => side === 'long');
+  assert.equal(lineAfter(stops, 'Orders').figure.text, '2');
+  assert.equal(lineAfter(stops, 'Largest order').figure.text, '$3.6M (72%)');
+  assert.equal(stops.find(l => l.label === 'Largest wallet'), undefined);
+  const probeStops = probeBoxLines({ ...base, kind: 'stops' });
+  assert.equal(lineAfter(probeStops, 'Orders').figure.text, '2');
+  assert.equal(lineAfter(probeStops, 'Largest order').figure.text, '$3.6M');
+  const both = stripeBoxLines(mkRow({ longWallets: 2 }), 'both', 100, null, null, side => side === 'long');
+  assert.equal(lineAfter(both, 'Positions and orders').figure.text, '2');
+  assert.equal(lineAfter(both, 'Largest position or order').figure.text, '$3.6M (72%)');
 });
 
 test('under each total of Liq + stops, its parts add up to the figure the line above says, as printed: stripe, column, Mirror, phone', async () => {
@@ -715,20 +784,19 @@ test('under each total of Liq + stops, its parts add up to the figure the line a
       for (let i = 0; i < lines.length; i++) {
         if (lines[i]!.label !== label) continue;
         const figure = lines[i]!.text.split(' ')[0]!, next = lines[i + 1];
-        assert.ok(next?.label === undefined && next.text.startsWith('Total '), 'a split under ' + label);
-        assert.equal(total(next.text), figure, label + ' at ' + row.p0); checked++;
+        assert.ok(next?.label === ' ' && /^liquidations \$\S+ \+ stops \$\S+$/.test(next.text), 'a split under ' + label + ' (' + figure + ')'); checked++;
       }
     }
     // A row partly gone: the split adds up to what still stands, said first.
     const part: LiqRow = { ...row, longLeft: row.long * 0.6, shortLeft: row.short * 0.6 };
     const gone = stripeBoxLines(part, 'both', price, standing, parts, side => part[side + 'Left' as 'longLeft'] > 0);
     const at = lineAfter(gone, 'At this level');
-    assert.equal(total(at.next?.text), at.figure.text.split(' ')[0], 'partly gone');
+    assert.match(at.next?.text ?? '', /^liquidations /, 'partly gone');
   }
   assert.equal(checked, 6, 'three rows, two splits each');
   // Those figures, written out: the parts add up as printed (3.08M of 1.04M and 2.04M is $3.1M = $1M + $2.1M).
   const first = stripeBoxLines(liqRows(levels, src.taken(), 1, 0, 200)[0]!, 'both', price, standing, parts, () => true);
-  assert.equal(lineAfter(first, 'At this level').next?.text, 'Total $3.1M = liquidations $1M + stops $2.1M');
+  assert.equal(lineAfter(first, 'At this level').next?.text, 'liquidations $1M + stops $2.1M');
   // The column's reading at the pointer, at prices both ways.
   for (const at of [70, 75, 85, 105, 115, 125, 140]) {
     const way = onTheWay(standing, price, at)!, r = readingTexts(way, price, at, parts);
@@ -765,12 +833,12 @@ test('a level partly gone says what still stands wherever that prints differentl
   const box = stripeBoxLines(row(liqLeft + stopsLeft), 'both', 100, null, parts, side => side === 'long');
   const at = box.findIndex(l => l.label === 'At this level');
   assert.equal(box[at]!.text, '$995.9M of $999.9M', 'what stands, of the whole');
-  assert.equal(box[at + 1]!.text, 'Total $995.9M = liquidations $498M + stops $497.9M', 'the parts of what stands');
+  assert.equal(box[at + 1]!.text, 'liquidations $498M + stops $497.9M', 'the parts of what stands');
   // Gone by less than moves the printed figure: the whole is said, the split is of what stands, and it reads the same figure.
   const sliver = 999_930_000, few = { liq: standing(sliver * 0.5), stops: standing(sliver * 0.5) };
   const near = stripeBoxLines(row(sliver), 'both', 100, null, few, side => side === 'long'), n = near.findIndex(l => l.label === 'At this level');
   assert.equal(near[n]!.text, '$999.9M');
-  assert.equal(near[n + 1]!.text, 'Total $999.9M = liquidations $500M + stops $499.9M');
+  assert.equal(near[n + 1]!.text, 'liquidations $500M + stops $499.9M');
 });
 
 test('a split never prints NaN: a part that is not a finite amount of at least nothing counts as nothing', () => {
@@ -851,7 +919,11 @@ test('the stripe\'s box follows the order family both ways: what it says at a le
     assert.equal(lineAfter(box, 'If price gets here').figure.text, dollars(amount));
     const liq = stripeBoxLines(rowAt(levels.rows, 95), 'liq', 100, s.src.standing(), null, side => side === 'long');
     assert.equal(lineAfter(liq, 'At this level').figure.text, dollars(amount), `${group}: the liquidation level`);
-    assert.equal(lineAfter(liq, 'Positions').figure.text, String(count));
+    if (count === 1) assert.equal(lineAfter(liq, 'Wallets').figure.text, '1 wallet holds all of it');
+    else {
+      assert.equal(lineAfter(liq, 'Largest wallet').figure.text, `${dollars(amount)} (100%)`);
+      assert.equal(lineAfter(liq, `${count - 1} other wallets`).figure.text, '$0');
+    }
   }
 });
 
@@ -864,7 +936,7 @@ test('the liquidation column follows the order family both ways: its curve, its 
     assert.equal(prof.long[4], amount, `${group}: the liquidations' bar`); assert.equal(liqCurves(prof, 100).long.at(-1)!.usd, amount, `${group}: the curve`);
     assert.equal(tprof.short[9], amount, `${group}: take profits of longs`); assert.equal(tprof.long[1], amount, `${group}: take profits of shorts`);
     assert.equal(readingTexts(onTheWay(s.src.standing()!, 100, 85)!, 100, 85, null).short, `▼ ${dollars(amount)}`, `${group}: the reading`);
-    assert.deepEqual(columnNotes(view({ liq: true, takes: true, group }), true, true, s.src.ordersAbsent()), [{ text: 'Take profits are dashed, on a scale of their own.', role: 'note' }]);
+    assert.deepEqual(columnNotes(view({ liq: true, takes: true, group }), true, s.src.ordersAbsent()), []);
   }
 });
 
@@ -1101,13 +1173,13 @@ test('the history never draws a file of everyone\'s orders, or a partly malforme
 });
 
 test('a saved levels setting in the older form with a switch that is not a boolean is the free view, in settings and in layouts (Sol, round 2)', () => {
-  const on = { on: true, column: true }, free = { ...on, liq: true, stops: false, takes: false, group: 'all', split: 'none' };
+  const on = { on: true, column: true }, free = { ...on, liq: true, stops: false, takes: false, group: 'all', split: 'none', apart: false, scale: 'auto' };
   assert.deepEqual(readLiqLevels({ kind: 'stops', takes: 'invalid', group: 'profitable' }), free, 'Sol\'s case: was the profitable traders\' stops');
   assert.deepEqual(readLiqLevels({ kind: 'liq', takes: 1, group: 'profitable' }), free);
   assert.deepEqual(readLiqLevels({ kind: 'both', takes: null }), free);
   assert.deepEqual(readLiqLevels({ kind: 'both', takes: true, liq: 'yes' }), free, 'a switch of the newer form beside the older one');
-  assert.deepEqual(readLiqLevels({ kind: 'stops', takes: false, group: 'profitable' }), { ...on, liq: false, stops: true, takes: false, group: 'profitable', split: 'none' }, 'booleans: read as before');
-  assert.deepEqual(readLiqLevels({ kind: 'stops', group: 'profitable' }), { ...on, liq: false, stops: true, takes: false, group: 'profitable', split: 'none' }, 'a missing switch is off');
+  assert.deepEqual(readLiqLevels({ kind: 'stops', takes: false, group: 'profitable' }), { ...on, liq: false, stops: true, takes: false, group: 'profitable', split: 'none', apart: false, scale: 'auto' }, 'booleans: read as before');
+  assert.deepEqual(readLiqLevels({ kind: 'stops', group: 'profitable' }), { ...on, liq: false, stops: true, takes: false, group: 'profitable', split: 'none', apart: false, scale: 'auto' }, 'a missing switch is off');
   assert.deepEqual(readSettings({ liqLevels: { kind: 'stops', takes: 'invalid', group: 'profitable' } }).liqLevels, free, 'nor in a saved page');
   assert.deepEqual(carriedSettings({ liqLevels: { kind: 'stops', takes: 'invalid', group: 'profitable' } } as never).liqLevels, free, 'nor through a layout');
   assert.deepEqual(carriedSettings({ liqLevels: { kind: 'both', takes: 0 } } as never).liqLevels, free);
@@ -1341,7 +1413,7 @@ test('a split is saved with the levels: absent reads as none, and kept while a k
   const on = { on: true, column: true };
   assert.equal(readLiqLevels({ liq: true, stops: true }).split, 'none', 'a save from before the split');
   assert.equal(readLiqLevels({ liq: true, stops: true, split: 'sideways' }).split, 'none', 'anything else');
-  assert.deepEqual(readLiqLevels({ liq: true, stops: true, takes: true, group: 'profitable', split: 'kinds' }), { ...on, liq: true, stops: true, takes: true, group: 'profitable', split: 'kinds' });
+  assert.deepEqual(readLiqLevels({ liq: true, stops: true, takes: true, group: 'profitable', split: 'kinds' }), { ...on, liq: true, stops: true, takes: true, group: 'profitable', split: 'kinds', apart: false, scale: 'auto' });
   assert.equal(readLiqLevels({ liq: true, stops: false, split: 'kinds' }).split, 'kinds', 'liquidations beside stops with one of them off: kept (owner, 2026-11-20)');
   assert.equal(effectiveSplit(readLiqLevels({ liq: true, stops: false, split: 'kinds' }), true), 'none', '... and drawn as none');
   assert.equal(readLiqLevels({ kind: 'both', split: 'kinds' }).split, 'kinds', 'an older form of both kinds keeps it');
@@ -1364,11 +1436,11 @@ test('a split is saved with the levels: absent reads as none, and kept while a k
 
 test('the pair a split draws, the one series everywhere else, and a split without Plus held back', () => {
   const kinds = readLiqLevels({ liq: true, stops: true, takes: true, group: 'profitable', split: 'kinds' });
-  assert.deepEqual(splitPair(kinds, true), { split: 'kinds', left: { liq: true, stops: false, takes: true, group: 'profitable' }, right: { liq: false, stops: true, takes: false, group: 'profitable' } },
+  assert.deepEqual(splitPair(kinds, true), { split: 'kinds', cols: [{ liq: true, stops: false, takes: true, group: 'profitable' }, { liq: false, stops: true, takes: false, group: 'profitable' }], left: { liq: true, stops: false, takes: true, group: 'profitable' }, right: { liq: false, stops: true, takes: false, group: 'profitable' } },
     'liquidations then stops, of the chosen traders; take profits with the left one');
   assert.deepEqual(effectiveView(kinds, true), { liq: true, stops: false, takes: true, group: 'profitable' }, 'one series: the left column\'s set');
   const groups = readLiqLevels({ liq: true, stops: true, takes: true, group: 'profitable', split: 'groups' });
-  assert.deepEqual(splitPair(groups, true), { split: 'groups', left: { liq: true, stops: true, takes: true, group: 'all' }, right: { liq: true, stops: true, takes: false, group: 'profitable' } },
+  assert.deepEqual(splitPair(groups, true), { split: 'groups', cols: [{ liq: true, stops: true, takes: true, group: 'all' }, { liq: true, stops: true, takes: false, group: 'profitable' }], left: { liq: true, stops: true, takes: true, group: 'all' }, right: { liq: true, stops: true, takes: false, group: 'profitable' } },
     'everyone then the profitable traders, of the chosen kinds; the saved group is not drawn');
   assert.deepEqual(effectiveView(groups, true), { liq: true, stops: true, takes: true, group: 'all' }, 'one series: everyone\'s, never a hidden group');
   assert.equal(splitPair(groups, false), null, 'no Plus: nothing split');
@@ -1770,4 +1842,115 @@ test('the phone\'s widest range is ±25 %, as far as the levels service keeps: i
     assert.ok(!said().includes('+25%'), `no total said past the levels' reach: ${JSON.stringify(said())}`);
     assert.ok(said().includes('−25%') && said().includes('+20%'), `the rest still said: ${JSON.stringify(said())}`);
   } finally { t.done(); }
+});
+
+test('probe box shows TP-to-Liq share at full detail and drops it when compacting', () => {
+  assert.equal(takesWithShare(12e6, 100e6), '$12M (12%)');
+  assert.equal(takesWithShare(2e5, 100e6), '$200K (<1%)');
+  assert.equal(takesWithShare(0, 100e6), '$0');
+  assert.equal(takesWithShare(12e6, 0), '$12M');
+
+  const facts = { kind: 'both' as const, side: 'short' as const, at: 105, price: 100, way: 100e6, other: 80e6, level: 5e6, lo: 104.5, hi: 105.5, positions: 12, top: 2e6, parts: null, takes: 12e6 };
+  const full = probeBoxLines(facts);
+  assert.ok(full.some(l => l.text === '$12M (12%)'), `single probe includes TP % share: ${JSON.stringify(full)}`);
+  const compact = probeBoxLines(facts, { detail: 1 });
+  assert.ok(compact.some(l => l.text === '$12M'), `compact single probe omits TP % share: ${JSON.stringify(compact)}`);
+
+  const colFull = probeColumnsLines([{ name: 'Everyone', facts }], false, 0);
+  assert.ok(colFull.some(l => l.text.includes('$12M (12%)')), `multi-column probe includes TP % share at detail 0: ${JSON.stringify(colFull)}`);
+  const colCompact = probeColumnsLines([{ name: 'Everyone', facts }], false, 1);
+  assert.ok(colCompact.some(l => l.text === '$100M · $12M'), `multi-column probe drops TP % share at detail 1: ${JSON.stringify(colCompact)}`);
+});
+
+test('Plus phone Liq tab renders inline dominance ratio, stacked dashed TP summary bar, and per-column ratio badges', async () => {
+  const drawn = drawnOf();
+  // Everyone | +PnL with Liq + Stops + TP on: asymmetric totals so both main & TP multipliers are non-even.
+  // In wire triggers, takes keep long TPs (sells above) in long slots and short TPs (buys below) in short slots; parseTriggers swaps them.
+  const asymTriggers = triggers(
+    [[9, 180, 0, 0, 0, 5, 0, 180, 0], [10, 0, 0, 60, 0, 0, 5, 0, 60]],
+    [[9, 0, 0, 30, 0, 0, 1, 0, 30], [10, 120, 0, 0, 0, 2, 0, 120, 0]],
+  );
+  const t = await tabWith({
+    [U.groups]: { status: 200, body: groups(NEAR.profitable.liq, null) },
+    [U.triggers]: { status: 200, body: asymTriggers },
+    [U.triggersGroups]: { status: 200, body: triggerGroups(NEAR.profitable.stops, NEAR.profitable.takes) },
+  }, { liq: true, stops: true, takes: true, group: 'all', split: 'groups' }, () => free(NEAR.all.liq), drawn);
+  try {
+    redrawn(t, drawn);
+    const mainSum = t.page.parent.find('liq-sum');
+    assert.ok(mainSum && !mainSum.hidden, 'main summary is visible');
+    assert.ok(mainSum.find('liq-ratio')?.textContent.includes('x'), `main inline dominance ratio inside .liq-sum: "${mainSum.find('liq-ratio')?.textContent}"`);
+    const tpSum = t.page.parent.find('liq-sum-tp');
+    assert.ok(tpSum && !tpSum.hidden, 'Plus TP summary bar is visible when TP is shown beside Liq/Stops');
+    assert.equal(t.page.text('liq-tp-usd long'), '$30', 'TP bids below');
+    assert.equal(t.page.text('liq-tp-usd short'), '$120', 'TP asks above');
+    const tpRatio = tpSum.find('liq-ratio');
+    assert.ok(tpRatio && tpRatio.textContent === 'Asks 4.00x', `inline TP dominance ratio uses consistent Title Case: "${tpRatio?.textContent}"`);
+    // Standalone TP scale note is reclaimed when the Plus TP bar is visible.
+    const note = t.page.parent.find('liq-note');
+    assert.ok(!note || note.hidden || !note.textContent.includes('Take profits are dashed'), `TP scale note reclaimed: "${note?.textContent}"`);
+    // Per-column header badges paint directional ratios (▼ / ▲ / ≈) in the header band.
+    const headerBadges = drawn.texts.filter(e => e.y <= 22 && /^(▼|▲|≈)/.test(e.t));
+    assert.ok(headerBadges.length >= 2, `each column header draws a ratio badge: ${JSON.stringify(headerBadges)}`);
+
+    // Turning TP off hides the Plus TP summary bar cleanly.
+    t.store.set({ liqLevels: { ...t.store.state.liqLevels, takes: false } });
+    redrawn(t, drawn);
+    assert.equal(tpSum.hidden, true, 'TP summary hides when TP is turned off');
+
+    // Turning TP on alone uses the main summary (in takes mode) and keeps the second TP row hidden.
+    t.store.set({ liqLevels: { ...t.store.state.liqLevels, liq: false, stops: false, takes: true, split: 'none' } });
+    redrawn(t, drawn);
+    assert.equal(tpSum.hidden, true, 'TP summary stays hidden when TP is on alone');
+  } finally { t.done(); }
+});
+
+test('phone probe fact builder gives wallet lines the whole snapshot total of a partly taken merged row, in dollars and coins', () => {
+  // Merged $5M short row across two $10 bins ([100,000, 100,020)): bin 10000 holds $4M (2 wallets, $3.6M largest) and is fully taken;
+  // bin 10001 holds $1M (2 wallets, $600K largest) and still stands.
+  const levels = parseLiqLevels({
+    ...free([
+      [10_000, 0, 0, 4_000_000, 0, 0, 2, 0, 3_600_000],
+      [10_001, 0, 0, 1_000_000, 0, 0, 2, 0, 600_000],
+    ]),
+    mark: 100_000,
+  }, 'BTC')!;
+  assert.ok(levels);
+  const taken = takenByCandles(levels, [[AS_OF, 99_900, 100_010, 99_900, 99_900, 1]]);
+  const standing = liqStanding(levels, taken);
+  const prof = liqProfile(standing, 20, 99_000, 101_000, 99_900);
+
+  // Dollars: standing is $1M, whole snapshot total is $5M -> Largest wallet $3.6M (72%), 3 other wallets $1.4M.
+  const usdFacts = phoneProbeFacts(standing, levels, prof, 20, 100_015, 99_900, false);
+  assert.equal(usdFacts.level, 1_000_000);
+  assert.equal(usdFacts.total, 5_000_000);
+  assert.equal(usdFacts.positions, 4);
+  assert.equal(usdFacts.top, 3_600_000);
+  const usdLines = probeBoxLines(usdFacts);
+  assert.equal(usdLines.find(l => l.label === 'At this level')?.text, '$1M');
+  assert.equal(usdLines.find(l => l.label === 'Largest wallet')?.text, '$3.6M (72%)');
+  assert.equal(usdLines.find(l => l.label === '3 other wallets')?.text, '$1.4M');
+
+  // Coins: each bin divided by its own midpoint ($100,005 and $100,015); wallet lines still use the whole merged snapshot total (~50 BTC), not the standing ~10 BTC.
+  setUnits('coin');
+  try {
+    const coinFacts = phoneProbeFacts(standing, levels, prof, 20, 100_015, 99_900, true);
+    const wantTotal = 4_000_000 / 100_005 + 1_000_000 / 100_015;
+    const wantLevel = 1_000_000 / 100_015;
+    const wantTop = 3_600_000 / 100_005;
+    assert.ok(Math.abs(coinFacts.level - wantLevel) < 1e-9);
+    assert.ok(Math.abs(coinFacts.total! - wantTotal) < 1e-9);
+    assert.ok(Math.abs(coinFacts.top - wantTop) < 1e-9);
+    const coinLines = probeBoxLines(coinFacts);
+    assert.equal(coinLines.find(l => l.label === 'At this level')?.text, '10 BTC');
+    assert.equal(coinLines.find(l => l.label === 'Largest wallet')?.text, '36 BTC (72%)');
+    assert.equal(coinLines.find(l => l.label === '3 other wallets')?.text, '14 BTC');
+  } finally { setUnits('usd'); }
+});
+
+test('the box\'s one-row split is the long split without its total: the parts still add up to the figure printed above them', () => {
+  for (const [liq, stops, shown] of [[1_040_000, 2_040_000, 3_080_000], [498e6, 497.9e6, 995.9e6], [0, 520_000, 520_000], [18_500, 0, 18_500], [NaN, 20, 100]] as const) {
+    const long = splitText({ liq, stops }, shown), short = partsText({ liq, stops }, shown);
+    assert.equal(short, long.split(' = ')[1], `${liq} + ${stops}`);
+  }
 });

@@ -245,7 +245,6 @@ async function saveSettingsRoute(env, request) {
   pick('announce_level', (v) => ['info', 'warn', 'live'].includes(v));
   pick('announce_text', (v) => v.length <= 240);
   pick('academy_videos', (v) => { try { const o = JSON.parse(v); return v.length <= 4000 && o && typeof o === 'object' && !Array.isArray(o) && Object.entries(o).every(([k, u]) => /^[a-z0-9-]{1,40}$/.test(k) && typeof u === 'string' && (u === '' || (/^https:\/\/[^\s"'<>]+$/.test(u) && u.length <= 400))); } catch { return false; } });
-  pick('discord_invite', (v) => v === '' || /^https:\/\/(discord\.gg|(www\.)?discord\.com\/invite)\/[A-Za-z0-9-]{2,40}$/.test(v));
   pick('hero_video', (v) => v === '' || (/^(https:\/\/|\/)[^\s"'<>]+$/.test(v) && v.length <= 400));
   pick('announce_link', (v) => v === '' || (/^(https:\/\/|\/)[^\s"'<>]*$/.test(v) && v.length <= 300));
   // Directive 16 §2.2: the business identity in every footer; §4: the product review link (on/off, its token, its last day).
@@ -272,6 +271,9 @@ async function saveSettingsRoute(env, request) {
       if (problem) return json({ error: `Nothing saved: ${problem}.` }, 400);
     }
   }
+  pick('free_chart', (v) => ['on', 'off'].includes(v));
+  pick('free_delay', (v) => ['1', '5', '10', '15', '30'].includes(v));
+  pick('heat_default', (v) => ['thermal-walls', 'thermal', 'ryuu', 'classic'].includes(v));
   for (const k of Object.keys(DEFAULTS).filter((x) => x.startsWith('flag_'))) pick(k, (v) => ['everyone', 'members', 'owner', 'off'].includes(v));
   if (!Object.keys(patch).length) return json({ error: 'Nothing saved: a value was empty or not allowed (links must start with https:// or /media/, text cannot contain < or >).' }, 400);
   await saveSettings(env, patch);

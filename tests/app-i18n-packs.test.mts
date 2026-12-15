@@ -12,11 +12,13 @@ const packsDir = path.join(appRoot, 'i18n');
  * Files that carry the page's words: everything but the guide's long text, the language machinery, workers and brand tables, and the scripts'
  * language (`script/lang/`: its words are the language's own, `Math` or `Invalid Date`, which scripts read as code; what a person reads of it
  * goes through `script/messages.ts`), the tools offered to agents in the browser (`agent/`: English for agents, like the published reference),
- * the frame-rate panel's report for an AI assistant (`fps/report.ts`, English for the same reason), and the Run locally prompt and its commands
- * (`run-local/prompt.ts`, English for an assistant to follow, with a line asking it to answer in the page's language).
+ * the frame-rate panel's report for an AI assistant (`fps/report.ts`, English for the same reason), the Run locally prompt and its commands
+ * (`run-local/prompt.ts`, English for an assistant to follow, with a line asking it to answer in the page's language), and the standalone
+ * heatmap WebGL2 core (`heatmap/gl.ts`: its diagnostic errors are caught by `canvas.ts` and logged to `console.info`, never shown to the user),
+ * and the columns and README of the data downloads (`data/csv.ts`: files read the same in every language).
  */
 // Ryuu Capital: astraeus/ (Astraeus Alerts' feed) is English, like Ryuu's other panels under guide/.
-const SKIPPED = /^(format\.ts|guide\/|astraeus\/|venues\.ts|i18n|boot\.ts|worker\/|wire\.ts|watermark\.ts|theme\.ts$|browser\/feeds|script\/lang\/|agent\/|fps\/report\.ts|run-local\/prompt\.ts)/;
+const SKIPPED = /^(format\.ts|guide\/|astraeus\/|venues\.ts|i18n|boot\.ts|worker\/|wire\.ts|watermark\.ts|theme\.ts$|browser\/feeds|script\/lang\/|agent\/|fps\/report\.ts|run-local\/prompt\.ts|ai-connect\/prompt\.ts|heatmap\/gl\.ts$|data\/csv\.ts)/;
 
 /** Every English text the page asks to have translated (the calls to t() and tn() in the source, the guide's own chrome included). */
 const keysInPage = (): Set<string> => new Set(keysInSource().keys());
@@ -83,7 +85,7 @@ test('a count that changes the wording has the forms its language needs', () => 
 /** ---- text the page shows that is not going through t() ---------------------------------------------------------------------------- */
 
 const proseLike = (s: string): boolean => /[A-Za-z]{2}/.test(s) && (/\s/.test(s.trim()) ? /[a-z]{2}/i.test(s) : /^[A-Z][a-z]{2,}/.test(s));
-// The live levels' attribution is the data's credit line, matched against what the levels service writes; like "Powered by HyperTracker" it
+// The live levels' attribution is the data's credit line, matched against what the levels service writes; like "Powered by Ryuu" it
 // stands in English in every language (2026-11-24).
 const EXCLUDE = new Set(['chip blocked faulty', 'chip blocked', 'muted blocked', 'Ryuu Terminal', 'Ryuu Capital', 'Built on LiquidityMapperFast', 'Data: liquiditymapper.com', 'Karl', 'Plus', 'Ryuu+', 'Powered by MarketLens and HyperTracker']);
 // A KeyboardEvent.code (BracketLeft, Digit1, KeyF) is the name of a place on the keyboard: the shortcuts table matches by it, and no one reads it.
@@ -101,7 +103,7 @@ function untranslated(): string[] {
     const sf = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
     (function visit(node: ts.Node): void {
       if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node) || ts.isTypeNode(node) || ts.isTypeAliasDeclaration(node) || ts.isInterfaceDeclaration(node)) return;
-      if (ts.isCallExpression(node) && ['t', 'tn'].includes(node.expression.getText())) return;
+      if (ts.isCallExpression(node) && ['t', 'tn', 'tc'].includes(node.expression.getText())) return;
       if ((ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) && proseLike(node.text) && !notText(node.text)) {
         const p = node.parent;
         let loud = false;
@@ -125,9 +127,11 @@ function untranslated(): string[] {
 
 /** Words that are deliberately the same in every language: names, abbreviations, the status words a server sends and code reads. */
 const ALLOWED = new Set<string>();
+/** Files that hold only such names: the trader groups' nicknames, Ryuu's own, the same in every language. */
+const NAME_FILES = ['trader-names.ts:'];
 
 test('no text a person reads is left outside t() (add a new sentence to the page the way the others are: t(\'...\'))', () => {
-  const left = untranslated().filter(line => !ALLOWED.has(line));
+  const left = untranslated().filter(line => !ALLOWED.has(line) && !NAME_FILES.some(file => line.startsWith(file)));
   assert.deepEqual(left, []);
 });
 

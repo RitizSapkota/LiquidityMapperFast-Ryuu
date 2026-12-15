@@ -15,7 +15,7 @@ const NOW = AS_OF + 45 * MIN;
 
 /** A file as the service writes it (format 2): bins [k, longIso, longCross, shortIso, shortCross, longWallets, shortWallets, longTop, shortTop]. */
 function doc(bins: number[][], over: Record<string, unknown> = {}): Record<string, unknown> {
-  return { v: 2, coin: 'BTC', venue: 'hyperliquid', attribution: 'Powered by HyperTracker',
+  return { v: 2, coin: 'BTC', venue: 'hyperliquid', attribution: 'Powered by Ryuu',
     snapshot: { id: 'a52ae475', asOf: AS_OF, createdAt: AS_OF + 35 * MIN, completedAt: AS_OF + 40 * MIN, fetchedAt: AS_OF + 41 * MIN },
     mark: 100, positions: 10, withLiquidation: 8, longSize: 5, shortSize: 5, step: 10, bins, beyond: { longUsd: 0, shortUsd: 0 }, ...over };
 }
@@ -33,7 +33,7 @@ test('the file is read field by field, and refused whole when any part is off', 
   assert.equal(l.longCross[1], 200);
   assert.equal(l.shortTop[2], 300);
   assert.equal(l.createdAt, AS_OF + 35 * MIN);
-  assert.equal(l.attribution, 'Powered by HyperTracker');
+  assert.equal(l.attribution, 'Powered by Ryuu');
   for (const bad of [
     doc(SAMPLE, { v: 1 }),
     doc(SAMPLE, { coin: 'ETH' }),
@@ -179,14 +179,16 @@ test('rows are at least two pixels tall, and the colour scale ignores the dust',
 });
 
 test('only a local service may stand in for the configured address, and a save from before the feature reads as on', () => {
-  assert.equal(liqLevelsUrl(''), LIQ_LEVELS_URL);
-  assert.equal(liqLevelsUrl('?levels=http://127.0.0.1:8790/v1/btc/liquidations.json'), 'http://127.0.0.1:8790/v1/btc/liquidations.json');
-  assert.equal(liqLevelsUrl('?levels=http://localhost:8790/x.json'), 'http://localhost:8790/x.json');
-  assert.equal(liqLevelsUrl('?levels=https://evil.example/x.json'), LIQ_LEVELS_URL);
-  assert.equal(liqLevelsUrl('?levels=javascript:alert(1)'), LIQ_LEVELS_URL);
-  assert.deepEqual(readLiqLevels(undefined), { on: true, column: true, liq: true, stops: false, takes: false, group: 'all', split: 'none' });
-  assert.deepEqual(readLiqLevels({ on: false }), { on: false, column: true, liq: true, stops: false, takes: false, group: 'all', split: 'none' });
-  assert.deepEqual(readLiqLevels({ on: 'yes', column: false }), { on: true, column: false, liq: true, stops: false, takes: false, group: 'all', split: 'none' });
+  // On a page served from this computer (under the tiers the only page that takes a stand-in: plus-tiers.test.mts).
+  const page = '127.0.0.1';
+  assert.equal(liqLevelsUrl('', page), LIQ_LEVELS_URL);
+  assert.equal(liqLevelsUrl('?levels=http://127.0.0.1:8790/v1/btc/liquidations.json', page), 'http://127.0.0.1:8790/v1/btc/liquidations.json');
+  assert.equal(liqLevelsUrl('?levels=http://localhost:8790/x.json', page), 'http://localhost:8790/x.json');
+  assert.equal(liqLevelsUrl('?levels=https://evil.example/x.json', page), LIQ_LEVELS_URL);
+  assert.equal(liqLevelsUrl('?levels=javascript:alert(1)', page), LIQ_LEVELS_URL);
+  assert.deepEqual(readLiqLevels(undefined), { on: true, column: true, liq: true, stops: false, takes: false, group: 'all', split: 'none', apart: false, scale: 'auto' });
+  assert.deepEqual(readLiqLevels({ on: false }), { on: false, column: true, liq: true, stops: false, takes: false, group: 'all', split: 'none', apart: false, scale: 'auto' });
+  assert.deepEqual(readLiqLevels({ on: 'yes', column: false }), { on: true, column: false, liq: true, stops: false, takes: false, group: 'all', split: 'none', apart: false, scale: 'auto' });
 });
 
 test('the source asks for the file, says when it cannot, retries sooner, keeps the newest snapshot and stays away from other coins', async () => {
@@ -208,7 +210,7 @@ test('the source asks for the file, says when it cannot, retries sooner, keeps t
   assert.equal(src.state, 'ready');
   assert.ok(changed >= 1);
   assert.equal(src.levels!.k.length, 4);
-  // Nothing is asked again before the next snapshot can be there (HyperTracker created the held one 10 minutes before; the first wait after
+  // Nothing is asked again before the next snapshot can be there (Ryuu created the held one 10 minutes before; the first wait after
   // the page opens is cut by the first lead); then a failure keeps the levels held, and the next try comes after 30 s.
   src.ensure(BTC, () => {});
   now += SNAPSHOT_DUE_MS - FIRST_LEAD_MS - 11 * MIN; src.ensure(BTC, () => {});
@@ -255,12 +257,12 @@ test('the source asks for the file, says when it cannot, retries sooner, keeps t
 test('the file is asked for when the next snapshot can be there: a few asks a snapshot instead of thirty, none while the page is hidden', async () => {
   // The age a snapshot is seen at is held to [0, 55 min] whatever the page's clock says.
   assert.equal(createdOnPageClock(NOW - 9 * MIN, NOW), NOW - 9 * MIN);
-  assert.equal(createdOnPageClock(NOW + 10 * MIN, NOW), NOW, 'a clock behind HyperTracker\'s: taken as just created');
+  assert.equal(createdOnPageClock(NOW + 10 * MIN, NOW), NOW, 'a clock behind Ryuu\'s: taken as just created');
   assert.equal(createdOnPageClock(NOW - 5 * 60 * MIN, NOW), NOW - SNAPSHOT_LATE_MS, 'an old one: as late as the schedule knows');
   assert.equal(nextAskAt(NOW, NOW), NOW + SNAPSHOT_DUE_MS);
   assert.equal(nextAskAt(NOW - 40 * MIN, NOW), NOW + MIN, 'due: each minute');
   assert.equal(nextAskAt(NOW - 56 * MIN, NOW), NOW + LATE_EVERY_MS, 'late: every five minutes');
-  // Snapshots created at the gaps HyperTracker made 2026-11-04..06, each complete 6 minutes after; the service asks at the held createdAt +
+  // Snapshots created at the gaps Ryuu made 2026-11-04..06, each complete 6 minutes after; the service asks at the held createdAt +
   // 2300 s and every 3 minutes while the next is not complete (schedule.rs); the edge serves a publication a minute after. Asked as the
   // pane's one-second tick does, a tick every 10 s.
   const gaps = [29.7, 27.4, 31.8, 26.3, 30.2, 29.1, 28.6, 31.0, 29.9, 27.1, 30.5, 29.4];
@@ -363,7 +365,7 @@ test('the file is asked for when the next snapshot can be there: a few asks a sn
   assert.ok(again.version > v, 'the later copy replaces the held one');
   t += MIN + 1_000; again.ensure(BTC, () => {}); await tick();
   assert.equal(copies, 3, 'still due by its createdAt: asked a minute later, not a wait after the copy');
-  // The service stops getting snapshots (HyperTracker's 2.5-hour outage of 2026-11-05): once late, every five minutes.
+  // The service stops getting snapshots (Ryuu's 2.5-hour outage of 2026-11-05): once late, every five minutes.
   const frozen = latest(now), outage = now;
   const quiet = new LiqLevelsSource(async url => { if (url.includes('hyperliquid')) return []; asks++; return frozen; }, () => now, () => 'http://127.0.0.1:8790/v1/btc/liquidations.json');
   asks = 0;
@@ -495,7 +497,7 @@ test('the take profits\' caption sits inside its lane where it fits, else ends a
   assert.equal(captionPlace(stripeLanes(0, 30, true).takes!, 90).x, 2);
 });
 
-test('a live file (MarketLens every 5 minutes, 2026-11-24) is asked for again each minute and names both sources; HyperTracker files keep their schedule', async () => {
+test('a live file (MarketLens every 5 minutes, 2026-11-24) is asked for again each minute and names both sources; Ryuu files keep their schedule', async () => {
   let now = NOW, asked = 0;
   // Live: asOf is createdAt, a minute before the read.
   const live = (at: number, attribution = LIVE_ATTRIBUTION): Record<string, unknown> => doc(SAMPLE, { attribution, snapshot: { id: 'ml1', asOf: at, createdAt: at, completedAt: at, fetchedAt: at + 30_000 } });
@@ -511,16 +513,16 @@ test('a live file (MarketLens every 5 minutes, 2026-11-24) is asked for again ea
   now += 2_000; src.ensure(BTC, () => {}); await tick();
   assert.equal(asked, 2, 'each minute');
   const note = liqNote(src, FREE_VIEW, src.levels!.asOf);
-  assert.ok(!/HyperTracker|MarketLens|liquiditymapper/.test(note), note);
-  // A HyperTracker file with newer data: its schedule again, and its own attribution.
+  assert.ok(!/Ryuu|MarketLens|liquiditymapper/.test(note), note);
+  // A Ryuu file with newer data: its schedule again, and its own attribution.
   const ht = NOW + 10 * MIN;
   answer = doc(SAMPLE, { snapshot: { id: 'a52ae475', asOf: ht, createdAt: ht + 35 * MIN, completedAt: ht + 40 * MIN, fetchedAt: ht + 41 * MIN } });
   now += LIVE_ASK_MS + 1_000; src.ensure(BTC, () => {}); await tick();
   assert.equal(asked, 3); assert.equal(src.levels!.asOf, ht); assert.ok(!isLive(src.levels!));
   now += 2 * LIVE_ASK_MS; src.ensure(BTC, () => {}); await tick();
-  assert.equal(asked, 3, 'a HyperTracker file is not asked for each minute');
+  assert.equal(asked, 3, 'a Ryuu file is not asked for each minute');
   assert.ok(!liqNote(src, FREE_VIEW, src.levels!.asOf).includes('Powered by'));
-  // A live file saying anything else is credited as HyperTracker, never with the text it carries.
+  // A live file saying anything else is credited as Ryuu, never with the text it carries.
   const other = new LiqLevelsSource(async url => url.includes('hyperliquid') ? [] : live(NOW - MIN, 'Buy now'), () => NOW, () => 'http://127.0.0.1:8790/v1/btc/liquidations.json');
   other.ensure(BTC, () => {}); await tick();
   const said = liqNote(other, FREE_VIEW, other.levels!.asOf);

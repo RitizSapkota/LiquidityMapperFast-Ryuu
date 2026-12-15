@@ -22,7 +22,7 @@ export function settings(env = process.env) {
     links: {
       siteUrl: `${site}/`,
       logoUrl: env.LOGO_URL || `${site}/assets/logo-email.png`,
-      discordUrl: env.DISCORD_URL || `${site}/discord.html`,
+      chatUrl: `${site}/chat`,
       terminalUrl: env.TERMINAL_URL || `${site}/members.html#terminal`,
       academyUrl: env.ACADEMY_URL || `${site}/members.html#academy`,
       supportEmail: env.SUPPORT_EMAIL || 'support@ryuucapital.example',

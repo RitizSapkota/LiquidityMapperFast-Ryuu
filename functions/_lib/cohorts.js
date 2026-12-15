@@ -15,8 +15,10 @@ async function info(body) {
   if (!r.ok) throw new Error(`Hyperliquid answered ${r.status}`);
   return r.json();
 }
-// Only the fields the pages use, as short arrays: [coin, size (signed), position value, liquidation price].
-const packPos = (l) => (l ?? []).map(({ position: p }) => [p.coin, Number(p.szi) || 0, Number(p.positionValue) || 0, p.liquidationPx == null ? null : Number(p.liquidationPx)]);
+// Only the fields the pages use, as short arrays: [coin, size (signed), position value, liquidation price, entry price, unrealised PnL,
+// leverage]. The last three (2026-12-15, wallet bubbles) place each position at its entry on the chart; readers of the first four are unchanged.
+const num = (x) => (x == null || x === '' ? null : Number(x));
+const packPos = (l) => (l ?? []).map(({ position: p }) => [p.coin, Number(p.szi) || 0, Number(p.positionValue) || 0, num(p.liquidationPx), num(p.entryPx), num(p.unrealizedPnl), num(p.leverage?.value)]);
 // Trigger orders only: [coin, order type, trigger price, size].
 const packOrd = (l) => (l ?? []).filter((o) => o.isTrigger).map((o) => [o.coin, o.orderType, Number(o.triggerPx) || 0, Number(o.sz || o.origSz) || 0]);
 

@@ -20,13 +20,23 @@ let real = (): number => Date.now();
 /** Tests drive the clocks by hand. */
 export function useClocks(perfNow: () => number, realNow: () => number): void { perf = perfNow; real = realNow; }
 
-export const replaying = (): boolean => clock !== null;
+/**
+ * Ryuu (2026-12-14): the free chart's delay. With it on, the page's now is always that far behind the real time (a replay can look further
+ * back but never past it), and the page counts as replaying, so every pane, the book and the flow draw the past, not the live edge.
+ */
+let delayMs = 0;
+export function startDelay(ms: number): void { delayMs = Math.max(0, ms); }
+export const delayed = (): boolean => delayMs > 0;
+export const delayOf = (): number => delayMs;
+
+export const replaying = (): boolean => clock !== null || delayMs > 0;
 
 /** Now, as the page shows it: the replay's moment while replaying, else the real time. */
 export function pageNow(): number {
-  if (!clock) return real();
+  const edge = real() - delayMs;
+  if (!clock) return edge;
   const t = clock.playing ? clock.at + (perf() - clock.startedPerf) * clock.speed : clock.at;
-  return Math.min(t, real());
+  return Math.min(t, edge);
 }
 
 export function startReplay(from: number, speed: ReplaySpeed = 10): void { clock = { from, at: from, speed, playing: true, startedPerf: perf() }; }
@@ -35,9 +45,11 @@ export function playReplay(): void { if (clock && !clock.playing) { clock.starte
 /** A new speed from where the replay is now (the moment shown does not jump). */
 export function setReplaySpeed(speed: ReplaySpeed): void { if (!clock) return; clock.at = pageNow(); clock.startedPerf = perf(); clock.speed = speed; }
 export function stopReplay(): void { clock = null; }
-export function replayView(): ReplayView | null { return clock ? { from: clock.from, speed: clock.speed, playing: clock.playing } : null; }
+export function replayView(): ReplayView | null {
+  return clock ? { from: clock.from, speed: clock.speed, playing: clock.playing } : delayMs ? { from: -delayMs, speed: 1, playing: true } : null;
+}
 /** The replay has reached the real time (within a second). */
-export function caughtUp(): boolean { return clock !== null && pageNow() >= real() - 1_000; }
+export function caughtUp(): boolean { return clock !== null && pageNow() >= real() - delayMs - 1_000; }
 
 /**
  * The candle under way at `at`, rebuilt from a price a second (the flow recording's): its open at the candle's start, its close at `at`,

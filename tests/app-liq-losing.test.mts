@@ -21,19 +21,19 @@ const tick = (): Promise<void> => new Promise(r => setTimeout(r, 0));
 const settle = async (): Promise<void> => { for (let i = 0; i < 4; i++) await tick(); };
 const view = (v: Partial<LiqView>): LiqView => ({ ...FREE_VIEW, ...v });
 
-/** A snapshot's times: HyperTracker's (created 35 minutes after the positions), or a live one (`asOf` = `createdAt`). */
+/** A snapshot's times: Ryuu's (created 35 minutes after the positions), or a live one (`asOf` = `createdAt`). */
 const snap = (asOf: number, live: boolean): Record<string, number> => live ? { asOf, createdAt: asOf, fetchedAt: asOf + 1_000 } : { asOf, createdAt: asOf + 35 * MIN, fetchedAt: asOf + 41 * MIN };
 type Bins = number[][];
-const free = (bins: Bins, asOf = AS_OF, live = false, positions = 10): Record<string, unknown> => ({ v: 2, coin: 'BTC', venue: 'hyperliquid', attribution: 'Powered by HyperTracker',
+const free = (bins: Bins, asOf = AS_OF, live = false, positions = 10): Record<string, unknown> => ({ v: 2, coin: 'BTC', venue: 'hyperliquid', attribution: 'Powered by Ryuu',
   snapshot: { id: 'x', ...snap(asOf, live), completedAt: asOf }, mark: 100, positions, withLiquidation: 8, longSize: 1, shortSize: 1, step: 10, bins, beyond: { longUsd: 0, shortUsd: 0 } });
-const groups = (profitable: Bins, asOf = AS_OF, live = false, positions = 4): Record<string, unknown> => ({ v: 1, coin: 'BTC', venue: 'hyperliquid', attribution: 'Powered by HyperTracker',
+const groups = (profitable: Bins, asOf = AS_OF, live = false, positions = 4): Record<string, unknown> => ({ v: 1, coin: 'BTC', venue: 'hyperliquid', attribution: 'Powered by Ryuu',
   snapshot: { id: 'x', ...snap(asOf, live), completedAt: asOf }, mark: 100, step: 10,
   groups: { profitable: { positions, withLiquidation: positions, longSize: 1, shortSize: 1, bins: profitable, beyond: { longUsd: 0, shortUsd: 0 } } } });
 const kind = (bins: Bins, orders: number): Record<string, unknown> => ({ orders, wallets: orders, bins, beyond: { longUsd: 0, shortUsd: 0 }, cut: { longUsd: 0, shortUsd: 0 } });
-const triggers = (stops: Bins, takes: Bins, asOf = AS_OF, live = false): Record<string, unknown> => ({ v: 1, coin: 'BTC', venue: 'hyperliquid', attribution: 'Powered by HyperTracker',
+const triggers = (stops: Bins, takes: Bins, asOf = AS_OF, live = false): Record<string, unknown> => ({ v: 1, coin: 'BTC', venue: 'hyperliquid', attribution: 'Powered by Ryuu',
   snapshot: { ...snap(asOf, live), ordersAt: asOf }, mark: 100, markFrom: 'positions', step: 10, orders: 9, triggers: 8, entries: 0, unsized: { orders: 0, wallets: 0 },
   stops: kind(stops, 6), takes: kind(takes, 4) });
-const triggerGroups = (stops: Bins, takes: Bins, asOf = AS_OF, live = false): Record<string, unknown> => ({ v: 1, coin: 'BTC', venue: 'hyperliquid', attribution: 'Powered by HyperTracker',
+const triggerGroups = (stops: Bins, takes: Bins, asOf = AS_OF, live = false): Record<string, unknown> => ({ v: 1, coin: 'BTC', venue: 'hyperliquid', attribution: 'Powered by Ryuu',
   snapshot: { ...snap(asOf, live), ordersAt: asOf }, mark: 100, markFrom: 'positions', step: 10,
   groups: { profitable: { stops: kind(stops, 2), takes: kind(takes, 1), unsized: { orders: 0, wallets: 0 } } } });
 

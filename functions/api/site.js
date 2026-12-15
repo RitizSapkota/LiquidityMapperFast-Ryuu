@@ -17,6 +17,8 @@ export async function onRequestGet({ env }) {
     business: { name: s.biz_name || '', number: s.biz_number || '', address: s.biz_address || '', email: s.support_email || 'support@ryuucapital.xyz' },
     // Ryuu (2026-12-10): the "I am human" check's public key, only while it is on and its secret is set (assets/human.js).
     human: s.turnstile_on === 'on' && s.turnstile_site_key && env.TURNSTILE_SECRET ? { key: s.turnstile_site_key } : null,
+    // Ryuu (2026-12-14): the heatmap's look for a browser that has not chosen one (src/app/heat-default.ts).
+    heatDefault: ['thermal-walls', 'thermal', 'ryuu', 'classic'].includes(s.heat_default) ? s.heat_default : 'thermal-walls',
     flags: Object.fromEntries(Object.keys(s).filter((k) => k.startsWith('flag_')).map((k) => [k.slice(5), s[k]])),
   };
   return new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=60' } });

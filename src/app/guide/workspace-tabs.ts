@@ -68,7 +68,7 @@ export function closeTab(s: WsState, id: string): WsState {
 export function tabLabel(s: WsState, tab: WsTab): string {
   const n = s.tabs.indexOf(tab) + 1;
   if (tab.name) return `${n}) ${tab.name}`;
-  if (tab.kind === 'terminal') return `${n}) Heatmap`;
+  if (tab.kind === 'terminal') return `${n}) Ryuu Desk`;
   const same = s.tabs.filter(t => t.kind === tab.kind), k = same.indexOf(tab);
   return `${n}) ${APPS[tab.kind].name}${same.length > 1 && k > 0 ? ` ${k + 1}` : ''}`;
 }
@@ -205,7 +205,7 @@ export function splitWith(id: string | null): void {
 /** Rename a tab in place: Enter or leaving the box keeps the name, Escape keeps the old one, an empty box goes back to the usual name. */
 function rename(t: WsTab, b: HTMLElement): void {
   const label = b.querySelector('.ws-name'); if (!label || b.querySelector('input')) return;
-  const box = el('input', { type: 'text', class: 'ws-rename', value: t.name ?? '', placeholder: t.kind === 'terminal' ? 'Heatmap' : APPS[t.kind].name, maxLength: 24, ariaLabel: 'Tab name' }) as HTMLInputElement;
+  const box = el('input', { type: 'text', class: 'ws-rename', value: t.name ?? '', placeholder: t.kind === 'terminal' ? 'Ryuu Desk' : APPS[t.kind].name, maxLength: 24, ariaLabel: 'Tab name' }) as HTMLInputElement;
   let done = false;
   const end = (keep: boolean): void => { if (done) return; done = true; if (keep) { const n = cleanName(box.value); if (n) t.name = n; else delete t.name; } show(); };
   box.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') end(true); else if (e.key === 'Escape') end(false); });

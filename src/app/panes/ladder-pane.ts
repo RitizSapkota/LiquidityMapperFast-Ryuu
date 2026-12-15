@@ -3,7 +3,7 @@ import { activeBooks, activeIds, emptyScopeMessage, kindOf } from '../scope.ts';
 import { el, setHidden } from '../dom.ts';
 import { setTip } from '../tip.ts';
 import { HELP, helpButton } from '../help.ts';
-import { addTune } from '../pane-tune.ts';
+import { addTune, type Tune } from '../pane-tune.ts';
 import { button, checkRow, note, selectRow, switchRow, togglePanel, type Panel } from '../ui.ts';
 import type { Kernels } from '../kernels.ts';
 import { PALETTES, textOn, paletteOf } from '../theme.ts';
@@ -39,7 +39,8 @@ import { HAND_MS, paneFrames, type PaneJob } from './pane-frames.ts';
 
 import { ordersIn } from '../../shared/order-size.ts';
 import { switchedOff } from '../guide/announce.ts';
-import { committedWeightIn, persistentOnly, setPersistentOnly } from '../../shared/persistence.ts';
+import { committedWeightIn } from '../../shared/persistence.ts';
+import { persistentOnly, setPersistentOnly } from '../persist-pref.ts';
 /** Ryuu (Epic 2): a row's counted orders for its popup, unless the Office switched it off (flag_ordsize). */
 const rowOrders = (lo: number, hi: number): Pick<LevelFacts, 'orders'> => {
   if (switchedOff('ordsize')) return {};
@@ -533,8 +534,14 @@ export class LadderPane {
     this.#fit = new FitGrid(this.controls, cells, this.root);
     this.syncVenues();
     // On a phone the mode and the grouping stay in the row; the rest waits behind the key at its end (pane-tune.ts).
-    addTune(this.controls, [curves, show, pull, this.#wallsButton, this.#cuesButton, this.#booksButton], t('Order Book'));
+    // Ryuu (2026-12-15, owner: "clean this up"): on a desktop Venue lines, Show and Pull/stack always wait behind the settings key, so the
+    // header is the title, the mode, the grouping and the keys on one row.
+    this.#tune = addTune(this.controls, [this.#wallsButton, this.#cuesButton, this.#booksButton, curves, show, pull], t('Order Book'), { fold: true, keep: 3 });
   }
+
+  /** The header's key that opens the rest of its controls (a phone's sheet): a phone's Settings sheet opens them too. */
+  #tune: Tune | null = null;
+  openSettings(): void { this.#tune?.open(); }
 
   /** The cue settings the book is drawn from, changed from the Cues panel. */
   #setCues(patch: Partial<AppState['ladderCues']>): void { this.store.set({ ladderCues: { ...this.store.state.ladderCues, ...patch } }); }

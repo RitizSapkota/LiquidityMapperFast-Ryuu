@@ -9,7 +9,8 @@ import { Store, initialState } from '../src/app/store.ts';
 import { createLevelsControl } from '../src/app/levels-control.ts';
 import { readLiqLevels } from '../src/app/liq-url.ts';
 import { levelsSummary } from '../src/app/liq-view.ts';
-import { takesLeftOut } from '../src/app/liq-words.ts';
+import { takesLeftOut, takesRatioWords } from '../src/app/liq-words.ts';
+import { standingBetween, type LiqStanding } from '../src/app/liq-levels.ts';
 import { FakeElement, FakePage } from './fake-dom.mts';
 
 const tick = (): Promise<void> => new Promise(resolve => setTimeout(resolve, 0));
@@ -41,11 +42,11 @@ test('the Levels control offers the take profits\' lane under TP, on the page\'s
   } finally { done(); }
 });
 
-test('the words: the summary says a TP curve, the column\'s heading the phone\'s sentence, the heading\'s figure TP MAX', () => {
+test('the words: the summary says a TP curve, the column\'s button the phone\'s sentence; how far the curve reaches is not said over the profile', () => {
   assert.equal(levelsSummary({ liq: true, stops: true, takes: true, group: 'all' }), 'Curve: Liq + stops · TP curve');
-  assert.equal(takesLeftOut(), 'Take profits are dashed, on a scale of their own.');
+  assert.equal(takesLeftOut(), 'Take profits are dashed, on a scale of their own.'); assert.equal(takesLeftOut(true), 'Take profits are dashed, on the same scale as the levels.');
   const src = fs.readFileSync('src/app/panes/heat-pane.ts', 'utf8');
-  assert.equal((src.match(/t\('TP MAX \{value\}'/g) ?? []).length, 2, 'the unsplit column\'s heading and each split column\'s');
+  assert.doesNotMatch(src, /t\('TP MAX/, 'it hid the profiles with the others (Karl, 2026-12-13)'); assert.match(src, /columnTip\(/);
 });
 
 test('the map\'s lane of take profits stands down only where the column draws their curve, unless asked for; the curve is drawn in both column painters, never bars from an edge', () => {
@@ -54,5 +55,19 @@ test('the map\'s lane of take profits stands down only where the column draws th
   assert.equal((src.match(/this\.#paintTakeCurve\(/g) ?? []).length, 2, 'the unsplit column and each split sub-column');
   assert.ok(!src.includes('lineTo(right - len'), 'no dashed bars from a column\'s right edge any more');
   // The lane check reads the split's columns through the painter's own reading, so the two never disagree.
-  assert.equal((src.match(/this\.#splitColumns\(pair\)/g) ?? []).length, 2);
+  assert.match(src, /const \{ cols, sets, stands, tss \} = this\.#splitColumns\(pair\), n = cols\.length;/);
+  assert.match(src, /if \(drawn\) return this\.#splitColumns\(drawn\)\.tss\.some\(ts => !!ts\);/);
+});
+
+test('the take profits weighed against the levels: the leading side first, about even within the balance, nothing against nothing', () => {
+  assert.equal(takesRatioWords(940, 100), 'Levels 9.40x the TP');
+  assert.equal(takesRatioWords(1_500, 100), 'Levels 15.0x the TP');
+  assert.equal(takesRatioWords(100, 140), 'TP 1.40x the levels', 'take profits leading are named first');
+  assert.equal(takesRatioWords(100, 101), 'TP and levels about even');
+  assert.equal(takesRatioWords(0, 50), ''); assert.equal(takesRatioWords(50, 0), ''); assert.equal(takesRatioWords(NaN, 50), '');
+  // Both sides between two prices: bins of $100, longs at 100..300, shorts at 300..500; a bin the edge cuts counts in proportion.
+  const s: LiqStanding = { k: Int32Array.from([1, 2, 3, 4]), step: 100, long: Float64Array.from([0, 10, 30, 30, 30]), short: Float64Array.from([0, 0, 0, 5, 15]) };
+  assert.equal(standingBetween(s, 0, 1_000), 45, 'everything');
+  assert.equal(standingBetween(s, 150, 350), 5 + 20 + 2.5, 'half the first long bin, the second whole, half the first short bin');
+  assert.equal(standingBetween(s, 600, 700), 0);
 });

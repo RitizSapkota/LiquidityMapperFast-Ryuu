@@ -1,7 +1,7 @@
 /**
  * Ryuu Capital (2026-12-08, directive 20 §3 on free data): the Hyperliquid wallet groups inside the terminal. The same groups as the /cohorts
  * page (data/cohorts.json, rebuilt from Hyperliquid's public leaderboard on each publish), read live from Hyperliquid's public API in the
- * member's own browser: no server, no paid plan, no HyperTracker key.
+ * member's own browser: no server, no paid plan, no Ryuu key.
  * - Positions and liquidation prices: clearinghouseState for the 30 largest accounts of each group, every 3 minutes.
  * - Stops and take-profits: frontendOpenOrders for the 40 largest accounts holding positions, every 8 minutes.
  * - Flow: the trades stream names the buyer and seller of each trade; a buy by a group member counts plus, a sell minus (kept one hour).
@@ -35,7 +35,7 @@ export interface CohortView {
 const INFO = 'https://api.hyperliquid.xyz/info', WS = 'wss://api.hyperliquid.xyz/ws';
 const WEIGHT_PER_SEC = 8, POS_EVERY = 180_000, ORD_EVERY = 480_000, FLOW_KEEP = 3_600_000, ORD_ACCOUNTS = 40;
 
-type Position = { coin: string; szi: string; positionValue: string; liquidationPx: string | null; leverage?: { value?: number } };
+type Position = { coin: string; szi: string; positionValue: string; liquidationPx: string | null; entryPx?: string | null; unrealizedPnl?: string | null; leverage?: { value?: number } };
 type Order = { coin: string; isTrigger: boolean; orderType: string; triggerPx: string; limitPx: string; sz: string; origSz?: string };
 
 let data: Cohorts | null = null, loading: Promise<Cohorts | null> | null = null;
@@ -60,16 +60,20 @@ async function info<T>(body: object, weight: number): Promise<T | null> {
   try { const r = await fetch(INFO, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); return r.ok ? await r.json() as T : null; } catch { return null; }
 }
 type Snap = { ok?: boolean; read: number; total: number; positionsAt: number; ordersAt: number;
-  pos: Record<string, [string, number, number, number | null][]>; ord: Record<string, [string, string, number, number][]> };
-let serverMode = false;
+  preview?: boolean; pos: Record<string, [string, number, number, number | null, (number | null)?, (number | null)?, (number | null)?][]>; ord: Record<string, [string, string, number, number][]> };
+let serverMode = false, preview = false;
+/** The site answered with its public preview (a visitor): no wallet list was given out. */
+export const cohortPreview = (): boolean => preview;
 /** Fills positions and orders from the server cache; false when it is missing or holds too little to show. */
 async function fromServer(): Promise<boolean> {
   try {
     const r = await fetch('/api/cohorts', { credentials: 'same-origin' }); if (!r.ok) return false;
     const s = await r.json() as Snap;
+    preview = s.preview === true;
     if (!s.ok || s.read < Math.min(40, Math.max(1, s.total) * 0.1)) return false;
     positions.clear(); orders.clear();
-    for (const [a, l] of Object.entries(s.pos)) positions.set(a, l.map(([c, szi, pv, lp]) => ({ coin: c, szi: String(szi), positionValue: String(pv), liquidationPx: lp == null ? null : String(lp) })));
+    for (const [a, l] of Object.entries(s.pos)) positions.set(a, l.map(([c, szi, pv, lp, ep, up, lev]) => ({ coin: c, szi: String(szi), positionValue: String(pv), liquidationPx: lp == null ? null : String(lp),
+      entryPx: ep == null ? null : String(ep), unrealizedPnl: up == null ? null : String(up), ...(lev == null ? {} : { leverage: { value: lev } }) })));
     for (const [a, l] of Object.entries(s.ord)) orders.set(a, l.map(([c, t, px, sz]) => ({ coin: c, isTrigger: true, orderType: t, triggerPx: String(px), limitPx: String(px), sz: String(sz) })));
     positionsAt = s.positionsAt; ordersAt = s.ordersAt; serverMode = true;
     const m = await info<Record<string, string>>({ type: 'allMids' }, 2); if (m) mids = m;
@@ -222,6 +226,26 @@ export function cohortView(): CohortView | null {
       return out;
     },
   };
+}
+
+/** One tracked wallet's open position in the current coin (2026-12-15, wallet bubbles): `groups` are the indexes of its groups. */
+export interface WalletPosition { address: string; side: 'long' | 'short'; usd: number; entry: number; upnl: number | null; liq: number | null; leverage: number | null; groups: number[] }
+
+/** Every tracked wallet's open position in the current coin with a known entry price; empty until the groups are loaded. */
+export function walletPositions(): WalletPosition[] {
+  if (!data) return [];
+  const out: WalletPosition[] = [];
+  for (const [address, list] of positions) {
+    for (const p of list) {
+      if (p.coin !== coin) continue;
+      const usd = Math.abs(Number(p.positionValue) || 0), szi = Number(p.szi) || 0, entry = Number(p.entryPx);
+      if (!usd || !szi || !(entry > 0)) continue;
+      const up = Number(p.unrealizedPnl), lp = Number(p.liquidationPx), lev = Number(p.leverage?.value);
+      out.push({ address, side: szi > 0 ? 'long' : 'short', usd, entry, upnl: p.unrealizedPnl == null || !Number.isFinite(up) ? null : up,
+        liq: lp > 0 ? lp : null, leverage: lev > 0 ? lev : null, groups: member.get(address) ?? [] });
+    }
+  }
+  return out;
 }
 
 /** The group a set of exposures mostly belongs to, by dollars, within one family of groups (profit tiers or size tiers): the larger share. */

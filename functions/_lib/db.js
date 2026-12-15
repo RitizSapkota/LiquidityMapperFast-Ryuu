@@ -70,8 +70,6 @@ export const DEFAULTS = {
   alerts_access: 'members',   // Astraeus Alerts in the terminal: 'members' or 'everyone'
   announce_on: 'off', announce_text: '', announce_level: 'info', announce_link: '',
   hero_video: '',
-  // The members' Discord invite (2026-12-08). Given only to signed-in members (/api/discord, /discord); set in the back office, Site tab.
-  discord_invite: 'https://discord.gg/TxYD69Pvt',
   // Directive 16 §2.2: who runs the site, shown in every page's footer (UK E-Commerce Regulations). Empty fields are left out.
   biz_name: '', biz_number: '', biz_address: '', support_email: 'support@ryuucapital.xyz',
   // Directive 16 §4: the product review link (/review/<token>): a read-only member view for an outside reviewer. Off, or past review_until,
@@ -86,6 +84,22 @@ export const DEFAULTS = {
   // Directive 20 (2026-12-08): the Clean Chart's cohort layers, Astraeus's Neural Core, the Read This Chart committee and the Academy's
   // Socratic drill.
   flag_cohortchart: 'everyone', flag_orb: 'everyone', flag_committee: 'everyone', flag_drill: 'everyone',
+  // Ryuu (2026-12-14): Key walls on the heatmap (the largest persistent walls, labelled), and the heatmap's look for a browser that has not chosen
+  // one: 'thermal-walls' (Thermal, only walls lit), 'thermal', 'ryuu' or 'classic'. A change reaches every browser once (src/app/heat-default.ts).
+  flag_walls: 'everyone', heat_default: 'thermal-walls',
+  // Ryuu (2026-12-15, owner): wallet bubbles on the chart (tracked wallets' positions at their entry, by profit tier) and the /wallet page.
+  flag_wbubbles: 'everyone',
+  // Ryuu (2026-12-15, owner): order-flow signals on the chart (delta divergence, exhaustion; src/app/signals/).
+  flag_signals: 'everyone',
+  // Ryuu (2026-12-15, owner): news on the chart (src/app/signals/news.ts).
+  flag_chartnews: 'everyone',
+  // Ryuu (2026-12-15, owner): Book check, exchanges' own books beside the heatmap's (src/app/bookcheck/).
+  flag_bookcheck: 'everyone',
+  // Ryuu (Epic 4, 2026-12-15): Member Desk Chat, /chat and the terminal's Chat tab (functions/api/chat.js). Visitors never get messages.
+  flag_chat: 'members',
+  // Ryuu (2026-12-14, owner): the free public chart (/chart) for anyone who is not a member, its data held back by free_delay minutes, with a
+  // notice and the upgrade to live. 'off': /chart is members-only like the rest of the terminal.
+  free_chart: 'on', free_delay: '5',
   // Directive 21 §6.1: the access switch per product (everyone, members, hidden), read by functions/_middleware.js.
   // Directive 21 §6.2-6.3: the homepage's media and text, its section switches, and the Academy editor (lesson id -> {title, note, video, vtt, status}).
   tour_poster: '', hero_title: '', hero_lead: '', academy_cms: '{}', bot_control: '{}', flag_home_desk: 'everyone', flag_home_membership: 'everyone', flag_home_faq: 'everyone',

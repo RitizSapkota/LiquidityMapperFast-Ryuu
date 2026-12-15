@@ -3,7 +3,7 @@ import { DESIGNS, PALETTES, THEME_ORDER, paletteOf, themeKey } from './theme.ts'
 import { loadCustomThemes, registerCustomThemes } from './custom-themes.ts';
 import { buildThemeEditor, newThemeEditorState } from './theme-editor.ts';
 import { buildBackup, newBackupState } from './backup-panel.ts';
-import { AVAILABLE_LAYERS, autoTheme, flippedTheme, prefersDark, themeChange, type Store, type AppState, type Layer, type PhoneTape } from './store.ts';
+import { AVAILABLE_LAYERS, autoTheme, flippedTheme, prefersDark, readCellDetails, themeChange, type Store, type AppState, type Layer, type PhoneTape } from './store.ts';
 import { VPN_HINT, VenueNotice, blockedVenues, idleText, idleVenues } from './venue-notice.ts';
 import type { VenueEntry } from './source.ts';
 import { clock, usd, zoneName } from './format.ts';
@@ -17,9 +17,12 @@ import { alignRows } from './ui/fit-grid.ts';
 import { setTip } from './tip.ts';
 import { InstallButton } from './install.ts';
 import { toggleAuthor } from './author.ts';
-import { PLUS_NAME, pressPlus } from './plus/panel.ts';
+import { PLUS_NAME, pressPlus, togglePlus } from './plus/panel.ts';
 import { plus } from './plus/pass.ts';
-import { PLUS_FREE } from './plus/config.ts';
+import { FREE_DAYS, PLUS_FREE, plusPlaced, plusTiers } from './plus/config.ts';
+import { plusLit } from './plus/tiers.ts';
+import { mayDownload } from './data/access.ts';
+import type { SetId } from './data/csv.ts';
 import { HELP, helpButton, setTourStarter, showGuide, showTour, type HelpId } from './help.ts';
 import { openVenueDialog } from './venue-dialog.ts';
 import type { VenueControl } from './source.ts';
@@ -53,15 +56,22 @@ import type { KeyLevelHistory } from './keylevels/history.ts';
 import { INLINE_CHIPS, chipPlan, exchangeGroups } from './chips.ts';
 import { venueMixer } from './guide/venue-mixer.ts';
 import { openMenu, type MenuItem } from './menu.ts';
+import { setSelectPreview } from './touch-select.ts';
 import { buildCandleColorsPanel } from './candle-colours-panel.ts';
 import { buildSoundPanel } from './sound/panel.ts';
 import type { Sounds } from './sound/sounds.ts';
 import type { Alerts } from './sound/alerts.ts';
 import type { Panel } from './ui.ts';
-import { HEAT_STYLES, legendBackground, type HeatStyleId } from './heatmap/lut.ts';
+import { HEAT_RAMP_CHOICES, HEAT_STYLES, legendBackground, rampFor, type HeatRampChoice, type HeatStyleId } from './heatmap/lut.ts';
+import { setSignals, signalsOn } from './signals/state.ts';
+import { chartNewsOn, setChartNews } from './signals/news.ts';
+import { HEAT_BANDS, HEAT_LIT, readHeatBands, readHeatLit, readHeatScale, type HeatScale } from './heatmap/scales.ts';
 import { CONTRAST } from './heatmap/window.ts';
 import { CHART_HIDDEN, CHART_TYPES, chartChoiceName, chartChoiceOf, chartChoicePatch, chartTypeGlyph, chartTypeName, chartTypeTip, readChartChoice, type ChartChoice } from './chart-type.ts';
-import { compactBar, isCoarse, isPhone, onLayoutMode } from './device.ts';
+import { compactBar, isCoarse, isPhone, layoutMode, onLayoutMode } from './device.ts';
+import { DOCK_TABS, axisOf, type DockTab } from './dock.ts';
+import { sheetPlan, type SheetPlan } from './sheet-plan.ts';
+import { createLevelsControl, type LevelsControl } from './levels-control.ts';
 import { effectiveChoice, isHandheldPhone, savesData, type PhoneHistory } from './history-window.ts';
 import { closeSheet, openSheet, type Sheet } from './sheet.ts';
 import { toast } from './toast.ts';
@@ -78,7 +88,7 @@ import { buildNotifyPanel } from './notify/panel.ts';
 import type { AstraeusWatch } from './astraeus/watch.ts';
 import type { DrawController } from './draw/controller.ts';
 import { gridStepFor } from '../shared/grid.ts';
-import { appsMenu, chartButton, dropMenu, ryuuMenu } from './guide/menus.ts';
+import { appsMenu, chartButton, chartIcon, dropMenu, ryuuMenu } from './guide/menus.ts';
 
 import { exchangeHealth } from './guide/venue-mixer.ts';
 /** How a timeframe is said in a tooltip. */
@@ -106,6 +116,18 @@ const LAYER_CHOICE = AVAILABLE_LAYERS.length > 1;
 /** The heatmap's colour range and smoothing, said alike by Settings' rows and the Heatmap key's panel. */
 const COLOUR_RANGE_TIP = t('Auto: the colour window follows the data (recomputed on recenter, market change, zoom and every 10 s). Off: it stays where it is.');
 const SMOOTHING_TIP = t('Vertical smoothing when price rows get thin (zoomed out): Auto smooths with a ~5 px Gaussian below 15 px per row, so far walls stay visible; Off draws every row exactly.');
+/**
+ * Cell details (heatmap/cell-menu.ts): what opens the card of a map cell. A mouse has three choices; a touch screen two, its On being the menu
+ * (the box's tap), and a saved On hover shown there as On without being rewritten.
+ */
+const CELL_DETAILS_TIP = t('Off: the small box alone, and no Cell details in the map’s menu. Right click: a right click on the map opens its menu, whose Cell details shows the card of that price and moment, pinned there (× or Esc closes it). On hover: the card opens once the pointer rests on the map, and a click pins it.');
+const CELL_DETAILS_OPTIONS: readonly [string, string][] = [['off', t('Off')], ['menu', t('Right click')], ['hover', t('On hover')]];
+const CELL_DETAILS_TOUCH_TIP = t('On: a tap on the small box opens the map’s menu, whose Cell details shows the card of that price and moment. Off: the menu keeps its other actions.');
+const CELL_DETAILS_TOUCH: readonly [string, string][] = [['off', t('Off')], ['menu', t('On')]];
+const COLOUR_SCALE_TIP = t('Classic: one colour window over everything on screen. Spot and perps apart: spot books and perpetual books each get their own window, and each cell takes the stronger colour, so spot walls stay visible beside the much larger perpetual books. Walls: each kind on its own scale, measured against the book away from the price: orange where a wall reaches what the largest walls far from the price reach, the deep book near the price kept cool, and nothing a flat red. For the Size colours.');
+const WALLS_LIT_TIP = t('How many walls turn orange: the share of the book beyond 3 % of the price that reaches orange, from 0.3 % to 3 %.');
+const HEAT_SCALE_OPTIONS: [HeatScale, string][] = [['classic', t('Classic')], ['apart', t('Spot and perps apart')], ['walls', t('Walls')]];
+const fmtLit = (v: number): string => `${v.toFixed(1)} %`;
 
 /** The Chart type menu's row that opens the Candle colours panel (not a chart type). */
 const CANDLE_COLOURS_ITEM = 'candle-colours';
@@ -173,7 +195,7 @@ const EDIT_THEMES = 'edit-themes';
 export class Toolbar {
   readonly root = el('header', { class: 'toolbar' });
   /** The coin every view shows; choosing another loads the page again for it (app/coin.ts). */
-  #coin = el('button', { type: 'button', class: 'coin-btn', textContent: currentCoin().coin, ariaLabel: t('Coin'), tip: t('Coin: which coin every view shows. Choosing another loads the page again for it.'), onclick: () => { const liq = this.store.state.liqLevels.on && !!liqLevelsUrl(); void lazy(() => import('./coin-dialog.ts')).then(m => m?.openCoinDialog({ liq })); } });
+  #coin = el('button', { type: 'button', class: 'coin-btn', textContent: currentCoin().coin, ariaLabel: t('Coin'), tip: t('Coin: which coin every view shows. Choosing another loads the page again for it.'), onclick: () => { const liq = this.store.state.liqLevels.on && !!liqLevelsUrl(); void lazy(() => import('./coin-dialog.ts')).then(m => m?.openCoinDialog({ liq, positions: this.positionsOffered?.() ?? false })); } });
   /** Says once why the page is on BTC when another coin was asked for. */
   #coinNotice = el('div', { class: 'notice info', role: 'status', hidden: true });
   #market = el('select', { class: 'market', ariaLabel: t('Market'), tip: t("Market: whose candles, footprint and open interest the chart shows. The heatmap always combines every enabled venue's book, whatever is chosen here.") });
@@ -186,6 +208,8 @@ export class Toolbar {
   #blocked = el('div', { class: 'chips blocked-chips' });
   readonly #notice = new VenueNotice();
   readonly #install = new InstallButton();
+  /** Compact top-bar Install pill beside the coin button on mobile & iPad (hides automatically once installed in standalone mode). */
+  readonly #installBar = new InstallButton({ compact: true });
   #guide = el('button', { type: 'button', class: 'guide-btn', textContent: t('Guide'), tip: t('The whole story of what everything is and how to use it, with moving pictures. Every button also explains itself on hover.'), onclick: () => { showGuide(); } });
   /** The quick tour (tour/tour.ts), which lights the page a part at a time; beside the Guide, which is the whole story. */
   #tour = el('button', { type: 'button', class: 'tour-btn', textContent: t('Tour'), tip: t('A one-minute tour of the page: what the map shows and where everything is. The Guide goes deeper.'), onclick: () => { this.#sheet?.close(); this.startTour(); } });
@@ -194,9 +218,9 @@ export class Toolbar {
   /**
    * Plus, the paid tier (`plus/`): in the bar where the Tour stood (Karl, 2026-11-17: the bar has no room for one more button without
    * breaking into two rows on a 1,366 px screen; the Tour is the Guide's first button and the first visit's invitation). Lit while this
-   * browser has Plus; it opens what Plus is, and the way to it.
+   * browser has Plus (under the tiers, a pass of Plus's level: `plusLit`); it opens what Plus is, and the way to it, on a click only.
    */
-  #plus = el('button', { type: 'button', class: 'plus-btn', textContent: PLUS_NAME, tip: t('Plus: the liquidation levels\' whole history, the liquidations of HyperTracker\'s +PnL traders, and stop and take-profit levels, for a monthly price that pays for the servers behind this page. Everything else stays free.'), onclick: () => { pressPlus(this.#plus); } });
+  #plus = el('button', { type: 'button', class: 'plus-btn', textContent: PLUS_NAME, tip: plusTiers() ? t('Plus, through Patreon: trader groups side by side in the liquidation column, BTC liquidation-level history from before today and the previous {n} UTC days, and the +PnL positions on the chart. Everything else stays free.', { n: FREE_DAYS }) : t('Plus: the liquidation levels\' whole history, the liquidations of Ryuu\'s +PnL traders, and stop and take-profit levels, for a monthly price that pays for the servers behind this page. Everything else stays free.'), onclick: () => { pressPlus(this.#plus); } });
   /** Says when the site serves a newer build than this tab runs (update-notice.ts): in the status bar on a computer, under the bar otherwise. */
   readonly #update = new UpdateNotice();
   // Sprint 4 §2.4: Log Setup (camera with a plus): snapshot, tag and save the setup to the member's Trade Journal.
@@ -216,6 +240,8 @@ export class Toolbar {
   #astraeus: AstraeusWatch | null = null;
   #ask = el('button', { type: 'button', class: 'led-btn ask-btn', textContent: t('Astraeus'), tip: t('Astraeus, the AI analyst (members): reads the chart you have open, explains every tool and indicator, and answers your questions about crypto and the markets. Educational, not financial advice.'), onclick: () => { void import('./guide/ai.ts').then(m => m.toggleAsk(this.store)); } });
   onOutlook: (anchor: HTMLElement) => void = () => {};
+  /** Ryuu (2026-12-15): opens or closes the Book check (bookcheck/panel.ts), set by main.ts. */
+  onBookCheck: () => void = () => {};
   /**
    * One-click designs (Ryuu Capital): each button sets its theme and is lit while it is the one shown; hovering one draws the page in its
    * colours without keeping it, as the theme menu's rows do. The preview is colours only (applyTheme's `preview`): Jade's bevelled frame and
@@ -233,7 +259,16 @@ export class Toolbar {
     return b;
   });
   /** The Ryuu deck's Theme drop-down: the eight looks, each previewed while pointed at (2026-12-09). */
-  #themeMenu(): HTMLElement { return dropMenu(t('Theme'), [{ title: t('Theme'), items: this.#designs }], 'rm-theme', t('The look of the terminal: point at one to preview it')); }
+  /** Ryuu (2026-12-15, owner): the Wall St function-key strip in any theme, in that theme's colours (Wall St always has it); kept per browser. */
+  #keyStrip = ((): HTMLButtonElement => {
+    const root = document.documentElement, b = el('button', { type: 'button', class: 'led-btn keystrip-btn', textContent: t('Key strip'), tip: t('The function keys and live tickers under the bar, in the colours of any theme. Wall St always shows them.') });
+    const paint = (): void => { b.dataset.state = root.dataset.keystrip === 'on' ? 'on' : 'off'; };
+    try { if (localStorage.getItem('ryuu-keystrip') === 'on') root.dataset.keystrip = 'on'; } catch { /* storage off */ }
+    b.onclick = () => { const on = root.dataset.keystrip !== 'on'; if (on) root.dataset.keystrip = 'on'; else delete root.dataset.keystrip; try { localStorage.setItem('ryuu-keystrip', on ? 'on' : 'off'); } catch { /* storage off */ } paint(); };
+    paint();
+    return b;
+  })();
+  #themeMenu(): HTMLElement { return dropMenu(t('Theme'), [{ title: t('Theme'), items: this.#designs }, { title: t('Options'), items: [this.#keyStrip] }], 'rm-theme', t('The look of the terminal: point at one to preview it')); }
   #paintHealth(entries: readonly VenueEntry[]): void {
     const h = [...exchangeHealth(entries)], live = h.filter(([, s]) => s === 'live').length;
     const worst = h.some(([, s]) => s === 'stale') ? 'stale' : h.some(([, s]) => s === 'catching') ? 'catching' : h.some(([, s]) => s === 'blocked') ? 'blocked' : 'live';
@@ -247,6 +282,50 @@ export class Toolbar {
     }
   }
   /** The Ryuu deck's Mix drop-down: the venue mixer (point at a venue to hear it alone, click to switch it). Hidden by the back office's mixer switch. */
+  /** Ryuu (2026-12-14): the Indicators drop-down's button, labelled with how many are on (`#labelMenus`). */
+  #indicatorsBtn: HTMLButtonElement | null = null;
+  #indicatorsPop: HTMLElement | null = null;
+  #indicatorsMenu(groups: { flow: HTMLElement[]; studies: HTMLElement[]; ryuu: HTMLElement[]; cohorts: HTMLElement[] }): HTMLElement {
+    const menu = dropMenu(t('Indicators'), [
+      { title: t('Order flow'), items: groups.flow, cls: 'rm-keep rm-ind' },
+      { title: t('Indicators'), items: groups.studies, cls: 'rm-keep rm-ind' },
+      { title: t('Ryuu overlays'), items: groups.ryuu, cls: 'rm-keep rm-ind' },
+      { title: t('Cohorts'), items: groups.cohorts, cls: 'rm-keep rm-ind ryuu-flag-cohortchart' },
+    ], 'rm-indicators', t('Order flow, indicators and Ryuu overlays: switch each on, or open its settings with the key at its right'));
+    this.#indicatorsBtn = menu.querySelector('.rm-btn'); this.#indicatorsPop = menu.querySelector('.rm-pop');
+    this.#labelMenus(this.store.state);
+    return menu;
+  }
+  /** Ryuu (2026-12-15): the Chart deck's Alerts drop-down: Highlights, Sounds, Waves (each with its settings key) and notifications. */
+  #alertsMenu(): HTMLElement {
+    const a = this.#alertSplits!;
+    return dropMenu(t('Alerts'), [{ title: t('Alerts'), items: [a.highlights, a.sound, a.waves, this.#notifyBell], cls: 'rm-keep rm-ind' }], 'rm-alerts',
+      t('Highlights, Sounds and Waves: the ways the page says that something large happened, and notifications'));
+  }
+  /** Ryuu (2026-12-14): the Markets drop-down: spot, perps or both, the venues, and the venue mix (hidden by the back office's mixer switch). */
+  #marketsBtn: HTMLButtonElement | null = null;
+  #marketsMenu(): HTMLElement {
+    this.#mixer.root.classList.add('rm-keep');
+    const menu = dropMenu(t('Markets'), [
+      { title: t('Markets'), items: [this.#scope], cls: 'rm-keep rm-scope' },
+      { title: t('Venues'), items: [this.#venuesButton!] },
+      { title: t('Venue mix'), items: [this.#mixer.root], cls: 'rm-keep deck-mix' },
+    ], 'rm-markets', t('Which markets the map draws, the venues it reads and the venue mix'));
+    this.#marketsBtn = menu.querySelector('.rm-btn');
+    this.#labelMenus(this.store.state);
+    return menu;
+  }
+  /** The two drop-downs say what they hold: how many indicators are on, and which markets are drawn. */
+  #labelMenus(state: AppState): void {
+    if (this.#indicatorsBtn && this.#indicatorsPop) {
+      const on = this.#indicatorsPop.querySelectorAll('[data-state="on"]').length, text = on ? `${t('Indicators')} · ${on} ▾` : `${t('Indicators')} ▾`;
+      if (this.#indicatorsBtn.textContent !== text) this.#indicatorsBtn.textContent = text;
+    }
+    if (this.#marketsBtn) {
+      const scope = SCOPE_OPTIONS.find(([v]) => v === state.scope)?.[1] ?? '', text = `${t('Markets')} · ${scope} ▾`;
+      if (this.#marketsBtn.textContent !== text) this.#marketsBtn.textContent = text;
+    }
+  }
   #mixMenu(): HTMLElement { this.#mixer.root.classList.add('rm-keep'); return dropMenu(t('Mix'), [{ title: t('Venue mix'), items: [this.#mixer.root] }], 'rm-mix deck-mix', t('Venue mix: switch each exchange in or out of the map, the book and the flow')); }
   #scope = el('div', { class: 'seg scope', tip: t('Which markets the liquidity views draw. A filter on the enabled venues: it never switches a venue on or off.') });
   #soundButton = el('button', { class: 'led-btn sound-btn', textContent: t('Sounds'), tip: t('Sound notifications') });
@@ -256,8 +335,8 @@ export class Toolbar {
   #statusHost: HTMLElement | null = null;
   /** Where the update notice lives on a desktop screen (its slot in the status bar), or null. */
   #statusNotices: HTMLElement | null = null;
-  /** The status bar's first button, before Keys (the Run locally button, run-local/button.ts). */
-  #statusLead: HTMLElement | null = null;
+  /** The status bar's first buttons, before Keys (Run locally and Connect AI: run-local/button.ts, ai-connect/button.ts). */
+  #statusLeads: readonly HTMLElement[] = [];
   #venueMenu: Panel | null = null;
   #alerts: Alerts | null = null;
   /**
@@ -295,6 +374,18 @@ export class Toolbar {
   #liquidationPanel: Panel | null = null;
   /** The previous day's, week's and month's levels (keylevels/), set in its panel. */
   #keyLevels = el('button', { class: 'led-btn', textContent: t('Key levels'), tip: HELP.keyLevels.tip });
+  /** Ryuu (2026-12-14): Key walls on the map (keywalls/): the largest persistent walls near the price, named with size, distance and age. */
+  #keyWalls = el('button', { class: 'led-btn ryuu-flag-walls', textContent: t('Key walls'), tip: t('Names the largest persistent walls near the price: their size, how far they are and how long they have stood. A wall that goes is marked pulled or taken for a short while.'),
+    onclick: () => this.store.set({ keyWalls: { on: !this.store.state.keyWalls.on } }) });
+  /** Order-flow signals on the map (signals/): delta divergence and exhaustion, per browser. */
+  #signals = el('button', { class: 'led-btn ryuu-flag-signals', textContent: t('Flow signals'), tip: t('Marks where the order flow disagrees with the price: a new high or low with weaker aggression behind it (delta divergence), and a volume climax whose aggression turns over on the next bar (exhaustion). A read of what traded, not a forecast. Not financial advice.'),
+    onclick: () => { setSignals(!signalsOn()); lamp(this.#signals, signalsOn()); } });
+  /** News on the chart (signals/news.ts). */
+  #chartNews = el('button', { class: 'led-btn ryuu-flag-chartnews', textContent: t('News on chart'), tip: t('Marks each story of the live news feed about this coin, and macro, regulation or high-impact news, at the time it was published, and writes the latest at the chart\'s top right as they come. Gold: high impact.'),
+    onclick: () => { setChartNews(!chartNewsOn()); lamp(this.#chartNews, chartNewsOn()); } });
+  /** Book check (bookcheck/): each exchange's own book beside what the map holds. */
+  #bookCheck = el('button', { class: 'bc-btn ryuu-flag-bookcheck', type: 'button', textContent: t('Book check'), tip: t('Compares the order book each exchange publishes with what our heatmap holds for it, at the same moment, around the price.'),
+    onclick: () => this.onBookCheck() });
   #keyLevelPanel: Panel | null = null;
   /** Hyperliquid's liquidation levels over the map and in the profile column (liq-levels.ts), set in its panel; only where its file has an address. */
   #liqLevels = el('button', { class: 'led-btn liq-levels-btn', textContent: t('Liq levels'), tip: HELP.liqLevels.tip });
@@ -369,7 +460,7 @@ export class Toolbar {
   /** Go to a date and time (the map's corner, beside Select; G). */
   #goto = el('button', { type: 'button', class: 'map-goto', textContent: t('Go to'), tip: t('Go to a date and time (keyboard: G)'), onclick: () => this.openGoTo() });
   /** What Go to moves and reads (set by main). */
-  goTo: { centre(): number; earliest(): { depth: number | null; candles: number | null }; go(t: number): void; live(): void; replay(t: number): void } | null = null;
+  goTo: { centre(): number; earliest(): { depth: number | null; candles: number | null; plus: number | null }; go(t: number): void; live(): void; replay(t: number): void } | null = null;
   /**
    * The Range button on the page as it is laid out, which a Range panel with no selection to stand beside opens by: the map corner's Select on
    * a desktop (the toolbar's Range is then left out of the bar), else the toolbar's (a phone's sheet).
@@ -379,20 +470,42 @@ export class Toolbar {
   #toggleButtons: HTMLButtonElement[] = [];
   #tradePanel: Panel | null = null;
   #absorptionPanel: Panel | null = null;
+  #heatPanel: Panel | null = null;
   /** The threshold each venue is judged at now, in words (set by the page, which knows the venues and the recorded minutes). */
   absorptionInfo: () => string = () => '';
   #heat = {
+    /** The heatmap's palette (Ryuu Capital, 2026-12-14): the theme's own ramp, Ryuu, Thermal (dark until a real wall) or Classic. */
+    ramp: el('select', { ariaLabel: t('Palette'), tip: t('Heatmap palette. Match theme uses the colours of the theme you picked; Thermal keeps thin depth dark, so only real walls light up; Classic is the original rainbow.') }),
+    /** Ryuu (2026-12-15, owner): the full map or only the main levels (the Walls colour scale), one click from the bar. */
+    view: el('select', { ariaLabel: t('Heatmap view'), tip: t('Full map: every resting order is coloured. Main levels only: the book stays dark and only the largest walls light up. Key bands: only the strongest resting levels, drawn as clean bands from cobalt and cyan up to emerald and gold. Walls lit and Band threshold in the heatmap settings set how many.') }),
     style: el('select', { ariaLabel: t('Colours'), tip: `${t('Heatmap colouring.')} ${HEAT_STYLES.map(s => `${s.label}: ${s.title}.`).join(' ')}` }),
     lo: el('i'), hi: el('i'), legend: el('span', { class: 'legend' }),
     contrast: el('input', { type: 'range', min: String(CONTRAST.min), max: String(CONTRAST.max), step: '1', tip: t('Contrast: right reveals thinner liquidity, left keeps only the biggest walls, and the far left tones even those down. Double-click to reset.') }),
     smooth: el('select', { ariaLabel: t('Smoothing'), tip: SMOOTHING_TIP }),
+    scale: el('select', { ariaLabel: t('Colour scale'), tip: COLOUR_SCALE_TIP }),
+    lit: el('input', { type: 'range', min: String(HEAT_LIT.min), max: String(HEAT_LIT.max), step: String(HEAT_LIT.step), ariaLabel: t('Walls lit'), tip: WALLS_LIT_TIP }),
+    litOut: el('output'),
+    details: el('select', { ariaLabel: t('Cell details'), tip: CELL_DETAILS_TIP }),
+    detailsTouch: el('select', { ariaLabel: t('Cell details'), tip: CELL_DETAILS_TOUCH_TIP }),
     auto: el('button', { class: 'led-btn', textContent: t('Auto'), tip: COLOUR_RANGE_TIP }),
   };
+  /** The Walls lit row in the phone Settings sheet, hidden unless the scale is Walls. */
+  #heatLitRow: HTMLElement | null = null;
   #source = el('select', { class: 'heat-source', ariaLabel: t('Source'), tip: t('Heatmap source') });
   #theme = el('button', { class: 'theme-btn', tip: t('Theme: hover to preview, click to keep') });
   /** Solid or glass, in any theme (store `material`): a lamp on the full bar, a switch in a phone's Settings. */
   #glass = el('button', { type: 'button', class: 'led-btn glass-btn', textContent: t('Waves'), tip: t('Waves: the bars and panels around the chart turn to glass; large orders and large flow changes light it and send waves across the screen') });
   #glassSwitch = el('input', { type: 'checkbox' });
+  /**
+   * A phone's Waves key (Karl, 2026-12-10): the glass in one tap from the top bar, the same setting as the Settings sheet's Waves switch and
+   * the full bar's lamp. Its two drawn waves drift while it is on (still with reduced motion), and it is dim and still while it is off; over
+   * the glass it is a lens of its own, lit by the waves more strongly than the bar (glass/ui-glass.ts `LENS`). It stands in the Tape tab's
+   * key's place, which takes it back on that tab (`setTapeView`): an upright phone's top row has no room for both (2.9 px were left at 390 px
+   * with Install offered), so the Waves wait in Settings there, and upright the row is never wider than the Tape tab's.
+   */
+  #waves = el('button', { type: 'button', class: 'waves-btn', ariaLabel: t('Waves'), tip: t('Waves: the bars and panels around the chart turn to glass; large orders and large flow changes light it and send waves across the screen'), onclick: () => this.store.set({ material: this.store.state.material === 'glass' ? 'solid' : 'glass' }) }, el('span', { class: 'waves-ico' }, el('i'), el('i')));
+  /** A frame asked for to see whether the Waves key has room in the row (`#fitWaves`). */
+  #wavesFrame = 0;
   /** How strongly the waves are drawn (store `waveStrength`): a slider under the Waves switch in a phone's Settings; the full bar has it in the Waves panel. */
   #waveStrength = el('input', { type: 'range', min: '0', max: '100', step: '5', ariaLabel: t('Wave strength') });
   #waveStrengthOut = el('output');
@@ -421,6 +534,8 @@ export class Toolbar {
   #tapeView = el('button', { type: 'button', class: 'tape-view-btn', hidden: true, onclick: () => this.store.set({ phoneTape: this.store.state.phoneTape === 'chart' ? 'list' : 'chart' }) });
   /** The list of keyboard shortcuts (also the ? key); on the status bar, so a phone, which has no keyboard, does not show it. */
   #keys = el('button', { type: 'button', class: 'keys-btn', textContent: t('Keys'), tip: t('Keyboard shortcuts (?)'), onclick: () => this.openShortcuts() });
+  /** The data downloads (data/panel.ts), for the membership that has them (data/access.ts). */
+  #data = el('button', { type: 'button', class: 'data-btn', textContent: t('Data'), tip: t('Download the recorded data'), hidden: !mayDownload(), onclick: () => this.openData() });
   /** The browser tab's switches (tab-title.ts): the price in its title, the candle under way as its icon. The status bar's key opens them; the Settings sheet holds them as rows. */
   #tab = el('button', { type: 'button', class: 'tab-btn', textContent: t('Tab'), tip: t('The browser tab: the price in its title and the candle under way as its icon.'), onclick: () => this.#openTab() });
   #tabPrice = el('input', { type: 'checkbox' });
@@ -437,6 +552,8 @@ export class Toolbar {
   #healthList = el('div', { class: 'vh-list', hidden: true });
   /** Ryuu (2026-12-10, Epic 2): the cross-venue strip's place under the bar (guide/xstrip.ts, loaded on demand; flag_xstrip). */
   #xstrip = el('div', { class: 'xstrip-host' });
+  /** Ryuu (2026-12-14): the live flow read (FLOW, OFI, VPIN, LIQ) at the strip's right end, out of the Ryuu deck's title, which it widened past one row. */
+  #flowHost = el('span', { class: 'fb-host' });
   #brand = el('span', { class: 'brand', textContent: 'Ryuu Terminal' });
   #venuesButton: HTMLElement | null = null;
   /** The Venues button's word, and on the full bar how many of the venues with a book are switched on. */
@@ -471,6 +588,10 @@ export class Toolbar {
   #collapse = el('button', { type: 'button', class: 'bar-collapse', ariaLabel: t('Hide the controls'), tip: t('Hide the controls'), ariaExpanded: 'true', onclick: () => this.store.set({ barCollapsed: true }) });
   #expand = el('button', { type: 'button', class: 'bar-expand', ariaLabel: t('Show the controls'), tip: t('Show the controls'), onclick: () => this.store.set({ barCollapsed: false }) });
   #sheet: Sheet | null = null;
+  /** A phone's tab on screen (main.ts `syncTapeTab`): what the Settings sheet holds there (sheet-plan.ts), and what it was last filled for. */
+  #dockTab: DockTab = 'map'; #sheetKey = '';
+  /** The liquidation levels' control the sheet holds on the Liq tab: let go when the sheet closes or is filled again. */
+  #sheetLevels: LevelsControl | null = null;
   /** Where Recenter lives on the full toolbar's screens: in a corner of the map it acts on, not among the venues (null until the map exists). */
   #mapHost: HTMLElement | null = null;
   /** What the full bar was last fitted to (`#fit`), and the elements that break it into rows where it is. */
@@ -501,6 +622,14 @@ export class Toolbar {
   onPreviewTheme: (id: string | null) => void = () => {};
   /** Hovering a row of the Chart type menu draws the map with it without keeping it (Hidden: without the price); leaving the menu puts the kept one back (null). */
   onPreviewChartType: (id: ChartChoice | null) => void = () => {};
+  /** Hovering or focusing a row of a Colour scale list previews that scale on the map (`null` puts the kept one back). */
+  onPreviewHeatScale: (scale: HeatScale | null) => void = () => {};
+  /** The desktop Heatmap panel opened (`hold`: kept warm until it closes), or the pointer/focus reached a Colour scale list: warm uncached scales ahead of hover. */
+  onWarmHeatScales: (hold?: boolean) => void = () => {};
+  /** The Heatmap panel (or tablet Settings sheet) closed: end any preview and free non-drawn cached scales. */
+  onHeatPanelClose: () => void = () => {};
+  /** Colour scale currently drawn on the map (follows hover preview once swapped in, so the legend ramp stays in sync). */
+  #drawnHeatScale: HeatScale | null = null;
   /**
    * How the map draws its price (chart-type.ts): a cell of the Time deck, beside the timeframes, as a chart's type usually sits. Its menu also
    * takes the price off the map (Hidden), and the button is lit while the price is drawn, as the timeframe in use is.
@@ -535,10 +664,11 @@ export class Toolbar {
     // The Guide's link to the tour starts it as the Tour button does (the bar unfolded for it).
     setTourStarter(() => this.startTour());
     // Plus coming or going while the Liquidation levels panel is open redraws it: its Plus tags lock or unlock, and its note says what is drawn.
-    let wasOn = plus().on;
+    let wasOn = plusLit();
     const lit = (): void => {
-      this.#plus.classList.toggle('on', plus().on);
-      const on = this.#plus.classList.contains('on');
+      this.#lightPlus();
+      const off = !mayDownload(); if (this.#data.hidden !== off) this.#data.hidden = off;
+      const on = plusLit();
       if (on !== wasOn) { wasOn = on; if (this.#liqLevelPanel && this.#open?.panel === this.#liqLevelPanel) this.refreshOpenPanel(); }
     };
     lit(); plus().subscribe(lit);
@@ -663,8 +793,9 @@ export class Toolbar {
       this.#track(togglePanel(this.#alertKeys.waves, { title: t('Waves'), width: 400, align: 'left' }, build), build);
     };
     this.#heatKey.onclick = () => {
-      const build = (tools: HTMLElement, body: HTMLElement): void => this.#buildHeat(tools, body);
-      this.#track(togglePanel(this.#heatKey, { title: t('Heatmap'), width: 380, align: 'left' }, build), build);
+      const build = (tools: HTMLElement, body: HTMLElement): void => this.#buildHeat(tools, body, () => this.#heatPanel?.render(build));
+      this.#heatPanel = this.#track(togglePanel(this.#heatKey, { title: t('Heatmap'), width: 380, align: 'left', onClose: () => { this.#heatPanel = null; this.onHeatPanelClose(); } }, build), build);
+      if (this.#heatPanel) this.onWarmHeatScales(true);
     };
     this.#settingsKeys.traded.onclick = () => {
       const build = (tools: HTMLElement, body: HTMLElement): void => buildTradedPanel(this.store, tools, body, () => this.#tradedPanel?.render(build), () => gridStepFor(this.store.state.mark.price > 0 ? this.store.state.mark.price : 1), { browser: this.sourceKind === 'browser', candles: this.profileHistory, room: () => this.profileRoom?.() ?? null, anchored: () => this.anchoredWindow?.() ?? null, updateNow: () => this.updateAnchored?.(), anchorStart: a => this.profileAnchorStart?.(a) ?? { state: 'coming' }, anchorBar: at => this.profileAnchorBar?.(at) ?? 5 * 60_000 });
@@ -681,11 +812,30 @@ export class Toolbar {
     this.#absorption.onclick = () => this.store.set(togglePatch(this.store.state, 'absorption'));
     for (const style of HEAT_STYLES) this.#heat.style.append(new Option(style.label, style.id));
     this.#heat.style.onchange = () => this.store.set({ heat: { ...this.store.state.heat, style: this.#heat.style.value as HeatStyleId } });
+    for (const [value, label] of [['all', t('Full map')], ['walls', t('Main levels only')], ['bands', t('Key bands')]] as const) this.#heat.view.append(new Option(label, value));
+    this.#heat.view.onchange = () => {
+      const h = this.store.state.heat, v = this.#heat.view.value;
+      // Key bands draw on the Walls scale (scored per level), keeping the last threshold chosen.
+      if (v === 'bands') this.store.set({ heat: { ...h, style: 'size', scale: 'walls', bands: h.bands > 0 ? h.bands : HEAT_BANDS.default } });
+      else if (v === 'walls') this.store.set({ heat: { ...h, scale: 'walls', bands: 0 } });
+      else this.store.set({ heat: { ...h, scale: h.scale === 'walls' ? 'apart' : h.scale, bands: 0 } });
+    };
+    const rampLabels: Record<HeatRampChoice, string> = { theme: t('Match theme'), ryuu: t('Ryuu'), thermal: t('Thermal'), classic: t('Classic') };
+    for (const ramp of HEAT_RAMP_CHOICES) this.#heat.ramp.append(new Option(rampLabels[ramp], ramp));
+    this.#heat.ramp.onchange = () => this.store.set({ heat: { ...this.store.state.heat, ramp: this.#heat.ramp.value as HeatRampChoice } });
     this.#heat.contrast.oninput = () => this.store.set({ heat: { ...this.store.state.heat, contrast: Number(this.#heat.contrast.value) } });
     this.#heat.contrast.ondblclick = () => this.store.set({ heat: { ...this.store.state.heat, contrast: CONTRAST.neutral } });
     for (const [value, label] of [['auto', t('Smooth: auto')], ['off', t('Smooth: off')]] as const) this.#heat.smooth.append(new Option(label, value));
     this.#heat.smooth.onchange = () => this.store.set({ heat: { ...this.store.state.heat, smooth: this.#heat.smooth.value as 'auto' | 'off' } });
+    for (const [value, label] of HEAT_SCALE_OPTIONS) this.#heat.scale.append(new Option(label, value));
+    this.#heat.scale.onchange = () => this.store.set({ heat: { ...this.store.state.heat, scale: readHeatScale(this.#heat.scale.value) } });
+    this.#wireHeatScaleSelect(this.#heat.scale);
+    this.#heat.lit.oninput = () => { const lit = readHeatLit(Number(this.#heat.lit.value)); this.#heat.litOut.textContent = fmtLit(lit); this.store.set({ heat: { ...this.store.state.heat, lit } }); };
     this.#heat.auto.onclick = () => this.store.set({ heat: { ...this.store.state.heat, auto: !this.store.state.heat.auto } });
+    for (const [value, label] of CELL_DETAILS_OPTIONS) this.#heat.details.append(new Option(label, value));
+    this.#heat.details.onchange = () => this.store.set({ cellDetails: readCellDetails(this.#heat.details.value) });
+    for (const [value, label] of CELL_DETAILS_TOUCH) this.#heat.detailsTouch.append(new Option(label, value));
+    this.#heat.detailsTouch.onchange = () => this.store.set({ cellDetails: readCellDetails(this.#heat.detailsTouch.value) });
     this.#heat.legend.append(this.#heat.lo, this.#heat.hi);
     this.#source.onchange = () => this.store.set({ heatmapSource: this.#source.value });
     this.#theme.onclick = () => this.#openThemes();
@@ -714,15 +864,17 @@ export class Toolbar {
     void import('./guide/command.ts').then(m => m.listenForCommand(this.store));
     void import('./guide/desk.ts').then(m => m.mountDesk(this.store, this.root, this.venueControl, () => this.flow));
     // Directive 14 §1.2: the Flow Alignment badge beside the Ryuu Terminal title, in every theme (the RYUU DESK strip carries its own).
-    void import('./guide/flow-align.ts').then(m => { this.#flowBadge = m.flowBadge(this.store, () => this.flow, 'fb-head'); this.root.querySelector('.ryuu-legend')?.append(this.#flowBadge); });
+    void import('./guide/flow-align.ts').then(m => { this.#flowBadge = m.flowBadge(this.store, () => this.flow, 'fb-head'); if (PLUS_FREE) this.#flowHost.append(this.#flowBadge); else this.root.querySelector('.ryuu-legend')?.append(this.#flowBadge); });
     // Sprint 4 §2.1: OFI, VPIN and Liquidity Fragility (Kyle's lambda) beside it, for the coin on the map.
     // Sprint 4 §2.2: the Tracked Wallets tab on the right edge (members; not in the live preview).
     void import('./guide/wallets.ts').then(m => m.mountWallets());
     // 2026-12-09: the Watchlist tab on the right edge, and a star beside the coin.
     void import('./guide/watchlist.ts').then(m => m.mountWatchlist(this.#coin));
+    // Epic 4: the Member Desk Chat tab on the right edge (flag_chat; visitors see a locked preview).
+    void import('./chat/chat-tab.ts').then(m => m.mountChat(this.store));
     void import('./guide/read-chart.ts').then(m => m.setReadSource(this.store, () => this.flow));
-    void import('./guide/micro.ts').then(m => this.root.querySelector('.ryuu-legend')?.append(m.microGauges(this.store, () => this.flow)));
-    void import('./guide/xstrip.ts').then(m => this.#xstrip.replaceChildren(m.crossVenueStrip(this.store)));
+    void import('./guide/micro.ts').then(m => { const g = m.microGauges(this.store, () => this.flow); if (PLUS_FREE) this.#flowHost.prepend(g); else this.root.querySelector('.ryuu-legend')?.append(g); });
+    void import('./guide/xstrip.ts').then(m => this.#xstrip.replaceChildren(m.crossVenueStrip(this.store), this.#flowHost));
     this.#simple.onclick = () => { setSimpleView(!simpleView()); lamp(this.#simple, simpleView()); };
     this.#heatShow.onclick = () => { setHeatOff(!heatOff()); lamp(this.#heatShow, !heatOff()); };
     lamp(this.#simple, simpleView()); lamp(this.#heatShow, !heatOff());
@@ -754,8 +906,11 @@ export class Toolbar {
     onLayoutMode(() => { this.#arrange(); });
     // The bar is fitted when it is laid out, and again when what its decks' widths depend on changes: the window, the fonts, the theme and
     // frame, the language. Its own height changing (the fit itself, folding it away) asks again and finds the same answer.
-    const refit = (): void => { if (this.#fitFrame) return; this.#fitFrame = requestAnimationFrame(() => { this.#fitFrame = 0; this.#fit(); }); };
+    const refit = (): void => { if (this.#fitFrame) return; this.#fitFrame = requestAnimationFrame(() => { this.#fitFrame = 0; this.#fit(); this.#fitWaves(); }); };
     addEventListener('resize', refit);
+    // The Waves key's room changes with the coin's name and the Install key coming or going too (#fitWaves).
+    const roomFor = new ResizeObserver(() => this.#askWaves());
+    roomFor.observe(this.#coin); roomFor.observe(this.#installBar.root);
     void document.fonts?.ready.then(refit);
     new MutationObserver(refit).observe(document.documentElement, { attributes: true, attributeFilter: ['data-frame', 'data-theme', 'data-bar', 'lang'] });
     new ResizeObserver(refit).observe(this.root);
@@ -768,7 +923,7 @@ export class Toolbar {
    * or a window resize.
    */
   /** The heatmap's colour controls gathered in one holding place, from which the full bar's Heatmap deck and a phone's Settings take them. */
-  #fillHeatControls(): void { this.#heatctl.replaceChildren(this.#heat.style, this.#heatScale, this.#heat.auto, this.#heat.smooth); }
+  #fillHeatControls(): void { this.#heatctl.replaceChildren(this.#heat.style, this.#heat.ramp, this.#heatScale, this.#heat.auto, this.#heat.smooth); }
 
   /** The desktop status bar takes the language and theme buttons (and the connection text) from the top bar. */
   /** Remember the lamp panel just opened (or none) and how to redraw it. */
@@ -842,7 +997,8 @@ export class Toolbar {
       const go = (): void => {
         const asked = parseDateTime(input.value, zone);
         if (asked === null) { message = t('Choose a date and a time.'); panel?.render(build); return; }
-        const { depth, candles } = host.earliest(), earliest = [depth, candles].filter((v): v is number => v !== null).reduce<number | null>((a, b) => a === null ? b : Math.min(a, b), null);
+        // A membership's older history (Plus) can be gone to; a replay plays what was recorded here.
+        const { depth, candles, plus } = host.earliest(), earliest = [depth, candles, plus].filter((v): v is number => v !== null).reduce<number | null>((a, b) => a === null ? b : Math.min(a, b), null);
         const where = clampGoTo(asked, earliest, Date.now());
         if (where.clamped === 'live') { host.live(); message = t('That is still to come: back at the live edge.'); }
         else { host.go(where.t); message = where.clamped === 'before' ? t('Nothing is held that far back: at the start of what is, {time}.', { time: clock(where.t, true) }) : t('At {time}.', { time: clock(where.t, true) }); }
@@ -885,6 +1041,11 @@ export class Toolbar {
     const panel = openPanel(anchor, { title: t('Back up and restore'), width: 420, align: 'right' }, build);
   }
 
+  /** The Data window: from its button, or a pane's own at that pane's set. Its anchor is the status bar's button, or the Plus button for someone looking at the samples. */
+  openData(set?: SetId, from?: HTMLElement): void {
+    const anchor = from ?? (this.#data.isConnected && !this.#data.hidden ? this.#data : this.#plus);
+    void lazy(() => import('./data/panel.ts')).then(m => m?.openData(anchor, set));
+  }
   /** The list of keyboard shortcuts, made from the table itself so the two cannot disagree (the status bar's Keys button, and ?). */
   openShortcuts(): void {
     if (!this.#keys.isConnected) return;
@@ -902,8 +1063,8 @@ export class Toolbar {
     });
   }
 
-  /** Put the status buttons in the status bar's `host`, `lead` first (the Run locally button), and the update notice in its `notices`. */
-  hostStatusControls(host: HTMLElement, notices: HTMLElement | null = null, lead: HTMLElement | null = null): void { this.#statusHost = host; this.#statusNotices = notices; this.#statusLead = lead; this.#arrange(); }
+  /** Put the status buttons in the status bar's `host`, `leads` first (Run locally and Connect AI), and the update notice in its `notices`. */
+  hostStatusControls(host: HTMLElement, notices: HTMLElement | null = null, leads: readonly HTMLElement[] = []): void { this.#statusHost = host; this.#statusNotices = notices; this.#statusLeads = leads; this.#arrange(); }
 
   /** What the site's answer about the build it serves means (update-check.ts `watchBuild`): offer the newer one, take the offer back, or nothing. */
   answerBuild(meaning: BuildAnswer): void { this.#update.answer(meaning); }
@@ -957,6 +1118,9 @@ export class Toolbar {
   setTapeView(shows: PhoneTape | null): void {
     const b = this.#tapeView;
     b.hidden = shows === null;
+    // The Waves key has this place on every other tab (only a phone's bar shows it: mobile.css).
+    if (this.#waves.hidden !== !b.hidden) this.#waves.hidden = !b.hidden;
+    this.#askWaves();
     if (shows === null || b.dataset.shows === shows) return;
     b.dataset.shows = shows;
     const toChart = shows === 'list';
@@ -984,11 +1148,56 @@ export class Toolbar {
 
   /** The Tape view's choices (panes/candle-pane.ts `settingsFields`), a section of the phone's Settings; set by the page. */
   tapeFields: (() => [string, HTMLElement][]) | null = null;
+  /**
+   * A phone tab's pane's own settings (the Flow column's, the order book's, the Tape list's): how the Settings sheet opens them, or null where
+   * the tab has none of its own beyond the sheet; set by the page.
+   */
+  ownSettings: ((tab: DockTab) => (() => void) | null) | null = null;
+  /** Go to the Map tab (the dock's own tap); set by the page. */
+  showMap: (() => void) | null = null;
+
+  /**
+   * The phone's tab on screen, or the arrangement, changed: an open Settings sheet is filled again for it (a Panels switch can take away the
+   * tab it was opened on), so it never offers what changes nothing on the tab now shown.
+   */
+  setTab(tab: DockTab): void {
+    this.#dockTab = tab;
+    if (this.#sheet && this.#sheetKey !== this.#planKey()) this.#fillSheet(this.#sheet.body);
+  }
 
   /** Put Recenter in a corner of the map `host` (on the full toolbar; the compact bar keeps it beside the timeframes). */
   placeRecenter(host: HTMLElement): void { this.#mapHost = host; this.#arrange(); }
+  /** The +PnL positions' split button (positions/toggle.ts), handed over by the page under the tiers only: the Chart deck holds it after Liq levels, on the full bar alone. */
+  #positions: HTMLElement | null = null;
+  /** Whether this visitor has the +PnL positions (a member, on a desktop): what the coin picker then says of them; set by the page. */
+  positionsOffered: (() => boolean) | null = null;
+  placePositions(button: HTMLElement | null): void { this.#positions = button; this.#arrange(); }
+  /** Ryuu (2026-12-15): the full terminal's Cohorts switches (cohort layers and wallet bubbles), handed over by the page: a Cohorts section of Indicators. */
+  #cohortBtns: HTMLElement[] = [];
+  placeCohorts(buttons: HTMLElement[]): void { this.#cohortBtns = buttons; this.#arrange(); }
 
+  /** The Plus button where Plus is on: the full bar's lit look; the compact bar's key keeps its face and says it with its light (mobile.css). */
+  #lightPlus(): void {
+    const on = plusLit(), m = plus();
+    this.#plus.classList.toggle('on', on && !compactBar());
+    this.#plus.dataset.light = on ? 'on' : m.state === 'checking' && !m.unverified ? 'checking' : 'off';
+  }
+  /**
+   * A light round the phone bar's Plus key (Karl, 2026-12-07: "a circling light ... around the border of the plus button"): two laps a visit, a
+   * little after the page has opened, for a visitor alone, and never again in this tab; then the key rests in its accent edge (mobile.css). A
+   * light that went on circling would read as something loading. None with reduced motion, or in a tab out of sight.
+   */
+  greetPlus(): void {
+    const key = 'lmf.plus.lap';
+    if (!plusPlaced() || !plusTiers() || !compactBar() || plusLit() || this.#plus.dataset.light !== 'off' || document.querySelector('dialog[open]') !== null || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, '1'); } catch { /* no storage: a lap this time */ }
+    const ns = 'http://www.w3.org/2000/svg', lap = document.createElementNS(ns, 'svg'), edge = document.createElementNS(ns, 'rect');
+    lap.classList.add('plus-lap'); lap.setAttribute('aria-hidden', 'true'); edge.setAttribute('pathLength', '100');
+    lap.append(edge); this.#plus.append(lap);
+    edge.addEventListener('animationend', () => lap.remove());
+  }
   #arrange(): void {
+    this.#lightPlus();
     if (this.#marketHost) { this.#marketHost.replaceChildren(this.#coin, this.#market, this.#scope, this.#venuesButton!); this.#typeHost?.replaceChildren(this.#chartType); }
     this.#recenter.classList.toggle('map-recenter', !compactBar() && this.#mapHost !== null);
     if (!compactBar()) {
@@ -997,10 +1206,12 @@ export class Toolbar {
       // The colour scale with the Heatmap key at its end (the scale may come back from a phone's Settings row).
       this.#heatSplit.replaceChildren(this.#heatScale, this.#heatKey);
       const inCorner = this.#mapHost !== null;
-      if (inCorner) { this.#mapTools.replaceChildren(this.#layoutCorner, this.#goto, this.#rangeCorner, ...(this.#drawCorner ? [this.#drawCorner] : []), this.#recenter, this.#mapMax); this.#mapHost!.prepend(this.#mapTools); }
+      // Ryuu (2026-12-15, owner): on the full bar the map's tools sit in a Tools deck of the bar, not over the chart; the map then keeps no corner row.
+      const toolsInBar = inCorner && PLUS_FREE && !isPhone();
+      if (inCorner) { this.#mapTools.replaceChildren(this.#layoutCorner, this.#goto, this.#rangeCorner, ...(this.#drawCorner ? [this.#drawCorner] : []), this.#recenter, this.#mapMax); if (!toolsInBar) this.#mapHost!.prepend(this.#mapTools); }
       const host = this.#statusHost;
       // With a status bar the connection state and the language and theme buttons live there.
-      host?.replaceChildren(...(this.#statusLead ? [this.#statusLead] : []), this.#keys, this.#tab, this.#zone, this.#units, this.#language, this.#theme);
+      host?.replaceChildren(...this.#statusLeads, this.#data, this.#keys, this.#tab, this.#zone, this.#units, this.#language, this.#theme);
       // A console of decks, each a framed group of what belongs together, at most two rows tall, wrapping as whole decks (Karl,
       // 2026-10-16: one wrapping row read as a jumble). The venues are switched from the Venues button, not listed as chips.
       setTip(this.#venuesButton!, t('Venues: switch each exchange on or off for the map, the book and the flow column, or choose which ones feed the page'));
@@ -1011,46 +1222,82 @@ export class Toolbar {
       // onto a second row at 1,600 px, doubling the bar, and the top edge holds the title.
       // The Guide and the Author share its first row and the marks its second, Install before the screenshot: offered, the two marks halve the
       // row, otherwise the screenshot takes it whole (Karl, 2026-11-30: with the Plus button hidden the Guide stood alone, a gap beside it). While
-      // Plus is sold its button stands beside the Guide and Author leads the marks, as before (`.deck-tools-plus`, styles.css).
+      // Plus is sold, and again under the tiers (`plusPlaced`), its button stands beside the Guide and Author leads the marks, as before
+      // (`.deck-tools-plus`, styles.css).
       const unhosted = host ? [] : [this.#tab, this.#zone, this.#units, this.#language, this.#theme, this.#status];
       // Ryuu Capital (Directive V4 §2): four controls instead of fourteen; the rest live in the Apps ▾ and Ryuu ▾ menus (guide/menus.ts).
       // 2026-12-09: Theme and the venue mix are two drop-downs here, not decks of their own, so the bar is one clean row (as LiquidityMapper's).
       const tools = PLUS_FREE
-        ? deck('tools', ryuuLegend(this.#flowBadge), [chartButton(), this.#news, this.#themeMenu(), appsMenu(this.store), ryuuMenu([this.#simple, this.#outlook, this.#ask, this.#alertsBtn, this.#chart2, this.#install.root, this.#shot, this.#logSetup], [this.#questions, this.#guide, this.#author], unhosted), this.#mixMenu()])
+        ? deck('tools', ryuuLegend(), [this.#news, this.#themeMenu(), appsMenu(this.store), ryuuMenu([this.#simple, this.#outlook, this.#ask, this.#alertsBtn, this.#chart2, this.#install.root, this.#shot, this.#logSetup], [this.#questions, this.#guide, this.#author], unhosted)])
         : deck('tools', ryuuLegend(this.#flowBadge), [this.#plus, this.#questions, this.#guide], [this.#author, this.#simple, this.#chart2, this.#outlook, this.#news, this.#ask, this.#alertsBtn, this.#install.root, this.#shot, this.#logSetup, ...unhosted]);
       tools.classList.toggle('deck-tools-plus', !PLUS_FREE);
       tools.append(this.#collapse);
       this.#deckBreaks = []; this.#fitted = null; this.#fittedOrder = '';
       this.#decks = [
-        ...(this.#marketHost ? [] : [deck('market', t('Market'), [this.#coin, this.#market], [this.#scope, this.#venuesButton!, this.#healthPill])]),
+        // Ryuu (2026-12-14, owner): the clean chart as a candle icon on the left, and the market filter, the venues and the venue mix in one
+        // Markets drop-down instead of boxed chips (the Mix drop-down that held the mix is folded in here).
+        ...(this.#marketHost ? [] : [deck('market', t('Market'), [...(PLUS_FREE ? [chartIcon(t('Open the clean chart'))] : []), this.#coin, this.#market], [...(PLUS_FREE ? [this.#marketsMenu()] : [this.#scope, this.#venuesButton!]), this.#healthPill])]),
         deck('time', t('Time'), [this.#timeframes], inCorner ? [] : [this.#recenter]),
-        deck('heat', t('Heatmap'), [this.#heatShow, this.#source, ...(LAYER_CHOICE ? [this.#layer] : []), this.#heat.style], [this.#heatSplit]),
-        deck('panels', t('Panels'), [this.#toggles]),
+        // Ryuu (2026-12-15, owner: "clean and compact, the chart gets the room"): two slim rows per deck; Panels (one switch on this bar) and
+        // Alerts fold into the Chart deck, the alerts as one drop-down.
+        ...(PLUS_FREE
+          ? [deck('heat', t('Heatmap'), [this.#heatShow, this.#source, ...(LAYER_CHOICE ? [this.#layer] : []), this.#heat.style], [this.#heat.ramp, this.#heat.view, this.#heatSplit])]
+          : [deck('heat', t('Heatmap'), [this.#heatShow, this.#source, ...(LAYER_CHOICE ? [this.#layer] : []), this.#heat.style, this.#heat.ramp, this.#heat.view], [this.#heatSplit]), deck('panels', t('Panels'), [this.#toggles])]),
         // The Range tool is the map corner's Select when the map holds its tools (Karl, 2026-10-27: the deck's Range was the same button twice).
-        deck('chart', t('Chart'), [sp.footprint, sp.trades, sp.liquidations, ...(liqLevelsUrl() ? [sp.liqLevels] : []), sp.absorption], [sp.traded, sp.tpo, sp.keyLevels, sp.vwap, this.#scriptsSplit, ...(inCorner ? [] : [this.#range])]),
+        // Ryuu (2026-12-14, owner): one Indicators drop-down for order flow, the indicators and Ryuu's overlays, instead of twelve tiles. The
+        // split buttons move in as they are, so their lights, settings keys and the back office's switches keep working.
+        PLUS_FREE
+          ? deck('chart', t('Chart'), [this.#indicatorsMenu({ flow: [sp.footprint, sp.trades, sp.liquidations, sp.absorption], studies: [sp.traded, sp.tpo, sp.keyLevels, sp.vwap, this.#scriptsSplit],
+            ryuu: [...(liqLevelsUrl() ? [sp.liqLevels] : []), this.#keyWalls, this.#signals, this.#chartNews, this.#bookCheck, ...(this.#positions ? [this.#positions] : [])], cohorts: this.#cohortBtns }), this.#alertsMenu()], [dropMenu(t('Panels'), [{ title: t('Panels'), items: [this.#toggles], cls: 'rm-keep' }], 'rm-panels', t('Panels: the tabs under the map and beside it')), ...(inCorner ? [] : [this.#range])])
+          : deck('chart', t('Chart'), [sp.footprint, sp.trades, sp.liquidations, ...(liqLevelsUrl() ? [sp.liqLevels] : []), ...(this.#positions ? [this.#positions] : []), sp.absorption], [sp.traded, sp.tpo, sp.keyLevels, this.#keyWalls, this.#signals, this.#chartNews, this.#bookCheck, ...this.#cohortBtns, sp.vwap, this.#scriptsSplit, ...(inCorner ? [] : [this.#range])]),
         // Waves beside Sounds (Karl, 2026-10-30, from the status bar's corner): with Highlights, the three ways the page says that something large
         // happened, marked, heard and seen across the screen.
-        deck('alerts', t('Alerts'), [this.#alertSplits!.highlights, this.#notifyBell], [this.#alertSplits!.sound, this.#alertSplits!.waves]),
+        ...(PLUS_FREE ? [] : [deck('alerts', t('Alerts'), [this.#alertSplits!.highlights, this.#notifyBell], [this.#alertSplits!.sound, this.#alertSplits!.waves])]),
+        ...(toolsInBar ? [deck('maptools', t('Tools'), [this.#mapTools])] : []),
         tools];
       // The update notice is a line of the status bar, where it covers nothing (under the bar it would lie over the map's own buttons);
       // without a status bar it waits under the bar with the others.
       const notices = host ? this.#statusNotices : null;
       notices?.replaceChildren(this.#update.root);
-      this.root.replaceChildren(...this.#decks, this.#xstrip, this.#healthList, this.#expand, this.#notice.root, this.#coinNotice, this.#invite.root, ...(notices ? [] : [this.#update.root]));
+      // The key strip (guide/desk.ts) is added to the bar once, after it is first built: a later rebuild keeps it, last as before.
+      const keyStrip = [...this.root.querySelectorAll<HTMLElement>(':scope > .desk-strip')];
+      this.root.replaceChildren(...this.#decks, this.#xstrip, this.#healthList, this.#expand, this.#notice.root, this.#coinNotice, this.#invite.root, ...(notices ? [] : [this.#update.root]), ...keyStrip);
       this.#fit();
       return;
     }
     // A phone has Range in Settings and Recenter beside the timeframes: the map's corner stays clear.
     this.#mapTools.remove();
     setTip(this.#venuesButton!, t('Choose which exchanges feed the map. The choice is kept in this browser; nothing changes until you press Apply.'));
-    this.root.classList.remove('cockpit');
+    this.root.classList.remove('cockpit'); this.root.classList.toggle('has-plus', plusPlaced());
     this.#unfit();
     this.root.replaceChildren(
       el('div', { class: 'tb-bar' },
         // The coin alone (Karl, 2026-10-17): the market is chosen in Settings, where the venues are.
-        el('div', { class: 'tb-row tb-main' }, this.#brand, ...(this.#marketHost ? [] : [this.#coin]), this.#spacer, this.#tapeView, this.#status, this.#healthPill, this.#healthList, this.#flip, this.#more, this.#collapse),
+        el('div', { class: 'tb-row tb-main' }, this.#brand, ...(this.#marketHost ? [] : [this.#coin]), this.#installBar.root, this.#spacer, this.#tapeView, this.#waves, this.#status, this.#healthPill, this.#healthList, this.#flip, this.#more, ...(plusPlaced() ? [this.#plus] : []), this.#collapse),
         el('div', { class: 'tb-row tb-time' }, this.#timeframes, this.#recenter)),
       this.#xstrip, this.#expand, this.#notice.root, this.#coinNotice, this.#invite.root, this.#update.root);
+  }
+
+  #askWaves(): void { if (this.#wavesFrame) return; this.#wavesFrame = requestAnimationFrame(() => { this.#wavesFrame = 0; this.#fitWaves(); }); }
+
+  /**
+   * The Waves key gives way where the row has no room for it: a long coin's name with Install offered, held sideways or on an upright tablet
+   * whose one row holds the timeframes (VIRTUAL at 600 px held sideways ended 22 px past the screen, and 8 px into the margin at 768 px
+   * upright). Measured in the page, never chosen by a width: the row laid out with the key, and the key let go (`no-room`, mobile.css) where
+   * the row's last key then ends past its padding. It waits in Settings, under Alerts. Asked when the window, the coin's name, the Install key
+   * or the tab changes, never by a change of state, so switching the Waves moves nothing.
+   */
+  #fitWaves(): void {
+    const key = this.#waves, row = key.parentElement;
+    if (key.classList.contains('no-room')) key.classList.remove('no-room');
+    if (!row || key.hidden || getComputedStyle(key).display === 'none') return;
+    const box = getComputedStyle(row).display === 'contents' ? row.parentElement : row;
+    if (!box) return;
+    const items: Element[] = [];
+    const take = (node: Element): void => { for (const child of node.children) { if (getComputedStyle(child).display === 'contents') take(child); else items.push(child); } };
+    take(box);
+    const edge = box.getBoundingClientRect().right - (parseFloat(getComputedStyle(box).paddingRight) || 0) + 0.5;
+    if (Math.max(...items.map(node => node.getBoundingClientRect().right)) > edge) key.classList.add('no-room');
   }
 
   /**
@@ -1155,47 +1402,103 @@ export class Toolbar {
     this.#deckBreaks = []; this.#fitted = null; this.#fittedOrder = '';
   }
 
+  /** What the phone's Settings sheet holds on the tab on screen (sheet-plan.ts); a tablet in the desktop's arrangement has every section. */
+  #plan(): SheetPlan { return sheetPlan({ phone: isPhone(), handheld: isHandheldPhone(), tab: this.#dockTab, axis: axisOf(layoutMode()) }); }
+  /** What the sheet would be filled with now: its plan, and whether the tab's pane has settings of its own to open (the Tape's list has, its chart not). */
+  #planKey(): string { return `${JSON.stringify(this.#plan())}|${this.ownSettings?.(this.#dockTab) ? 1 : 0}`; }
+
   #toggleSheet(): void {
     if (this.#sheet) { this.#sheet.close(); return; }
-    // Settings is a list of labelled rows, each control the same element the desktop toolbar holds (see #arrange).
-    const field = (label: string, control: HTMLElement, stacked = false): HTMLElement => el('div', { class: stacked ? 'sheet-field stack' : 'sheet-field' }, el('span', { class: 'sheet-label', textContent: label }), control);
-    const section = (title: string, children: HTMLElement[], action?: HTMLElement): HTMLElement =>
-      el('section', { class: 'sheet-sec' }, el('div', { class: 'sheet-sec-head' }, el('h4', { textContent: title }), ...(action ? [action] : [])), ...children);
     // The sheet's own heading says "Venues", so the button beside it says what it does.
     this.#venuesLabel.textContent = t('Choose…'); this.#venuesCount.hidden = true;
+    this.#sheet = openSheet(t('Settings'), body => this.#fillSheet(body), () => {
+      this.#sheet = null; this.#heatLitRow = null; this.#sheetKey = '';
+      this.#sheetLevels?.destroy(); this.#sheetLevels = null;
+      this.#more.classList.remove('open'); this.#venuesLabel.textContent = t('Venues'); this.#venuesCount.hidden = false; if (!isPhone()) this.onHeatPanelClose();
+    });
+    this.#more.classList.add('open');
+  }
+
+  /**
+   * Fill the Settings sheet for the tab on screen (sheet-plan.ts; Karl, 2026-12-10): the tab's own settings first, then what holds wherever it
+   * is opened, without what changes nothing on that tab. Filled again while open (another tab), the section at the top of its view stays put.
+   */
+  #fillSheet(body: HTMLElement): void {
+    const plan = this.#plan();
+    this.#sheetKey = this.#planKey();
+    const top = body.getBoundingClientRect().top;
+    const kept = [...body.querySelectorAll<HTMLElement>(':scope > .sheet-sec')].find(s => s.getBoundingClientRect().bottom > top + 1);
+    const keptKey = kept?.dataset.sec ?? '', keptAt = kept ? kept.getBoundingClientRect().top - top : 0;
+    this.#sheetLevels?.destroy(); this.#sheetLevels = null;
+    // Settings is a list of labelled rows, each control the same element the desktop toolbar holds (see #arrange).
+    const field = (label: string, control: HTMLElement, stacked = false): HTMLElement => el('div', { class: stacked ? 'sheet-field stack' : 'sheet-field' }, el('span', { class: 'sheet-label', textContent: label }), control);
+    const section = (key: string, title: string, children: HTMLElement[], action?: HTMLElement): HTMLElement => {
+      const sec = el('section', { class: 'sheet-sec' }, el('div', { class: 'sheet-sec-head' }, el('h4', { textContent: title }), ...(action ? [action] : [])), ...children);
+      sec.dataset.sec = key;
+      return sec;
+    };
+    const tiles = (...children: HTMLElement[]): HTMLElement => el('div', { class: 'sheet-tiles' }, ...children);
     // Back up and restore: a tool of its own on a phone, which has no Layouts panel; beside Layouts on a tablet.
     const backup = button(t('Back up and restore'), () => { this.#sheet?.close(); this.openBackup(this.#more); }, t('Everything the page keeps in this browser, to one file and back'));
-    this.#sheet = openSheet(t('Settings'), body => {
-      this.#heatctl.replaceChildren();
-      body.append(
-        section(t('Tools'), [el('div', { class: 'sheet-tiles' }, ...(PLUS_FREE ? [] : [this.#plus]), this.#tour, this.#news, this.#ask, this.#alertsBtn, this.#questions, this.#outlook, this.#range, this.#guide, this.#shot, this.#logSetup, this.#author, this.#install.root, ...(isPhone() ? [backup] : []))]),
-        section(t('Panels'), [this.#toggles, el('p', { class: 'sheet-note', textContent: t('Depth, OI, Delta, L/S and Stats each add a tab to the bar under the map.') })]),
-        // A phone arranges its panes by tab; a touch tablet that keeps the desktop's arrangement has the layouts here, its map's corner being clear of buttons.
-        ...(isPhone() ? [] : [section(t('Layouts'), [el('div', { class: 'sheet-tiles' }, button(t('Layouts'), () => { this.#sheet?.close(); this.#openLayouts(this.#more); }, t('Layouts: choose a ready-made arrangement of the panels, or save your own')), backup)])]),
-        section(t('Chart'), [el('div', { class: 'sheet-tiles' }, ...(['footprint', 'trades', 'liquidations', ...(liqLevelsUrl() ? ['liqLevels'] as const : []), 'absorption', 'traded', 'tpo', 'keyLevels', 'vwap'] as const).map(f => this.#splits![f]), this.#scriptsSplit)]),
-        // Only a phone has the Tape tab; a touch tablet keeps the desktop's panes and gets this sheet without it.
-        ...(this.tapeFields && isPhone() ? [section(t('Tape'), this.tapeFields().map(([label, control]) => field(label, control)), helpButton('candlePane'))] : []),
-        section(t('Heatmap'), [
-          ...(LAYER_CHOICE ? [field(t('Layer'), this.#layer)] : []), field(t('Source'), this.#source), field(t('Colours'), this.#heat.style),
-          field(t('Contrast'), this.#heatScale, true), field(t('Colour range'), this.#heat.auto), field(t('Smoothing'), this.#heat.smooth)], helpButton('heatmap')),
-        section(t('Venues'), [field(t('Market'), this.#market, true), field(t('Markets'), this.#scope, true), el('div', { class: 'sheet-chips' }, this.#chips, this.#blocked)], this.#venuesButton!),
-        section(t('Alerts'), [el('div', { class: 'sheet-tiles' }, this.#alertSplits!.highlights, this.#alertSplits!.sound, this.#alertSplits!.notify),
-          field(t('Waves'), el('label', { class: 'switch', tip: t('Waves: the bars and panels around the chart turn to glass; large orders and large flow changes light it and send waves across the screen') }, this.#glassSwitch, el('i'))),
-          field(t('Wave strength'), el('span', { class: 'wave-strength', tip: WAVE_STRENGTH_TIP }, this.#waveStrength, this.#waveStrengthOut))]),
-        section(t('Appearance'), [field(t('Language'), this.#language), field(t('Theme'), this.#theme), field(t('Time zone'), this.#zoneSeg), field(t('Units'), this.#unitsSeg),
-          ...(wakeLockSupported() ? [field(t('Keep screen on'), el('label', { class: 'switch', tip: t('Stops the screen turning off while this page is open. A screen that sleeps stops the recording, and the map then has a gap where it was.') }, this.#awake, el('i')))] : []),
-          field(t('Price in the title'), el('label', { class: 'switch', tip: t('The tab\'s title starts with the price and which way the candle under way is going.') }, this.#tabPrice, el('i'))),
-          field(t('Candle as the icon'), el('label', { class: 'switch', tip: t('The tab\'s icon is the candle under way, so a pinned tab, which shows no title, still shows where the price is going. Safari keeps the page\'s own icon.') }, this.#tabIcon, el('i'))),
-          // A phone in the hand reads only the last hours of the recorded history on opening, and a choice made here holds wherever this
-          // sheet can be opened (the compact bar; app/history-window.ts).
-          field(t('History'), this.#historySeg)]));
-    }, () => { this.#sheet = null; this.#more.classList.remove('open'); this.#venuesLabel.textContent = t('Venues'); this.#venuesCount.hidden = false; });
-    this.#more.classList.add('open');
+    // On a phone Plus has the fold arrow's place in the bar: folding it is here.
+    const fold = button(t('Hide the controls'), () => { this.#sheet?.close(); this.store.set({ barCollapsed: true }); });
+    // The tab's own settings, first. On the Liq tab the levels' control itself (the one its Scales key opens), let go when the sheet closes.
+    const own: HTMLElement[] = [];
+    const ownOpen = plan.own ? this.ownSettings?.(this.#dockTab) ?? null : null;
+    const openOwn = (tip = ''): HTMLElement => button(t('Settings'), () => { this.#sheet?.close(); ownOpen?.(); }, tip);
+    const tabName = DOCK_TABS.find(spec => spec.id === this.#dockTab)?.label ?? '';
+    if (plan.own === 'liq') {
+      const control = createLevelsControl(this.store, { locked: () => { this.#sheet?.close(); togglePlus(this.#more); }, done: () => this.#sheet?.close(), depthFrom: null });
+      control.root.classList.add('lv-in-sheet');
+      this.#sheetLevels = control;
+      own.push(section('own', t('Liquidation levels'), [control.root], helpButton('liqLevels')));
+    } else if (plan.own === 'tape' && this.tapeFields) {
+      // What the tab shows first (the list or the chart); the list's own settings where it shows; the chart's rows (shown with the chart).
+      const [view, ...rows] = this.tapeFields().map(([label, control]) => field(label, control));
+      own.push(section('own', tabName, [...(view ? [view] : []), ...(ownOpen ? [tiles(openOwn(t('Tape settings: what a row is, the smallest order, the side.')))] : []), ...rows], helpButton('candlePane')));
+    } else if (plan.own === 'pane' && ownOpen) {
+      own.push(section('own', tabName, [tiles(openOwn(this.#dockTab === 'flow' ? t('How the column ranks and draws the exchanges.') : ''))]));
+    }
+    const litRow = field(t('Walls lit'), el('span', { class: 'wave-strength', tip: WALLS_LIT_TIP }, this.#heat.lit, this.#heat.litOut));
+    litRow.hidden = this.store.state.heat.scale !== 'walls';
+    this.#heatLitRow = plan.map ? litRow : null;
+    this.#heatctl.replaceChildren();
+    body.replaceChildren(
+      ...own,
+      section('tools', t('Tools'), [tiles(...(PLUS_FREE ? [] : [this.#plus]), this.#tour, this.#news, this.#ask, this.#alertsBtn, this.#questions, this.#outlook, ...(plan.range ? [this.#range] : []), this.#guide, ...(plan.screenshot ? [this.#shot] : []), this.#logSetup, this.#author, this.#install.root, ...(isPhone() ? [backup] : []), ...(isPhone() && plusPlaced() ? [fold] : []))]),
+      section('panels', t('Panels'), [this.#toggles, el('p', { class: 'sheet-note', textContent: t('Depth, OI, Delta, L/S and Stats each add a tab to the bar under the map.') })]),
+      // A phone arranges its panes by tab; a touch tablet that keeps the desktop's arrangement has the layouts here, its map's corner being clear of buttons.
+      ...(isPhone() ? [] : [section('layouts', t('Layouts'), [tiles(button(t('Layouts'), () => { this.#sheet?.close(); this.#openLayouts(this.#more); }, t('Layouts: choose a ready-made arrangement of the panels, or save your own')), backup)])]),
+      // A tab that covers the map: its sections are on the Map tab, one press away (the sheet stays open, filled for the map).
+      ...(plan.toMap ? [section('map', t('Map'), [el('p', { class: 'sheet-note', textContent: t('The chart and heatmap settings are on the Map tab.') }),
+        tiles(button(t('Open the map'), () => { this.showMap?.(); this.#sheet?.body.querySelector('[data-sec="chart"]')?.scrollIntoView({ block: 'start' }); }))])] : []),
+      // The +PnL positions (under the tiers alone) after Liq levels, as in the Chart deck, where the panes keep the desktop's arrangement: a
+      // touch-first wide screen has this sheet and not the deck, and the layer is drawn there (a phone leaves it out).
+      ...(plan.map ? [section('chart', t('Chart'), [tiles(...(['footprint', 'trades', 'liquidations', ...(liqLevelsUrl() ? ['liqLevels'] as const : [])] as const).map(f => this.#splits![f]), ...(this.#positions && !isPhone() ? [this.#positions] : []), ...(['absorption', 'traded', 'tpo', 'keyLevels'] as const).map(f => this.#splits![f]), this.#keyWalls, this.#splits!.vwap, this.#scriptsSplit)])] : []),
+      ...(plan.map ? [section('heatmap', t('Heatmap'), [
+        ...(LAYER_CHOICE ? [field(t('Layer'), this.#layer)] : []), field(t('Source'), this.#source), field(t('Colours'), this.#heat.style), field(t('Palette'), this.#heat.ramp),
+        field(t('Contrast'), this.#heatScale, true), field(t('Colour range'), this.#heat.auto), field(t('Smoothing'), this.#heat.smooth),
+        field(t('Colour scale'), this.#heat.scale), litRow,
+        // A phone or a touch screen chooses Off or On (the box's tap opens the menu); a mouse the three.
+        field(t('Cell details'), isPhone() || isCoarse() ? this.#heat.detailsTouch : this.#heat.details)], helpButton('heatmap'))] : []),
+      section('venues', t('Venues'), [field(t('Market'), this.#market, true), field(t('Markets'), this.#scope, true), el('div', { class: 'sheet-chips' }, this.#chips, this.#blocked)], this.#venuesButton!),
+      section('alerts', t('Alerts'), [tiles(this.#alertSplits!.highlights, this.#alertSplits!.sound, this.#alertSplits!.notify),
+        field(t('Waves'), el('label', { class: 'switch', tip: t('Waves: the bars and panels around the chart turn to glass; large orders and large flow changes light it and send waves across the screen') }, this.#glassSwitch, el('i'))),
+        field(t('Wave strength'), el('span', { class: 'wave-strength', tip: WAVE_STRENGTH_TIP }, this.#waveStrength, this.#waveStrengthOut))]),
+      section('appearance', t('Appearance'), [field(t('Language'), this.#language), field(t('Theme'), this.#theme), field(t('Time zone'), this.#zoneSeg), field(t('Units'), this.#unitsSeg),
+        ...(wakeLockSupported() ? [field(t('Keep screen on'), el('label', { class: 'switch', tip: t('Stops the screen turning off while this page is open. A screen that sleeps stops the recording, and the map then has a gap where it was.') }, this.#awake, el('i')))] : []),
+        field(t('Price in the title'), el('label', { class: 'switch', tip: t('The tab\'s title starts with the price and which way the candle under way is going.') }, this.#tabPrice, el('i'))),
+        field(t('Candle as the icon'), el('label', { class: 'switch', tip: t('The tab\'s icon is the candle under way, so a pinned tab, which shows no title, still shows where the price is going. Safari keeps the page\'s own icon.') }, this.#tabIcon, el('i'))),
+        // A phone in the hand reads only the last hours of the recorded history on opening, and a choice made here holds wherever this
+        // sheet can be opened (the compact bar; app/history-window.ts).
+        field(t('History'), this.#historySeg)]));
+    const again = keptKey ? body.querySelector<HTMLElement>(`:scope > [data-sec="${keptKey}"]`) : null;
+    if (again) body.scrollTop += again.getBoundingClientRect().top - top - keptAt;
   }
 
   /** Update controls from state; `window` is the USD range currently mapped onto the colour ramp. Only touches DOM that changed, so open dropdowns and clicks survive 4 Hz data frames. */
   /** `window`: the heatmap's colour window, in coins when `coins` says so (the raster it was taken from was; units.ts). */
-  sync(state: AppState, window: { lo: number; hi: number; coins?: boolean }): void {
+  sync(state: AppState, window: { lo: number; hi: number; coins?: boolean }, drawnScale: HeatScale = state.heat.scale): void {
     const instruments = state.markets.filter(m => m.instrumentId);
     const marketKey = instruments.map(m => m.instrumentId).join(',');
     if (this.#market.dataset.key !== marketKey) {
@@ -1225,7 +1528,7 @@ export class Toolbar {
     }
     setValue(this.#layer, state.layer);
     this.#toggleButtons.forEach((b, i) => b.classList.toggle('on', state.show[PANE_TOGGLES[i]![0]]));
-    lamp(this.#heat.auto, state.heat.auto); lamp(this.#trades, state.show.bubbles); lamp(this.#liquidations, state.liquidations.on); lamp(this.#liqLevels, state.liqLevels.on); lamp(this.#absorption, state.absorption.on); lamp(this.#highlights, state.highlight.on); lamp(this.#traded, state.show.traded); lamp(this.#keyLevels, state.keyLevels.on); lamp(this.#vwap, state.vwap.on); lamp(this.#tpo, state.tpo.on); lamp(this.#scripts, state.show.script); lamp(this.#footprint, state.show.footprint); lamp(this.#range, state.rangeTool || state.range !== null); lamp(this.#rangeCorner, state.rangeTool || state.range !== null);
+    lamp(this.#heat.auto, state.heat.auto); lamp(this.#trades, state.show.bubbles); lamp(this.#liquidations, state.liquidations.on); lamp(this.#liqLevels, state.liqLevels.on); lamp(this.#keyWalls, state.keyWalls.on); lamp(this.#signals, signalsOn()); lamp(this.#chartNews, chartNewsOn()); lamp(this.#absorption, state.absorption.on); lamp(this.#highlights, state.highlight.on); lamp(this.#traded, state.show.traded); lamp(this.#keyLevels, state.keyLevels.on); lamp(this.#vwap, state.vwap.on); lamp(this.#tpo, state.tpo.on); lamp(this.#scripts, state.show.script); lamp(this.#footprint, state.show.footprint); lamp(this.#range, state.rangeTool || state.range !== null); lamp(this.#rangeCorner, state.rangeTool || state.range !== null);
     if (this.#awake.checked !== state.keepAwake) this.#awake.checked = state.keepAwake;
     if (this.#tabPrice.checked !== state.tabPrice) this.#tabPrice.checked = state.tabPrice;
     if (this.#tabIcon.checked !== state.tabIcon) this.#tabIcon.checked = state.tabIcon;
@@ -1233,13 +1536,28 @@ export class Toolbar {
     const historyNow = effectiveChoice(isHandheldPhone(), state.phoneHistory, savesData(), true);
     for (const [choice, b] of this.#historyChoices) { b.classList.toggle('on', historyNow === choice); b.setAttribute('aria-pressed', String(historyNow === choice)); }
     lamp(this.#glass, state.material === 'glass');
+    if (this.#waves.dataset.state !== (state.material === 'glass' ? 'on' : 'off')) { lamp(this.#waves, state.material === 'glass'); this.#waves.setAttribute('aria-pressed', String(state.material === 'glass')); }
     if (this.#glassSwitch.checked !== (state.material === 'glass')) this.#glassSwitch.checked = state.material === 'glass';
     setValue(this.#waveStrength, String(state.waveStrength));
     if (this.#waveStrengthOut.textContent !== `${state.waveStrength}%`) this.#waveStrengthOut.textContent = `${state.waveStrength}%`;
     setValue(this.#heat.smooth, state.heat.smooth);
-    setValue(this.#heat.style, state.heat.style); setValue(this.#heat.contrast, String(state.heat.contrast));
-    const legendKey = `${state.heat.style}|${themeKey(state.theme)}`;
-    if (this.#heat.legend.dataset.key !== legendKey) { this.#heat.legend.dataset.key = legendKey; this.#heat.legend.style.background = legendBackground(state.heat.style, paletteOf(state.theme)); }
+    setValue(this.#heat.scale, state.heat.scale); setValue(this.#heat.view, state.heat.scale === 'walls' ? state.heat.bands > 0 ? 'bands' : 'walls' : 'all');
+    setValue(this.#heat.details, state.cellDetails);
+    setValue(this.#heat.detailsTouch, state.cellDetails === 'off' ? 'off' : 'menu');
+    setValue(this.#heat.lit, String(state.heat.lit));
+    const litText = fmtLit(state.heat.lit);
+    if (this.#heat.litOut.textContent !== litText) this.#heat.litOut.textContent = litText;
+    if (this.#heatLitRow) this.#heatLitRow.hidden = state.heat.scale !== 'walls';
+    setValue(this.#heat.style, state.heat.style); setValue(this.#heat.ramp, state.heat.ramp); setValue(this.#heat.contrast, String(state.heat.contrast));
+    // The palette pick paints the size ramp only (Sides has its own two hues).
+    this.#heat.ramp.disabled = state.heat.style !== 'size';
+    this.#drawnHeatScale = drawnScale;
+    const shifted = state.heat.style === 'size' && drawnScale === 'walls';
+    const legendKey = `${state.heat.style}|${shifted ? 1 : 0}|${themeKey(state.theme)}|${state.heat.ramp}`;
+    if (this.#heat.legend.dataset.key !== legendKey) {
+      const palette = paletteOf(state.theme);
+      this.#heat.legend.dataset.key = legendKey; this.#heat.legend.style.background = legendBackground(state.heat.style, palette, shifted, rampFor(state.heat.ramp, palette.heat));
+    }
     const lo = window.coins ? coinText(window.lo) : usd(window.lo), hi = window.coins ? coinText(window.hi) : usd(window.hi);
     if (this.#heat.lo.textContent !== lo) this.#heat.lo.textContent = lo;
     if (this.#heat.hi.textContent !== hi) this.#heat.hi.textContent = hi;
@@ -1275,6 +1593,7 @@ export class Toolbar {
     const scoped = (v: string) => !scopedOut(state, v);
     const counts = scopeCounts(state);
     [...this.#scope.children].forEach((b, i) => { const [value] = SCOPE_OPTIONS[i]!; b.classList.toggle('on', state.scope === value); setTip(b as HTMLElement, value === 'all' ? t('Every enabled venue') : (value === 'spot' ? t('Spot venues only ({n} enabled)', { n: counts[value] }) : t('Perpetual venues only ({n} enabled)', { n: counts[value] }))); });
+    this.#labelMenus(state);
     this.#scope.classList.toggle('inert', shown !== 'aggregated');
     // The full bar shows a handful of chips and puts the rest in a menu; the phone's Settings sheet has room for every one.
     const plan = chipPlan(venues, compactBar() ? Infinity : INLINE_CHIPS);
@@ -1378,8 +1697,11 @@ export class Toolbar {
 
   /** Redraw the parts of the toolbar that depend on the palette (the legend ramp) for a previewed theme. */
   previewTheme(id: string): void {
-    this.#heat.legend.dataset.key = `${this.store.state.heat.style}|${id}`;
-    this.#heat.legend.style.background = legendBackground(this.store.state.heat.style, paletteOf(id));
+    const scale = this.#drawnHeatScale ?? this.store.state.heat.scale;
+    const shifted = this.store.state.heat.style === 'size' && scale === 'walls';
+    const palette = paletteOf(id), ramp = this.store.state.heat.ramp;
+    this.#heat.legend.dataset.key = `${this.store.state.heat.style}|${shifted ? 1 : 0}|${id}|${ramp}`;
+    this.#heat.legend.style.background = legendBackground(this.store.state.heat.style, palette, shifted, rampFor(ramp, palette.heat));
   }
   #showTheme(id: string): void {
     for (const b of this.#designs) { const on = b.dataset.design === id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
@@ -1471,18 +1793,43 @@ export class Toolbar {
     );
   }
 
+  /** Register hover preview and background warm triggers on a Colour scale `<select>` (no-op on phones). */
+  #wireHeatScaleSelect(select: HTMLSelectElement): void {
+    setSelectPreview(select, value => {
+      if (isPhone()) return;
+      this.onPreviewHeatScale(value === null ? null : readHeatScale(value));
+    });
+    select.addEventListener('pointerenter', () => { if (!isPhone()) this.onWarmHeatScales(); });
+    select.addEventListener('focus', () => { if (!isPhone()) this.onWarmHeatScales(); });
+  }
+
   /**
-   * The Heatmap key's panel: the colour range (the window the colours span follows the data, or stays) and the vertical smoothing, the two
-   * that left the bar (Karl, 2026-11-12). Both are choices of Auto or Off, as the tips say; a phone's Settings has them as rows.
+   * The Heatmap key's panel: colour range, vertical smoothing, colour scale and (under Walls) Walls lit.
+   * A phone's Settings sheet shows the same controls as rows.
    */
-  #buildHeat(tools: HTMLElement, body: HTMLElement): void {
+  #buildHeat(tools: HTMLElement, body: HTMLElement, rebuild: () => void): void {
     const set = (change: Partial<AppState['heat']>): void => { this.store.set({ heat: { ...this.store.state.heat, ...change } }); };
     const h = this.store.state.heat, choices: [string, string][] = [['auto', t('Auto')], ['off', t('Off')]];
     tools.append(helpButton('heatmap'));
+    const scaleRow = selectRow(t('Colour scale'), COLOUR_SCALE_TIP, HEAT_SCALE_OPTIONS, h.scale, v => { set({ scale: readHeatScale(v) }); rebuild(); });
+    const scaleSelect = scaleRow.querySelector('select');
+    if (scaleSelect) this.#wireHeatScaleSelect(scaleSelect);
     body.append(
       selectRow(t('Colour range'), COLOUR_RANGE_TIP, choices, h.auto ? 'auto' : 'off', v => set({ auto: v === 'auto' })),
       selectRow(t('Smoothing'), SMOOTHING_TIP, choices, h.smooth, v => set({ smooth: v === 'off' ? 'off' : 'auto' })),
+      scaleRow,
     );
+    if (h.scale === 'walls') body.append(
+      rangeRow(t('Walls lit'), WALLS_LIT_TIP, { min: HEAT_LIT.min, max: HEAT_LIT.max, step: HEAT_LIT.step, value: h.lit, format: fmtLit }, v => set({ lit: readHeatLit(v) })),
+    );
+    if (h.scale === 'walls' && h.bands > 0) body.append(
+      rangeRow(t('Band threshold'), t('Key bands: how strong a level must be to draw. Higher keeps only the heaviest, most persistent levels.'), { min: HEAT_BANDS.min, max: HEAT_BANDS.max, step: HEAT_BANDS.step, value: h.bands, format: v => `${Math.round(v * 100)} %` }, v => set({ bands: readHeatBands(v) })),
+    );
+    // A touch screen (a tablet with the full bar too) chooses Off or On, a saved On hover shown as On; a mouse the three.
+    const touchDetails = isPhone() || isCoarse(), details = this.store.state.cellDetails;
+    body.append(touchDetails
+      ? selectRow(t('Cell details'), CELL_DETAILS_TOUCH_TIP, CELL_DETAILS_TOUCH, details === 'off' ? 'off' : 'menu', v => this.store.set({ cellDetails: readCellDetails(v) }))
+      : selectRow(t('Cell details'), CELL_DETAILS_TIP, CELL_DETAILS_OPTIONS, details, v => this.store.set({ cellDetails: readCellDetails(v) })));
   }
 
   /**

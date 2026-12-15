@@ -149,6 +149,237 @@
 .pd-vis .pd-v-bnd { stroke: var(--ui); stroke-dasharray: 3 3; }
 .pd-vis-tag { margin: 6px 0 0; color: var(--muted); font-size: 11px; text-align: right; }
 
+/* ---- under the tiers only: the +PnL positions (the feature picture and the demo's scene) and trader groups side by side (the demo's scene).
+   Their classes appear nowhere else, so the demo and pictures without the tiers are drawn as before. The dots as the layer draws them
+   (positions/layer.ts): a translucent disc and a firmer rim, the small ones soft, the large ones a faint fill with a firm rim. ---- */
+.pd-vis .pd-v-trace { fill: none; stroke: var(--text); stroke-width: 1.2; stroke-linejoin: round; opacity: .8; }
+.pd-vis .pd-v-day { stroke: var(--line); stroke-dasharray: 2 3; }
+:is(.pd-ch, .pd-vis) .pd-pdot { stroke-width: 1; }
+:is(.pd-ch, .pd-vis) .pd-pdot.pd-b { fill: var(--bid); stroke: var(--bid); } :is(.pd-ch, .pd-vis) .pd-pdot.pd-a { fill: var(--ask); stroke: var(--ask); }
+:is(.pd-ch, .pd-vis) .pd-pdot.pd-z0 { fill-opacity: .34; stroke-opacity: .4; }
+:is(.pd-ch, .pd-vis) .pd-pdot.pd-z1 { fill-opacity: .18; stroke-opacity: .62; }
+:is(.pd-ch, .pd-vis) .pd-pdot.pd-z2 { fill-opacity: .09; stroke-opacity: .72; }
+:is(.pd-ch, .pd-vis) .pd-pseen { fill: none; stroke-width: 1; }
+:is(.pd-ch, .pd-vis) .pd-pseen.pd-b { stroke: var(--bid); } :is(.pd-ch, .pd-vis) .pd-pseen.pd-a { stroke: var(--ask); }
+:is(.pd-ch, .pd-vis) .pd-popen.pd-b { fill: var(--bid); opacity: .7; } :is(.pd-ch, .pd-vis) .pd-popen.pd-a { fill: var(--ask); opacity: .7; }
+.pd-ch text.pd-pair-t { fill: var(--text); font-size: 11px; font-weight: 600; }
+.pd-ch .pd-pair-sep { stroke: var(--line); }
+.pd-ch text.pd-pkey { font-size: 9.5px; }
+/* Four scenes under the tiers: four in a row, two rows of two where six would take two rows of three. */
+.pd-scenes.pd-scenes-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@container pd (width < 294px) { .pd-scenes.pd-scenes-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---- self-healing local history animated visual (visuals.ts `healPicture`) ---- */
+.pd-hl .pd-hl-grid { stroke: var(--line); stroke-width: 1; opacity: .65; }
+.pd-hl .pd-hl-hatch { stroke: var(--muted); stroke-width: 1; opacity: .24; }
+.pd-hl .pd-hl-void { fill: color-mix(in srgb, var(--panel) 84%, var(--bg)); }
+.pd-hl .pd-hl-tint { fill: color-mix(in srgb, var(--plus, var(--ui)) 7%, transparent); }
+.pd-hl .pd-hl-wall.pd-b { fill: var(--bid); }
+.pd-hl .pd-hl-wall.pd-a { fill: var(--ask); }
+.pd-hl .pd-hl-hi { opacity: .62; }
+.pd-hl .pd-hl-md { opacity: .34; }
+.pd-hl .pd-hl-lo { opacity: .16; }
+.pd-hl .pd-hl-wick { stroke-width: 1; opacity: .7; }
+.pd-hl .pd-hl-wick.pd-b { stroke: var(--bid); }
+.pd-hl .pd-hl-wick.pd-a { stroke: var(--ask); }
+.pd-hl .pd-hl-body.pd-b { fill: var(--bid); }
+.pd-hl .pd-hl-body.pd-a { fill: var(--ask); }
+.pd-hl .pd-hl-liq.pd-b { fill: var(--bid); stroke: var(--bg); stroke-width: 1; }
+.pd-hl .pd-hl-liq.pd-a { fill: var(--ask); stroke: var(--bg); stroke-width: 1; }
+.pd-hl .pd-hl-spot { fill: none; stroke: #3b82f6; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.pd-hl .pd-hl-perp { fill: none; stroke: #f59e0b; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.pd-hl .pd-hl-spot-dot { fill: #3b82f6; }
+.pd-hl .pd-hl-perp-dot { fill: #f59e0b; }
+:root[data-theme="light"] .pd-hl .pd-hl-spot { stroke: #2563eb; }
+:root[data-theme="light"] .pd-hl .pd-hl-perp { stroke: #d97706; }
+:root[data-theme="light"] .pd-hl .pd-hl-spot-dot { fill: #2563eb; }
+:root[data-theme="light"] .pd-hl .pd-hl-perp-dot { fill: #d97706; }
+.pd-hl .pd-hl-flat { stroke-dasharray: 4 3; opacity: .72; }
+.pd-hl text.pd-hl-leg { fill: var(--muted); font-size: 9.5px; font-weight: 600; }
+.pd-hl .pd-hl-off-bg { fill: var(--panel); stroke: var(--line); stroke-width: 1; }
+.pd-hl .pd-hl-off-ic { fill: none; stroke: var(--muted); stroke-width: 1.3; stroke-linecap: round; }
+.pd-hl text.pd-hl-off-tx { fill: var(--text); font-size: 10px; font-weight: 650; }
+.pd-hl .pd-hl-db-live { fill: color-mix(in srgb, var(--text) 16%, var(--bg)); stroke: var(--line); stroke-width: 1; }
+.pd-hl .pd-hl-db-hole { fill: color-mix(in srgb, var(--muted) 10%, var(--panel)); stroke: var(--muted); stroke-width: 1; stroke-dasharray: 2.5 2; opacity: .78; }
+.pd-hl .pd-hl-db-healed { fill: color-mix(in srgb, var(--plus, var(--ui)) 72%, var(--bg)); stroke: var(--plus, var(--ui)); stroke-width: 1; }
+.pd-hl .pd-hl-db-ic { fill: none; stroke: var(--muted); stroke-width: 1.1; }
+.pd-hl text.pd-hl-foot { fill: var(--muted); font-size: 10px; }
+.pd-hl text.pd-hl-foot-plus { fill: var(--plus, var(--ui)); font-size: 10.5px; font-weight: 650; }
+.pd-hl .pd-hl-live-dot { fill: var(--bid); }
+.pd-hl .pd-hl-edge { stroke: var(--plus, var(--ui)); stroke-width: 1; stroke-dasharray: 2 2.5; opacity: .5; }
+.pd-hl .pd-hl-pill-bg { fill: color-mix(in srgb, var(--plus, var(--ui)) 14%, var(--panel)); stroke: color-mix(in srgb, var(--plus, var(--ui)) 45%, var(--line)); stroke-width: 1; }
+.pd-hl .pd-hl-pill-ck { fill: none; stroke: var(--plus, var(--ui)); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.pd-hl text.pd-hl-pill-tx { fill: var(--plus, var(--ui)); font-size: 9.5px; font-weight: 650; }
+.pd-hl .pd-hl-beam-ln { stroke: var(--plus, var(--ui)); stroke-width: 1.8; }
+.pd-hl .pd-hl-beam-dot { fill: var(--plus, var(--ui)); stroke: var(--bg); stroke-width: 1.2; }
+.pd-hl .pd-hl-s0 { stop-color: var(--plus, var(--ui)); stop-opacity: 0; }
+.pd-hl .pd-hl-s1 { stop-color: var(--plus, var(--ui)); stop-opacity: .22; }
+.pd-hl .pd-hl-s2 { stop-color: var(--plus, var(--ui)); stop-opacity: .45; }
+
+/* 8.5s choreographed loop: hold gap (0..18%) -> luminous sweep (18..58%) -> hold healed (58..92%) -> reset (92..100%) */
+.pd-hl .pd-hl-sweep { animation: pd-hl-wipe 8.5s cubic-bezier(.42, 0, .2, 1) -2.4s infinite; }
+.pd-hl .pd-hl-beam { animation: pd-hl-beam 8.5s cubic-bezier(.42, 0, .2, 1) -2.4s infinite; }
+.pd-hl .pd-hl-done { animation: pd-hl-done 8.5s ease-in-out -2.4s infinite; }
+.pd-hl .pd-hl-off { animation: pd-hl-off 8.5s ease-out -2.4s infinite; }
+@keyframes pd-hl-wipe {
+  0%, 18% { transform: translateX(0px); }
+  58%, 92% { transform: translateX(131px); }
+  100% { transform: translateX(0px); }
+}
+@keyframes pd-hl-beam {
+  0%, 16% { transform: translateX(0px); opacity: 0; }
+  20% { opacity: 1; }
+  55% { opacity: 1; }
+  58% { transform: translateX(131px); opacity: 0; }
+  100% { transform: translateX(0px); opacity: 0; }
+}
+@keyframes pd-hl-off {
+  0%, 19% { opacity: 1; }
+  30%, 93% { opacity: 0; }
+  100% { opacity: 1; }
+}
+@keyframes pd-hl-done {
+  0%, 36% { opacity: .45; }
+  56%, 90% { opacity: 1; }
+  100% { opacity: .45; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pd-hl .pd-hl-sweep { animation: none; transform: translateX(131px); }
+  .pd-hl .pd-hl-beam { animation: none; opacity: 0; }
+  .pd-hl .pd-hl-off { animation: none; opacity: 0; }
+  .pd-hl .pd-hl-done { animation: none; opacity: 1; }
+}
+
+/* ---- trade history on the chart animated visual (visuals.ts `tradesPicture`) ---- */
+.pd-tr .pd-tr-ghost-w { stroke: var(--muted); stroke-width: 1; opacity: .52; }
+.pd-tr .pd-tr-ghost-b { fill: color-mix(in srgb, var(--muted) 42%, var(--panel)); stroke: var(--muted); stroke-width: .8; opacity: .65; }
+.pd-tr .pd-tr-fp.pd-b { fill: var(--bid); }
+.pd-tr .pd-tr-fp.pd-a { fill: var(--ask); }
+.pd-tr .pd-tr-fp-hi { opacity: .72; }
+.pd-tr .pd-tr-fp-neu { fill: var(--muted); opacity: .34; }
+.pd-tr .pd-tr-vol.pd-b { fill: var(--bid); opacity: .76; }
+.pd-tr .pd-tr-vol.pd-a { fill: var(--ask); opacity: .76; }
+.pd-tr .pd-tr-div { stroke: var(--text); stroke-width: 1; stroke-dasharray: 3.5 3; opacity: .55; }
+.pd-tr .pd-tr-track { fill: color-mix(in srgb, var(--muted) 10%, var(--panel)); stroke: var(--muted); stroke-width: 1; stroke-dasharray: 2.5 2; opacity: .68; }
+.pd-tr .pd-tr-free-bar { fill: color-mix(in srgb, var(--text) 18%, var(--bg)); stroke: var(--line); stroke-width: 1; }
+.pd-tr .pd-tr-plus-bar { fill: color-mix(in srgb, var(--plus, var(--ui)) 72%, var(--bg)); stroke: var(--plus, var(--ui)); stroke-width: 1; }
+.pd-tr text.pd-tr-foot-free { fill: var(--text); font-size: 10px; font-weight: 600; }
+
+/* 8.5s choreographed loop: hold Free 24 h (0..18%) -> luminous right-to-left Plus sweep (18..60%) -> hold unlocked (60..92%) -> reset */
+.pd-tr .pd-tr-sweep { animation: pd-tr-wipe 8.5s cubic-bezier(.42, 0, .2, 1) -5.1s infinite; }
+.pd-tr .pd-tr-beam { animation: pd-tr-beam 8.5s cubic-bezier(.42, 0, .2, 1) -5.1s infinite; }
+.pd-tr .pd-tr-done { animation: pd-tr-done 8.5s ease-in-out -5.1s infinite; }
+@keyframes pd-tr-wipe {
+  0%, 18% { transform: translateX(0px); }
+  60%, 92% { transform: translateX(-272px); }
+  100% { transform: translateX(0px); }
+}
+@keyframes pd-tr-beam {
+  0%, 16% { transform: translateX(0px); opacity: 0; }
+  20% { opacity: 1; }
+  57% { opacity: 1; }
+  60% { transform: translateX(-272px); opacity: 0; }
+  100% { transform: translateX(0px); opacity: 0; }
+}
+@keyframes pd-tr-done {
+  0%, 34% { opacity: .45; }
+  58%, 90% { opacity: 1; }
+  100% { opacity: .45; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pd-tr .pd-tr-sweep { animation: none; transform: translateX(-272px); }
+  .pd-tr .pd-tr-beam { animation: none; opacity: 0; }
+  .pd-tr .pd-tr-done { animation: none; opacity: 1; }
+}
+
+/* ---- whole history animated reveal (visuals.ts `historyPicture`) ---- */
+.pd-hs .pd-hs-ghost { opacity: .16; }
+.pd-hs .pd-hs-track { fill: color-mix(in srgb, var(--muted) 10%, var(--panel)); stroke: var(--muted); stroke-width: 1; stroke-dasharray: 2.5 2; opacity: .65; }
+.pd-hs .pd-v-plus { fill: color-mix(in srgb, var(--plus, var(--ui)) 20%, transparent); stroke: color-mix(in srgb, var(--plus, var(--ui)) 62%, var(--line)); }
+.pd-hs .pd-v-seg-plus { fill: var(--plus, var(--ui)); }
+.pd-hs .pd-hs-sweep { animation: pd-hs-wipe 8.5s cubic-bezier(.42, 0, .2, 1) infinite; }
+.pd-hs .pd-hs-beam { animation: pd-hs-beam 8.5s cubic-bezier(.42, 0, .2, 1) infinite; }
+.pd-hs .pd-hs-done { animation: pd-hs-done 8.5s ease-in-out infinite; }
+@keyframes pd-hs-wipe {
+  0%, 16% { transform: translateX(0px); }
+  58%, 92% { transform: translateX(-313.6px); }
+  100% { transform: translateX(0px); }
+}
+@keyframes pd-hs-beam {
+  0%, 14% { transform: translateX(0px); opacity: 0; }
+  18% { opacity: 1; }
+  55% { opacity: 1; }
+  58% { transform: translateX(-313.6px); opacity: 0; }
+  100% { transform: translateX(0px); opacity: 0; }
+}
+@keyframes pd-hs-done {
+  0%, 34% { opacity: .42; }
+  58%, 90% { opacity: 1; }
+  100% { opacity: .42; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pd-hs .pd-hs-sweep { animation: none; transform: translateX(-313.6px); }
+  .pd-hs .pd-hs-beam { animation: none; opacity: 0; }
+  .pd-hs .pd-hs-done { animation: none; opacity: 1; }
+}
+
+/* ---- trader groups side by side animated reveal & price comparison band (visuals.ts `groupsPicture`) ---- */
+.pd-gr .pd-gr-c2-sw { animation: pd-gr-c2 8.5s cubic-bezier(.32, 0, .2, 1) -1.7s infinite; }
+.pd-gr .pd-gr-c2-fade { animation: pd-gr-fade 8.5s ease-out -1.7s infinite; }
+.pd-gr .pd-gr-c2-box { animation: pd-gr-box 8.5s ease-out -1.7s infinite; }
+.pd-gr .pd-gr-band { fill: color-mix(in srgb, var(--plus, var(--ui)) 14%, transparent); stroke: color-mix(in srgb, var(--plus, var(--ui)) 68%, var(--line)); stroke-width: 1; }
+.pd-gr .pd-gr-bridge { stroke: var(--plus, var(--ui)); stroke-width: 1.4; stroke-dasharray: 3 2.5; opacity: .85; }
+.pd-gr .pd-gr-scan { animation: pd-gr-scan 8.5s cubic-bezier(.42, 0, .2, 1) -1.7s infinite; }
+@keyframes pd-gr-c2 {
+  0%, 12% { transform: translateX(0px); }
+  34%, 92% { transform: translateX(186px); }
+  100% { transform: translateX(0px); }
+}
+@keyframes pd-gr-fade {
+  0%, 10% { opacity: .38; }
+  30%, 92% { opacity: 1; }
+  100% { opacity: .38; }
+}
+@keyframes pd-gr-box {
+  0%, 10% { stroke-dasharray: 3 3; opacity: .55; }
+  30%, 92% { stroke-dasharray: none; opacity: 1; }
+  100% { stroke-dasharray: 3 3; opacity: .55; }
+}
+@keyframes pd-gr-scan {
+  0%, 34% { transform: translateY(0px); opacity: 0; }
+  40% { transform: translateY(var(--gr-up, -26px)); opacity: 1; }
+  58% { transform: translateY(var(--gr-up, -26px)); opacity: 1; }
+  66% { transform: translateY(var(--gr-dn, 26px)); opacity: 1; }
+  86% { transform: translateY(var(--gr-dn, 26px)); opacity: 1; }
+  92%, 100% { transform: translateY(var(--gr-dn, 26px)); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pd-gr .pd-gr-c2-sw { animation: none; transform: translateX(186px); }
+  .pd-gr .pd-gr-c2-fade { animation: none; opacity: 1; }
+  .pd-gr .pd-gr-c2-box { animation: none; stroke-dasharray: none; opacity: 1; }
+  .pd-gr .pd-gr-scan { animation: none; transform: translateY(var(--gr-up, -26px)); opacity: .7; }
+}
+
+/* ---- +PnL positions chronological 3-day sweep (visuals.ts `positionsPicture`) ---- */
+.pd-po .pd-po-sweep { animation: pd-po-wipe 8.5s cubic-bezier(.38, 0, .2, 1) -3.4s infinite; }
+.pd-po .pd-po-beam { animation: pd-po-beam 8.5s cubic-bezier(.38, 0, .2, 1) -3.4s infinite; }
+@keyframes pd-po-wipe {
+  0%, 10% { transform: translateX(0px); }
+  60%, 92% { transform: translateX(392px); }
+  100% { transform: translateX(0px); }
+}
+@keyframes pd-po-beam {
+  0%, 8% { transform: translateX(0px); opacity: 0; }
+  12% { opacity: 1; }
+  57% { opacity: 1; }
+  60% { transform: translateX(392px); opacity: 0; }
+  100% { transform: translateX(0px); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pd-po .pd-po-sweep { animation: none; transform: translateX(392px); }
+  .pd-po .pd-po-beam { animation: none; opacity: 0; }
+}
+
 /* ---- narrow: a tablet held upright, then a phone (every target 44 px: the scenes take a row of their own under Play and Replay) ---- */
 @media (pointer: coarse) { .pd { --pd-target: 44px; } .pd button.pd-seg-b { min-height: 44px; } }
 @container pd (max-width: 780px) {
@@ -200,3 +431,26 @@ html[data-material="glass"] .pd .pd-btn, html[data-material="glass"] .pd button.
 html[data-material="glass"] .pd button.pd-seg-b.on { --pd-face: color-mix(in srgb, var(--ui) 18%, var(--face)); }
 html[data-material="glass"][data-frame="textmode"] .pd button.pd-seg-b.on { --pd-face: var(--text); }
 html[data-material="glass"] .pd button:is(.pd-scene, .pd-lv-row):hover { --pd-face: color-mix(in srgb, var(--text) 6%, transparent); }
+
+/* ---- trader groups side by side on a phone (side.ts): the Liq tab's ladder, whose columns come and go by their share of the row alone --------- */
+.pd-side-plot { --pd-side-top: 30px; --pd-side-h: 176px; position: relative; display: flex; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius, 3px); background: var(--bg); }
+.pd-side-col { position: relative; flex: 1 1 0; display: flex; flex-direction: column; min-width: 0; overflow: hidden; box-shadow: inset 1px 0 0 var(--line); opacity: 1; transition: flex-grow .42s cubic-bezier(.3, .8, .3, 1), opacity .3s ease-out; }
+.pd-side-col.out { flex-grow: .0001; opacity: 0; }
+.pd-side-col:first-child { box-shadow: none; }
+.pd-side-col b { padding: 6px 4px 6px 8px; color: var(--text); font-size: 13.5px; font-weight: 650; line-height: 18px; white-space: nowrap; }
+/* A row marked through every column, the same price in each: what each group holds there. */
+.pd-side-mark { position: absolute; left: 6px; top: calc(var(--pd-side-top) + var(--pd-side-h) * var(--pd-at, .5)); padding: 0 5px; border: 1px solid currentColor; border-radius: 3px; background: var(--bg); font-size: 12px; font-weight: 650; line-height: 17px; white-space: nowrap; transform: translateY(-50%); }
+.pd-side-mark:empty { display: none; }
+.pd-side-mark.pd-b { color: var(--bid); } .pd-side-mark.pd-a { color: var(--ask); }
+.pd-side-col svg { display: block; width: 100%; height: var(--pd-side-h); margin-bottom: 6px; }
+.pd-side-band.pd-b, .pd-side-bar.pd-b { fill: var(--bid); } .pd-side-band.pd-a, .pd-side-bar.pd-a { fill: var(--ask); }
+.pd-side-bar { opacity: .5; } .pd-side-bold { opacity: 1; }
+.pd-side-cum { fill: none; stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.pd-side-cum.pd-b { stroke: var(--bid); } .pd-side-cum.pd-a { stroke: var(--ask); }
+/* The price: one dashed line through every column, in the drawings' own room (under the names). */
+.pd-side-plot::after { content: ""; position: absolute; left: 0; right: 0; top: calc(var(--pd-side-top) + var(--pd-side-h) * .5); border-top: 1px dashed var(--muted); }
+.pd-side-keys { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 4px; }
+.pd-side-key { min-width: 0; min-height: 40px; padding: 0 6px; font-size: 14px; font-weight: 560; white-space: nowrap; }
+.pd-side-key.on { border-color: var(--text); background: var(--text); color: var(--panel); font-weight: 700; }
+.pd-side .pd-vis-tag { margin: 4px 0; font-size: 12px; }
+@media (prefers-reduced-motion: reduce) { .pd-side-col { transition: none; } }

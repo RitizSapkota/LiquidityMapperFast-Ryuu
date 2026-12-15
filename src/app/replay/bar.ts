@@ -3,7 +3,7 @@ import { t } from '../i18n.ts';
 import { clock } from '../format.ts';
 import { helpButton } from '../help.ts';
 import type { Store } from '../store.ts';
-import { REPLAY_SPEEDS, caughtUp, pageNow, pauseReplay, playReplay, replayView, replaying, setReplaySpeed, startReplay, stopReplay, type ReplaySpeed } from './clock.ts';
+import { REPLAY_SPEEDS, caughtUp, delayed, pageNow, pauseReplay, playReplay, replayView, replaying, setReplaySpeed, startReplay, stopReplay, type ReplaySpeed } from './clock.ts';
 
 /** The moment shown, to the second (seconds are the same on every clock). */
 const withSeconds = (t: number): string => `${clock(t, true)}:${String(new Date(t).getUTCSeconds()).padStart(2, '0')}`;
@@ -49,10 +49,12 @@ export class ReplayBar {
 
   /** Back to live; with a `note`, the bar says it for a few seconds before it goes. */
   stop(note = ''): void {
-    if (!replaying()) return;
+    // The free chart's delay alone (no replay of its own running) is not a replay to leave.
+    if (!replaying() || (delayed() && (replayView()?.from ?? 0) < 0)) return;
     stopReplay();
     cancelAnimationFrame(this.#frame); this.#frame = 0;
-    this.store.set({ replay: null });
+    // On the free chart a replay ends back on the delayed edge, never live.
+    this.store.set({ replay: replayView() });
     this.host.live();
     if (!note) { this.root.hidden = true; return; }
     this.root.classList.add('ended'); this.#time.textContent = note;
@@ -74,7 +76,7 @@ export class ReplayBar {
   #tick = (): void => {
     this.#frame = 0;
     if (!replaying()) return;
-    if (caughtUp()) { this.stop(t('The replay caught up with now: live again.')); return; }
+    if (caughtUp()) { this.stop(delayed() ? t('The replay reached the delayed edge.') : t('The replay caught up with now: live again.')); return; }
     const now = performance.now();
     if (now - this.#lastDraw >= 250 && document.visibilityState === 'visible') {
       this.#lastDraw = now;

@@ -7,7 +7,7 @@ const view = (o: Partial<LiqView>): LiqView => ({ liq: true, stops: false, takes
 const set = (v: LiqView, liqOld: boolean, ordersOld: boolean) => ({ view: v, liqOld: () => liqOld, ordersOutOfDate: () => ordersOld });
 
 test('what is out of date is named: the liquidations (no newer snapshot) or else the stops (no newer order file) (Karl, 2026-11-24)', () => {
-  // HyperTracker's positions came back at 14:45Z while its order files stayed missing: fresh liquidations, stops from 09:20.
+  // Ryuu's positions came back at 14:45Z while its order files stayed missing: fresh liquidations, stops from 09:20.
   assert.equal(staleWords(set(view({ stops: true }), false, true)), 'Stops out of date: no newer order file yet');
   assert.equal(staleWords(set(view({ liq: false, stops: true }), false, true)), 'Stops out of date: no newer order file yet');
   assert.equal(staleWords(set(view({ liq: false, takes: true }), false, true)), 'Take profits out of date: no newer order file yet');

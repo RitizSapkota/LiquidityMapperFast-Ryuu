@@ -5,12 +5,12 @@ import { db, settings, DEFAULTS, gateMode } from './_lib/db.js';
 import { lifeOffered } from './_lib/stripe.js';
 
 const TERMINAL = /^\/terminal(\/|$)/;
-const PROTECTED = [/^\/licen[cs]es(\.html)?\/?$/, /^\/members(\.html)?\/?$/, /^\/discord(\.html)?\/?$/, /^\/account(\.html)?\/?$/];
+const PROTECTED = [/^\/licen[cs]es(\.html)?\/?$/, /^\/members(\.html)?\/?$/, /^\/discord(\.html)?\/?$/, /^\/chat(\.html)?\/?$/, /^\/account(\.html)?\/?$/];
 // Directive 21 §5-6 (2026-12-09): the owner's access switch per product (Back Office, Access): everyone, members only, or hidden (a
 // maintenance page; the owner still sees it). Smart Money & Cohorts and the Academy are members-only unless the owner opens them.
 // Each gate covers the page, the script it runs and its API, so a locked tool cannot be read around the page.
 const GATES = [
-  ['gate_cohorts', [/^\/cohorts(\.html)?\/?$/, /^\/intelligence\/cohorts\/?$/, /^\/assets\/cohorts\.js$/, /^\/api\/cohorts(\/|$)/, /^\/data\/cohorts\.json$/], 'Smart Money & Cohorts'],
+  ['gate_cohorts', [/^\/cohorts(\.html)?\/?$/, /^\/intelligence\/cohorts\/?$/, /^\/assets\/cohorts\.js$/, /^\/api\/cohorts(\/|$)/, /^\/data\/cohorts\.json$/, /^\/wallet(\.html)?\/?$/, /^\/assets\/wallet\.js$/], 'Smart Money & Cohorts'],
   ['gate_academy', [/^\/academy(\.html)?\/?$/, /^\/assets\/academy(-lessons)?\.js$/], 'Ryuu Academy'],
   ['gate_etf', [/^\/etf(\.html)?\/?$/, /^\/assets\/etf\.js$/], 'Spot ETF Flows'],
   ['gate_screener', [/^\/screener(\.html)?\/?$/], 'Market Screener'],
@@ -33,7 +33,7 @@ const OFFICE = [/^\/office(\.html)?\/?$/, /^\/assets\/office\.js$/];
 // Directive 21 §7.4-7.5 (2026-12-09): the member product, the back office and the API refuse AI crawlers and scraping tools (robots.txt
 // asks them politely; this enforces it), and the API refuses writes posted from another website. Webhooks and the cron calls are exempt:
 // they come from Stripe, the bot and our own Workers, signed or harmless.
-const PRIVATE = /^\/(terminal|academy|cohorts|intelligence|office|owner|members|account|discord|review|api|data\/cohorts)(\/|\.|$)|^\/assets\/(academy|cohorts|office)/;
+const PRIVATE = /^\/(terminal|academy|cohorts|wallet|intelligence|office|owner|members|account|discord|chat|review|api|data\/cohorts)(\/|\.|$)|^\/assets\/(academy|cohorts|wallet|office)/;
 const EXEMPT = /^\/api\/(stripe-webhook|bot\/telemetry|cron\/)/;
 const BOTS = /GPTBot|ChatGPT-User|OAI-SearchBot|ClaudeBot|Claude-Web|Claude-User|Claude-SearchBot|anthropic-ai|CCBot|PerplexityBot|Perplexity-User|Bytespider|Amazonbot|Applebot-Extended|cohere-ai|Diffbot|meta-externalagent|FacebookBot|ImagesiftBot|Omgili|Timpibot|YouBot|HeadlessChrome|PhantomJS|Scrapy|python-requests|aiohttp|Go-http-client|node-fetch|axios\//i;
 
@@ -63,7 +63,11 @@ export async function onRequest(context) {
   };
   const access = res.headers.get('X-Ryuu-Access');
   const out = new HTMLRewriter()
-    .on('html', { element: (el) => { el.setAttribute('data-auth', who); if (access) el.setAttribute('data-access', access); } })
+    .on('html', { element: (el) => {
+      el.setAttribute('data-auth', who); if (access) el.setAttribute('data-access', access);
+      // The free chart (Ryuu, 2026-12-14): how far behind it runs and the price of going live, for its notice (src/app/delayed.ts).
+      if (access === 'delayed') { el.setAttribute('data-delay', /^\d{1,2}$/.test(s.free_delay || '') ? s.free_delay : DEFAULTS.free_delay); el.setAttribute('data-price', price); }
+    } })
     .on('[data-auth-show]', { element: show })
     .on('[data-member-price]', { element: (el) => el.setInnerContent(price) })
     // Directive 23: the Lifetime price, and the Lifetime choice shown only while it is on sale (it has a Price ID or a Payment Link).
@@ -157,6 +161,16 @@ async function route(context) {
     return res;
   }
   const page = request.method === 'GET' && (request.headers.get('Accept') || '').includes('text/html');
+  // Ryuu (2026-12-14, owner): the free public chart. The second chart (/chart, /terminal/?chart=2) opens for anyone who is not a member,
+  // drawn behind live by the Back Office's delay (<html data-access="delayed">); the terminal itself stays members-only.
+  if (page && !office && /^\/terminal\/?$/.test(url.pathname) && url.searchParams.get('chart') === '2' && (await settings(env)).free_chart !== 'off') {
+    const served = await next();
+    const res = new Response(served.body, served);
+    res.headers.set('Cache-Control', 'private, no-store');
+    res.headers.set('X-Ryuu-Access', 'delayed');
+    if (member.ended) res.headers.append('Set-Cookie', clearCookie);
+    return res;
+  }
   const headers = { 'Cache-Control': 'no-store' };
   if (member.ended) headers['Set-Cookie'] = clearCookie;
   if (!page) return new Response('Members only.', { status: 401, headers });

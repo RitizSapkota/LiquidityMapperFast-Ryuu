@@ -223,7 +223,7 @@ function setVenue(v: DeskVenue): void {
   rows = []; fetchedAt = 0; failed = false; snaps = loadSnaps();
   paintScreen(); void pull();
 }
-function wanted(): boolean { return document.documentElement.dataset.palette === 'desk' || !!screen && !screen.hidden; }
+function wanted(): boolean { const r = document.documentElement.dataset; return r.palette === 'desk' || r.keystrip === 'on' || !!screen && !screen.hidden; }
 function poll(): void {
   clearTimeout(timer);
   if (!wanted() || document.hidden) { timer = window.setTimeout(poll, 5_000); return; }
@@ -513,6 +513,6 @@ export function mountDesk(store: Store, toolbar: HTMLElement, venues?: VenueCont
     e.preventDefault();
     k.run();
   });
-  new MutationObserver(() => { if (wanted()) { if (!fetchedAt || Date.now() - fetchedAt > 15_000) void pull(); } }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-palette'] });
+  new MutationObserver(() => { if (wanted()) { if (!fetchedAt || Date.now() - fetchedAt > 15_000) void pull(); } }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-palette', 'data-keystrip'] });
   poll();
 }

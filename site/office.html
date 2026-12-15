@@ -31,6 +31,7 @@
       <button role="tab" data-tab="site">Site</button>
       <button role="tab" data-tab="activity">Activity</button>
       <button role="tab" data-tab="bot">Bot</button>
+      <button role="tab" data-tab="chat">Chat</button>
     </nav>
     <div class="bo-right"><a class="bo-ghost" href="/members">Member page</a><a class="bo-ghost" href="/terminal/">Terminal</a><a class="bo-ghost" href="/api/signout">Sign out</a></div>
   </header>
@@ -103,6 +104,8 @@
         <h2>Who can open each product</h2>
         <p class="bo-fine">Public preview: anyone sees a live sample, the rest blurred under Become a Member and Sign In (members see everything). Full public: nothing held back. Public: anyone. Members only: signed-in members, review links and you; everyone else sees a locked card with Become a member. Maintenance / hidden: a short "being updated" page for everyone but you. Changes are live within a minute; the page, its script and its API are locked together.</p>
         <label class="bo-flag"><span><b>Terminal</b><small>/terminal/ and the second chart (always yours)</small></span><select class="bo-input" name="terminal_paywall"><option value="off">Public (free)</option><option value="on">Members only</option></select></label>
+        <label class="bo-flag"><span><b>Free chart</b><small>/chart for visitors who are not members: the clean chart with delayed data, a "data delayed" notice and the upgrade to live at the membership price. Members always get it live.</small></span><select class="bo-input" name="free_chart"><option value="on">On: free delayed chart</option><option value="off">Off: members only</option></select></label>
+        <label class="bo-flag"><span><b>Free chart delay</b><small>How far behind live the free chart runs</small></span><select class="bo-input" name="free_delay"><option value="1">1 minute</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option></select></label>
         <label class="bo-flag"><span><b>Smart Money &amp; Cohorts</b><small>/cohorts (preview: summary and 3 sample groups, worked out on the server)</small></span><select class="bo-input" name="gate_cohorts"><option value="everyone">Public preview (rest blurred)</option><option value="full">Full public (nothing held back)</option><option value="members">Members only</option><option value="hidden">Maintenance / hidden</option></select></label>
         <label class="bo-flag"><span><b>Spot ETF Flows</b><small>/etf (preview: the last 3 trading days)</small></span><select class="bo-input" name="gate_etf"><option value="everyone">Public preview (rest blurred)</option><option value="full">Full public (nothing held back)</option><option value="members">Members only</option><option value="hidden">Maintenance / hidden</option></select></label>
         <label class="bo-flag"><span><b>Market Screener</b><small>/screener (top 10 live for the public preview; the full screener with search is in the terminal)</small></span><select class="bo-input" name="gate_screener"><option value="everyone">Public preview (rest blurred)</option><option value="full">Full public (nothing held back)</option><option value="members">Members only</option><option value="hidden">Maintenance / hidden</option></select></label>
@@ -204,12 +207,6 @@
           <label class="bo-label">Turnstile site key <input class="bo-input" name="turnstile_site_key" maxlength="80" placeholder="0x4AAAA…"></label>
           <button class="bo-btn" type="submit">Save</button>
         </form>
-        <form class="bo-card" id="discord-form">
-          <h2>Members' Discord</h2>
-          <p class="bo-fine">The invite members get from Claim Discord access (member page, welcome page and emails). Only signed-in members see it: visitors are sent to sign in, review links are refused. Empty: members see "Discord access opens soon". Use an invite that never expires.</p>
-          <label class="bo-label">Invite link <input class="bo-input" name="discord_invite" maxlength="80" placeholder="https://discord.gg/…"></label>
-          <button class="bo-btn" type="submit">Save</button>
-        </form>
         <form class="bo-card" id="review-form">
           <h2>Product review link</h2>
           <p class="bo-fine">One link that opens a read-only member view of the whole product (member area, terminal, Academy) for an outside reviewer. It never opens the back office or billing and cannot change any account. Switch it off, or make a new link, and every session it opened ends at once.</p>
@@ -235,6 +232,8 @@
       <form class="bo-card" id="flags-form">
           <h2>Feature switches</h2>
           <p class="bo-fine">Who sees each module, with no redeploy. Owner only lets you test a module live before members see it. New modules (cohorts, options, Desk AI) appear here as they ship.</p>
+          <label class="bo-flag"><span><b>Heatmap default look</b><small>What a visitor sees until they pick their own palette. Changing it reaches every browser once.</small></span><select class="bo-input" name="heat_default"><option value="thermal-walls">Thermal, walls only (calm)</option><option value="thermal">Thermal, all depth</option><option value="ryuu">Ryuu colours</option><option value="classic">Classic rainbow</option></select></label>
+          <label class="bo-flag"><span><b>Key walls</b><small>The largest persistent walls labelled on the heatmap, with size, distance and age</small></span><select class="bo-input" name="flag_walls"><option value="everyone">Everyone</option><option value="members">Members</option><option value="owner">Owner only (testing)</option><option value="off">Off</option></select></label>
           <label class="bo-flag"><span><b>News wire</b><small>Live headlines panel in the terminal</small></span><select class="bo-input" name="flag_news"><option value="everyone">Everyone</option><option value="members">Members</option><option value="owner">Owner only (testing)</option><option value="off">Off</option></select></label>
           <label class="bo-flag"><span><b>Money flow</b><small>The live flow page and its card on the member page</small></span><select class="bo-input" name="flag_flows"><option value="everyone">Everyone</option><option value="members">Members</option><option value="owner">Owner only (testing)</option><option value="off">Off</option></select></label>
           <label class="bo-flag"><span><b>RYUU DESK</b><small>Function keys, tape and screens</small></span><select class="bo-input" name="flag_desk"><option value="everyone">Everyone</option><option value="members">Members</option><option value="owner">Owner only (testing)</option><option value="off">Off</option></select></label>
@@ -256,6 +255,11 @@
           <label class="bo-flag"><span><b>USD-aligned prices</b><small>Prices: Raw / USD-aligned switch in the Mix menu (stablecoin rates: median of Coinbase, Kraken, Gemini)</small></span><select class="bo-input" name="flag_palign"><option value="everyone">Everyone</option><option value="members">Members</option><option value="owner">Owner only (testing)</option><option value="off">Off</option></select></label>
           <label class="bo-flag"><span><b>Venue health dots</b><small>Live / catching up / stale / blocked dot on each exchange in the Mix menu</small></span><select class="bo-input" name="flag_vhealth"><option value="everyone">Everyone</option><option value="members">Members</option><option value="owner">Owner only (testing)</option><option value="off">Off</option></select></label>
           <label class="bo-flag"><span><b>Long candles</b><small>3D and 1W timeframes in the terminal toolbar and shortcuts</small></span><select class="bo-input" name="flag_longtf"><option value="everyone">Everyone</option><option value="members">Members</option><option value="owner">Owner only (testing)</option><option value="off">Off</option></select></label>
+          <label class="bo-flag"><span><b>Wallet bubbles</b><small>Tracked wallets' positions at their entry price on the chart, by profit tier, and the wallet page they open (favourites and tags for members)</small></span><select class="bo-input" name="flag_wbubbles"><option value="everyone">Everyone</option><option value="members">Members</option><option value="owner">Owner only (testing)</option><option value="off">Off</option></select></label>
+          <label class="bo-flag"><span><b>Order-flow signals</b><small>Delta divergence and exhaustion markers on the chart (Indicators menu). Order flow only, no candle patterns</small></span><select class="bo-input" name="flag_signals"><option value="everyone">Everyone</option><option value="members">Members</option><option value="owner">Owner only (testing)</option><option value="off">Off</option></select></label>
+          <label class="bo-flag"><span><b>News on chart</b><small>Live news stories marked at their time on the chart, the latest written at its top right (Indicators menu)</small></span><select class="bo-input" name="flag_chartnews"><option value="everyone">Everyone</option><option value="members">Members</option><option value="owner">Owner only (testing)</option><option value="off">Off</option></select></label>
+          <label class="bo-flag"><span><b>Book check</b><small>Compares each exchange's own order book with what the heatmap holds, side by side (Indicators menu)</small></span><select class="bo-input" name="flag_bookcheck"><option value="everyone">Everyone</option><option value="members">Members</option><option value="owner">Owner only (testing)</option><option value="off">Off</option></select></label>
+          <label class="bo-flag"><span><b>Member Desk Chat</b><small>The members' group chat: /chat in the member area and the terminal's Chat tab. Everyone and Members both mean members only (visitors see a locked preview).</small></span><select class="bo-input" name="flag_chat"><option value="everyone">Everyone</option><option value="members">Members</option><option value="owner">Owner only (testing)</option><option value="off">Off</option></select></label>
           <label class="bo-flag"><span><b>Clean Chart cohorts</b><small>If Price Gets Here matrix, cohort liquidity bars, Winners vs Rekt flow and the positioning strip</small></span><select class="bo-input" name="flag_cohortchart"><option value="everyone">Everyone</option><option value="members">Members</option><option value="owner">Owner only (testing)</option><option value="off">Off</option></select></label>
           <label class="bo-flag"><span><b>Astraeus Neural Core</b><small>The orb at the top of Astraeus, paced by Market Stress</small></span><select class="bo-input" name="flag_orb"><option value="everyone">Everyone</option><option value="members">Members</option><option value="owner">Owner only (testing)</option><option value="off">Off</option></select></label>
           <label class="bo-flag"><span><b>Read This Chart committee</b><small>Three agents and a committee summary (off: the three bullets as before)</small></span><select class="bo-input" name="flag_committee"><option value="everyone">Everyone</option><option value="members">Members</option><option value="owner">Owner only (testing)</option><option value="off">Off</option></select></label>
@@ -333,6 +337,18 @@
       </details>
     </section>
 
+    <section data-pane="chat" hidden>
+      <div class="bo-head"><h1>Member Desk Chat</h1><button class="bo-ghost" id="chat-refresh">Refresh</button></div>
+      <p class="bo-fine">Who can use it: Site &rsaquo; Feature switches &rsaquo; Member Desk Chat. Delete or pin a message from the chat itself (hover a message, then &hellip;). Mute, ban and desk roles are here.</p>
+      <form class="bo-card" id="chat-conf">
+        <h2>Channels</h2>
+        <p class="bo-fine">Open: every member posts. Read-only: only you and the desk post. Locked: only you post. Slow mode: seconds a member waits between messages in that channel (0 = off).</p>
+        <div id="chat-channels"></div>
+        <label class="bo-label">Blocked words (one per line; a member's message with one is refused and they are asked to rephrase it) <textarea class="bo-input" name="words" rows="5" maxlength="9000"></textarea></label>
+        <button class="bo-btn" type="submit">Save chat settings</button>
+      </form>
+      <div class="bo-card bo-flush"><h2 class="bo-pad">People</h2><div class="bo-tablewrap"><table class="bo-table" id="chat-people"><thead><tr><th>Name</th><th>Role</th><th>Messages</th><th>Last seen</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div></div>
+    </section>
     <section data-pane="activity" hidden>
       <div class="bo-head"><h1>Activity</h1><button class="bo-ghost" data-refresh="activity">Refresh</button></div>
       <div class="bo-card bo-flush"><div class="bo-tablewrap"><table class="bo-table" id="activity"><thead><tr><th>When</th><th>What</th><th>Who</th><th>Details</th></tr></thead><tbody></tbody></table></div></div>
@@ -340,6 +356,7 @@
   </main>
   <dialog class="bo-dialog" id="dialog"><form method="dialog" id="dialog-form"><h2 id="dialog-title"></h2><p class="bo-fine" id="dialog-text"></p><div id="dialog-fields"></div><menu><button class="bo-ghost" value="cancel" formnovalidate>Cancel</button><button class="bo-btn" value="ok" id="dialog-ok">OK</button></menu></form></dialog>
   <script src="assets/office.js" defer></script>
+  <script src="assets/office-chat.js" defer></script>
   <script src="assets/welcome-wave.js" defer></script>
   <script>addEventListener('load', function () { fetch('/api/account').then(function (r) { return r.json(); }).then(function (a) { if (window.ryuuWelcome) window.ryuuWelcome(a); }).catch(function () {}); });</script>
 </body>

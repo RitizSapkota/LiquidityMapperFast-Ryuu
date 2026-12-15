@@ -1,0 +1,52 @@
+/* Ryuu Capital's own skin (2026-12-14, the owner's design system): the same terminal, every control where it was, drawn flat and institutional
+   instead of in boxed decks. It applies to the house themes only (`html[data-skin="ryuu"]`, theme.ts `RYUU_SKIN`); every other theme keeps its
+   own frame. Loaded after chrome.css so it wins on equal weight.
+   Tokens: canvas #050709, chrome #0A0E12, elevated #0F151B, hover #151D26, hairline #1A222B, active border #2B3847, text #EDF2F7 / #7D8A99,
+   emerald #14F195, cyan #3AD8FF, gold #FFD166, coral #FF4D5E. Corners 2px, no glass, no glow, numbers in JetBrains Mono with tabular figures. */
+
+:root[data-skin="ryuu"] {
+  --radius: 2px;
+  --edge: #2b3847; --edge-lit: #2b3847; --hi: #151d26; --lo: #050709;
+  --face: #0a0e12; --title: #0a0e12; --well: #050709; --shadow: transparent;
+  --elev: #0f151b; --hover: #151d26; --gold: #ffd166;
+  --mono: "JetBrains Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: Inter, "Segoe UI Variable Text", "Segoe UI", ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+
+/* ---- The top bar: one quiet strip. Groups sit side by side, parted by a hairline; their titles are small caps above them. ---- */
+:root[data-skin="ryuu"] .toolbar { background: var(--face); border-bottom: 1px solid var(--line); }
+:root[data-skin="ryuu"] .toolbar .deck { border: 0; border-left: 1px solid var(--line); border-radius: 0; padding: 0 8px 4px; box-shadow: none; }
+:root[data-skin="ryuu"] .toolbar .deck:first-of-type { border-left: 0; }
+:root[data-skin="ryuu"] .toolbar .deck > legend { padding: 0; margin: 0 0 1px; font: 600 9px/14px var(--mono); letter-spacing: .14em; color: var(--muted); }
+:root[data-skin="ryuu"] .toolbar .deck > legend.ryuu-legend { color: var(--accent); letter-spacing: .16em; }
+
+/* Its buttons: no tile, no outline. A label on the bar, a step lighter under the pointer, and lit by an emerald tint with an underline. */
+:root[data-skin="ryuu"] .toolbar :is(button, select) { border-color: transparent; background: transparent; box-shadow: none; border-radius: var(--radius); }
+:root[data-skin="ryuu"] .toolbar button:hover:not(:disabled) { background: var(--hover); border-color: transparent; }
+:root[data-skin="ryuu"] .toolbar button.on { background: color-mix(in srgb, var(--accent) 12%, transparent); border-color: transparent; color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
+:root[data-skin="ryuu"] .toolbar button.open:not(.on) { background: var(--hover); }
+:root[data-skin="ryuu"] .toolbar .seg button { margin: 0; border-radius: var(--radius); }
+/* A list on the bar keeps one hairline, so it still reads as something that opens. */
+:root[data-skin="ryuu"] .toolbar select { border: 1px solid var(--line); background: var(--well); }
+:root[data-skin="ryuu"] .toolbar select:hover { border-color: var(--edge); }
+
+/* ---- Panels, menus and dialogs: the elevated tone, one hairline, square-ish, no drop shadow. ---- */
+:root[data-skin="ryuu"] :is(.panel, .menu, dialog.venues, .tour-card) { background: var(--elev); border: 1px solid var(--edge); border-radius: var(--radius); box-shadow: 0 8px 24px rgba(0, 0, 0, .45); }
+:root[data-skin="ryuu"] :is(.panel-head, .sheet-head) { background: var(--elev); }
+:root[data-skin="ryuu"] .menu-item:hover, :root[data-skin="ryuu"] .menu-item:focus-visible { background: var(--hover); }
+:root[data-skin="ryuu"] .tip { background: var(--elev); color: var(--text); border: 1px solid var(--edge); border-radius: var(--radius); box-shadow: none; }
+:root[data-skin="ryuu"] :is(.panel-x, .guide-x, .notice-close, .panel .srow .x, .sheet-x, .pane-more, .pane-range, .pane-max, .pane-add, .pane-data) { border-color: transparent; background: transparent; }
+:root[data-skin="ryuu"] :is(.panel-x, .guide-x, .notice-close, .panel .srow .x, .sheet-x, .pane-more, .pane-range, .pane-max, .pane-add, .pane-data):hover { border-color: var(--edge); background: var(--hover); }
+
+/* ---- Panes and the status line: the chrome tone and hairlines, nothing raised. ---- */
+:root[data-skin="ryuu"] .pane-head { background: var(--face); border-bottom: 1px solid var(--line); }
+:root[data-skin="ryuu"] .statusbar { background: var(--face); border-top: 1px solid var(--line); font-family: var(--mono); font-size: 11px; }
+:root[data-skin="ryuu"] .splitter { background: var(--line); }
+
+/* ---- Figures: every price, size and time in the mono face with tabular figures, so nothing jitters on a tick. ---- */
+:root[data-skin="ryuu"] :is(.micro-chip, .flow-badge, .ladder-depth, .rk-tag, .hovercard .hc-value, .tls-floor, .tls-row, .bs-row, .venues-btn .count) { font-family: var(--mono); }
+
+/* ---- Lit choices everywhere (the phone's trader groups, its ranges, the tape's halves): an emerald tint with an emerald edge, never a slab of the text colour. ---- */
+:root[data-skin="ryuu"] :is(.liq-who .liq-cell.on, .pane.liq .liq-range button.on, .pane.lt .lt-halves .seg button.on, button.on) {
+  background: color-mix(in srgb, var(--accent) 14%, var(--panel)); border-color: color-mix(in srgb, var(--accent) 70%, var(--panel)); color: var(--text);
+}

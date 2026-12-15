@@ -1,7 +1,8 @@
 import { el } from '../dom.ts';
 import { t, tn } from '../i18n.ts';
 import { clock, clockSeconds, usd as fmtUsd } from '../format.ts';
-import { instrumentShown, mapVenues } from '../cvd/ids.ts';
+import { instrumentShown, tradeShown, tradeShownKey } from '../cvd/ids.ts';
+import { emptyScopeMessage } from '../scope.ts';
 import { setText } from './lower-panes.ts';
 import { scaledUsd, unscaledUsd } from '../coin.ts';
 import { SIZE_MAX_USD } from '../sizes.ts';
@@ -30,7 +31,7 @@ import { liqSoundRows } from '../sound/panel.ts';
 import { readSounds } from '../sound/rules.ts';
 import type { Sounds } from '../sound/sounds.ts';
 import type { Print } from '../prints.ts';
-import type { Store } from '../store.ts';
+import type { AppState, Store } from '../store.ts';
 
 /** The venues' order in a block's bar (the most traded first), then any other by when it is met: a venue keeps its place from block to block. */
 const VENUE_ORDER = ['binance', 'bybit', 'okx', 'hyperliquid', 'bitget', 'coinbase', 'deribit', 'kraken', 'bitstamp', 'gateio', 'mexc', 'kucoin', 'htx', 'bitfinex', 'bitmex', 'cryptocom', 'dydx', 'aster'];
@@ -88,9 +89,9 @@ export class TradesView {
   #filterKey = '';
   #fillTimer = 0; #tick = 0;
   #recorded: RecordedPrints | null = null;
-  #recordedState: 'no' | 'asking' | 'done' = 'no'; #recordedMin = Infinity;
+  #recordedState: 'no' | 'asking' | 'done' = 'no'; #recordedMin = Infinity; #recordedGen = 0;
   #older: OlderPrints[] = [];
-  #olderAsking = false; #olderRetryAt = 0;
+  #olderAsking = false; #olderRetryAt = 0; #olderGen = 0;
   #holesState: 'no' | 'asking' | 'done' = 'no'; #holesRetryAt = 0; #holesTo = 0; #holesKey = '';
   /** What the holes were asked under (the flow's loads, the markets) and when: either changing asks again, at most once a minute. */
   #holesLoads = -1; #holesMarkets = ''; #holesAskedAt = 0;
@@ -353,14 +354,16 @@ export class TradesView {
   #whale(): number { return scaledUsd(this.store.state.sounds.tiers.find(x => x.id === 'whale')?.usd ?? 400_000); }
   /** The newest exchange time the tally read (the clock while there is none). */
   #now(): number { const n = this.#tally.newestT; return Number.isFinite(n) && n > 0 ? Math.max(n, Date.now() - 5_000) : Date.now(); }
-  /** What the tally counts, as a key: the size, the side, the venues the map shows. */
+  /** What the tally counts, as a key: the size, the side, the markets let in (`tradeShown`). */
   #filterKeyNow(): string {
-    const s = this.store.state, venues = mapVenues(s);
-    return `${s.trades.minUsd}|${s.trades.side}|${venues ? [...venues].sort().join(',') : '*'}|${[...s.disabledVenues].sort().join(',')}`;
+    const s = this.store.state;
+    return `${s.trades.minUsd}|${s.trades.side}|${tradeShownKey(this.#counted())}`;
   }
-  /** The markets counted: every market the page knows or the tape met, whose venue the map shows (the lists' rule, whatever the Spot / Perp filter). */
+  /** The page's state as the Tape counts by it: its Spot / Perp filter, or both kinds where it shows liquidations alone (only perpetuals have them). */
+  #counted(): AppState { const s = this.store.state; return s.trades.mode === 'liquidations' && s.scope !== 'all' ? { ...s, scope: 'all' } : s; }
+  /** The markets counted: every market the page knows or the tape met, whose venue the map shows, inside the Spot / Perp filter (`tradeShown`). */
   #markets(ring: TapeRing | null): string[] {
-    const shown = instrumentShown(this.store.state), ids = new Set<string>();
+    const shown = tradeShown(this.#counted()), ids = new Set<string>();
     for (const m of this.store.state.markets) { const id = m.instrumentId ?? m.id; if (id) ids.add(id); }
     if (ring) for (const id of ring.ids) ids.add(id);
     return [...ids].filter(shown);
@@ -372,7 +375,7 @@ export class TradesView {
     // A backlog larger than a read-back step (the view hidden a while) is read back in steps too, not in one call.
     if (restart || this.#tally.ring !== ring || key !== this.#filterKey || this.#tally.behind > FILL_STEP) {
       this.#filterKey = key; this.#ringGroupsFor = null;
-      this.#tally.reset(ring, { minUsd: s.minUsd === 0 ? 0 : scaledUsd(s.minUsd), side: s.side, shown: instrumentShown(this.store.state) });
+      this.#tally.reset(ring, { minUsd: s.minUsd === 0 ? 0 : scaledUsd(s.minUsd), side: s.side, shown: tradeShown(this.#counted()) });
       // A held list stays held over the start-over, counting what comes from now.
       if (this.blocks.held) this.#tally.hold();
       this.#fill();
@@ -410,7 +413,9 @@ export class TradesView {
     });
     const empty = s.markets.length > 0 && !hasReporting ? t('No enabled venues report liquidations') : '';
     this.orders.emptyText = empty;
-    this.blocks.emptyText = empty;
+    // A list of orders the Spot / Perp filter leaves empty says so.
+    this.orders.scopeText = emptyScopeMessage(s) ?? '';
+    this.blocks.emptyText = tr.mode === 'liquidations' ? empty : this.orders.scopeText;
   }
   /** Ensure the last 24 h of recorded liquidations are loaded whenever a liquidation view or pinned strip is active. */
   #askLiquidations(): void {
@@ -476,6 +481,34 @@ export class TradesView {
     const ring = this.#tally.ring, names = ring ? [...new Set(this.#tally.late().map(m => venueLabel(markOf(ring.ids[m] ?? '').family)))] : [];
     if (names.join() !== this.blocks.late.join()) { this.blocks.late = names; this.blocks.invalidate(); }
   }
+  /** Local SQLite self-healing committed orders over `[from, to)`: drop overlapping older caches and refresh recorded orders. */
+  invalidateRange(from: number, to: number): void {
+    if (!(to > from)) return;
+    this.#olderGen++;
+    const keptOlder = this.#older.filter(o => o.to <= from || o.from >= to);
+    const olderDropped = keptOlder.length !== this.#older.length;
+    if (olderDropped) {
+      this.#older = keptOlder;
+      this.blocks.reader.older = this.#older;
+      this.blocks.reader.forget();
+    }
+    this.#olderRetryAt = 0;
+    const rec = this.#recorded;
+    if (!rec || (rec.to > from && rec.from < to)) {
+      this.#recordedGen++;
+      this.#recordedState = 'no';
+      this.#recordedAt = 0;
+      this.#recordedRetryAt = 0;
+      this.#holesState = 'no';
+      this.#holesRetryAt = 0;
+    }
+    if (this.#shown) {
+      this.blocks.invalidate();
+      this.#askRecorded();
+      if (this.#olderWant) this.#askOlder(this.#olderWant[0], this.#olderWant[1]);
+    }
+  }
+
   /** The recording's orders for the hour before the tape (from $25K, or the size chosen when larger): asked when the view first needs them, and again when the size is lowered below what was asked. */
   /** The smallest size the recording is wanted from: $25K, or the size chosen when larger. */
   #recordedWant(): number { const s = this.store.state.trades; return Math.max(scaledUsd(TNS_FLOOR_USD), s.minUsd === 0 ? 0 : scaledUsd(s.minUsd)); }
@@ -488,8 +521,10 @@ export class TradesView {
     if (seam === null) return;
     const ask = { state: this.#recordedState, askedAt: this.#recordedAt, min: this.#recordedMin, retryAt: this.#recordedRetryAt };
     if (!recordedDue(ask, seam, want, Date.now())) return;
+    const gen = this.#recordedGen;
     this.#recordedState = 'asking'; this.#recordedAt = seam;
     void this.recorded(seam, want).then(answer => {
+      if (gen !== this.#recordedGen) return;
       this.#recordedState = 'done'; this.#recordedMin = want;
       const prints = answer ? [...answer.prints].sort((a, b) => a.t - b.t) : [];
       // The answer holds the recording's orders a few seconds past the seam (SEAM_SLACK_MS): that is where it ends.
@@ -499,7 +534,7 @@ export class TradesView {
       this.#syncHistory();
       // The size was lowered while the question was out: asked again for it (nothing else makes it due at once).
       if (this.#recordedWant() < want) this.#askRecorded();
-    }, () => { this.#recordedState = 'no'; this.#recordedRetryAt = Date.now() + 30_000; });
+    }, () => { if (gen === this.#recordedGen) { this.#recordedState = 'no'; this.#recordedRetryAt = Date.now() + 30_000; } });
   }
   #recordedRaw: { prints: Print[]; seam: number; minHole: number } | null = null;
   /**
@@ -516,12 +551,14 @@ export class TradesView {
     if (!(b > a) || olderFor(this.#older, a, b)) return;
     const unit = this.#unitNow() * 1000, margin = Math.max(unit, OLDER_MARGIN_MS, (b - a) / 2);
     const from = Math.floor((a - margin) / unit) * unit, to = Math.ceil((b + margin) / unit) * unit, floor = scaledUsd(TNS_FLOOR_USD);
+    const gen = this.#olderGen;
     this.#olderAsking = true;
     this.printsIn(from, to, floor).then(answer => {
+      if (gen !== this.#olderGen) return;
       const prints = [...answer.prints].sort((x, y) => x.t - y.t);
       this.#older = [...this.#older.slice(1 - OLDER_KEPT), { from, to, prints, floor: Math.max(floor, answer.floor) }];
       this.blocks.reader.older = this.#older; this.blocks.reader.forget(); this.blocks.invalidate(); this.#inspect();
-    }, () => { this.#olderRetryAt = Date.now() + 10_000; }).finally(() => {
+    }, () => { if (gen === this.#olderGen) this.#olderRetryAt = Date.now() + 10_000; }).finally(() => {
       // What was drawn meanwhile (a list scrolled on) is asked next, at once (the one-second tick asks again after a failure).
       this.#olderAsking = false;
       const want = this.#olderWant;
@@ -537,7 +574,7 @@ export class TradesView {
     if (!raw || !rec || floor < rec.minUsd) { this.orders.history = []; this.orders.historyNote = ''; this.orders.invalidate(); return; }
     const book = new TnsBook(raw.seam);
     book.prefill(raw.prints, rec.from, rec.holes, raw.minHole);
-    this.orders.history = book.rows({ minUsd: floor, side: s.side, merge: s.group, shown: instrumentShown(this.store.state) }).filter(l => l.k === 'gap' || l.t < raw.seam);
+    this.orders.history = book.rows({ minUsd: floor, side: s.side, merge: s.group, shown: tradeShown(this.#counted()) }).filter(l => l.k === 'gap' || l.t < raw.seam);
     this.orders.historyNote = t('Recorded orders from ${usd} before {time}, when this page began listening', { usd: fmtUsd(rec.minUsd), time: clockSeconds(raw.seam) });
     this.orders.invalidate();
   }
@@ -555,12 +592,15 @@ export class TradesView {
   }
   #syncStatus(): void {
     const unit = this.#unitNow(), s = this.store.state.trades, liqMode = s.mode === 'liquidations';
-    if (unit === 0) { setText(this.#status, this.orders.since); return; }
+    // With the Spot or Perp filter on, the status names the kind first (a phone's filter is in Settings, out of sight).
+    const scope = this.#counted().scope, kind = scope === 'all' ? '' : scope === 'spot' ? t('Spot') : t('Perp');
+    const say = (text: string): void => { setText(this.#status, [kind, text].filter(Boolean).join(' · ')); };
+    if (unit === 0) { say(this.orders.since); return; }
     // Held, the count is on the list's key (which brings it back), as Each order's; the status keeps the scale.
     this.blocks.showHeld(this.blocks.held && !liqMode ? this.#tally.newSinceHold : 0);
     const full = fmtUsd(scaledUsd(liqMode ? liqBlockFullScale(unit) : fullScale(unit)));
     // The bar's width from the last layout (the resize observer's), not measured here: this runs every second, and a measure forces a layout.
-    setText(this.#status, this.#barW < 320 ? `√ $${full}` : t('√ size, full ${usd}', { usd: full }));
+    say(this.#barW < 320 ? `√ $${full}` : t('√ size, full ${usd}', { usd: full }));
     const tip = t('Each bar\'s length is the square root of its dollars, full at ${usd} a side: a side ten times larger draws about three times longer. The pieces in a bar are the exchanges\' shares of that side.', { usd: full });
     if (this.#status.dataset.tip !== tip) this.#status.dataset.tip = tip;
   }
@@ -694,7 +734,7 @@ export class TradesView {
       }
       return;
     }
-    const ring = this.ring(), shown = instrumentShown(this.store.state), cov = this.#tally.coveredFrom();
+    const ring = this.ring(), shown = tradeShown(this.#counted()), cov = this.#tally.coveredFrom();
     // The block's own filter: its side and its smallest order (the notes and the largest orders describe what the block counts).
     const side = reader.side, floor = reader.minUsd;
     const passes = (usd: number): boolean => !((side === 'buy' && usd < 0) || (side === 'sell' && usd > 0) || (floor > 0 && Math.abs(usd) < floor));

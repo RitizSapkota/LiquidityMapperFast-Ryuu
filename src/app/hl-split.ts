@@ -4,8 +4,8 @@
  */
 
 /**
- * Everyone with the profitable and the losing traders (HyperTracker's all-time PnL above or below zero), the same with those two groups' wallets
- * fixed at the view's start (`fixed`: HyperTracker sorts every wallet again each snapshot by a PnL that counts its open positions, so a rally
+ * Everyone with the profitable and the losing traders (Ryuu's all-time PnL above or below zero), the same with those two groups' wallets
+ * fixed at the view's start (`fixed`: Ryuu sorts every wallet again each snapshot by a PnL that counts its open positions, so a rally
  * moves longs into +PnL with no trade; the fixed groups keep their members), the eight PnL bands, the eight size bands, or none (`off`: the
  * exchanges' lines alone, on their own scale).
  */
@@ -14,3 +14,13 @@ export type HlSplit = 'groups' | 'fixed' | 'pnl' | 'size' | 'off';
 export type HlUnit = 'wallets' | 'usd';
 export const HL_SPLITS: readonly HlSplit[] = ['groups', 'fixed', 'pnl', 'size', 'off'];
 export const HL_UNITS: readonly HlUnit[] = ['wallets', 'usd'];
+
+/**
+ * What the Long/Short pane draws of Hyperliquid's groups (2026-12-11): the long share (with the exchanges' ratios), or net exposure by PnL, the
+ * profitable wallets' net less the unprofitable wallets' as a share of both groups' positions (hl-net.ts).
+ */
+export type LsView = 'share' | 'net';
+/** Net exposure by PnL's groups: as Ryuu labels them at each reading, or the wallets each held at an anchor (hl-sides.ts `fixedAnchor`). */
+export type LsNetGroups = 'live' | 'fixed';
+export const LS_VIEWS: readonly LsView[] = ['share', 'net'];
+export const LS_NET_GROUPS: readonly LsNetGroups[] = ['live', 'fixed'];

@@ -331,6 +331,7 @@ export class DeltaPane extends TimePane {
     let shown = newest;
     if (hover) { const under = [...candles].reverse().find(c => c.t <= hover.t); if (under) shown = under; }
     if (hover && this.pointer && shown === newest && hover.t >= newest.t + tf) this.cursorT = newest.t + tf / 2;
+    this.reads(shown.t, shown.t + tf);
     if (hover && this.pointer) this.#lines = nlnsCardLines(shown, state.timeframe, coin, market, count);
     const tone = (x: number): string => x > 0 ? 'bid' : x < 0 ? 'ask' : '';
     const byPrice = visible.some(c => c.byPrice) ? ` · ${t('side by price where no flow is recorded')}` : '';
@@ -412,15 +413,18 @@ export class DeltaPane extends TimePane {
     let shown = newest;
     if (hover) { const under = [...drawn].reverse().find(c => c.t <= hover.t); if (under) shown = under; }
     if (hover && this.pointer && shown === newest && hover.t >= newest.t + tf) this.cursorT = newest.t + tf / 2;
+    this.reads(shown.t, shown.t + tf);
     if (hover && this.pointer) this.#lines = deltaCardLines(shown, state.timeframe);
     const since = earliest !== null && earliest > v.t0 ? ` <span class="muted">${t('flow recorded since {time}', { time: clock(earliest, true) })}</span>` : '';
     setHtml(readout, `Δ <b class="${shown.delta > 0 ? 'bid' : shown.delta < 0 ? 'ask' : ''}">${signed(shown.delta)}</b> ${t('CVD')} <b class="${shown.close > 0 ? 'bid' : shown.close < 0 ? 'ask' : ''}">${signed(shown.close)}</b>${since}`);
-    // Each market's part of the candle read (the readout's), and under them the card's lines (the candle's delta and CVD): a table that holds all of
-    // it takes the card's place, as on every pane with one; beside a table that cannot, the card stays.
+    // Each market's part of the candle read (the readout's), and under them the card's lines (the candle's delta and CVD): with Table on, keep
+    // the table drawn on gap candles too (muted dashes) and never pop up a duplicate floating card beside a drawn table.
     if (state.deltaTable && ids.length > 1) {
       const rows = this.#tableRows(state, ids, shown.t, tf, now, visible, ph);
       const foot = `${hover ? clock(shown.t, true) : `${t('newest')} ${clock(shown.t)}`} · ${state.timeframe} · ${unitName()}`, lines = headed(t('Total'), tableLines(this.#lines ?? deltaCardLines(shown, state.timeframe)));
-      if (rows.length && this.#table.draw(ctx, p, { w: this.w, h: ph, plotW: pw, axisW: AXIS_W, pointing: this.pointer !== null, rest: !hover }, { heads: ['', t('Buys'), t('Sells'), 'Δ', t('Share'), '×'], minCols: 4, plateMin: 5, cardCols: 1, focus: -1, foot, rows: deltaTableRows(rows, p), lines, restKey: `${state.marketId}\u0001${state.timeframe}` })?.complete) this.#lines = null;
+      const names = bookNames(ids, state.markets), cap = tableRowCap(ph);
+      const cells = rows.length ? deltaTableRows(rows, p) : (this.#rank?.order ?? []).slice(0, cap).map(m => [{ text: names[m] ?? '' }, { text: '–', color: p.muted }, { text: '–', color: p.muted }, { text: '–', color: p.muted }, { text: '–', color: p.muted }, { text: '–', color: p.muted }]);
+      if (cells.length && this.#table.draw(ctx, p, { w: this.w, h: ph, plotW: pw, axisW: AXIS_W, pointing: this.pointer !== null, rest: !hover }, { heads: ['', t('Buys'), t('Sells'), 'Δ', t('Share'), '×'], minCols: 4, plateMin: 5, cardCols: 1, focus: -1, foot, rows: cells, lines, restKey: `${state.marketId}\u0001${state.timeframe}` })) this.#lines = null;
     }
   }
 

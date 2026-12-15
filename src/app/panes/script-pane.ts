@@ -164,6 +164,9 @@ export class ScriptPane extends TimePane {
   readonly #ui: ScriptsPanelState = { editing: null, draft: null, message: null, armed: null };
   #button: HTMLButtonElement;
 
+  /** The source has more than it answered (a membership's older history): the scripts read again. */
+  olderChanged(): void { this.#data.olderChanged(); }
+
   constructor(host: HTMLElement, store: Store, view: View, private hub: Hub) {
     super(host, store, view, 'script');
     this.#data = new ScriptData(hub, () => this.refresh());
@@ -781,7 +784,11 @@ export class ScriptPane extends TimePane {
           }
           drawTags(ctx, asks, boxes, top, top + rowH);
           boxes.forEach((b, k) => { if (b) this.#rowTags.push({ box: { x: b.x, y: b.y, w: b.w, h: b.h, i: asks[k]!.i }, id: r.id, name: r.name, plot: tags[k]!.plot, color: asks[k]!.color }); });
-          if (hv) this.#cardLines(card, r, res, time, tf, hv.t, shown);
+          if (hv) {
+            this.#cardLines(card, r, res, time, tf, hv.t, shown);
+            const i = indexAt(time, tf, hv.t, shown);
+            if (i >= 0) this.reads(time[i]!, time[i]! + tf);
+          }
         }
         const notes = this.warningsOf(r.id).length + res.warnings.length;
         tools(label(notes ? `${r.name} · ${tn(notes, '{n} warning', '{n} warnings')}` : r.name, notes ? p.muted : p.text, top + 9));

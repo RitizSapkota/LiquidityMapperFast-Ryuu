@@ -106,6 +106,8 @@ export interface CommittedView { tick: number; origin: number; weight: Float32Ar
 
 let latest: CommittedView | null = null, latestAt = 0;
 export function setCommitted(v: CommittedView): void { latest = v; latestAt = Date.now(); }
+/** The latest Committed Book view, or null when there is none or it is stale (Key walls, app/keywalls). */
+export function latestCommitted(): CommittedView | null { return Date.now() - latestAt < 5_000 ? latest : null; }
 /** The USD-weighted weight of the walls in [lo, hi) from the latest view; 1 when there is none or it is stale (nothing is dimmed unknowingly). */
 export function committedWeightIn(lo: number, hi: number, v: CommittedView | null = Date.now() - latestAt < 5_000 ? latest : null): number {
   if (!v || !(v.tick > 0)) return 1;
@@ -114,7 +116,3 @@ export function committedWeightIn(lo: number, hi: number, v: CommittedView | nul
   for (let b = b0; b <= b1; b++) { const w = v.wall[b]!; if (w > 0) { s += w * v.weight[b]!; u += w; } }
   return u > 0 ? s / u : 1;
 }
-const KEY = 'ryuu-committed';
-/** Liquidity: All (false) or Persistent only (true), kept per browser. */
-export function persistentOnly(): boolean { try { return globalThis.localStorage?.getItem(KEY) === '1'; } catch { return false; } }
-export function setPersistentOnly(on: boolean): void { try { globalThis.localStorage?.setItem(KEY, on ? '1' : '0'); } catch { /* private mode */ } }

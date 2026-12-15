@@ -276,10 +276,10 @@ export function liqCardLines(h: { asOf: number; bands: readonly { r: number; bid
   }
   // The take profits of the watched band: the sells that close longs above the price, the buys that close shorts below; never added to the rest.
   if (h.takes) lines.push({ ...liqTakesLine(h.takes, h.units, h.coin), rule: true });
-  lines.push({ table: false, text: kind === 'takes' ? t('Take profits of shorts · longs within each distance of the price, from HyperTracker\'s snapshot of the orders on Hyperliquid\'s BTC: where the orders rest, not what will fill.')
-    : kind === 'stops' ? t('Stops of longs · shorts within each distance of the price, from HyperTracker\'s snapshot of the orders on Hyperliquid\'s BTC: where the orders rest, not what will trigger.')
-    : kind === 'both' ? t('Longs · shorts that would be liquidated or stopped out within each distance of the price, from HyperTracker\'s snapshot of Hyperliquid\'s BTC positions and orders: where the money sits, not what will happen.')
-      : t('Longs · shorts that would be liquidated within each distance of the price, from HyperTracker\'s snapshot of Hyperliquid\'s BTC positions: where the money sits, not what will be liquidated.'), color: 'muted', wrap: true, rule: true });
+  lines.push({ table: false, text: kind === 'takes' ? t('Take profits of shorts · longs within each distance of the price, from Ryuu\'s snapshot of the orders on Hyperliquid\'s BTC: where the orders rest, not what will fill.')
+    : kind === 'stops' ? t('Stops of longs · shorts within each distance of the price, from Ryuu\'s snapshot of the orders on Hyperliquid\'s BTC: where the orders rest, not what will trigger.')
+    : kind === 'both' ? t('Longs · shorts that would be liquidated or stopped out within each distance of the price, from Ryuu\'s snapshot of Hyperliquid\'s BTC positions and orders: where the money sits, not what will happen.')
+      : t('Longs · shorts that would be liquidated within each distance of the price, from Ryuu\'s snapshot of Hyperliquid\'s BTC positions: where the money sits, not what will be liquidated.'), color: 'muted', wrap: true, rule: true });
   return lines;
 }
 
