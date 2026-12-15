@@ -40,6 +40,15 @@ export function isolateSecondChart(): void {
     return;
   }
   rawGet = key => get.call(ls, key);
+  // Ryuu (2026-12-15, owner): Chart tabs that kept settings from older versions read only the perpetual venues. Once, those settings are
+  // cleared (drawings kept), so the tab starts fresh and takes the Desk's venues (`syncVenues`).
+  const RESET = PREFIX + 'ryuu-reset-2026-12-15';
+  if (get.call(ls, RESET) === null) {
+    const keep = new Set([PREFIX + 'hlm-drawings-v1', PREFIX + 'hlm-ryuu-clean-layouts']), gone: string[] = [];
+    for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (k && k.startsWith(PREFIX) && !keep.has(k)) gone.push(k); }
+    for (const k of gone) remove.call(ls, k);
+    set.call(ls, RESET, '1');
+  }
   proto.getItem = function (this: Storage, key: string) { return get.call(this, this === ls ? own(String(key)) : key); };
   proto.setItem = function (this: Storage, key: string, value: string) { set.call(this, this === ls ? own(String(key)) : key, value); };
   proto.removeItem = function (this: Storage, key: string) { remove.call(this, this === ls ? own(String(key)) : key); };
