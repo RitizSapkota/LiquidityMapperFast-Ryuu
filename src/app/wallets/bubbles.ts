@@ -8,7 +8,7 @@ import { pixelRatio } from '../pixel-ratio.ts';
 import { switchedOff } from '../guide/announce.ts';
 import { freeDelayMinutes } from '../delayed.ts';
 import { useCohorts, cohortView, cohortVersion, setCohortCoin, cohortPreview, walletPositions } from '../guide/cohort-feed.ts';
-import { TIER_COLORS, COMBINED_COLOR, FAVOURITE_COLOR, byRoom, packLane, pickBubbles, profitTiers, radiusOf, shortAddress, totalsOf, type Bubble, type BubbleFilter, type Placed, type SideShown } from './model.ts';
+import { TIER_COLORS, COMBINED_COLOR, FAVOURITE_COLOR, liqClusters, type LiqCluster, byRoom, packLane, pickBubbles, profitTiers, radiusOf, shortAddress, totalsOf, type Bubble, type BubbleFilter, type Placed, type SideShown } from './model.ts';
 import { marksMember, onMarks, refreshMarks, walletMarks } from './marks.ts';
 
 /**
@@ -20,8 +20,8 @@ import { marksMember, onMarks, refreshMarks, walletMarks } from './marks.ts';
  */
 
 const KEY = 'ryuu-wbubbles-v1';
-interface Saved { on: boolean; tiers: number[]; favouritesOnly: boolean; side: SideShown; combine: boolean; folded: boolean; panelOff: boolean }
-const DEFAULTS: Saved = { on: false, tiers: [0, 1, 2, 3, 4, 5, 6, 7], favouritesOnly: false, side: 'both', combine: false, folded: false, panelOff: false };
+interface Saved { on: boolean; tiers: number[]; favouritesOnly: boolean; side: SideShown; combine: boolean; folded: boolean; panelOff: boolean; liqs: boolean }
+const DEFAULTS: Saved = { on: false, tiers: [0, 1, 2, 3, 4, 5, 6, 7], favouritesOnly: false, side: 'both', combine: false, folded: false, panelOff: false, liqs: true };
 
 /** The words of the Clean Chart's Cohorts menu entry. */
 export const bubblesMenuWords = (): { title: string; sub: string } => ({
@@ -30,6 +30,12 @@ export const bubblesMenuWords = (): { title: string; sub: string } => ({
 });
 
 export interface WalletBubbles { on(): boolean; set(on: boolean): void }
+
+/** The cluster's words, on the chart and in the panel. */
+const clusterWords = (c: LiqCluster): string => {
+  const v = { usd: `$${usdText(c.usd)}`, lo: priceText(c.lo), hi: priceText(c.hi) };
+  return c.side === 'long' ? t('Losing traders\' long liquidations: {usd} at {lo} – {hi}', v) : t('Losing traders\' short liquidations: {usd} at {lo} – {hi}', v);
+};
 
 const ago = (at: number): string => { const m = Math.round((Date.now() - at) / 60_000); return m < 1 ? t('just now') : t('{n} min ago', { n: m }); };
 const money = (v: number): string => `$${usdText(Math.abs(v))}`;
@@ -58,6 +64,8 @@ export function mountWalletBubbles(store: Store, chart: RiskChart, opts: { barsO
   let placed: { b: Bubble; at: Placed }[] = [], hovered: Bubble | null = null, left = 0;
   /** A bubble clicked (or right-clicked): its card stays open, with a link to the wallet page, until closed or a press elsewhere. */
   let pinned: Bubble | null = null;
+  let clusters: LiqCluster[] = [];
+  const liqsOn = (): boolean => saved.liqs && !switchedOff('wliqs');
   const visitor = (): boolean => freeDelayMinutes() > 0 || cohortPreview() || marksMember() === false;
   const live = (): boolean => saved.on && !switchedOff('wbubbles');
   const filter = (): BubbleFilter => ({ tiers: new Set(saved.tiers), favouritesOnly: saved.favouritesOnly, side: saved.side, combine: saved.combine });
@@ -87,9 +95,10 @@ export function mountWalletBubbles(store: Store, chart: RiskChart, opts: { barsO
     const b = chart.plotBox(), dpr = pixelRatio(), W = Math.round(b.width), H = Math.round(b.height);
     if (canvas.width !== W * dpr || canvas.height !== H * dpr) { canvas.width = W * dpr; canvas.height = H * dpr; canvas.style.width = `${W}px`; canvas.style.height = `${H}px`; }
     const c = canvas.getContext('2d')!; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
-    placed = []; left = 0;
+    placed = []; left = 0; clusters = [];
     if (!list.length) return;
     const p = paletteOf(store.state.theme), { right, left: laneLeft } = lane(W);
+    if (liqsOn()) paintLiqs(c, list, W, H, laneLeft, right, b.top);
     const inView = list.map(bb => ({ bb, y: chart.yOfPrice(bb.entry) - b.top })).filter(x => x.y >= -20 && x.y <= H + 20).sort((x, y) => byRoom(x.bb, y.bb));
     const largest = Math.max(...inView.map(x => x.bb.usd), 1), maxR = Math.max(8, Math.min(20, W / 60));
     const spots = packLane(inView.map(x => ({ y: x.y, r: radiusOf(x.bb.usd, largest, 3, maxR) })), laneLeft, right);
@@ -111,6 +120,37 @@ export function mountWalletBubbles(store: Store, chart: RiskChart, opts: { barsO
       c.globalAlpha = 0.86; c.fillStyle = p.panel; c.fillRect(x - tw - 4, at.y - 7, tw + 8, 14);
       c.globalAlpha = 1; c.fillStyle = bb.color; c.fillText(text, x, at.y);
     }
+  }
+
+  /** Ryuu (2026-12-15, owner): liquidation clusters. A thin profile at the lane's right edge (red: positions in loss, grey: in profit) and,
+   * on each side of the price, a dashed box over the band where the losing positions' liquidations bunch up most, with its dollars. */
+  function paintLiqs(c: CanvasRenderingContext2D, list: Bubble[], W: number, H: number, laneLeft: number, right: number, top: number): void {
+    const v = cohortView();
+    if (!v?.price) return;
+    const pal = paletteOf(store.state.theme);
+    const { bins, clusters: found } = liqClusters(list, v.price);
+    const yOf = (px: number): number => chart.yOfPrice(px) - top;
+    const vis = bins.filter(bn => yOf(bn.hi) < H + 4 && yOf(bn.lo) > -4);
+    const most = Math.max(1, ...vis.map(bn => bn.loss + bn.profit)), bar = Math.min(70, (right - laneLeft) * 0.3);
+    for (const bn of vis) {
+      const y0 = yOf(bn.hi), h = Math.max(1, yOf(bn.lo) - y0 - 0.5), wl = bar * bn.loss / most, wp = bar * bn.profit / most;
+      c.globalAlpha = 0.75; c.fillStyle = '#ff5c6c'; c.fillRect(right - wl, y0, wl, h);
+      c.globalAlpha = 0.35; c.fillStyle = pal.text; c.fillRect(right - wl - wp, y0, wp, h);
+    }
+    c.globalAlpha = 1;
+    c.font = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace'; c.textBaseline = 'bottom'; c.textAlign = 'left';
+    for (const cl of found) {
+      const y0 = yOf(cl.hi), y1 = yOf(cl.lo);
+      if (y1 < -4 || y0 > H + 4 || cl.share < 0.15) continue;
+      clusters.push(cl);
+      c.setLineDash([4, 3]); c.lineWidth = 1.25; c.strokeStyle = '#ff5c6c';
+      c.strokeRect(laneLeft, y0, right - laneLeft, Math.max(3, y1 - y0)); c.setLineDash([]);
+      c.globalAlpha = 0.08; c.fillStyle = '#ff5c6c'; c.fillRect(laneLeft, y0, right - laneLeft, Math.max(3, y1 - y0)); c.globalAlpha = 1;
+      const text = clusterWords(cl), tw = c.measureText(text).width, ty = cl.side === 'long' ? y1 + 14 : y0 - 2, tx = Math.max(2, Math.min(W - tw - 8, laneLeft));
+      c.globalAlpha = 0.88; c.fillStyle = pal.panel; c.fillRect(tx - 3, ty - 12, tw + 6, 13);
+      c.globalAlpha = 1; c.fillStyle = '#ff8a96'; c.fillText(text, tx, ty);
+    }
+    c.textBaseline = 'middle'; c.textAlign = 'right';
   }
 
   function chip(text: string, pressed: boolean, tip: string, onClick: () => void, color?: string): HTMLButtonElement {
@@ -150,6 +190,7 @@ export function mountWalletBubbles(store: Store, chart: RiskChart, opts: { barsO
       chip(t('All'), false, t('Show every profit tier'), () => { saved.tiers = tiers.map((_, k) => k); saved.favouritesOnly = false; changed(); }),
       chip(t('None'), false, t('Hide every profit tier (favourites stay)'), () => { saved.tiers = []; changed(); }),
       chip(t('Favourites only'), saved.favouritesOnly, t('Show only your favourite wallets'), () => { saved.favouritesOnly = !saved.favouritesOnly; changed(); }, FAVOURITE_COLOR),
+      chip(t('Liq clusters'), saved.liqs, t('Where losing traders\' liquidations bunch up, and a liquidation profile beside the bubbles'), () => { saved.liqs = !saved.liqs; changed(); }, '#ff5c6c'),
       chip(t('Combine'), saved.combine, t('Combine the chosen tiers into one colour and one total'), () => { saved.combine = !saved.combine; changed(); }),
       el('span', { class: 'wb-seg' }, ...sides.map(([k, w]) => chip(w, saved.side === k, w, () => { saved.side = k; changed(); }))));
     const list = shown(), favs = list.filter(b => b.favourite), rest = list.filter(b => !b.favourite);
@@ -160,7 +201,8 @@ export function mountWalletBubbles(store: Store, chart: RiskChart, opts: { barsO
     if (rows.length) rows.unshift(el('div', { class: 'wb-row wb-th' }, el('span', { textContent: t('Wallets') }), el('span', { textContent: t('Longs · avg entry') }), el('span', { textContent: t('Shorts · avg entry') })));
     const empty = list.length ? [] : [el('p', { class: 'wb-note', textContent: v.accountsRead ? t('No tracked wallet holds {coin} in the tiers chosen.', { coin: v.coin }) : t('Reading the tracked wallets…') })];
     const foot = el('p', { class: 'wb-foot', textContent: `${t('Filled: long. Ring: short. Size: position value. Click or right-click a bubble for its details.')} ${left ? `${tn(left, '{n} smaller bubble left out for room.', '{n} smaller bubbles left out for room.')} ` : ''}${v.positionsAt ? `${t('Updated {ago}.', { ago: ago(v.positionsAt) })} ` : ''}${t('Largest 30 wallets per tier, Hyperliquid public data. Not financial advice.')}` });
-    body.replaceChildren(tierChips, controls, ...rows, ...empty, foot);
+    const clusterRows = liqsOn() ? clusters.map(cl => el('p', { class: 'wb-liq', textContent: `${clusterWords(cl)} · ${tn(cl.wallets, '{n} wallet', '{n} wallets')} · ${Math.round(cl.share * 100)} %` })) : [];
+    body.replaceChildren(tierChips, controls, ...rows, ...clusterRows, ...empty, foot);
   }
 
   function paintCard(bb: Bubble, at: Placed): void {
@@ -228,7 +270,7 @@ export function mountWalletBubbles(store: Store, chart: RiskChart, opts: { barsO
     const b = chart.plotBox(), ver = cohortVersion(), v = cohortView();
     const key = `${b.left}|${b.top}|${b.width}|${b.height}|${Math.round(chart.yOfPrice(v?.price || 1))}|${Math.round(chart.yOfPrice((v?.price || 1) * 1.01))}|${ver}|${marksVer}|${store.state.theme}|${opts.barsOn()}|${JSON.stringify(saved)}|${hovered?.address ?? ''}${hovered?.entry ?? ''}`;
     if (key !== lastKey) { lastKey = key; paintCanvas(shown()); }
-    const pk = `${ver}|${marksVer}|${JSON.stringify(saved)}|${left}|${visitor()}|${Math.floor(Date.now() / 30_000)}`;
+    const pk = `${clusters.map(cl => `${cl.lo}:${cl.usd}`).join()}|${ver}|${marksVer}|${JSON.stringify(saved)}|${left}|${visitor()}|${Math.floor(Date.now() / 30_000)}`;
     if (pk !== panelKey) { panelKey = pk; paintPanel(); }
     raf = requestAnimationFrame(frame);
   }

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { COMBINED_COLOR, FAVOURITE_COLOR, TIER_COLORS, byRoom, packLane, pickBubbles, profitTiers, radiusOf, safeColor, tagOf, tierOf, totalsOf, type BubbleFilter, type PositionLike, type WalletMark } from '../src/app/wallets/model.ts';
+import { liqClusters, COMBINED_COLOR, FAVOURITE_COLOR, TIER_COLORS, byRoom, packLane, pickBubbles, profitTiers, radiusOf, safeColor, tagOf, tierOf, totalsOf, type BubbleFilter, type PositionLike, type WalletMark } from '../src/app/wallets/model.ts';
 
 // Groups as data/cohorts.json orders them: a size tier first here, to check that tiers are counted among the profit groups only.
 const groups = [
@@ -72,4 +72,23 @@ test('wallet bubbles: favourites get room first, then the largest; only plain co
   assert.equal(safeColor('red; background:url(x)'), null);
   assert.equal(tagOf({ label: 'x'.repeat(40) }).length, 24);
   assert.equal(tagOf(undefined), '');
+});
+
+test('liquidation clusters: losing positions bunch up below the price for longs, above for shorts', () => {
+  const P = 100_000;
+  const pos = (address: string, side: 'long' | 'short', usd: number, liq: number, upnl: number) => ({ address, side, usd, liq, upnl });
+  const list = [
+    pos('a', 'long', 5e6, 96_010, -1), pos('b', 'long', 3e6, 96_100, -5), pos('c', 'long', 9e6, 90_000, 10), // c is in profit
+    pos('d', 'long', 1e6, 92_000, -2), pos('e', 'short', 2e6, 104_000, -3), pos('f', 'long', 4e6, 101_000, -1), // f: past its level
+    pos('g', 'long', 7e6, 50_000, -1), // beyond reach
+  ];
+  const { bins, clusters } = liqClusters(list, P);
+  const long = clusters.find(c => c.side === 'long')!;
+  assert.ok(long.lo <= 96_010 && long.hi >= 96_100, 'the band holds both losing longs near 96k');
+  assert.equal(long.usd, 8e6); assert.equal(long.wallets, 2);
+  assert.ok(Math.abs(long.share - 8 / 9) < 1e-9);
+  assert.equal(clusters.find(c => c.side === 'short')!.usd, 2e6);
+  assert.ok(!bins.some(b => b.lo <= 50_000 && b.hi > 50_000));
+  assert.ok(!bins.some(b => b.side === 'long' && b.lo > P));
+  assert.equal(bins.find(b => b.lo <= 90_000 && b.hi > 90_000)!.profit, 9e6);
 });

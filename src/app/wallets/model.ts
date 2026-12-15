@@ -101,3 +101,45 @@ export const byRoom = (a: Bubble, b: Bubble): number => Number(b.favourite) - Nu
 
 /** A wallet address shortened for a label: 0x1234…abcd. */
 export const shortAddress = (a: string): string => a.length > 12 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a;
+
+/**
+ * Ryuu (2026-12-15, owner): liquidation clusters. Where the shown positions would be liquidated, in price bins, split between positions in
+ * loss (unrealised PnL below zero) and in profit; and, on each side of the price, the band of up to three neighbouring bins where the
+ * positions in loss would lose the most dollars: the "losing traders' liquidations sit here" level. Free Hyperliquid data, as the bubbles.
+ */
+export interface LiqBin { lo: number; hi: number; side: 'long' | 'short'; loss: number; profit: number }
+export interface LiqCluster { side: 'long' | 'short'; lo: number; hi: number; usd: number; wallets: number; share: number }
+export function liqClusters(list: readonly { side: 'long' | 'short'; usd: number; liq: number | null; upnl: number | null; address: string }[], price: number, binPct = 0.25, reach = 0.15): { bins: LiqBin[]; clusters: LiqCluster[] } {
+  if (!(price > 0)) return { bins: [], clusters: [] };
+  const step = price * binPct / 100, map = new Map<number, LiqBin & { who: Set<string>; lossWho: Set<string> }>();
+  for (const p of list) {
+    const l = p.liq;
+    if (l == null || !(l > 0) || Math.abs(l - price) / price > reach) continue;
+    // A long is liquidated below the price, a short above it; one on the wrong side is already past its level and is left out.
+    if ((p.side === 'long') !== (l < price)) continue;
+    const k = Math.floor(l / step);
+    let b = map.get(k * 2 + (p.side === 'long' ? 0 : 1));
+    if (!b) { b = { lo: k * step, hi: (k + 1) * step, side: p.side, loss: 0, profit: 0, who: new Set(), lossWho: new Set() }; map.set(k * 2 + (p.side === 'long' ? 0 : 1), b); }
+    if ((p.upnl ?? 0) < 0) { b.loss += p.usd; b.lossWho.add(p.address); } else b.profit += p.usd;
+    b.who.add(p.address);
+  }
+  const all = [...map.values()].sort((a, b) => a.lo - b.lo);
+  const clusters: LiqCluster[] = [];
+  for (const side of ['long', 'short'] as const) {
+    const s = all.filter(b => b.side === side), total = s.reduce((a, b) => a + b.loss, 0);
+    if (!total) continue;
+    let best: { i: number; n: number; usd: number } | null = null;
+    for (let i = 0; i < s.length; i++) {
+      let usd = 0;
+      for (let n = 0; n < 3 && i + n < s.length; n++) {
+        if (n && s[i + n]!.lo - s[i + n - 1]!.hi > step * 0.01) break;
+        usd += s[i + n]!.loss;
+        if (!best || usd > best.usd) best = { i, n: n + 1, usd };
+      }
+    }
+    if (!best) continue;
+    const run = s.slice(best.i, best.i + best.n), who = new Set(run.flatMap(b => [...b.lossWho]));
+    clusters.push({ side, lo: run[0]!.lo, hi: run[run.length - 1]!.hi, usd: best.usd, wallets: who.size, share: best.usd / total });
+  }
+  return { bins: all.map(({ who: _w, lossWho: _l, ...b }) => b), clusters };
+}

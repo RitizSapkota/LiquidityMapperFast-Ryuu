@@ -12,6 +12,7 @@ import { CHART_TYPES, type ChartType } from '../chart-type.ts';
 import { CROSS_STYLES, chartLook, setChartLook, type CrossStyle } from '../chart-look.ts';
 import { mountCohortLayers, PARTS } from './cohort-layers.ts';
 import { mountWalletBubbles, bubblesMenuWords } from '../wallets/bubbles.ts';
+import { freeDelayMinutes } from '../delayed.ts';
 
 /**
  * Ryuu Capital (2026-12-06): the clean chart (`/chart`, the second chart). A slim bar over the map takes the place of the terminal's decks:
@@ -328,6 +329,8 @@ export function mountCleanChart(app: HTMLElement, host: CleanHost): void {
   gear.onclick = () => { const all = !showAllTools(); setShowAllTools(all); document.documentElement.classList.toggle('clean-chart', !all); gear.setAttribute('aria-pressed', String(all)); dispatchEvent(new Event('resize')); };
   gear.setAttribute('aria-pressed', String(showAllTools()));
   const back = h('a', { class: 'cc-back', href: '/terminal/', textContent: '← Terminal', title: 'Back to the full Ryuu Terminal' });
+  // Ryuu (2026-12-15, owner): the free chart has no way into the terminal (its notice offers the membership instead).
+  if (freeDelayMinutes() > 0) { back.hidden = true; back.style.display = 'none'; gear.title = 'All tools: show every chart tool under this bar'; }
   back.onclick = e => { try { if (window.opener && !window.opener.closed && window.opener.location.pathname.startsWith('/terminal')) { e.preventDefault(); window.opener.focus(); } } catch { /* another origin: follow the link */ } };
 
   // Directive 20 §3.2 (2026-12-08): the Hyperliquid wallet-group layers (cohort-layers.ts), from free public data; each off until chosen.

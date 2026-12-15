@@ -5,6 +5,7 @@
  * being received as it should.
  */
 import { t } from '../i18n.ts';
+import { freeDelayMinutes } from '../delayed.ts';
 import { venueLabel } from '../venues.ts';
 import { inCoins } from '../units.ts';
 import type { CellAnswer } from '../cell-sources.ts';
@@ -39,6 +40,14 @@ export function toggleBookCheck(host: BookCheckHost): void {
   const bar = h('div', 'bc-bar'); bar.append(band, run);
   const out = h('div', 'bc-out');
   const foot = h('p', 'bc-note', t('* This exchange publishes only the levels nearest the price: it is compared over that part of the band and left out of the overall figure. Our side is the newest column the heatmap drew, so the 1m timeframe gives the closest read. Books change every second, so a few percent apart is normal. Market data & educational analytics. Not financial advice.'));
+  // The free chart runs behind the market: a check reads the exchanges' books as they are now, so it is for members (delayed.ts).
+  if (freeDelayMinutes() > 0) {
+    const join = h('a', 'bc-run', t('Go live · {price}/month', { price: document.documentElement.dataset.price || '$45' })) as HTMLAnchorElement;
+    join.href = '/join';
+    panel.append(head, intro, h('p', 'bc-note', t('Book check reads every exchange\'s live order book, so it is for members. The free chart runs 5 minutes behind the market.')), join);
+    document.body.append(panel);
+    return;
+  }
   panel.append(head, intro, bar, out, foot);
   document.body.append(panel);
 

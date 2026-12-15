@@ -89,6 +89,7 @@ export const DEFAULTS = {
   flag_walls: 'everyone', heat_default: 'thermal-walls',
   // Ryuu (2026-12-15, owner): wallet bubbles on the chart (tracked wallets' positions at their entry, by profit tier) and the /wallet page.
   flag_wbubbles: 'everyone',
+  flag_wliqs: 'everyone',
   // Ryuu (2026-12-15, owner): order-flow signals on the chart (delta divergence, exhaustion; src/app/signals/).
   flag_signals: 'everyone',
   // Ryuu (2026-12-15, owner): news on the chart (src/app/signals/news.ts).

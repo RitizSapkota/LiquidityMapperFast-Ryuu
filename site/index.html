@@ -67,8 +67,8 @@
           <p class="hero-note">BTC <span class="price-chip"><b data-hero-price>—</b> USDT</span> &nbsp;Runs in your browser. Nothing to install.</p>
         </div>
         <figure class="showcase reveal" data-showcase data-flag="tour">
-          <video playsinline muted preload="metadata" poster="media/terminal-tour-poster.jpg" aria-label="A two-minute narrated tour of the Ryuu Terminal" data-src="/media/ryuu_terminal_tour_2min.mp4" data-fallback="/media/terminal-tour.mp4"><track kind="captions" srclang="en" label="English" src="/media/ryuu_terminal_tour_2min.vtt" default></video>
-          <button type="button" class="sc-big" data-sc-big><span class="sc-big-icon" aria-hidden="true"></span>Play the 2-min tour<small>with sound</small></button>
+          <video playsinline muted preload="metadata" poster="media/ryuu-launch-poster.jpg" aria-label="The Ryuu Terminal launch film" data-src="/media/ryuu-launch-16x9.mp4" data-fallback="/media/terminal-tour.mp4"></video>
+          <button type="button" class="sc-big" data-sc-big><span class="sc-big-icon" aria-hidden="true"></span>Play the launch film<small>55 s · with sound</small></button>
           <figcaption class="sc-ctl">
             <input type="range" min="0" max="1000" value="0" step="1" aria-label="Seek" data-sc-seek>
             <div class="sc-row">
@@ -172,6 +172,9 @@
             <div><h3>See the walls before price gets there.</h3>
               <ul><li>The order books of 11 markets on 7 exchanges, spot and perpetual, on one heatmap. Walls light up; pulled orders vanish.</li>
                 <li>Pick the venues and isolate one on hover; switch between dollars and coins.</li>
+                <li>Key bands: the walls that keep holding, drawn as clean straight levels with how long each has held.</li>
+                <li>Book check: our heatmap against each exchange's own order book, live, with an agreement score. Your proof the map is right.</li>
+                <li>News on chart: headlines marked at the minute they broke, switchable on and off.</li>
                 <li>Liquidation levels: where leveraged positions would be force-closed, with the dollars at each price.</li>
                 <li>Alerts to your phone or Discord; replay any recorded moment at up to 300×.</li></ul></div>
             <img src="media/feat-liquidity.jpg" alt="The Ryuu Terminal heatmap on BTCUSDT with resting walls and liquidation levels" loading="lazy" width="1280" height="720">
@@ -180,6 +183,7 @@
             <div><h3>Inside every candle.</h3>
               <ul><li>Footprint: bid and ask volume at every price, aggregated or split by exchange, with imbalances.</li>
                 <li>Absorption: where resting orders swallowed market orders.</li>
+                <li>Flow signals: delta divergence and exhaustion marked on the candles where they happen.</li>
                 <li>Session TPO, volume profiles with value areas, VWAPs with bands.</li>
                 <li>If Price Gets Here: the liquidations, stops and take-profits waiting at each level.</li></ul></div>
             <img src="media/feat-footprint.jpg" alt="Footprint candles with bid and ask volume on the Ryuu Pro Clean Chart" loading="lazy" width="1280" height="720">
@@ -187,6 +191,8 @@
           <div class="fx-panel" role="tabpanel" id="fx-p3" aria-labelledby="fx-t3" hidden>
             <div><h3>Follow the big money.</h3>
               <ul><li>Smart Money &amp; Cohorts (members): what the most and least profitable Hyperliquid traders hold, and where their stops and liquidations sit.</li>
+                <li>Wallet bubbles: every tracked wallet's position on the chart at its entry price, by profit tier, one click from its wallet page.</li>
+                <li>Liquidation clusters: where losing traders' liquidations bunch up, boxed on the chart with the dollars at stake.</li>
                 <li>Winners against rekt: who is buying and selling, minute by minute.</li>
                 <li>Spot ETF flows for BTC, ETH and SOL, by fund and by day.</li>
                 <li>Track your own wallets and see every position change.</li></ul></div>
@@ -230,7 +236,7 @@
             <p class="muted" style="margin:0" data-plan-show="life" hidden>The terminal, the desk chat and the Academy. Pay once: no subscription, nothing renews and nothing to cancel.</p>
             <ul>
               <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12l5 5L20 7"/></svg>Ryuu Terminal: every feature, coin and timeframe</li>
-              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12l5 5L20 7"/></svg>Smart Money &amp; Cohorts and Astraeus AI</li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12l5 5L20 7"/></svg>Smart Money &amp; Cohorts, wallet bubbles and Astraeus AI</li>
               <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12l5 5L20 7"/></svg>Members' desk chat: briefings, levels and chart reviews</li>
               <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12l5 5L20 7"/></svg>Ryuu Academy: lessons from basics to execution</li>
             </ul>

@@ -1,0 +1,70 @@
+# Ryuu Capital (2026-12-15, owner): keeps this fork up to date with the original project automatically.
+# Every day it fetches Karlheinzniebuhr/LiquidityMapperFast and merges its master into the branch `upstream-sync` (made from our master).
+# A clean merge opens (or refreshes) a pull request into master for the owner to look over; a merge that conflicts opens an issue.
+# It never deploys: the live site changes only when the owner merges the pull request and runs deploy.ps1.
+# Needs, once: Settings > Actions > General > Workflow permissions > "Allow GitHub Actions to create and approve pull requests".
+name: Upstream sync
+
+on:
+  schedule:
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: upstream-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      UPSTREAM: https://github.com/Karlheinzniebuhr/LiquidityMapperFast.git
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+          fetch-depth: 0
+      - name: Merge upstream into upstream-sync
+        id: merge
+        run: |
+          git config user.name 'ryuu-sync-bot'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git remote add upstream "$UPSTREAM"
+          git fetch upstream master
+          if git merge-base --is-ancestor upstream/master HEAD; then
+            echo "state=current" >> "$GITHUB_OUTPUT"; echo "::notice::Already up to date with upstream."; exit 0
+          fi
+          count=$(git rev-list --count HEAD..upstream/master)
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+          git checkout -B upstream-sync
+          if git merge --no-edit upstream/master -m "Merge upstream LiquidityMapperFast ($count new commits)"; then
+            git push --force origin upstream-sync
+            echo "state=merged" >> "$GITHUB_OUTPUT"
+          else
+            git diff --name-only --diff-filter=U > conflicts.txt
+            git merge --abort
+            echo "state=conflict" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Open or refresh the pull request
+        if: steps.merge.outputs.state == 'merged'
+        run: |
+          body="Automatic sync: ${{ steps.merge.outputs.count }} new commits from the original project. Check the brand (no outside names on screen), run the tests, then merge and deploy with deploy.ps1. Nothing is published until then."
+          if [ -z "$(gh pr list --head upstream-sync --base master --state open --json number --jq '.[].number')" ]; then
+            gh pr create --head upstream-sync --base master --title "Upstream sync: ${{ steps.merge.outputs.count }} new commits" --body "$body"
+          else
+            gh pr edit upstream-sync --title "Upstream sync: ${{ steps.merge.outputs.count }} new commits" --body "$body"
+          fi
+      - name: Report a conflict
+        if: steps.merge.outputs.state == 'conflict'
+        run: |
+          title="Upstream sync needs a hand: merge conflicts"
+          if [ -z "$(gh issue list --state open --search "$title in:title" --json number --jq '.[].number')" ]; then
+            { echo "The original project has ${{ steps.merge.outputs.count }} new commits that do not merge cleanly. Files in conflict:"; echo; sed 's/^/- /' conflicts.txt; echo; echo "Ask Claude to merge upstream in the lt-sync folder."; } > body.md
+            gh issue create --title "$title" --body-file body.md
+          fi
