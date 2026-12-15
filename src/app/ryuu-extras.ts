@@ -20,6 +20,8 @@ const HEAT_OFF = 'hlm-ryuu-heat-off', SIMPLE = 'hlm-ryuu-simple', STARTED = 'hlm
 /** Read once and kept: the heatmap asks every frame. */
 let heatIsOff: boolean | null = null;
 
+/** The page's own storage read without the second chart's prefix (the Desk's keys, for `syncVenues`). */
+let rawGet: ((key: string) => string | null) | null = null;
 /** Run before anything reads storage (boot.ts): in the second chart, its keys are its own. */
 export function isolateSecondChart(): void {
   if (!SECOND_CHART || typeof Storage === 'undefined') return;
@@ -27,6 +29,17 @@ export function isolateSecondChart(): void {
   try { ls = window.localStorage; } catch { return; }
   const own = (key: string): string => key.startsWith('hlm-') && !SHARED.has(key) ? PREFIX + key : key;
   const proto = Storage.prototype, get = proto.getItem, set = proto.setItem, remove = proto.removeItem;
+  // Ryuu (2026-12-15, owner): the free chart (a visitor with no account; the server marks the page `data-access="delayed"`) keeps its
+  // settings for this visit only: nothing is written to the browser, so every visit starts from the defaults. Members' pages save as usual.
+  if (document.documentElement.dataset.access === 'delayed') {
+    const memory = new Map<string, string>();
+    proto.getItem = function (this: Storage, key: string) { return this === ls ? memory.get(String(key)) ?? null : get.call(this, key); };
+    proto.setItem = function (this: Storage, key: string, value: string) { if (this === ls) memory.set(String(key), String(value)); else set.call(this, key, value); };
+    proto.removeItem = function (this: Storage, key: string) { if (this === ls) memory.delete(String(key)); else remove.call(this, key); };
+    document.documentElement.classList.add('chart-2');
+    return;
+  }
+  rawGet = key => get.call(ls, key);
   proto.getItem = function (this: Storage, key: string) { return get.call(this, this === ls ? own(String(key)) : key); };
   proto.setItem = function (this: Storage, key: string, value: string) { set.call(this, this === ls ? own(String(key)) : key, value); };
   proto.removeItem = function (this: Storage, key: string) { remove.call(this, this === ls ? own(String(key)) : key); };
@@ -69,4 +82,31 @@ export function openOtherChart(): void {
   if (SECOND_CHART) url.searchParams.delete('chart'); else url.searchParams.set('chart', '2');
   const w = window.open(url.toString(), SECOND_CHART ? 'ryuu-chart-1' : 'ryuu-chart-2');
   w?.focus();
+}
+
+/**
+ * Ryuu (2026-12-15, owner): the venues switched on and Both / Spot / Perp are one choice for the terminal's tabs. The Chart tab keeps its
+ * other settings apart (`isolateSecondChart`), but it reads the Desk's venues when it opens and both follow each other's changes after,
+ * so the tape, the flow and the book count the same markets in every tab (a Chart tab with its own older choice had lost the spot venues).
+ */
+type VenueChoice = Pick<Store['state'], 'disabledVenues' | 'scope'>;
+const DESK_KEY = 'hlm-app-v2', CHART_KEY = PREFIX + 'hlm-app-v2';
+function venueChoice(text: string | null): VenueChoice | null {
+  try {
+    const v = text ? JSON.parse(text) as Partial<VenueChoice> : null;
+    if (!v || !Array.isArray(v.disabledVenues) || !v.disabledVenues.every(x => typeof x === 'string')) return null;
+    return { disabledVenues: v.disabledVenues, scope: v.scope === 'spot' || v.scope === 'perp' ? v.scope : 'all' };
+  } catch { return null; }
+}
+export function syncVenues(store: Store): void {
+  if (EMBEDDED && !SECOND_CHART) return;
+  const other = SECOND_CHART ? DESK_KEY : CHART_KEY;
+  const apply = (c: VenueChoice | null): void => {
+    if (!c) return;
+    const s = store.state, same = s.scope === c.scope && s.disabledVenues.length === c.disabledVenues.length && s.disabledVenues.every(v => c.disabledVenues.includes(v));
+    if (!same) store.set({ disabledVenues: [...c.disabledVenues], scope: c.scope });
+  };
+  // The Chart tab opens on the Desk's choice; storage reads the raw key (the second chart's own reads are prefixed).
+  if (SECOND_CHART && rawGet) { try { apply(venueChoice(rawGet(DESK_KEY))); } catch { /* storage off */ } }
+  addEventListener('storage', e => { if (e.key === other) apply(venueChoice(e.newValue)); });
 }

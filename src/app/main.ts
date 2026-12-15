@@ -1,4 +1,4 @@
-import { EMBEDDED, SECOND_CHART, cleanSecondChart } from './ryuu-extras.ts';
+import { EMBEDDED, SECOND_CHART, cleanSecondChart, syncVenues } from './ryuu-extras.ts';
 import { Hub, TIMEFRAMES } from './hub.ts';
 import { ServerSource } from './server-source.ts';
 import { BrowserSource } from './browser-source.ts';
@@ -75,6 +75,7 @@ import { foldPatch, matchShortcut, togglePatch } from './shortcuts.ts';
 import { ReplayBar } from './replay/bar.ts';
 import { delayed, pageNow, replaying, replayView, startDelay } from './replay/clock.ts';
 import { delayNotice, freeDelayMinutes } from './delayed.ts';
+import { mountPen } from './draw/pen.ts';
 import { DrawController } from './draw/controller.ts';
 import type { PriceLook } from './draw/alerts.ts';
 import { Notify } from './notify/notify.ts';
@@ -775,6 +776,13 @@ async function main(): Promise<void> {
   heat.root.append(drawBar.rail, drawBar.editor, drawBar.say, drawBar.phoneButton);
   heat.onDrawFrame = f => drawBar.place(f);
   toolbar.setDrawButton(drawBar.button);
+  // Ryuu (2026-12-15, owner): the drawing tools are out on the chart's left from the start, as on the usual charting sites, with a pen
+  // for freehand drawing (draw/pen.ts). The free chart has no drawing tools at all (EMA and SMA only).
+  if (!freeDelayMinutes()) {
+    const pen = mountPen({ box: () => heat.plotBox(), at: (x, y) => heat.penAt(x, y), coin: () => currentCoin().coin, redraw: () => heat.invalidate() });
+    drawBar.rail.insertBefore(pen, drawBar.rail.querySelector('.draw-sep'));
+    if (!compactBar()) drawBar.toggle(true);
+  }
   toolbar.onPreviewChartType = id => { heat.previewChartType = id; heat.invalidate(); };
   toolbar.onPreviewHeatScale = scale => heat.previewScale(scale);
   toolbar.onWarmHeatScales = hold => heat.warmScales(hold);
@@ -841,6 +849,7 @@ async function main(): Promise<void> {
   toolbar.keyHistory = hub.keyHistory;
   toolbar.liqSource = hub.liqLevels;
   cleanSecondChart(store, DEFAULT_SHOW);
+  syncVenues(store);
   // Ryuu Capital (2026-12-06): the second chart is the clean chart (/chart): a slim bar of its own, the drawing rail out from the start.
   if (SECOND_CHART) void import('./guide/clean-chart.ts').then(m => m.mountCleanChart(app, {
     store, scripts: script, rail: drawBar.rail, hostMarket: (el, type) => toolbar.hostMarket(el, type), openDraw: () => drawBar.toggle(true), disarmDraw: () => draw.disarm(), clearDrawings: () => draw.removeAll(),

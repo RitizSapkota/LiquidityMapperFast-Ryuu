@@ -153,6 +153,10 @@ async function route(context) {
       const to = new URL('/account', url.origin); to.searchParams.set('first', '1'); to.searchParams.set('next', url.pathname + url.search);
       return new Response(null, { status: 302, headers: { Location: to.toString(), 'Cache-Control': 'no-store', ...(member.refresh ? { 'Set-Cookie': member.refresh } : {}) } });
     }
+    // Ryuu (2026-12-15, owner): a member who opens the free chart (/chart, or signs in from it) goes straight into the live terminal.
+    if (html && url.pathname.startsWith('/terminal') && url.searchParams.get('free') === '1') {
+      return new Response(null, { status: 302, headers: { Location: new URL('/terminal/', url.origin).toString(), 'Cache-Control': 'no-store', ...(member.refresh ? { 'Set-Cookie': member.refresh } : {}) } });
+    }
     const served = await next();
     const res = new Response(served.body, served);
     res.headers.set('Cache-Control', 'private, no-store');

@@ -97,6 +97,7 @@ import { paintKeyWalls } from '../keywalls/paint.ts';
 import { detectSignals, type Signal } from '../signals/detect.ts';
 import { signalsOn } from '../signals/state.ts';
 import { chartNewsOn, newsFor } from '../signals/news.ts';
+import { penStrokes } from '../draw/pen.ts';
 
 /** One Key band: a level that held over its threshold from `t0` to `t1` (`HeatPane.#bandRuns`). */
 interface BandRun { price: number; t0: number; t1: number; strength: number; bid: boolean; live: boolean; /** 0 the most important level in view. */ rank: number }
@@ -2378,6 +2379,7 @@ export class HeatPane {
     this.#paintBandTouches(ctx, state, pw, ph); // Key bands: where the price met the strongest levels
     this.#paintSignals(ctx, state, pw, ph); // order-flow signals (signals/), over the candles
     this.#paintNews(ctx, state, pw, ph); // news on the chart (signals/news.ts)
+    this.#paintPen(ctx, pw, ph); // the pen's freehand strokes (draw/pen.ts)
     this.#paintKeyWalls(ctx, state, pw, ph); // their names claim the board before the other lines' do: they are the most current
     // The Volume profile's, the key levels' and the VWAP's names at the lines' right ends share one board, so none is printed over another.
     this.#valueTags = this.#paintValueLines(ctx, state, pw, ph);
@@ -7207,6 +7209,24 @@ export class HeatPane {
   /** Where `price` is drawn, in window pixels (y), and the price at a window height. */
   yOfPrice(price: number): number { return this.overlay.getBoundingClientRect().top + this.view.yOf(price, this.plotH); }
   priceAtY(clientY: number): number { return this.view.pOf(clientY - this.overlay.getBoundingClientRect().top, this.plotH); }
+  /** Ryuu (2026-12-15): the time and price under a window point, for the pen (draw/pen.ts). */
+  penAt(clientX: number, clientY: number): [number, number] {
+    const r = this.overlay.getBoundingClientRect();
+    return [this.view.tOf(clientX - r.left - this.#left, this.plotW), this.view.pOf(clientY - r.top, this.plotH)];
+  }
+  /** The pen's strokes, in time and price, so they move with the candles. */
+  #paintPen(ctx: CanvasRenderingContext2D, pw: number, ph: number): void {
+    const list = penStrokes(currentCoin().coin);
+    if (!list.length) return;
+    const v = this.view;
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const st of list) {
+      ctx.beginPath(); ctx.strokeStyle = st.color; ctx.lineWidth = st.width;
+      st.points.forEach(([t, p], i) => { const x = v.xOf(t, pw), y = v.yOf(p, ph); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
 
   /** The clean chart's wheel: add this turn's factors to what is still to come, and ease them in (about 55 ms per e-fold). */
   #glideBy(price: { factor: number; hold: number } | null | undefined, time: { factor: number; hold: number } | null | undefined): void {

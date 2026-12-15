@@ -4847,5 +4847,7 @@
  "Losing traders' short liquidations: {usd} at {lo} – {hi}": "Zarardaki shortların likidasyonları: {usd}, {lo} – {hi}",
  "Liq clusters": "Likidasyon kümeleri",
  "Where losing traders' liquidations bunch up, and a liquidation profile beside the bubbles": "Zarardaki traderların likidasyonlarının yığıldığı yer ve balonların yanında bir likidasyon profili",
- "Book check reads every exchange's live order book, so it is for members. The free chart runs 5 minutes behind the market.": "Book check her borsanın canlı emir defterini okur, bu yüzden üyeler içindir. Ücretsiz grafik piyasanın 5 dakika gerisinde çalışır."
+ "Book check reads every exchange's live order book, so it is for members. The free chart runs 5 minutes behind the market.": "Book check her borsanın canlı emir defterini okur, bu yüzden üyeler içindir. Ücretsiz grafik piyasanın 5 dakika gerisinde çalışır.",
+ "Clear": "Temizle",
+ "Pen: draw freehand on the chart. Ctrl+Z takes the last stroke back, Esc puts the pen down.": "Kalem: grafiğe serbest çizin. Ctrl+Z son çizgiyi geri alır, Esc kalemi bırakır."
 }

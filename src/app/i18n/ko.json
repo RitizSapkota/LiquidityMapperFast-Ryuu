@@ -4626,5 +4626,7 @@
  "Losing traders' short liquidations: {usd} at {lo} – {hi}": "손실 중인 숏 청산: {usd}, {lo} – {hi}",
  "Liq clusters": "청산 클러스터",
  "Where losing traders' liquidations bunch up, and a liquidation profile beside the bubbles": "손실 중인 트레이더의 청산이 몰린 곳과 버블 옆의 청산 프로필",
- "Book check reads every exchange's live order book, so it is for members. The free chart runs 5 minutes behind the market.": "Book check는 각 거래소의 실시간 호가창을 읽으므로 회원 전용입니다. 무료 차트는 시장보다 5분 늦습니다."
+ "Book check reads every exchange's live order book, so it is for members. The free chart runs 5 minutes behind the market.": "Book check는 각 거래소의 실시간 호가창을 읽으므로 회원 전용입니다. 무료 차트는 시장보다 5분 늦습니다.",
+ "Clear": "지우기",
+ "Pen: draw freehand on the chart. Ctrl+Z takes the last stroke back, Esc puts the pen down.": "펜: 차트에 자유롭게 그립니다. Ctrl+Z는 마지막 획을 취소하고 Esc는 펜을 내려놓습니다."
 }

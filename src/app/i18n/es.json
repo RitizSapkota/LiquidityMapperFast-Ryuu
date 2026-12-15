@@ -4940,5 +4940,7 @@
  "Losing traders' short liquidations: {usd} at {lo} – {hi}": "Liquidaciones de cortos perdedores: {usd} en {lo} – {hi}",
  "Liq clusters": "Clústeres de liq.",
  "Where losing traders' liquidations bunch up, and a liquidation profile beside the bubbles": "Dónde se acumulan las liquidaciones de los traders perdedores, y un perfil de liquidaciones junto a las burbujas",
- "Book check reads every exchange's live order book, so it is for members. The free chart runs 5 minutes behind the market.": "Book check lee el libro de órdenes en vivo de cada exchange, por eso es para miembros. El gráfico gratuito va 5 minutos por detrás del mercado."
+ "Book check reads every exchange's live order book, so it is for members. The free chart runs 5 minutes behind the market.": "Book check lee el libro de órdenes en vivo de cada exchange, por eso es para miembros. El gráfico gratuito va 5 minutos por detrás del mercado.",
+ "Clear": "Borrar",
+ "Pen: draw freehand on the chart. Ctrl+Z takes the last stroke back, Esc puts the pen down.": "Lápiz: dibuja a mano alzada en el gráfico. Ctrl+Z deshace el último trazo, Esc suelta el lápiz."
 }

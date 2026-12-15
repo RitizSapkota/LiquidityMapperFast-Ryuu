@@ -5022,5 +5022,7 @@
  "Losing traders' short liquidations: {usd} at {lo} – {hi}": "Ліквідації збиткових шортів: {usd} на {lo} – {hi}",
  "Liq clusters": "Кластери ліквід.",
  "Where losing traders' liquidations bunch up, and a liquidation profile beside the bubbles": "Де скупчуються ліквідації збиткових трейдерів, і профіль ліквідацій поруч із бульбашками",
- "Book check reads every exchange's live order book, so it is for members. The free chart runs 5 minutes behind the market.": "Book check читає живий стакан кожної біржі, тому він для учасників. Безкоштовний графік відстає від ринку на 5 хвилин."
+ "Book check reads every exchange's live order book, so it is for members. The free chart runs 5 minutes behind the market.": "Book check читає живий стакан кожної біржі, тому він для учасників. Безкоштовний графік відстає від ринку на 5 хвилин.",
+ "Clear": "Очистити",
+ "Pen: draw freehand on the chart. Ctrl+Z takes the last stroke back, Esc puts the pen down.": "Перо: малюйте від руки на графіку. Ctrl+Z скасовує останній штрих, Esc прибирає перо."
 }

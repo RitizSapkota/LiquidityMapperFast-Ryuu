@@ -4626,5 +4626,7 @@
  "Losing traders' short liquidations: {usd} at {lo} – {hi}": "亏损空单的清算：{usd}，位于 {lo} – {hi}",
  "Liq clusters": "清算集群",
  "Where losing traders' liquidations bunch up, and a liquidation profile beside the bubbles": "亏损交易者的清算聚集之处，以及气泡旁的清算分布",
- "Book check reads every exchange's live order book, so it is for members. The free chart runs 5 minutes behind the market.": "Book check 读取每家交易所的实时订单簿，因此仅限会员。免费图表比市场延迟 5 分钟。"
+ "Book check reads every exchange's live order book, so it is for members. The free chart runs 5 minutes behind the market.": "Book check 读取每家交易所的实时订单簿，因此仅限会员。免费图表比市场延迟 5 分钟。",
+ "Clear": "清除",
+ "Pen: draw freehand on the chart. Ctrl+Z takes the last stroke back, Esc puts the pen down.": "画笔：在图表上自由绘制。Ctrl+Z 撤销上一笔，Esc 放下画笔。"
 }

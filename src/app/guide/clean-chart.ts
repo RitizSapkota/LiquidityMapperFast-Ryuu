@@ -13,6 +13,8 @@ import { CROSS_STYLES, chartLook, setChartLook, type CrossStyle } from '../chart
 import { mountCohortLayers, PARTS } from './cohort-layers.ts';
 import { mountWalletBubbles, bubblesMenuWords } from '../wallets/bubbles.ts';
 import { freeDelayMinutes } from '../delayed.ts';
+import { setSignals } from '../signals/state.ts';
+import { setChartNews } from '../signals/news.ts';
 
 /**
  * Ryuu Capital (2026-12-06): the clean chart (`/chart`, the second chart). A slim bar over the map takes the place of the terminal's decks:
@@ -90,6 +92,9 @@ export function mountCleanChart(app: HTMLElement, host: CleanHost): void {
     setHeatOff(true);
   }
   liquidationKey(store);
+  // Ryuu (2026-12-15, owner): the free chart is candles, volume, EMA and SMA only: no order flow, overlays, cohorts or drawing tools.
+  const free = freeDelayMinutes() > 0;
+  if (free) freeChartOnly(store, host);
   const bar = h('header', { class: 'cc-bar', role: 'toolbar', ariaLabel: 'Chart' });
 
   // The market (2026-12-09, as on the terminal's own bar): the coin, the market (venue, pair, spot or perp), Both / Spot / Perp for the
@@ -118,6 +123,11 @@ export function mountCleanChart(app: HTMLElement, host: CleanHost): void {
       return check(i.name, i.about, on.has(indicatorId(key)), v => setIndicator(key, v));
     };
     const cat = (title: string, ...rows: HTMLElement[]): HTMLElement => h('section', { class: 'cc-cat' }, h('h5', {}, title), ...rows);
+    if (free) {
+      box.append(h('div', { class: 'cc-head' }, 'Indicators'), ind('ema'), ind('sma'),
+        h('p', { class: 'cc-note' }, 'Members get every indicator, order flow, the heatmap and the drawing tools, live.'));
+      return;
+    }
     box.classList.add('cc-wide', 'cc-picker');
     box.append(h('div', { class: 'cc-head' }, 'Indicators'), h('div', { class: 'cc-cats' },
       cat('Setups',
@@ -349,7 +359,11 @@ export function mountCleanChart(app: HTMLElement, host: CleanHost): void {
   });
   paintCohorts();
   daySession(store, host, () => store.state.theme === 'desk' && store.state.chartType === 'line' && store.state.show.candles);
-  bar.append(market, h('span', { class: 'cc-sep' }), tfs, chartType, h('span', { class: 'cc-sep' }), indicators, flow, overlays, cohorts, look, h('span', { class: 'cc-fill' }), presets, layouts, logSetup, shot, gear, back);
+  if (free) {
+    for (const p of PARTS) cohortLayers.set(p.key, false);
+    bubbles.set(false);
+    bar.append(market, h('span', { class: 'cc-sep' }), tfs, chartType, h('span', { class: 'cc-sep' }), indicators, look, h('span', { class: 'cc-fill' }), shot);
+  } else bar.append(market, h('span', { class: 'cc-sep' }), tfs, chartType, h('span', { class: 'cc-sep' }), indicators, flow, overlays, cohorts, look, h('span', { class: 'cc-fill' }), presets, layouts, logSetup, shot, gear, back);
   app.prepend(bar);
 
   const paintCounts = (): void => {
@@ -387,8 +401,24 @@ export function mountCleanChart(app: HTMLElement, host: CleanHost): void {
   const sep = host.rail.querySelector('.draw-sep');
   host.rail.prepend(cross);
   host.rail.insertBefore(measure, sep); host.rail.insertBefore(risk, sep); host.rail.insertBefore(clear, sep);
-  host.openDraw();
+  if (free) host.rail.remove(); else host.openDraw();
   host.fit();
+}
+
+/** The free chart's state, set at every opening: candles and volume, EMA and SMA kept if chosen, everything else off. */
+function freeChartOnly(store: Store, host: CleanHost): void {
+  const keep = new Set([indicatorId('ema'), indicatorId('sma')]);
+  host.scripts.setRecords(host.scripts.records.filter(r => !r.id.startsWith('ryuu-ind-') || keep.has(r.id)).map(r => keep.has(r.id) ? r : { ...r, on: false }));
+  const s = store.state, off = Object.fromEntries(Object.keys(s.show).map(k => [k, false])) as unknown as Store['state']['show'];
+  store.set({
+    show: { ...off, candles: true, volume: true, script: true },
+    tpo: { ...s.tpo, on: false }, absorption: { ...s.absorption, on: false }, liqLevels: { ...s.liqLevels, on: false },
+    liquidations: { ...s.liquidations, on: false }, keyLevels: { ...s.keyLevels, on: false }, highlight: { ...s.highlight, on: false },
+    traded: { ...s.traded, profiles: null, lines: [] },
+  });
+  setHeatOff(true);
+  setSignals(false); setChartNews(false);
+  document.documentElement.classList.add('clean-chart');
 }
 
 /**

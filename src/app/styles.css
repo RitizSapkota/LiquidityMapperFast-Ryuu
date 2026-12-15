@@ -2897,3 +2897,14 @@ html[data-layout="desktop"] .pane-head .fit-cells > .folded { display: none !imp
 .bc-na { opacity: .6; font-style: italic; }
 .bc-good { color: #2bffb0; } .bc-fair { color: #ffd166; } .bc-bad { color: #ff5c6c; } .bc-partial { opacity: .65; }
 .toolbar .bc-btn { width: 100%; text-align: left; }
+
+/* Ryuu (2026-12-15, owner): the pen (draw/pen.ts): a sheet over the plot while it is armed, and its colours and actions above it. */
+.pen-sheet { position: fixed; z-index: 40; cursor: crosshair; touch-action: none; }
+.pen-bar { position: fixed; z-index: 41; transform: translateX(-50%); display: flex; gap: 4px; align-items: center; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); box-shadow: 0 4px 16px rgb(0 0 0 / .35); }
+.pen-swatch { width: 16px; height: 16px; border-radius: 50%; border: 2px solid transparent; padding: 0; cursor: pointer; }
+.pen-swatch.on { border-color: var(--text); }
+.pen-act { height: 20px; padding: 0 7px; font: 11px system-ui, sans-serif; color: var(--text); background: transparent; border: 1px solid var(--line); border-radius: 4px; cursor: pointer; }
+.pen-act:hover { border-color: var(--accent); }
+.draw-pen.on { color: var(--accent); }
+/* Ryuu (2026-12-15, owner): the free chart is candles, volume, EMA and SMA: no flow, tape, order book or wallet columns. */
+:root[data-access="delayed"] :is(.edge-tab, .tw-tab, .draw-rail, .pen-bar, .pen-sheet) { display: none !important; }

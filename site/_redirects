@@ -1,5 +1,5 @@
-/chart /terminal/?chart=2 302
-/chart/ /terminal/?chart=2 302
+/chart /terminal/?chart=2&free=1 302
+/chart/ /terminal/?chart=2&free=1 302
 /backoffice /office 301
 /discord /chat 301
 /discord.html /chat 301

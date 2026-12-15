@@ -4626,5 +4626,7 @@
  "Losing traders' short liquidations: {usd} at {lo} – {hi}": "損失中のショートの清算: {usd}（{lo} – {hi}）",
  "Liq clusters": "清算クラスター",
  "Where losing traders' liquidations bunch up, and a liquidation profile beside the bubbles": "損失中のトレーダーの清算が集まる場所と、バブル横の清算プロファイル",
- "Book check reads every exchange's live order book, so it is for members. The free chart runs 5 minutes behind the market.": "Book check は各取引所のリアルタイム板を読むため、メンバー向けです。無料チャートは市場より5分遅れです。"
+ "Book check reads every exchange's live order book, so it is for members. The free chart runs 5 minutes behind the market.": "Book check は各取引所のリアルタイム板を読むため、メンバー向けです。無料チャートは市場より5分遅れです。",
+ "Clear": "消去",
+ "Pen: draw freehand on the chart. Ctrl+Z takes the last stroke back, Esc puts the pen down.": "ペン：チャートに手書きで描きます。Ctrl+Zで直前の線を取り消し、Escでペンを置きます。"
 }
