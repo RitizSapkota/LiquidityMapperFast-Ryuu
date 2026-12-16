@@ -4952,5 +4952,14 @@
  "DOM: the depth of market ladder, every venue switched on added up, with the trades at each price. Read only.": "DOM: la scala della profondità di mercato, sommando tutte le piazze attive, con gli scambi a ogni prezzo. Sola lettura.",
  "Sizes in USD. Read only: no orders are sent from here. Not financial advice.": "Dimensioni in USD. Sola lettura: da qui non si inviano ordini. Non è consulenza finanziaria.",
  "TPO (market profile)": "TPO (profilo di mercato)",
- "TPO: each session drawn as a market profile, a letter for every 30 minutes at each price it traded; gold box the point of control, bright rows the value area.": "TPO: ogni sessione come profilo di mercato, una lettera ogni 30 minuti a ogni prezzo scambiato; riquadro dorato il point of control, righe chiare la value area."
+ "TPO: each session drawn as a market profile, a letter for every 30 minutes at each price it traded; gold box the point of control, bright rows the value area.": "TPO: ogni sessione come profilo di mercato, una lettera ogni 30 minuti a ogni prezzo scambiato; riquadro dorato il point of control, righe chiare la value area.",
+ "Remove all drawings": "Rimuovi tutti i disegni",
+ "Remove all indicators": "Rimuovi tutti gli indicatori",
+ "Every drawing and pen stroke on this coin (locked drawings stay); Undo brings drawings back": "Ogni disegno e tratto di penna su questa moneta (i disegni bloccati restano); Annulla riporta i disegni",
+ "Turns every indicator and overlay off; each can be switched on again from Indicators": "Spegne ogni indicatore e livello; ciascuno si può riattivare da Indicatori",
+ "Indicators, panels and alerts": "Indicatori, pannelli e avvisi",
+ "Analysis hub": "Hub di analisi",
+ "Analysis hub: chart type, indicators, alerts and more": "Hub di analisi: tipo di grafico, indicatori, avvisi e altro",
+ "Pen: draw freehand on the chart; tap again to stop": "Penna: disegna a mano libera sul grafico; tocca di nuovo per fermarti",
+ "Not financial advice.": "Non è una consulenza finanziaria."
 }

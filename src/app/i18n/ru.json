@@ -5029,5 +5029,14 @@
  "DOM: the depth of market ladder, every venue switched on added up, with the trades at each price. Read only.": "DOM: лестница глубины рынка, все включённые площадки вместе, со сделками на каждой цене. Только просмотр.",
  "Sizes in USD. Read only: no orders are sent from here. Not financial advice.": "Объёмы в USD. Только просмотр: отсюда ордера не отправляются. Не финансовый совет.",
  "TPO (market profile)": "TPO (рыночный профиль)",
- "TPO: each session drawn as a market profile, a letter for every 30 minutes at each price it traded; gold box the point of control, bright rows the value area.": "TPO: каждая сессия как рыночный профиль, буква за каждые 30 минут на каждой цене сделок; золотая рамка — точка контроля, яркие строки — зона стоимости."
+ "TPO: each session drawn as a market profile, a letter for every 30 minutes at each price it traded; gold box the point of control, bright rows the value area.": "TPO: каждая сессия как рыночный профиль, буква за каждые 30 минут на каждой цене сделок; золотая рамка — точка контроля, яркие строки — зона стоимости.",
+ "Remove all drawings": "Удалить все рисунки",
+ "Remove all indicators": "Удалить все индикаторы",
+ "Every drawing and pen stroke on this coin (locked drawings stay); Undo brings drawings back": "Все рисунки и штрихи пера по этой монете (заблокированные остаются); Отменить возвращает рисунки",
+ "Turns every indicator and overlay off; each can be switched on again from Indicators": "Выключает все индикаторы и слои; каждый можно снова включить в Индикаторах",
+ "Indicators, panels and alerts": "Индикаторы, панели и оповещения",
+ "Analysis hub": "Центр анализа",
+ "Analysis hub: chart type, indicators, alerts and more": "Центр анализа: тип графика, индикаторы, оповещения и другое",
+ "Pen: draw freehand on the chart; tap again to stop": "Перо: рисуйте от руки на графике; нажмите ещё раз, чтобы закончить",
+ "Not financial advice.": "Не является финансовой рекомендацией."
 }

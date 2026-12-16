@@ -2,6 +2,7 @@
 //   kind = wallets   (§2.2) up to 10 tracked Hyperliquid wallets: key = the address, value = { label }
 //   kind = journal   (§2.4) Trade Journal entries (Log Setup snapshots included): key = the entry id, value = the entry (≤ 450 kB, 500 kept)
 //   kind = workspace (§3)   the terminal workspace: key = 'main', value = open tabs, theme and candle colours
+//   kind = charts           the charts: key = 'main', value = { at, data: { localStorage key: value } } (settings, indicators, drawings, pen)
 // GET /api/me/<kind> → { items: [{ key, value, updated }] } (newest first) · PUT { key, value } saves one · DELETE ?key= removes one.
 // Members, granted accounts and the owner. A product-review session reads an empty list and cannot save. Never anyone else's rows.
 import { json } from '../../_lib/stripe.js';
@@ -12,6 +13,8 @@ const KINDS = {
   wallets: { max: 10, size: 400, key: /^0x[0-9a-f]{40}$/ },
   journal: { max: 500, size: 450_000, key: /^[A-Za-z0-9_-]{6,40}$/ },
   workspace: { max: 1, size: 20_000, key: /^main$/ },
+  // Ryuu (2026-12-16, owner): the charts' own settings, indicators, drawings and pen strokes (guide/chart-sync.ts).
+  charts: { max: 1, size: 450_000, key: /^main$/ },
 };
 
 export async function onRequest({ request, env, params }) {

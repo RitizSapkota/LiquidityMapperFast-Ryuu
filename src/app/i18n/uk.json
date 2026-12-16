@@ -5034,5 +5034,14 @@
  "DOM: the depth of market ladder, every venue switched on added up, with the trades at each price. Read only.": "DOM: драбина глибини ринку, усі ввімкнені майданчики разом, з угодами на кожній ціні. Лише перегляд.",
  "Sizes in USD. Read only: no orders are sent from here. Not financial advice.": "Обсяги в USD. Лише перегляд: звідси ордери не надсилаються. Не фінансова порада.",
  "TPO (market profile)": "TPO (ринковий профіль)",
- "TPO: each session drawn as a market profile, a letter for every 30 minutes at each price it traded; gold box the point of control, bright rows the value area.": "TPO: кожна сесія як ринковий профіль, літера за кожні 30 хвилин на кожній ціні угод; золота рамка — точка контролю, яскраві рядки — зона вартості."
+ "TPO: each session drawn as a market profile, a letter for every 30 minutes at each price it traded; gold box the point of control, bright rows the value area.": "TPO: кожна сесія як ринковий профіль, літера за кожні 30 хвилин на кожній ціні угод; золота рамка — точка контролю, яскраві рядки — зона вартості.",
+ "Remove all drawings": "Видалити всі малюнки",
+ "Remove all indicators": "Видалити всі індикатори",
+ "Every drawing and pen stroke on this coin (locked drawings stay); Undo brings drawings back": "Усі малюнки й штрихи пера для цієї монети (заблоковані лишаються); Скасувати повертає малюнки",
+ "Turns every indicator and overlay off; each can be switched on again from Indicators": "Вимикає всі індикатори й шари; кожен можна знову ввімкнути в Індикаторах",
+ "Indicators, panels and alerts": "Індикатори, панелі та сповіщення",
+ "Analysis hub": "Центр аналізу",
+ "Analysis hub: chart type, indicators, alerts and more": "Центр аналізу: тип графіка, індикатори, сповіщення тощо",
+ "Pen: draw freehand on the chart; tap again to stop": "Перо: малюйте від руки на графіку; торкніться ще раз, щоб завершити",
+ "Not financial advice.": "Не є фінансовою порадою."
 }

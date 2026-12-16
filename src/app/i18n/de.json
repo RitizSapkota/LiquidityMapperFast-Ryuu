@@ -4865,5 +4865,14 @@
  "DOM: the depth of market ladder, every venue switched on added up, with the trades at each price. Read only.": "DOM: die Markttiefe als Leiter, alle eingeschalteten Börsen zusammengezählt, mit den Trades je Preis. Nur Ansicht.",
  "Sizes in USD. Read only: no orders are sent from here. Not financial advice.": "Größen in USD. Nur Ansicht: Von hier werden keine Orders gesendet. Keine Finanzberatung.",
  "TPO (market profile)": "TPO (Marktprofil)",
- "TPO: each session drawn as a market profile, a letter for every 30 minutes at each price it traded; gold box the point of control, bright rows the value area.": "TPO: jede Sitzung als Marktprofil, ein Buchstabe je 30 Minuten an jedem gehandelten Preis; goldener Rahmen der Point of Control, helle Zeilen die Value Area."
+ "TPO: each session drawn as a market profile, a letter for every 30 minutes at each price it traded; gold box the point of control, bright rows the value area.": "TPO: jede Sitzung als Marktprofil, ein Buchstabe je 30 Minuten an jedem gehandelten Preis; goldener Rahmen der Point of Control, helle Zeilen die Value Area.",
+ "Remove all drawings": "Alle Zeichnungen entfernen",
+ "Remove all indicators": "Alle Indikatoren entfernen",
+ "Every drawing and pen stroke on this coin (locked drawings stay); Undo brings drawings back": "Jede Zeichnung und jeder Stiftstrich dieser Münze (gesperrte Zeichnungen bleiben); Rückgängig holt Zeichnungen zurück",
+ "Turns every indicator and overlay off; each can be switched on again from Indicators": "Schaltet jeden Indikator und jede Ebene aus; jeder lässt sich unter Indikatoren wieder einschalten",
+ "Indicators, panels and alerts": "Indikatoren, Panels und Alarme",
+ "Analysis hub": "Analyse-Hub",
+ "Analysis hub: chart type, indicators, alerts and more": "Analyse-Hub: Charttyp, Indikatoren, Alarme und mehr",
+ "Pen: draw freehand on the chart; tap again to stop": "Stift: freihand auf dem Chart zeichnen; erneut tippen zum Beenden",
+ "Not financial advice.": "Keine Finanzberatung."
 }

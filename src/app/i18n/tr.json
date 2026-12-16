@@ -4859,5 +4859,14 @@
  "DOM: the depth of market ladder, every venue switched on added up, with the trades at each price. Read only.": "DOM: açık tüm borsaların toplandığı piyasa derinliği merdiveni ve her fiyattaki işlemler. Salt okunur.",
  "Sizes in USD. Read only: no orders are sent from here. Not financial advice.": "Büyüklükler USD cinsinden. Salt okunur: buradan emir gönderilmez. Yatırım tavsiyesi değildir.",
  "TPO (market profile)": "TPO (piyasa profili)",
- "TPO: each session drawn as a market profile, a letter for every 30 minutes at each price it traded; gold box the point of control, bright rows the value area.": "TPO: her seans piyasa profili olarak, işlem gören her fiyata 30 dakikada bir harf; altın çerçeve kontrol noktası, parlak satırlar değer alanı."
+ "TPO: each session drawn as a market profile, a letter for every 30 minutes at each price it traded; gold box the point of control, bright rows the value area.": "TPO: her seans piyasa profili olarak, işlem gören her fiyata 30 dakikada bir harf; altın çerçeve kontrol noktası, parlak satırlar değer alanı.",
+ "Remove all drawings": "Tüm çizimleri kaldır",
+ "Remove all indicators": "Tüm göstergeleri kaldır",
+ "Every drawing and pen stroke on this coin (locked drawings stay); Undo brings drawings back": "Bu coindeki her çizim ve kalem izi (kilitli çizimler kalır); Geri al çizimleri geri getirir",
+ "Turns every indicator and overlay off; each can be switched on again from Indicators": "Her göstergeyi ve katmanı kapatır; her biri Göstergeler’den yeniden açılabilir",
+ "Indicators, panels and alerts": "Göstergeler, paneller ve alarmlar",
+ "Analysis hub": "Analiz merkezi",
+ "Analysis hub: chart type, indicators, alerts and more": "Analiz merkezi: grafik türü, göstergeler, alarmlar ve fazlası",
+ "Pen: draw freehand on the chart; tap again to stop": "Kalem: grafiğe serbest çizim; durdurmak için yeniden dokunun",
+ "Not financial advice.": "Yatırım tavsiyesi değildir."
 }

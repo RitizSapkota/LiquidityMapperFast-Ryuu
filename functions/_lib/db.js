@@ -96,6 +96,8 @@ export const DEFAULTS = {
   flag_chartnews: 'everyone',
   flag_breaking: 'everyone',
   flag_dom: 'everyone',
+  flag_phonebar: 'everyone',
+  flag_chartsync: 'everyone',
   // Ryuu (2026-12-15, owner): Book check, exchanges' own books beside the heatmap's (src/app/bookcheck/).
   flag_bookcheck: 'everyone',
   // Ryuu (Epic 4, 2026-12-15): Member Desk Chat, /chat and the terminal's Chat tab (functions/api/chat.js). Visitors never get messages.

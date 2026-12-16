@@ -4638,5 +4638,14 @@
  "DOM: the depth of market ladder, every venue switched on added up, with the trades at each price. Read only.": "DOM: 켜진 모든 거래소를 합친 호가 사다리와 가격별 체결. 읽기 전용.",
  "Sizes in USD. Read only: no orders are sent from here. Not financial advice.": "크기는 USD 기준. 읽기 전용: 여기서 주문은 전송되지 않습니다. 투자 조언이 아닙니다.",
  "TPO (market profile)": "TPO (마켓 프로파일)",
- "TPO: each session drawn as a market profile, a letter for every 30 minutes at each price it traded; gold box the point of control, bright rows the value area.": "TPO: 각 세션을 마켓 프로파일로 표시, 30분마다 거래된 가격에 글자 하나; 금색 상자는 POC, 밝은 행은 밸류 에어리어."
+ "TPO: each session drawn as a market profile, a letter for every 30 minutes at each price it traded; gold box the point of control, bright rows the value area.": "TPO: 각 세션을 마켓 프로파일로 표시, 30분마다 거래된 가격에 글자 하나; 금색 상자는 POC, 밝은 행은 밸류 에어리어.",
+ "Remove all drawings": "모든 그리기 삭제",
+ "Remove all indicators": "모든 지표 삭제",
+ "Every drawing and pen stroke on this coin (locked drawings stay); Undo brings drawings back": "이 코인의 모든 그리기와 펜 선(잠긴 그리기는 유지). 실행 취소로 그리기를 되돌릴 수 있습니다",
+ "Turns every indicator and overlay off; each can be switched on again from Indicators": "모든 지표와 오버레이를 끕니다. 지표에서 다시 켤 수 있습니다",
+ "Indicators, panels and alerts": "지표, 패널 및 알림",
+ "Analysis hub": "분석 허브",
+ "Analysis hub: chart type, indicators, alerts and more": "분석 허브: 차트 유형, 지표, 알림 등",
+ "Pen: draw freehand on the chart; tap again to stop": "펜: 차트에 자유롭게 그리기. 다시 탭하면 종료",
+ "Not financial advice.": "투자 조언이 아닙니다."
 }

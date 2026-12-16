@@ -75,7 +75,7 @@ import { foldPatch, matchShortcut, togglePatch } from './shortcuts.ts';
 import { ReplayBar } from './replay/bar.ts';
 import { delayed, pageNow, replaying, replayView, startDelay } from './replay/clock.ts';
 import { delayNotice, freeDelayMinutes } from './delayed.ts';
-import { mountPen } from './draw/pen.ts';
+import { mountPen, setPenArmed, penArmed, clearPen } from './draw/pen.ts';
 import { DrawController } from './draw/controller.ts';
 import type { PriceLook } from './draw/alerts.ts';
 import { Notify } from './notify/notify.ts';
@@ -213,6 +213,8 @@ async function main(): Promise<void> {
   // Sprint 4 §3: the member's workspace (tabs, theme, candle colours) from their account, once the page is up.
   // Only the terminal's own page: the second chart and framed pages keep their own settings and have no tab bar.
   if (!SECOND_CHART && !EMBEDDED) setTimeout(() => { void import('./guide/workspace-sync.ts').then(m => m.syncWorkspace(store)); }, 1500);
+  // Ryuu (2026-12-16, owner): the charts' settings, indicators and drawings follow the member to any browser (guide/chart-sync.ts).
+  if (!SECOND_CHART && !EMBEDDED && !freeDelayMinutes() && !document.documentElement.dataset.preview && !switchedOff('chartsync')) void import('./guide/chart-sync.ts').then(m => m.syncCharts());
   useMarkets(() => store.state.markets);
   setTimeZone(store.state.timeZone);
   setUnits(store.state.units);
@@ -769,6 +771,11 @@ async function main(): Promise<void> {
   toolbar.attachNotify(notify, draw);
   /** The chart market's book's newest time seen: the bells' heartbeat moves on only when it does (`draw.alive`). */
   let bookStamp = 0;
+  // Ryuu (2026-12-16, owner): Remove all indicators (the chart's menu): the scripts (EMA, SMA, ...) and every lit overlay off.
+  addEventListener('ryuu-remove-indicators', () => { script.setRecords(script.records.map(r => ({ ...r, on: false }))); toolbar.removeAllIndicators();
+    // A phone has no Indicators drop-down: its chart overlays (the footprint, volume, the profile, trade bubbles) go off here too.
+    if (isPhone()) store.set({ show: { ...store.state.show, footprint: false, volume: false, profile: false, traded: false, bubbles: false } });
+    heat.invalidate(); });
   const drawBar = new DrawBar(draw, {
     settings: () => store.state.draw, setSettings: patch => store.set({ draw: { ...store.state.draw, ...patch } }),
     palette: () => paletteOf(store.state.theme), mark: () => store.state.mark.price, restingAt: price => heat.restingAt(price), replaying, redraw: () => heat.invalidate(),
@@ -779,9 +786,21 @@ async function main(): Promise<void> {
   // Ryuu (2026-12-15, owner): the drawing tools are out on the chart's left from the start, as on the usual charting sites, with a pen
   // for freehand drawing (draw/pen.ts). The free chart has no drawing tools at all (EMA and SMA only).
   if (!freeDelayMinutes()) {
-    const pen = mountPen({ box: () => heat.plotBox(), at: (x, y) => heat.penAt(x, y), coin: () => currentCoin().coin, redraw: () => heat.invalidate() });
+    const pen = mountPen({ box: () => heat.plotBox(), at: (x, y) => heat.penAt(x, y), coin: () => currentCoin().coin, redraw: () => heat.invalidate(), armed: () => draw.disarm() });
     drawBar.rail.insertBefore(pen, drawBar.rail.querySelector('.draw-sep'));
     if (!compactBar()) drawBar.toggle(true);
+    // Ryuu (2026-12-16, owner): a phone's chart bar and Analysis hub, as easy as the usual charting apps (guide/phone-bar.ts).
+    void import('./guide/phone-bar.ts').then(m => document.body.append(m.mountPhoneBar({
+      coin: () => currentCoin().coin, timeframe: () => store.state.timeframe, timeframes: Object.keys(TIMEFRAMES), setTimeframe: tf => store.set({ timeframe: tf }),
+      chartType: () => store.state.chartType, setChartType: c => store.set({ chartType: c, show: { ...store.state.show, candles: true } }),
+      openCoin: () => document.querySelector<HTMLElement>('.coin-btn')?.click(), togglePen: () => setPenArmed(!penArmed()), penOn: penArmed,
+      openDraw: () => drawBar.toggle(true), openSettings: () => document.querySelector<HTMLElement>('.more-btn')?.click(),
+      goTo: () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'g', bubbles: true })),
+      screenshot: () => void import('./screenshot/editor.ts').then(x => x.startScreenshot()), recenter: () => heat.fit(),
+      clearDrawings: () => { draw.removeAll(); clearPen(currentCoin().coin); heat.invalidate(); },
+      clearIndicators: () => window.dispatchEvent(new Event('ryuu-remove-indicators')),
+      shown: () => isPhone() && dock.tab === 'map' && !SECOND_CHART && !switchedOff('phonebar'),
+    })));
   }
   toolbar.onPreviewChartType = id => { heat.previewChartType = id; heat.invalidate(); };
   toolbar.onPreviewHeatScale = scale => heat.previewScale(scale);

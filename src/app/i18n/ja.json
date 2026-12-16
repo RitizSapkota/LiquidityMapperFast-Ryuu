@@ -4638,5 +4638,14 @@
  "DOM: the depth of market ladder, every venue switched on added up, with the trades at each price. Read only.": "DOM：有効な取引所をすべて合算した板の価格ラダーと、各価格の約定。表示のみ。",
  "Sizes in USD. Read only: no orders are sent from here. Not financial advice.": "サイズはUSD。表示のみで、ここから注文は送信されません。投資助言ではありません。",
  "TPO (market profile)": "TPO（マーケットプロファイル）",
- "TPO: each session drawn as a market profile, a letter for every 30 minutes at each price it traded; gold box the point of control, bright rows the value area.": "TPO：各セッションをマーケットプロファイルで表示。30分ごとに取引された価格へ文字を記入。金枠がPOC、明るい行がバリューエリア。"
+ "TPO: each session drawn as a market profile, a letter for every 30 minutes at each price it traded; gold box the point of control, bright rows the value area.": "TPO：各セッションをマーケットプロファイルで表示。30分ごとに取引された価格へ文字を記入。金枠がPOC、明るい行がバリューエリア。",
+ "Remove all drawings": "すべての描画を削除",
+ "Remove all indicators": "すべてのインジケーターを削除",
+ "Every drawing and pen stroke on this coin (locked drawings stay); Undo brings drawings back": "このコインのすべての描画とペンの線（ロック中の描画は残ります）。元に戻すで描画は戻ります",
+ "Turns every indicator and overlay off; each can be switched on again from Indicators": "すべてのインジケーターとオーバーレイをオフにします。インジケーターからいつでも再びオンにできます",
+ "Indicators, panels and alerts": "インジケーター、パネル、アラート",
+ "Analysis hub": "分析ハブ",
+ "Analysis hub: chart type, indicators, alerts and more": "分析ハブ：チャートタイプ、インジケーター、アラートなど",
+ "Pen: draw freehand on the chart; tap again to stop": "ペン：チャートに手書きで描画。もう一度タップで終了",
+ "Not financial advice.": "投資助言ではありません。"
 }

@@ -4952,5 +4952,14 @@
  "DOM: the depth of market ladder, every venue switched on added up, with the trades at each price. Read only.": "DOM: a escada de profundidade de mercado, somando todas as corretoras ativas, com as negociações em cada preço. Somente leitura.",
  "Sizes in USD. Read only: no orders are sent from here. Not financial advice.": "Tamanhos em USD. Somente leitura: nenhuma ordem é enviada daqui. Não é aconselhamento financeiro.",
  "TPO (market profile)": "TPO (perfil de mercado)",
- "TPO: each session drawn as a market profile, a letter for every 30 minutes at each price it traded; gold box the point of control, bright rows the value area.": "TPO: cada sessão como perfil de mercado, uma letra a cada 30 minutos em cada preço negociado; caixa dourada o ponto de controle, linhas claras a área de valor."
+ "TPO: each session drawn as a market profile, a letter for every 30 minutes at each price it traded; gold box the point of control, bright rows the value area.": "TPO: cada sessão como perfil de mercado, uma letra a cada 30 minutos em cada preço negociado; caixa dourada o ponto de controle, linhas claras a área de valor.",
+ "Remove all drawings": "Remover todos os desenhos",
+ "Remove all indicators": "Remover todos os indicadores",
+ "Every drawing and pen stroke on this coin (locked drawings stay); Undo brings drawings back": "Cada desenho e traço de caneta nesta moeda (desenhos bloqueados ficam); Desfazer traz os desenhos de volta",
+ "Turns every indicator and overlay off; each can be switched on again from Indicators": "Desliga cada indicador e camada; cada um pode ser religado em Indicadores",
+ "Indicators, panels and alerts": "Indicadores, painéis e alertas",
+ "Analysis hub": "Central de análise",
+ "Analysis hub: chart type, indicators, alerts and more": "Central de análise: tipo de gráfico, indicadores, alertas e mais",
+ "Pen: draw freehand on the chart; tap again to stop": "Caneta: desenhe à mão livre no gráfico; toque de novo para parar",
+ "Not financial advice.": "Não é aconselhamento financeiro."
 }

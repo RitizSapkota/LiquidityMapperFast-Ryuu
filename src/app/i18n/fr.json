@@ -4952,5 +4952,14 @@
  "DOM: the depth of market ladder, every venue switched on added up, with the trades at each price. Read only.": "DOM : l’échelle de profondeur de marché, toutes les plateformes activées additionnées, avec les transactions à chaque prix. Lecture seule.",
  "Sizes in USD. Read only: no orders are sent from here. Not financial advice.": "Tailles en USD. Lecture seule : aucun ordre n’est envoyé d’ici. Pas un conseil financier.",
  "TPO (market profile)": "TPO (profil de marché)",
- "TPO: each session drawn as a market profile, a letter for every 30 minutes at each price it traded; gold box the point of control, bright rows the value area.": "TPO : chaque séance en profil de marché, une lettre par tranche de 30 minutes à chaque prix échangé ; cadre doré le point de contrôle, lignes claires la zone de valeur."
+ "TPO: each session drawn as a market profile, a letter for every 30 minutes at each price it traded; gold box the point of control, bright rows the value area.": "TPO : chaque séance en profil de marché, une lettre par tranche de 30 minutes à chaque prix échangé ; cadre doré le point de contrôle, lignes claires la zone de valeur.",
+ "Remove all drawings": "Supprimer tous les dessins",
+ "Remove all indicators": "Supprimer tous les indicateurs",
+ "Every drawing and pen stroke on this coin (locked drawings stay); Undo brings drawings back": "Chaque dessin et trait de stylo sur cette crypto (les dessins verrouillés restent) ; Annuler rétablit les dessins",
+ "Turns every indicator and overlay off; each can be switched on again from Indicators": "Désactive chaque indicateur et calque ; chacun peut être réactivé depuis Indicateurs",
+ "Indicators, panels and alerts": "Indicateurs, panneaux et alertes",
+ "Analysis hub": "Centre d’analyse",
+ "Analysis hub: chart type, indicators, alerts and more": "Centre d’analyse : type de graphique, indicateurs, alertes et plus",
+ "Pen: draw freehand on the chart; tap again to stop": "Stylo : dessinez à main levée sur le graphique ; touchez à nouveau pour arrêter",
+ "Not financial advice.": "Pas un conseil financier."
 }

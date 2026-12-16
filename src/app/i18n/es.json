@@ -4952,5 +4952,14 @@
  "DOM: the depth of market ladder, every venue switched on added up, with the trades at each price. Read only.": "DOM: la escalera de profundidad de mercado, sumando todos los mercados activos, con las operaciones en cada precio. Solo lectura.",
  "Sizes in USD. Read only: no orders are sent from here. Not financial advice.": "Tamaños en USD. Solo lectura: desde aquí no se envían órdenes. No es asesoramiento financiero.",
  "TPO (market profile)": "TPO (perfil de mercado)",
- "TPO: each session drawn as a market profile, a letter for every 30 minutes at each price it traded; gold box the point of control, bright rows the value area.": "TPO: cada sesión como perfil de mercado, una letra por cada 30 minutos en cada precio negociado; recuadro dorado el punto de control, filas claras el área de valor."
+ "TPO: each session drawn as a market profile, a letter for every 30 minutes at each price it traded; gold box the point of control, bright rows the value area.": "TPO: cada sesión como perfil de mercado, una letra por cada 30 minutos en cada precio negociado; recuadro dorado el punto de control, filas claras el área de valor.",
+ "Remove all drawings": "Quitar todos los dibujos",
+ "Remove all indicators": "Quitar todos los indicadores",
+ "Every drawing and pen stroke on this coin (locked drawings stay); Undo brings drawings back": "Cada dibujo y trazo de lápiz de esta moneda (los dibujos bloqueados se quedan); Deshacer recupera los dibujos",
+ "Turns every indicator and overlay off; each can be switched on again from Indicators": "Apaga cada indicador y capa; cada uno puede volver a activarse desde Indicadores",
+ "Indicators, panels and alerts": "Indicadores, paneles y alertas",
+ "Analysis hub": "Centro de análisis",
+ "Analysis hub: chart type, indicators, alerts and more": "Centro de análisis: tipo de gráfico, indicadores, alertas y más",
+ "Pen: draw freehand on the chart; tap again to stop": "Lápiz: dibuja a mano alzada en el gráfico; toca de nuevo para parar",
+ "Not financial advice.": "No es asesoramiento financiero."
 }

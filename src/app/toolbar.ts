@@ -316,6 +316,10 @@ export class Toolbar {
     this.#labelMenus(this.store.state);
     return menu;
   }
+  /** Ryuu (2026-12-16): the chart menu's Remove all indicators: every lit row of the Indicators drop-down switched off. */
+  removeAllIndicators(): void {
+    for (const b of this.#indicatorsPop?.querySelectorAll<HTMLElement>('[data-state="on"]') ?? []) b.click();
+  }
   /** The two drop-downs say what they hold: how many indicators are on, and which markets are drawn. */
   #labelMenus(state: AppState): void {
     if (this.#indicatorsBtn && this.#indicatorsPop) {

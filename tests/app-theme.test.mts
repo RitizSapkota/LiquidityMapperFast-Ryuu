@@ -189,23 +189,23 @@ test('every visitor opens in Ryuu Obsidian until a theme is picked, whatever the
     return { theme: state.theme, themePicked: state.themePicked, slots: state.themeSlots };
   };
   try {
-    assert.equal(FIRST_THEME, 'obsidian'); assert.equal(PALETTES[FIRST_THEME]!.dark, true);
+    assert.equal(FIRST_THEME, 'desk'); assert.equal(PALETTES[FIRST_THEME]!.dark, true);
     assert.equal(DEFAULT_THEME, 'frost'); assert.equal(PALETTES[DEFAULT_THEME]!.dark, false);
-    assert.equal(PHONE_DARK_THEME, 'obsidian');
+    assert.equal(PHONE_DARK_THEME, 'desk');
     for (const [phone, dark] of [[false, false], [false, true], [true, false], [true, true]] as const) {
-      assert.equal(autoTheme(phone, dark), 'obsidian');
-      assert.deepEqual(load(null, phone, dark), { theme: 'obsidian', themePicked: false, slots: { light: 'frost', dark: 'obsidian' } }, `phone ${phone}, dark ${dark}`);
+      assert.equal(autoTheme(phone, dark), 'desk');
+      assert.deepEqual(load(null, phone, dark), { theme: 'desk', themePicked: false, slots: { light: 'frost', dark: 'desk' } }, `phone ${phone}, dark ${dark}`);
     }
     // A pick stays, whatever the device says, and takes the key's slot of its kind.
     assert.deepEqual(load({ theme: 'crimson', themePicked: true, defaultsRev: DEFAULTS_REV }, true, false), { theme: 'crimson', themePicked: true, slots: { light: 'frost', dark: 'crimson' } });
     assert.deepEqual(load({ theme: 'midnight', themePicked: true, defaultsRev: DEFAULTS_REV }, false, false).theme, 'midnight');
     assert.deepEqual(load({ theme: 'frost', themePicked: true, defaultsRev: DEFAULTS_REV }, false, true).theme, 'frost');
     // Not picked: the first theme again.
-    assert.equal(load({ theme: 'midnight', themePicked: false, defaultsRev: DEFAULTS_REV }, false, false).theme, 'obsidian');
+    assert.equal(load({ theme: 'midnight', themePicked: false, defaultsRev: DEFAULTS_REV }, false, false).theme, 'desk');
     // The light-or-dark key on a fresh page brings Ryuu Frost, and back.
     const fresh = load(null, false, false);
     assert.equal(flippedTheme({ theme: fresh.theme, themeSlots: fresh.slots }), 'frost');
-    assert.equal(flippedTheme({ theme: 'frost', themeSlots: fresh.slots }), 'obsidian');
+    assert.equal(flippedTheme({ theme: 'frost', themeSlots: fresh.slots }), 'desk');
   } finally {
     if (real.window === undefined) delete (globalThis as { window?: unknown }).window; else (globalThis as { window?: unknown }).window = real.window;
     if (real.matchMedia === undefined) delete (globalThis as { matchMedia?: unknown }).matchMedia; else (globalThis as { matchMedia?: unknown }).matchMedia = real.matchMedia;

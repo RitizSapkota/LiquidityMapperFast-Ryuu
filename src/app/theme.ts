@@ -137,9 +137,10 @@ export const DEFAULT_THEME = 'frost';
  * use the dark mode by default instead of the terminal theme"; Terminal from 2026-11-01). A phone's save from before reads Terminal as it once
  * (store.ts, revision 9). Ryuu Capital: Ryuu Obsidian.
  */
-export const PHONE_DARK_THEME = 'obsidian';
+export const PHONE_DARK_THEME = 'desk';
 /** Ryuu Capital: the theme every visitor opens in until they pick one, on a desktop and on a phone alike (store.ts `autoTheme`). */
-export const FIRST_THEME = 'obsidian';
+// Ryuu (2026-12-16, owner): Wall St (id 'desk') is the default; any change to it is carried to the other themes.
+export const FIRST_THEME = 'desk';
 /** The themes that wear Ryuu Capital's own skin (ryuu-skin.css): flat chrome, hairlines, no boxed decks. */
 export const RYUU_SKIN: ReadonlySet<string> = new Set(['obsidian', 'sapphire', 'crimson']);
 

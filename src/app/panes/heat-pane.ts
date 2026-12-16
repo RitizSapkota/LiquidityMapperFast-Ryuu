@@ -97,7 +97,7 @@ import { paintKeyWalls } from '../keywalls/paint.ts';
 import { detectSignals, type Signal } from '../signals/detect.ts';
 import { signalsOn } from '../signals/state.ts';
 import { chartNewsOn, newsFor } from '../signals/news.ts';
-import { penStrokes } from '../draw/pen.ts';
+import { penStrokes, pickPen, penPicked, clearPen } from '../draw/pen.ts';
 
 /** One Key band: a level that held over its threshold from `t0` to `t1` (`HeatPane.#bandRuns`). */
 interface BandRun { price: number; t0: number; t1: number; strength: number; bid: boolean; live: boolean; /** 0 the most important level in view. */ rank: number }
@@ -647,6 +647,9 @@ export class HeatPane {
       { id: 'goto', label: t('Go to date…'), action: true, tip: t('Go to a date and time (G)') },
       { id: 'footprint', label: t('Footprint'), checked: !!show.footprint, tip: t('Bid × ask volume inside each candle') },
       { id: 'shot', label: t('Screenshot'), action: true },
+      // Ryuu (2026-12-16, owner): clear the chart in one go, as on TradingView.
+      { id: 'clear-draw', label: t('Remove all drawings'), action: true, tip: t('Every drawing and pen stroke on this coin (locked drawings stay); Undo brings drawings back') },
+      { id: 'clear-ind', label: t('Remove all indicators'), action: true, tip: t('Turns every indicator and overlay off; each can be switched on again from Indicators') },
     ] : [];
     openMenu(anchor, [...items, ...ryuuRows], '', { onPreview: () => {}, onSelect: id => {
       opts.done?.();
@@ -660,6 +663,8 @@ export class HeatPane {
       else if (id === 'goto') key('g');
       else if (id === 'footprint') this.store.set({ show: { ...this.store.state.show, footprint: !this.store.state.show.footprint } });
       else if (id === 'shot') void import('../screenshot/editor.ts').then(m => m.startScreenshot());
+      else if (id === 'clear-draw') { draw?.removeAll(); clearPen(currentCoin().coin); }
+      else if (id === 'clear-ind') window.dispatchEvent(new Event('ryuu-remove-indicators'));
       this.invalidate();
     } }, 'left', {
       // A sheet's title: the moment and the price; on the price scale or a column beside the map, which have no moment, the price alone.
@@ -7029,6 +7034,7 @@ export class HeatPane {
           if (p.x >= card.x && p.x <= card.x + card.w && p.y >= card.y && p.y <= card.y + card.h) return;
         }
         if (p.x >= 0 && p.x <= this.plotW && p.y <= this.plotH && this.draw?.click(p, false, true)) { this.#drawClickAt = performance.now(); this.#unpin(); return; }
+        if (p.x >= 0 && p.x <= this.plotW && p.y <= this.plotH && this.#pickPen(p, true)) { this.#drawClickAt = performance.now(); this.#unpin(); return; }
         // A tap on the box that says the menu opens it (before the pin's own rule: a box kept inside the map can stand over the pin).
         if (this.#openTouchBox(p)) return;
         // Elsewhere a tap lets a pinned card go, and does nothing more (one tap, one thing).
@@ -7222,12 +7228,25 @@ export class HeatPane {
     return [this.view.tOf(clientX - r.left - this.#left, this.plotW), this.view.pOf(clientY - r.top, this.plotH)];
   }
   /** The pen's strokes, in time and price, so they move with the candles. */
+  /** A click on a pen stroke picks it (Delete takes it away); a click elsewhere lets it go. */
+  #pickPen(at: { x: number; y: number }, touch: boolean): boolean {
+    const v = this.view, pw = this.plotW, ph = this.plotH;
+    const hit = pickPen(currentCoin().coin, at.x, at.y, t => v.xOf(t, pw), p => v.yOf(p, ph), touch ? 14 : 6);
+    this.invalidate();
+    return hit;
+  }
+
   #paintPen(ctx: CanvasRenderingContext2D, pw: number, ph: number): void {
-    const list = penStrokes(currentCoin().coin);
+    const coin = currentCoin().coin, list = penStrokes(coin), picked = penPicked(coin);
     if (!list.length) return;
     const v = this.view;
     ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    for (const st of list) {
+    for (const [i, st] of list.entries()) {
+      if (i === picked) {
+        ctx.beginPath(); ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = st.width + 6;
+        st.points.forEach(([t, p], k) => { const x = v.xOf(t, pw), y = v.yOf(p, ph); if (k) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+        ctx.stroke();
+      }
       ctx.beginPath(); ctx.strokeStyle = st.color; ctx.lineWidth = st.width;
       st.points.forEach(([t, p], i) => { const x = v.xOf(t, pw), y = v.yOf(p, ph); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
       ctx.stroke();
@@ -7456,7 +7475,7 @@ export class HeatPane {
       } else if (press && !press.moved && e.button === 0) {
         // Then the drawing tools, which place a point, or select (or let go of) a drawing; a click none of them took is the cards' (`#unclaimedClick`).
         const at = local(e);
-        if (this.draw?.click(at, e.altKey, false)) this.#drawClickAt = performance.now(); else this.#unclaimedClick(at, e);
+        if (this.draw?.click(at, e.altKey, false) || this.#pickPen(at, false)) this.#drawClickAt = performance.now(); else this.#unclaimedClick(at, e);
       }
       // A right click that did not travel (`travelled`, for good once it went `DRAG_MIN_PX`): the map's menu about the cell under the press, the
       // view put back from any pixel the press zoomed (heatmap/cell-menu.ts). On the release, so a right drag (a zoom) never opens it on any system.

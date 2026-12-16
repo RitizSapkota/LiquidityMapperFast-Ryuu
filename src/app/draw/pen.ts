@@ -32,11 +32,42 @@ export function penStrokes(coin: string): readonly PenStroke[] {
 }
 export const penArmed = (): boolean => armed;
 export function onPen(f: () => void): () => void { listeners.add(f); return () => listeners.delete(f); }
-export function setPenArmed(on: boolean): void { if (armed === on) return; armed = on; changed(); }
+export function setPenArmed(on: boolean): void { if (armed === on) return; armed = on; if (on) picked = null; changed(); }
 export const penColor = (): string => color;
 export function setPenColor(c: string): void { color = c; changed(); }
 export function undoPen(coin: string): void { const l = saved[coin]; if (l?.length) { l.pop(); write(); changed(); } }
-export function clearPen(coin: string): void { if (saved[coin]?.length) { delete saved[coin]; write(); changed(); } }
+export function clearPen(coin: string): void { if (saved[coin]?.length) { delete saved[coin]; picked = null; write(); changed(); } }
+/** The strokes read again from storage (the account's copy put back; the tests). */
+export function reloadPen(): void { saved = read(); picked = null; changed(); }
+/** Every coin's strokes taken off (the chart menu's Remove all drawings). */
+export function clearAllPen(): void { saved = {}; picked = null; write(); changed(); }
+
+/** The stroke picked on the chart (a click on it with the pen down), for Delete. */
+let picked: { coin: string; index: number } | null = null;
+export const penPicked = (coin: string): number => picked && picked.coin === coin ? picked.index : -1;
+export function unpickPen(): void { if (picked) { picked = null; changed(); } }
+export function deletePicked(): boolean {
+  if (!picked) return false;
+  const l = saved[picked.coin]; if (l?.[picked.index]) { l.splice(picked.index, 1); if (!l.length) delete saved[picked.coin]; write(); }
+  picked = null; changed(); return true;
+}
+const segDist = (px: number, py: number, ax: number, ay: number, bx: number, by: number): number => {
+  const dx = bx - ax, dy = by - ay, len = dx * dx + dy * dy, k = len ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len)) : 0;
+  return Math.hypot(px - (ax + k * dx), py - (ay + k * dy));
+};
+/** Picks the newest stroke of `coin` passing within `tol` px of plot point (x, y): true when one was picked (exported for the tests). */
+export function pickPen(coin: string, x: number, y: number, px: (t: number) => number, py: (p: number) => number, tol = 6): boolean {
+  const list = saved[coin] ?? [];
+  for (let i = list.length - 1; i >= 0; i--) {
+    const pts = list[i]!.points;
+    for (let k = 0; k < pts.length; k++) {
+      const a = pts[k]!, b = pts[k + 1] ?? a;
+      if (segDist(x, y, px(a[0]), py(a[1]), px(b[0]), py(b[1])) <= tol) { picked = { coin, index: i }; changed(); return true; }
+    }
+  }
+  if (picked) { picked = null; changed(); }
+  return false;
+}
 
 /** A stroke's points with any that would not move the line by a pixel left out (kept for tests). */
 export function thinned(points: readonly [number, number][], minStep: (a: [number, number], b: [number, number]) => boolean): [number, number][] {
@@ -52,6 +83,8 @@ export interface PenHost {
   at(clientX: number, clientY: number): [number, number];
   coin(): string;
   redraw(): void;
+  /** Called when the pen is taken up, so the other drawing tools put theirs down. */
+  armed?(): void;
 }
 
 /** The pen's rail button, and the sheet that takes the pointer while it is armed. */
@@ -64,22 +97,33 @@ export function mountPen(host: PenHost): HTMLButtonElement {
     el('button', { type: 'button', class: 'pen-act', textContent: t('Undo'), onclick: () => { undoPen(host.coin()); host.redraw(); } }),
     el('button', { type: 'button', class: 'pen-act', textContent: t('Clear'), onclick: () => { clearPen(host.coin()); host.redraw(); } }),
     el('button', { type: 'button', class: 'pen-act', textContent: t('Done'), onclick: () => setPenArmed(false) }));
-  sheet.hidden = colors.hidden = true;
-  document.body.append(sheet, colors);
+  // A picked stroke's own bar (for a phone, which has no Delete key).
+  const pickBar = el('div', { class: 'pen-bar pen-pick' }, el('span', { class: 'pen-pick-name', textContent: t('Pen') }),
+    el('button', { type: 'button', class: 'pen-act danger', textContent: t('Delete'), onclick: () => { deletePicked(); host.redraw(); } }),
+    el('button', { type: 'button', class: 'pen-act', textContent: t('Done'), onclick: () => { unpickPen(); host.redraw(); } }));
+  sheet.hidden = colors.hidden = pickBar.hidden = true;
+  document.body.append(sheet, colors, pickBar);
   button.onclick = () => setPenArmed(!armed);
 
   const place = (): void => {
     const b = host.box();
     Object.assign(sheet.style, { left: `${b.left}px`, top: `${b.top}px`, width: `${b.width}px`, height: `${b.height}px` });
-    colors.style.left = `${b.left + b.width / 2}px`; colors.style.top = `${b.top + 8}px`;
+    colors.style.left = pickBar.style.left = `${b.left + b.width / 2}px`; colors.style.top = pickBar.style.top = `${b.top + 8}px`;
   };
   const sync = (): void => {
     sheet.hidden = colors.hidden = !armed;
+    pickBar.hidden = armed || penPicked(host.coin()) < 0;
     button.classList.toggle('on', armed); button.setAttribute('aria-pressed', String(armed));
     for (const s of colors.querySelectorAll<HTMLElement>('.pen-swatch')) s.classList.toggle('on', s.ariaLabel === color);
-    if (armed) place();
+    if (armed || !pickBar.hidden) place();
   };
   onPen(() => { sync(); host.redraw(); });
+  onPen(() => { if (armed) host.armed?.(); });
+  // Any other tool on the rail (or the crosshair) puts the pen down, as on TradingView.
+  document.addEventListener('pointerdown', e => {
+    const b = (e.target as Element | null)?.closest?.('.draw-rail button, .draw-bar button');
+    if (armed && b && b !== button) setPenArmed(false);
+  }, true);
   addEventListener('resize', () => { if (armed) place(); });
 
   let last = { x: 0, y: 0 };
@@ -102,6 +146,12 @@ export function mountPen(host: PenHost): HTMLButtonElement {
   // The wheel still zooms the chart under the sheet.
   sheet.addEventListener('wheel', () => { sheet.hidden = true; setTimeout(() => { if (armed) sheet.hidden = false; }, 250); }, { passive: true });
   addEventListener('keydown', e => {
+    const typing = (e.target as Element | null)?.closest?.('input, textarea, select, [contenteditable="true"]');
+    if (!armed && picked && !typing) {
+      if ((e.key === 'Delete' || e.key === 'Backspace') && !e.ctrlKey && !e.metaKey) { e.preventDefault(); e.stopImmediatePropagation(); deletePicked(); host.redraw(); }
+      else if (e.key === 'Escape') unpickPen();
+      return;
+    }
     if (!armed) return;
     if (e.key === 'Escape') setPenArmed(false);
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undoPen(host.coin()); host.redraw(); }

@@ -2962,3 +2962,33 @@ html[data-layout="desktop"] .pane-head .fit-cells > .folded { display: none !imp
 :root[data-ryuu-off~="dom"] :is(.dm-tab, .dm-panel), :root[data-access="delayed"] :is(.dm-tab, .dm-panel) { display: none !important; }
 html[data-layout^="phone"] .dm-tab { min-height: 44px; }
 @media (max-width: 700px) { .dm-tab { top: auto; bottom: 420px; transform: none; } .dm-tab.on { right: 92vw; } .dm-panel { width: 92vw; } }
+/* The pen's sheet and bar go when the pen is put down ([hidden] loses to their display otherwise). */
+.pen-sheet[hidden], .pen-bar[hidden] { display: none !important; }
+.pen-act.danger { color: var(--ask); } .pen-pick-name { padding: 0 6px; color: var(--muted); }
+
+/* Ryuu (2026-12-16, owner): the desk screens (Screener, Movers, Calendar) in the dense Wall St look in every theme: mono figures, tight rows,
+   accent tabs, long/short in the bid and ask colours. Changes to the Wall St look are made here so every theme carries them. */
+.dk-screen { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 11px; }
+.dk-screen .dk-tab { text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
+.dk-table th { font-size: 10px; letter-spacing: .05em; text-transform: uppercase; padding: 3px 6px; }
+.dk-table td { padding: 2px 6px; font-variant-numeric: tabular-nums; }
+.dk-table td.up, .dk-table .up { color: var(--bid); } .dk-table td.down, .dk-table .down { color: var(--ask); }
+.dk-table tr.go:hover td { background: color-mix(in srgb, var(--ui) 16%, var(--bg)); }
+
+/* Ryuu (2026-12-16): the phone's chart bar (guide/phone-bar.ts), above the dock on the Map tab, in the theme's colours. */
+.phone-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(62px + env(safe-area-inset-bottom, 0px)); z-index: 30; display: flex; align-items: center; gap: 4px; padding: 4px; background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 4px 16px rgba(0,0,0,.35); backdrop-filter: blur(6px); }
+.phone-bar[hidden] { display: none !important; }
+.pb-pill { display: flex; align-items: center; border-right: 1px solid var(--line); padding-right: 4px; margin-right: 2px; }
+.pb-coin, .pb-tf, .pb-btn { white-space: nowrap; font: 600 13px/1 Inter, system-ui, sans-serif; color: var(--text); background: transparent; border: 0; border-radius: 16px; height: 34px; padding: 0 10px; cursor: pointer; }
+.pb-tf { color: var(--muted); }
+.pb-btn { width: 38px; padding: 0; font-size: 17px; }
+.pb-btn.on { background: var(--ui, var(--accent)); color: var(--on-ui, #000); }
+.pb-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.pb-cell, .pb-row { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; min-height: 44px; cursor: pointer; }
+.pb-cell.on, .pb-row.on { border-color: var(--ui, var(--accent)); color: var(--ui, var(--accent)); }
+.pb-list { display: flex; flex-direction: column; gap: 6px; }
+.pb-row { text-align: left; padding: 0 14px; }
+.pb-row.danger { color: var(--ask); }
+.pb-note { color: var(--muted); font-size: 11px; margin: 10px 0 0; }
+/* Ryuu (2026-12-16): the key strip spans the toolbar exactly (its padding is 5px a side), no pixel past the page. */
+.toolbar > .desk-strip { margin-left: -5px; margin-right: -5px; max-width: calc(100% + 10px); }

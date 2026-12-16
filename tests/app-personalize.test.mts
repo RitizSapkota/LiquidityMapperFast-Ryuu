@@ -323,7 +323,7 @@ test('saved settings of any shape open the page: only saved keys, from an object
       (globalThis as { window?: unknown }).window = { innerWidth: 1600, localStorage: { getItem: () => text, setItem: () => {} } };
       const state = initialState(false, false);
       assert.equal(typeof state.heat.contrast, 'number', text);
-      assert.equal(state.theme, 'obsidian', text);
+      assert.equal(state.theme, 'desk', text);
     }
   } finally {
     if (real === undefined) delete (globalThis as { window?: unknown }).window; else (globalThis as { window?: unknown }).window = real;
@@ -339,5 +339,5 @@ test('the light-or-dark key follows a theme of one\'s own across kinds, and forg
   assert.deepEqual(slotsFor({ light: made.id, dark: 'terminal' }, made.id), { light: 'frost', dark: made.id });
   // Deleted: both slots that held it go back to the defaults.
   registerCustomThemes([]);
-  assert.deepEqual(slotsFor({ light: 'latte', dark: made.id }, 'latte'), { light: 'latte', dark: 'obsidian' });
+  assert.deepEqual(slotsFor({ light: 'latte', dark: made.id }, 'latte'), { light: 'latte', dark: 'desk' });
 });
