@@ -3107,3 +3107,56 @@ button.ct-card:hover, button.ct-card:focus-visible { border-color: var(--up, #16
 @media (max-width: 700px) { .ct-toasts { right: 8px; left: 8px; width: auto; bottom: 72px; } .ct-mi { min-height: 44px; } }
 html.ct-open .ct-toasts { right: 356px; }
 @media (max-width: 700px) { html.ct-open .ct-toasts { right: 8px; top: 56px; bottom: auto; } }
+
+/* News: estimate and tone chips (Dec 17). */
+.nw-est { font-weight: 700; letter-spacing: .04em; padding: 0 4px; border: 1px solid currentColor; border-radius: 2px; }
+.nw-est.est-above { color: var(--bid); } .nw-est.est-below { color: var(--ask); } .nw-est.est-inline { color: var(--muted, #8a8f98); }
+.nw-tone { font-weight: 700; } .nw-tone.tone-bull { color: var(--bid); } .nw-tone.tone-bear { color: var(--ask); }
+
+/* Ryuu (2026-12-17, owner: "only keep the yellow section as the tab"): the one tab bar, in the desk strip's look for every theme (its --ui
+   bar, --on-ui ink, the tab shown cut out in the page's own --bg); the desk screen's own strip in a tab keeps only its venues and feed. */
+.ws-tabs, :root[data-palette="desk"] .ws-tabs { background: var(--ui); border-bottom: 0; font-weight: 600; letter-spacing: .04em; }
+.ws-tabs .ws-name { text-transform: uppercase; }
+.ws-tab, .ws-tab:hover { color: var(--on-ui); border-radius: 0; }
+.ws-tab:hover:not(.on) { background: rgba(0,0,0,.12); color: var(--on-ui); }
+.ws-tab.on, :root[data-palette="desk"] .ws-tab.on { color: var(--ui); background: var(--bg); box-shadow: none; }
+.ws-tab .ws-x, :root[data-palette="desk"] .ws-tab.on .ws-x { color: inherit; opacity: .75; }
+.ws-tab .ws-x:hover { opacity: 1; color: var(--bg); background: var(--ask); }
+.ws-tab .ws-out, :root[data-palette="desk"] .ws-tab.on .ws-out { color: inherit; }
+.ws-plus { color: var(--on-ui); border-color: color-mix(in srgb, var(--on-ui) 45%, transparent); font-weight: 800; }
+.ws-plus:hover { border-color: var(--on-ui); background: rgba(0,0,0,.12); }
+.ws-split-btn, .ws-split-btn[aria-pressed="true"] { color: var(--on-ui); }
+.ws-tabs .ws-member, .ws-tabs .ws-member:hover { color: var(--on-ui); background: rgba(0,0,0,.14); border-color: color-mix(in srgb, var(--on-ui) 45%, transparent); box-shadow: none; }
+.dk-screen.in-tab .dk-head > :is(.dk-brand, .dk-tab:not(.dk-ven), .dk-x) { display: none; }
+.dk-screen.in-tab .dk-head { background: var(--panel); color: var(--text); border-bottom: 1px solid var(--line); }
+.dk-screen.in-tab .dk-head .dk-tab { color: var(--muted); }
+.dk-screen.in-tab .dk-head .dk-tab.on { color: var(--ui); background: transparent; box-shadow: inset 0 -2px 0 var(--ui); }
+/* Ryuu (2026-12-17, owner: "why the order book header so big"): Mode and Group side by side with their names inline, and the venue chips on
+   one line that scrolls, so the ladder starts ~80 px higher. */
+html[data-layout="desktop"] .pane.ladder > .pane-head > .fit-cells:not(.fit-measuring) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+html[data-layout="desktop"] .pane.ladder > .pane-head > .fit-cells:not(.fit-measuring) > label.ctl:not([hidden]) { grid-template-columns: auto minmax(0, 1fr) !important; column-gap: 5px; align-items: center; }
+.pane.ladder > .ladder-legend { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; }
+.pane.ladder > .ladder-legend::-webkit-scrollbar { display: none; }
+/* Ryuu (2026-12-17, owner: "make DOM more visual and animated, like our order book"): bars that glide, walls lit, flashes when size is
+   stacked or pulled and when a trade hits a row, the last price pulsing, and the bid / ask balance on top. Theme variables only. */
+.dm-row > span::before { opacity: .38; transition: width .28s ease-out; border-radius: 1px; }
+.dm-bid::before { background: linear-gradient(to left, var(--bid), color-mix(in srgb, var(--bid) 35%, transparent)); }
+.dm-ask::before { background: linear-gradient(to right, var(--ask), color-mix(in srgb, var(--ask) 35%, transparent)); }
+.dm-row { transition: background .3s; }
+.dm-row.wall-b { background: color-mix(in srgb, var(--bid) 10%, transparent); box-shadow: inset 2px 0 0 var(--bid); }
+.dm-row.wall-a { background: color-mix(in srgb, var(--ask) 10%, transparent); box-shadow: inset -2px 0 0 var(--ask); }
+.dm-row:is(.wall-b, .wall-a) > :is(.dm-bid, .dm-ask) { font-weight: 800; text-shadow: 0 0 8px currentColor; }
+.dm-row:is(.wall-b, .wall-a) > span::before { opacity: .6; }
+.dm-row.spread > .dm-px { color: var(--text); background: color-mix(in srgb, var(--ui) 10%, transparent); }
+.dm-px.last { animation: dm-pulse 1.6s ease-in-out infinite; box-shadow: 0 0 10px #e8b84a99; }
+@keyframes dm-pulse { 50% { box-shadow: 0 0 2px #e8b84a44; } }
+.dm-stack { animation: dm-stack .7s ease-out; } .dm-pull { animation: dm-pull .7s ease-out; } .dm-hit { animation: dm-hit .55s ease-out; }
+@keyframes dm-stack { 0% { background: color-mix(in srgb, var(--bid) 55%, transparent); } 100% { background: transparent; } }
+@keyframes dm-pull { 0% { background: color-mix(in srgb, var(--ask) 55%, transparent); color: var(--text); } 100% { background: transparent; } }
+@keyframes dm-hit { 0% { background: color-mix(in srgb, var(--text) 40%, transparent); color: var(--bg); transform: scale(1.06); } 100% { background: transparent; transform: none; } }
+.dm-imb { position: relative; display: flex; height: 16px; overflow: hidden; border: 1px solid var(--line); background: var(--bg); }
+.dm-imb > i { display: block; height: 100%; transition: width .4s ease-out; }
+.dm-imb-b { background: linear-gradient(to right, color-mix(in srgb, var(--bid) 70%, transparent), color-mix(in srgb, var(--bid) 30%, transparent)); }
+.dm-imb-a { background: linear-gradient(to left, color-mix(in srgb, var(--ask) 70%, transparent), color-mix(in srgb, var(--ask) 30%, transparent)); }
+.dm-imb-t { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 600 9.5px/1 var(--mono); color: var(--text); text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .dm-row > span::before, .dm-imb > i { transition: none; } .dm-px.last, .dm-stack, .dm-pull, .dm-hit { animation: none; } }

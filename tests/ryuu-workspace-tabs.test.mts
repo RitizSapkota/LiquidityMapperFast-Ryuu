@@ -24,7 +24,7 @@ test('workspace tabs: saved tabs are cleaned (unknown kinds, duplicates, a secon
   assert.deepEqual(s.tabs.map(t => t.kind), ['terminal', 'whales', 'chart']);
   assert.equal(s.active, 'terminal');
   for (const k of APP_ORDER) assert.ok(APPS[k].name && APPS[k].about, k);
-  for (const k of APP_ORDER) if (k !== 'screener' && k !== 'news') assert.ok(APPS[k].path?.startsWith('/'), `${k} opens a page of this site`);
+  for (const k of APP_ORDER) if (!['screener', 'movers', 'events', 'news'].includes(k)) assert.ok(APPS[k].path?.startsWith('/'), `${k} opens a page of this site`);
 });
 
 test('a tab keeps the name it was given (double-click to rename); a bad name is dropped', () => {

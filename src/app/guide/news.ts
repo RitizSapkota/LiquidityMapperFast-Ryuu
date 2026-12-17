@@ -12,6 +12,8 @@ export interface NewsItem {
   publishedAt: string; ingestedAt: string; symbols: string[];
   category: 'MACRO' | 'BTC' | 'ETH' | 'ALTS' | 'LISTING' | 'REGULATION' | 'SECURITY' | 'DEFI';
   impact: 'HIGH' | 'MEDIUM' | 'LOW';
+  tone?: 'BULL' | 'BEAR' | 'NEUTRAL';
+  vsEst?: 'ABOVE' | 'BELOW' | 'INLINE';
 }
 interface Feed { ok: boolean; updatedAt: string; health: 'LIVE' | 'DEGRADED' | 'DOWN'; sources: { id: string; name: string; ok: boolean; count: number; error?: string }[]; items: NewsItem[] }
 
@@ -130,7 +132,9 @@ function build(): HTMLElement {
         el('time', { dateTime: i.publishedAt, textContent: time(i.publishedAt), tip: new Date(i.publishedAt).toLocaleString() }),
         el('span', { class: 'nw-src', textContent: i.source }),
         el('span', { class: 'nw-cat-tag', textContent: i.category }),
-        ...(i.impact === 'HIGH' ? [el('span', { class: 'nw-imp', textContent: 'HIGH' })] : [])),
+        ...(i.impact === 'HIGH' ? [el('span', { class: 'nw-imp', textContent: 'HIGH' })] : []),
+        ...(i.vsEst ? [el('span', { class: `nw-est est-${i.vsEst.toLowerCase()}`, textContent: i.vsEst === 'ABOVE' ? 'ABOVE EST' : i.vsEst === 'BELOW' ? 'BELOW EST' : 'IN LINE', tip: 'The released number against the estimate in the headline.' })] : []),
+        ...(i.tone && i.tone !== 'NEUTRAL' ? [el('span', { class: `nw-tone tone-${i.tone.toLowerCase()}`, textContent: i.tone === 'BULL' ? '▲' : '▼', tip: i.tone === 'BULL' ? 'Headline reads bullish (word count, not a forecast).' : 'Headline reads bearish (word count, not a forecast).' })] : [])),
       el('div', { class: 'nw-title', textContent: i.title }),
       ...(i.symbols.length ? [el('div', { class: 'nw-pills' }, ...i.symbols.map(pill))] : []));
     if (openId === i.id) {

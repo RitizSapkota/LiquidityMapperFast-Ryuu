@@ -2133,7 +2133,9 @@ export class HeatPane {
     // Under a dominant footprint the heatmap is gone altogether, so there is nothing to draw.
     this.#syncLut();
     // Ryuu (2026-12-17): the Levels view draws crisp lines in place of the heat (#paintLevels), so the heat itself is not drawn.
-    if (state.layer === 'liquidity' && this.#lodFrame.heatmapOpacity > 0.003 && !heatOff() && !this.#levelsOn(state)) this.gl.draw(this.view, this.#style()); else this.gl.clear();
+    // Ryuu (2026-12-17, owner: "it hardly works, just small lines"): Levels keeps the heatmap, dimmed to a third, under its crisp lines, so the
+    // view is never empty while the lines form; the lines carry the read.
+    if (state.layer === 'liquidity' && this.#lodFrame.heatmapOpacity > 0.003 && !heatOff()) { const st = this.#style(); this.gl.draw(this.view, this.#levelsOn(state) ? { ...st, opacity: st.opacity * 0.35 } : st); } else this.gl.clear();
     this.#drawDust();
     this.#paintOverlay(state);
     // After the overlay: the strip's bars and the bubbles it judges the pointer against are this frame's.
@@ -6555,7 +6557,12 @@ export class HeatPane {
     const floor = this.#levelFloor?.key === floorKey ? this.#levelFloor.usd : 0;
     if (!(floor > 0)) return;
     const key = `${this.#gridGen}|${floorKey}|${Math.round(mid)}`;
-    if (this.#levelCache?.key !== key) this.#levelCache = { key, lines: findLevels(grid, { mid, range: preset.range, minUsd: floor, ratio: 4, perSide: preset.perSide, minCols: 2, gapCols: 2, now }) };
+    if (this.#levelCache?.key !== key) {
+      // Too few lines at the floor (a thin hour, a quiet coin): asked again at half of it, so the view always has the book's main levels.
+      let lines = findLevels(grid, { mid, range: preset.range, minUsd: floor, ratio: 2.5, perSide: preset.perSide, minCols: 2, gapCols: 2, now });
+      if (lines.length < preset.perSide) lines = findLevels(grid, { mid, range: preset.range, minUsd: floor / 2, ratio: 1.8, perSide: preset.perSide, minCols: 2, gapCols: 2, now });
+      this.#levelCache = { key, lines };
+    }
     const lines = this.#levelCache.lines, v = this.view, p = this.#palette;
     const ramp = p.dark ? ['#127a74', '#22c4b4', '#f4d03f', '#ff8c2a', '#ffffff'] : ['#6aa9a4', '#0b8a80', '#c29b00', '#e06a00', '#6b1fa2'];
     const tf = TIMEFRAMES[state.timeframe] ?? 3_600_000, colMs = (b.t1 - b.t0) / g.w, candles = this.candlesDrawn(state);
@@ -6566,7 +6573,7 @@ export class HeatPane {
       if (y < -2 || y > ph + 2) continue;
       const step = levelStep(l.maxUsd, floor), c = ramp[step]!, x0 = Math.max(-2, v.xOf(l.t0, pw)), x1 = l.live ? pw : Math.min(pw + 2, v.xOf(l.t1, pw));
       if (x1 < 0 || x0 > pw || x1 - x0 < 2) continue;
-      ctx.globalAlpha = l.cols >= 5 ? 1 : 0.5; ctx.strokeStyle = c; ctx.lineWidth = step >= 4 ? 3 : step >= 2 ? 2 : 1;
+      ctx.globalAlpha = l.cols >= 5 ? 1 : 0.7; ctx.strokeStyle = c; ctx.lineWidth = step >= 4 ? 4 : step >= 3 ? 3 : step >= 1 ? 2 : 1.5;
       ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
       if (l.live) { tags.push({ y, c, usd: l.maxUsd, text: `${usdShort(l.usd)} · ${heldFor(l.t1 - l.t0)}` }); continue; }
       ctx.globalAlpha = 1; ctx.fillStyle = c; ctx.strokeStyle = c; ctx.lineWidth = 1.5;
@@ -6614,9 +6621,13 @@ export class HeatPane {
     const p = this.#palette;
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, pw, ph); ctx.clip();
     ctx.font = '600 9px ui-sans-serif, system-ui, sans-serif'; ctx.textAlign = 'center';
+    // Ryuu (2026-12-17, owner: the labels ran into each other): two signals on one candle's side stack, 14 px apart, never on top of each other.
+    const stacked = new Map<string, number>();
     for (const s of this.#signalCache.out) {
       if (s.t + tf < v.t0 || s.t > v.t1) continue;
-      const x = v.xOf(s.t + tf / 2, pw), top = s.kind === 'div-bear' || s.kind === 'exh-top', y = v.yOf(s.price, ph) + (top ? -12 : 12);
+      const top = s.kind === 'div-bear' || s.kind === 'exh-top', slot = `${s.t}|${top ? 1 : 0}`, k = stacked.get(slot) ?? 0;
+      stacked.set(slot, k + 1);
+      const x = v.xOf(s.t + tf / 2, pw), y = v.yOf(s.price, ph) + (top ? -12 - k * 14 : 12 + k * 14);
       const colour = top ? p.ask : p.bid, div = s.kind === 'div-bear' || s.kind === 'div-bull';
       ctx.fillStyle = colour; ctx.strokeStyle = p.dark ? '#050709' : '#ffffff'; ctx.lineWidth = 1.5;
       ctx.beginPath();

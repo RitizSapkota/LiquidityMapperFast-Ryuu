@@ -173,7 +173,7 @@ export class ScriptPane extends TimePane {
     super(host, store, view, 'script');
     this.#data = new ScriptData(hub, () => this.refresh());
     // Scripts that will run: their worker loads now, while the page's own requests have not yet taken the connections to its server.
-    if (store.state.show.script && this.#records.some(r => r.on)) this.#host.warm();
+    if (this.#records.some(r => this.#runs(r, store.state))) this.#host.warm();
     this.head.innerHTML = `<strong>${t('Scripts')}</strong><span class="readout"></span>`;
     this.head.querySelector('strong')!.after(helpButton('scriptPane'));
     setTip(this.head.querySelector('strong')!, t('Your own indicators, written as scripts over the candles and the taker flow.'));
@@ -219,12 +219,19 @@ export class ScriptPane extends TimePane {
     return held && this.#fresh(held) ? { market: held.inst, timeframe: this.store.state.timeframe, candles: shownCount(held.time, tf) } : null;
   }
   /** Whether Scripts is on: the scripts run and draw. */
-  get running(): boolean { return this.store.state.show.script; }
+  get running(): boolean { return this.#live(this.store.state); }
+  /**
+   * Ryuu (2026-12-17, owner: "when I select an indicator from the Library it also selects the script"): a Library indicator (id ryuu-ind-*)
+   * is its own switch and runs whatever the Scripts lamp says; the lamp is the switch of the person's own scripts only.
+   */
+  #lib(r: ScriptRecord): boolean { return r.id.startsWith('ryuu-ind-'); }
+  #runs(r: ScriptRecord, state = this.store.state): boolean { return r.on && (state.show.script || this.#lib(r)); }
+  #live(state = this.store.state): boolean { return state.show.script || this.#records.some(r => r.on && this.#lib(r)); }
   /**
    * Whether a script is running and reads the candles, or the Scripts panel is open (its rows' previews read them too): the map then asks for
    * some before its left edge (HeatPane.scriptsReading).
    */
-  get reading(): boolean { return (this.store.state.show.script && this.#records.some(r => r.on)) || this.#panel !== null; }
+  get reading(): boolean { return this.#records.some(r => this.#runs(r)) || this.#panel !== null; }
   /** The candles the scripts read: the chart's drawn ones (main.ts gives HeatPane.candlesDrawn), its own and the exchange's before them. */
   candlesOf: (state: AppState) => readonly CandleRow[] = state => state.candles;
   /** How many of the chart's candles scripts read (`script/bars.ts`), and how reading them stands (set by the page: `HeatPane.scriptBarsState`). */
@@ -240,7 +247,7 @@ export class ScriptPane extends TimePane {
   #setHeld(id: string, held: Held): void { this.#held = new Map(this.#held).set(id, held); this.#heldGen++; this.onMapChanged(); }
 
   /** Whether a script that is on draws in a row of this pane: the pane is shown only then (and only while Scripts is on). */
-  get hasRows(): boolean { return this.#records.some(r => r.on && r.place === 'pane'); }
+  get hasRows(): boolean { return this.#records.some(r => this.#runs(r) && r.place === 'pane'); }
   /**
    * The buttons beside each row's name (what it is, hide it, open it; switch it off on a phone, else at the row's right end where the pane has
    * several rows: `ToolPlace`), a layer over the canvas; placed again only when a row moves.
@@ -394,8 +401,8 @@ export class ScriptPane extends TimePane {
       }
       return { id, name, color, text, tone: 'text', tools };
     };
-    if (state.show.script) for (const r of this.#records) {
-      if (!r.on || r.place !== 'map') continue;
+    for (const r of this.#records) {
+      if (!this.#runs(r, state) || r.place !== 'map') continue;
       // A hidden script is listed, muted and with no values, so its eye can show it again.
       const tools = this.#toolsOf(r.id);
       if (r.hidden) { out.push({ id: r.id, name: r.name, color: '', text: '', tone: 'muted', tools }); continue; }
@@ -450,7 +457,7 @@ export class ScriptPane extends TimePane {
 
   /** Scripts was switched on or off: off, a run still waiting for its worker to load is dropped; the list's statuses and the lamp follow at once. */
   showChanged(): void {
-    if (!this.store.state.show.script) this.#host.dropUnsent();
+    if (!this.#live()) this.#host.dropUnsent();
     this.#refreshPanel(); this.#reportStatus(); this.#maybeRun();
   }
 
@@ -486,9 +493,9 @@ export class ScriptPane extends TimePane {
   /** Whether the inputs changed since the last run, and if a run is due, start one. */
   #maybeRun(): void {
     const state = this.store.state;
-    const on = this.#records.filter(r => r.on);
+    const on = this.#records.filter(r => this.#runs(r, state));
     // Nothing to run: a run still waiting for its worker to load is dropped, so the worker never runs scripts switched off meanwhile.
-    if (!state.show.script || !on.length) { this.#host.dropUnsent(); return; }
+    if (!on.length) { this.#host.dropUnsent(); return; }
     // A run under way is waited for; one still waiting for its worker to load is replaced by a newer request; one being asked for is not asked twice.
     if (this.#starting || (this.#running && !this.#host.loading)) return;
     const tf = TIMEFRAMES[state.timeframe] ?? 3_600_000;
@@ -647,7 +654,7 @@ export class ScriptPane extends TimePane {
       // Alerts only from a live answer for the chart as it is now, with Scripts on: one that comes after Scripts was switched off, the chart
       // changed or a replay began says nothing. Taken before the theme is checked: an alert says what the chart did, not in which colours,
       // and the run that replaces one thrown away for its colours may no longer meet it.
-      const cur = this.store.state, live = at === Infinity && !replaying() && cur.show.script && cur.seriesInstrument === inst && (TIMEFRAMES[cur.timeframe] ?? 3_600_000) === tf;
+      const cur = this.store.state, live = at === Infinity && !replaying() && this.#live(cur) && cur.seriesInstrument === inst && (TIMEFRAMES[cur.timeframe] ?? 3_600_000) === tf;
       if (live) for (const res of results) { const r = runnable.find(x => x.id === res.id); if (r && res.ok) this.#takeAlerts(r, res, inst, tf, since); }
       // The theme changed while it ran (picked, or previewed from the menu): its colours are the other theme's, and the next run is due.
       if (theme !== this.#theme) { this.refresh(); return; }
@@ -694,8 +701,8 @@ export class ScriptPane extends TimePane {
   #reportStatus(): void {
     const state = this.store.state, tf = TIMEFRAMES[state.timeframe] ?? 3_600_000;
     let note: 'running' | 'error' | '' = '', name = '';
-    if (state.show.script) for (const r of this.#records) {
-      if (!r.on) continue;
+    for (const r of this.#records) {
+      if (!this.#runs(r, state)) continue;
       const held = this.#held.get(r.id), fresh = !!held && this.#current(held, tf);
       // An error met on the page (the script does not read, or is for a newer page: tf 0) holds everywhere; one met in a run, only there.
       if (held && !held.result.ok && (held.tf === 0 || fresh)) { note = 'error'; name = r.name; break; }
@@ -706,6 +713,7 @@ export class ScriptPane extends TimePane {
     // The list's statuses follow, in place, whenever one script's changes (entering a replay, say, leaves its answers waiting for the
     // replay's first run), whether or not the lamp's does.
     let rows = state.show.script ? 'on' : 'off';
+    for (const r of this.#records) if (this.#lib(r)) rows += `|L${r.id}:${r.on ? 1 : 0}`;
     for (const r of this.#records) { const h = this.#held.get(r.id); rows += `|${r.id}:${!h ? '-' : !this.#fresh(h) ? 's' : h.result.ok ? 'o' : 'e'}`; }
     if (rows !== this.#rowsKey) { this.#rowsKey = rows; this.#refreshPanel(); }
   }
@@ -838,7 +846,7 @@ export class ScriptPane extends TimePane {
 
   /** A script's colour for the map's candle starting at `t` (`$price.color = ...`), or '' for the candle's own. */
   candleColorAt(t: number): string {
-    if (!this.store.state.show.script) return '';
+    if (!this.#live()) return '';
     const state = this.store.state, key = `${this.#heldGen}|${this.#version}|${state.timeframe}|${state.seriesInstrument}|${replayKey(TIMEFRAMES[state.timeframe] ?? 3_600_000)}`;
     if (this.#colorsKey !== key) { this.#colorsKey = key; this.#rebuildColors(); }
     return this.#candleColors.get(t) ?? '';
@@ -860,7 +868,7 @@ export class ScriptPane extends TimePane {
    */
   paintOnMap(ctx: CanvasRenderingContext2D, pw: number, ph: number): void {
     this.#reportStatus();
-    if (this.store.state.show.script) this.#paintMapScripts(ctx, pw, ph); else this.#host.dropUnsent();
+    if (this.#live()) this.#paintMapScripts(ctx, pw, ph); else this.#host.dropUnsent();
     if (this.#panel) this.#pvFollow();
     // A row of the Scripts panel pointed at shows its script over them, whether Scripts is on or off: the examples are looked at before any is on.
     this.#paintPreview(ctx, pw, ph);
@@ -878,7 +886,7 @@ export class ScriptPane extends TimePane {
     // columns past the plot are the map's own.
     const tags: { ask: TagAsk; plot: PlotOut; id: string; name: string }[] = [];
     for (const r of this.#records) {
-      if (!r.on || r.hidden || r.place !== 'map') continue;
+      if (!this.#runs(r) || r.hidden || r.place !== 'map') continue;
       const held = this.#held.get(r.id);
       if (!held?.result.ok || !this.#current(held, tf) || !held.time.length) continue;
       const res = held.result, time = held.time, [from, last] = visibleRange(time, v.t0, v.t1, tf), to = Math.min(last, shownCount(time, tf) - 1);
@@ -967,7 +975,7 @@ export class ScriptPane extends TimePane {
 
   /** The answer of one of the person's scripts that is on, for the chart as it is (Scripts on): its preview needs no run of its own. */
   #pvOwn(target: PreviewTarget): Held | null {
-    if (!target.id || !this.store.state.show.script || !this.#records.some(r => r.id === target.id && r.on)) return null;
+    if (!target.id || !this.#records.some(r => r.id === target.id && this.#runs(r))) return null;
     const held = this.#held.get(target.id);
     return held?.result.ok && this.#current(held, TIMEFRAMES[this.store.state.timeframe] ?? 3_600_000) ? held : null;
   }
@@ -1196,7 +1204,7 @@ export class ScriptPane extends TimePane {
    * and its first line; null where there is none.
    */
   mapMarkAt(x: number, y: number, touch: boolean): { lines: InfoLine[]; color: string; box: { x: number; y: number; w: number; h: number } } | null {
-    if (!this.store.state.show.script) return null;
+    if (!this.#live()) return null;
     const m = markNearest(this.#mapMarks, x, y, touch ? MARK_SLOP_TOUCH : MARK_SLOP);
     return m ? { lines: markLines(m), color: m.color, box: m.box } : null;
   }
@@ -1208,11 +1216,11 @@ export class ScriptPane extends TimePane {
    */
   mapHoverLines(at: number, y: number, touch: boolean): InfoLine[] {
     const state = this.store.state, out: InfoLine[] = [];
-    if (!state.show.script) return out;
+    if (!this.#live(state)) return out;
     const tf = TIMEFRAMES[state.timeframe] ?? 3_600_000, { pw, ph, scripts } = this.#mapDrawn, v = this.view, px = v.xOf(at, pw);
     const frame = { x: (tt: number) => v.xOf(tt, pw), barW: Math.max(1, v.xOf(tf, pw) - v.xOf(0, pw)), top: 0, height: ph };
     for (const r of this.#records) {
-      if (!r.on || r.hidden || r.place !== 'map') continue;
+      if (!this.#runs(r, state) || r.hidden || r.place !== 'map') continue;
       const held = this.#held.get(r.id), scales = scripts.get(r.id);
       if (!held?.result.ok || !this.#current(held, tf) || !scales) continue;
       const shown = shownCount(held.time, tf), i = indexAt(held.time, tf, at, shown);

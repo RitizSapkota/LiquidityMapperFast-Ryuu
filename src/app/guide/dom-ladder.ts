@@ -50,18 +50,25 @@ export function mountDom(store: Store, onTrades: (take: (items: readonly Trade[]
   const reset = el('button', { type: 'button', class: 'dm-btn', textContent: t('Reset'), tip: t('Clear the traded columns and count again from now') });
   const close = el('button', { type: 'button', class: 'wl-x', textContent: '×', ariaLabel: t('Close') });
   const foot = el('p', { class: 'dm-foot', textContent: t('Sizes in USD. Read only: no orders are sent from here. Not financial advice.') });
-  const panel = el('aside', { class: 'dm-panel', ariaLabel: t('DOM') }, el('div', { class: 'wl-head' }, el('b', { textContent: t('DOM') }), el('span', { class: 'dm-tools' }, stepSel, centre, reset, close)), head, body, foot);
+  // Ryuu (2026-12-17, owner: "make DOM more visual and animated, like our order book"): the bid / ask balance of the rows shown, on top.
+  const imbBid = el('i', { class: 'dm-imb-b' }), imbAsk = el('i', { class: 'dm-imb-a' }), imbText = el('span', { class: 'dm-imb-t' });
+  const imb = el('div', { class: 'dm-imb', tip: t('Resting bids against resting asks in the rows shown') }, imbBid, imbAsk, imbText);
+  const panel = el('aside', { class: 'dm-panel', ariaLabel: t('DOM') }, el('div', { class: 'wl-head' }, el('b', { textContent: t('DOM') }), el('span', { class: 'dm-tools' }, stepSel, centre, reset, close)), imb, head, body, foot);
   document.body.append(tab, panel);
 
   const ROWS = 41;
   let open = false, factor = 1, centreRow: number | null = null, lastPrice = 0, raf = 0, lastPaint = 0;
   let traded = new Map<number, { sold: number; bought: number }>(), tradedStep = 0;
   const history: { at: number; bids: Map<number, number>; asks: Map<number, number> }[] = [];
-  const cells: HTMLElement[][] = [];
+  const cells: HTMLElement[][] = [], rowsEl: HTMLElement[] = [];
   for (let i = 0; i < ROWS; i++) {
     const row = [0, 1, 2, 3, 4, 5].map(c => el('span', { class: ['dm-sold', 'dm-bid', 'dm-px', 'dm-ask', 'dm-bought', 'dm-chg'][c]! }));
-    cells.push(row); body.append(el('div', { class: 'dm-row' }, ...row));
+    const line = el('div', { class: 'dm-row' }, ...row);
+    cells.push(row); rowsEl.push(line); body.append(line);
   }
+  // A cell flashes once (the class taken off and put back, so the animation runs again): size stacked or pulled, a trade at the row.
+  const flash = (n: HTMLElement, cls: string): void => { n.classList.remove(cls); void n.offsetWidth; n.classList.add(cls); };
+  let seen = new Map<number, { sold: number; bought: number }>();
 
   onTrades(items => {
     if (!tradedStep) return;
@@ -89,8 +96,19 @@ export function mountDom(store: Store, onTrades: (take: (items: readonly Trade[]
     let bestBid = -Infinity, bestAsk = Infinity;
     for (const r of bids.keys()) if (r <= here && r > bestBid) bestBid = r;
     for (const r of asks.keys()) if (r >= here && r < bestAsk) bestAsk = r;
-    let maxSize = 1, maxTraded = 1;
-    for (let i = 0; i < ROWS; i++) { const r = top - i; maxSize = Math.max(maxSize, r <= here ? bids.get(r) ?? 0 : 0, r >= here ? asks.get(r) ?? 0 : 0); const tr = traded.get(r); if (tr) maxTraded = Math.max(maxTraded, tr.sold, tr.bought); }
+    let maxSize = 1, maxTraded = 1, sumBid = 0, sumAsk = 0;
+    const sizes: number[] = [];
+    for (let i = 0; i < ROWS; i++) {
+      const r = top - i, b = r <= here ? bids.get(r) ?? 0 : 0, a = r >= here ? asks.get(r) ?? 0 : 0;
+      maxSize = Math.max(maxSize, b, a); sumBid += b; sumAsk += a; if (b || a) sizes.push(b || a);
+      const tr = traded.get(r); if (tr) maxTraded = Math.max(maxTraded, tr.sold, tr.bought);
+    }
+    // A wall: a row over three times the median row shown (lit like the order book's walls).
+    sizes.sort((x, y) => x - y);
+    const wallAt = (sizes[sizes.length >> 1] ?? Infinity) * 3;
+    const share = sumBid + sumAsk > 0 ? sumBid / (sumBid + sumAsk) : 0.5;
+    imbBid.style.width = `${share * 100}%`; imbAsk.style.width = `${(1 - share) * 100}%`;
+    imbText.textContent = `${t('Bid')} ${Math.round(share * 100)}% · ${usd(sumBid)} | ${usd(sumAsk)} · ${Math.round((1 - share) * 100)}% ${t('Ask')}`;
     const lastRow = Math.floor((lastPrice || px) / step + 1e-9);
     for (let i = 0; i < ROWS; i++) {
       const r = top - i, [sold, bid, price, ask, bought, chg] = cells[i]!;
@@ -103,8 +121,16 @@ export function mountDom(store: Store, onTrades: (take: (items: readonly Trade[]
       price!.textContent = fmtPrice(r * step, step);
       chg!.textContent = Math.abs(change) >= Math.max(10_000, maxSize * 0.02) ? (change > 0 ? '+' : '−') + usd(Math.abs(change)) : '';
       chg!.className = 'dm-chg' + (change > 0 ? ' up' : change < 0 ? ' down' : '');
+      const big = Math.abs(change) >= Math.max(25_000, maxSize * 0.08), side = r <= here ? bid! : ask!;
+      if (big) flash(side, change > 0 ? 'dm-stack' : 'dm-pull');
+      const was0 = seen.get(r);
+      if (tr && was0 && tr.sold > was0.sold) flash(sold!, 'dm-hit');
+      if (tr && was0 && tr.bought > was0.bought) flash(bought!, 'dm-hit');
+      if (tr && !was0 && (tr.sold || tr.bought)) flash(tr.bought >= tr.sold ? bought! : sold!, 'dm-hit');
+      rowsEl[i]!.className = 'dm-row' + ((b || a) >= wallAt && (b || a) >= 50_000 ? (b ? ' wall-b' : ' wall-a') : '') + (r > bestBid && r < bestAsk ? ' spread' : '');
       price!.className = 'dm-px' + (r === lastRow ? ' last' : '') + (r === bestBid ? ' bb' : '') + (r === bestAsk ? ' ba' : '');
     }
+    seen = new Map([...traded].map(([k, v]) => [k, { ...v }]));
   };
   const schedule = (): void => { if (!open || raf) return; const wait = Math.max(0, 250 - (performance.now() - lastPaint)); raf = window.setTimeout(() => { lastPaint = performance.now(); paint(); }, wait); };
   store.subscribe((_s, changed) => { if (changed.has('levels') || changed.has('mark')) schedule(); });

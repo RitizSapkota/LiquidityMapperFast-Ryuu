@@ -408,7 +408,7 @@ async function main(): Promise<void> {
   // tools loads them; nothing they do saves a script.
   if ('modelContext' in document) void lazy(() => import('./agent/register.ts')).then(m => { m?.registerAgentTools(store, script); });
   /** Whether the Scripts pane has rows to show: Scripts is on and a script that is on draws in a row (one on the map needs no pane). */
-  const scriptRows = (s: typeof store.state): boolean => s.show.script && script.hasRows;
+  const scriptRows = (_s: typeof store.state): boolean => script.hasRows;
   const ladder = new LadderPane(side, store, kernels, hub);
   const cvd = column = new CvdPane(flowCol, store, hub, heat.view);
   cvd.onPick = () => { heat.invalidateHover(); };
@@ -800,7 +800,7 @@ async function main(): Promise<void> {
       const ind = INDICATORS.find(x => x.key === k); if (!ind) return [];
       const b = el('button', { type: 'button', class: 'led-btn lib-btn', textContent: ind.name, tip: ind.about });
       const paint = (): void => { b.dataset.state = script.records.some(r => r.id === indicatorId(k) && r.on) ? 'on' : 'off'; };
-      b.onclick = () => { const on = b.dataset.state !== 'on'; script.setRecords(withIndicator(script.records, k, on)); if (on) script.showScripts(); paint(); };
+      b.onclick = () => { const on = b.dataset.state !== 'on'; script.setRecords(withIndicator(script.records, k, on)); paint(); };
       b.onpointerenter = paint; paint(); setInterval(paint, 2000);
       return [b];
     }));

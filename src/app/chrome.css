@@ -721,6 +721,11 @@ html[data-material="glass"] .panel-tools { background: color-mix(in srgb, var(--
 :root[data-palette="desk"] .pane-head strong { color: #ff9900; text-transform: uppercase; letter-spacing: .06em; }
 :root[data-palette="desk"] :is(.nw-head, .al-top) { background: #ff9900; color: #0a0c0e; }
 :root[data-palette="desk"] :is(.nw-head, .al-top) :is(b, strong, h3, .nw-btn, button) { color: #0a0c0e; }
+/* Ryuu (2026-12-17, owner: "can't read the AI Analyst"): every tag, status and line of text on the amber bars is ink, borders too; green, red
+   or blue on amber was 1.3–1.7:1. */
+:root[data-palette="desk"] :is(.nw-head, .al-top) :is(span, p, i, small, em, label, div, a, time) { color: #0a0c0e !important; border-color: rgba(10,12,14,.55) !important; }
+:root[data-palette="desk"] :is(.nw-head, .al-top) .ask-tag { background: rgba(10,12,14,.12); }
+:root[data-palette="desk"] .ws-tab.on .ws-out { color: #0a0c0e; }
 :root[data-palette="desk"] .statusbar { background: #000; color: #a7b0bc; border-top-color: #ff9900; }
 /* Ryuu Jade, finished (Directive V4 §1.1): the jade shows in the chrome, not only behind it. Deck titles, the active keys, the panes' heads,
    the side panels' title bars and the status bar carry the jade; every pairing below holds WCAG AA (white on #0b4a3e is 10:1; #0b4a3e on
@@ -732,6 +737,7 @@ html[data-material="glass"] .panel-tools { background: color-mix(in srgb, var(--
 :root[data-palette="jade"] :is(.nw-head, .al-top) { background: #0b4a3e; color: #fff; }
 :root[data-palette="jade"] :is(.nw-head, .al-top) :is(b, strong, h3) { color: #fff; }
 :root[data-palette="jade"] :is(.nw-head, .al-top) :is(.nw-btn, button) { color: #fff; border-color: rgba(255,255,255,.45); background: transparent; }
+:root[data-palette="jade"] :is(.nw-head, .al-top) :is(span, p, i, small, em, label, div, a, time) { color: #fff !important; border-color: rgba(255,255,255,.45) !important; }
 :root[data-palette="jade"] :is(.nw-head, .al-top) .ask-tag { color: #cfe8dc; }
 :root[data-palette="jade"] .statusbar { background: #0b4a3e; color: #e4efeb; border-top-color: #0b4a3e; }
 :root[data-palette="jade"] .statusbar .status-item b { color: #fff; }

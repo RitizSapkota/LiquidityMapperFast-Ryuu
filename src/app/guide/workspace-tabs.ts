@@ -11,11 +11,13 @@ import { el } from '../dom.ts';
  * panels under guide/.
  */
 
-export type AppKind = 'chart' | 'screener' | 'news' | 'calendar' | 'flows' | 'etf' | 'whales' | 'cohorts' | 'heatmap' | 'compare' | 'returns';
+export type AppKind = 'chart' | 'screener' | 'movers' | 'events' | 'news' | 'calendar' | 'flows' | 'etf' | 'whales' | 'cohorts' | 'heatmap' | 'compare' | 'returns';
 export interface AppInfo { name: string; about: string; path?: string; multi?: boolean; flag?: string }
 export const APPS: Readonly<Record<AppKind, AppInfo>> = {
   chart: { name: 'Chart', about: 'A candle chart of its own: coin, timeframe, indicators, drawings', path: '/terminal/?chart=2', multi: true },
-  screener: { name: 'Screener', about: 'Find markets by your rules, top movers and the crypto calendar (Hyperliquid, Binance, Bybit)' },
+  screener: { name: 'Screener', about: 'Find markets by your rules (Hyperliquid, Binance, Bybit)' },
+  movers: { name: 'Movers', about: 'Top gainers and losers, most traded, most one-sided funding' },
+  events: { name: 'Calendar', about: 'The times that move crypto, with a countdown' },
   news: { name: 'News', about: 'Live crypto and macro headlines, full screen' },
   calendar: { name: 'Economic Calendar', about: 'Fed decisions, CPI and jobs reports in your time zone, with past figures', path: '/calendar' },
   flows: { name: 'Money Flow', about: 'Live taker flow between stablecoins and coins', path: '/flows', flag: 'flows' },
@@ -26,8 +28,14 @@ export const APPS: Readonly<Record<AppKind, AppInfo>> = {
   compare: { name: 'Asset Compare', about: 'Overlay coins on one scale', path: '/compare' },
   returns: { name: 'Returns', about: 'Monthly and yearly returns', path: '/returns' },
 };
-export const APP_ORDER: readonly AppKind[] = ['chart', 'screener', 'news', 'calendar', 'flows', 'etf', 'whales', 'cohorts', 'heatmap', 'compare', 'returns'];
+export const APP_ORDER: readonly AppKind[] = ['chart', 'screener', 'movers', 'events', 'news', 'calendar', 'flows', 'etf', 'whales', 'cohorts', 'heatmap', 'compare', 'returns'];
 
+/**
+ * Ryuu (2026-12-17, owner: "only keep the yellow section as the tab"): the desk's three screens are tabs of their own in the one bar, each
+ * closed with × and added back with +; they share the desk's one screen (desk.ts), moved into the tab shown.
+ */
+export const DESK_SCREEN: Partial<Record<AppKind | 'terminal', 'MON' | 'MOV' | 'CAL'>> = { screener: 'MON', movers: 'MOV', events: 'CAL' };
+const deskKind = (w: 'MON' | 'MOV' | 'CAL'): AppKind => w === 'MOV' ? 'movers' : w === 'CAL' ? 'events' : 'screener';
 export interface WsTab { id: string; kind: AppKind | 'terminal'; name?: string }
 /** A tab's own name (double-click a tab to rename it): printable, at most 24 characters, or none. */
 export const cleanName = (v: unknown): string | undefined => { const n = typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 24) : ''; return n || undefined; };
@@ -123,9 +131,9 @@ function viewOf(tab: WsTab): HTMLElement {
       f.addEventListener('load', () => tellFrame(f));
       frames.add(f);
       v.append(f);
-    } else if (tab.kind === 'screener') {
-      void import('./desk.ts').then(m => m.openScreen(pendingScreen ?? 'MON', v));
-      pendingScreen = null;
+    } else if (DESK_SCREEN[tab.kind]) {
+      const w = DESK_SCREEN[tab.kind]!;
+      void import('./desk.ts').then(m => m.openScreen(w, v));
     } else if (tab.kind === 'news') {
       void import('./news.ts').then(m => m.mountNewsIn(v));
     }
@@ -134,7 +142,6 @@ function viewOf(tab: WsTab): HTMLElement {
   views.set(tab.id, v);
   return v;
 }
-let pendingScreen: 'MON' | 'MOV' | 'CAL' | null = null;
 
 function show(): void {
   if (!state || !list) return;
@@ -145,13 +152,15 @@ function show(): void {
     const on = t.id === active.id || t.id === right?.id, v = on ? viewOf(t) : views.get(t.id);
     if (v) { v.hidden = !on; v.classList.toggle('ws-left', !!right && t.id === active.id); v.classList.toggle('ws-right', !!right && t.id === right.id); }
   }
+  const desk = DESK_SCREEN[active.kind] ? active : right && DESK_SCREEN[right.kind] ? right : undefined;
+  if (desk) { const v = views.get(desk.id); if (v) void import('./desk.ts').then(m => m.openScreen(DESK_SCREEN[desk.kind]!, v)); }
   document.documentElement.classList.toggle('ws-app', active.kind !== 'terminal' && !right);
   document.documentElement.classList.toggle('ws-split', !!right);
   document.documentElement.classList.toggle('ws-split-term', !!right && active.kind === 'terminal');
   splitBtn?.setAttribute('aria-pressed', String(!!right));
   list.replaceChildren(...state.tabs.map(t => {
     const b = el('button', { type: 'button', class: `ws-tab${t.id === active.id ? ' on' : ''}`, role: 'tab', ariaSelected: String(t.id === active.id), onclick: () => activate(t.id) },
-      el('span', { class: 'ws-name', textContent: tabLabel(state!, t) }));
+      el('span', { class: 'ws-name', textContent: tabLabel(state!, t).replace(/^\d+\) /, '') }));
     b.dataset.kind = t.kind;
     if (t.kind !== 'terminal') b.append(el('i', { class: 'ws-x', textContent: '×', ariaLabel: `Close ${APPS[t.kind].name}`, onclick: (e: MouseEvent) => { e.stopPropagation(); close(t.id); } }));
     b.addEventListener('auxclick', e => { if (e.button === 1 && t.kind !== 'terminal') close(t.id); });
@@ -187,7 +196,7 @@ export function reorder(s: WsState, id: string, to: string): WsState {
 function moveTab(id: string, to: string): void { if (state) { state = reorder(state, id, to); show(); } }
 /** The page a tab opens in a window of its own: chromeless (`popout=1`), the coin and theme following the window it came from. */
 export function popOutUrl(kind: AppKind | 'terminal'): string {
-  const path = kind === 'terminal' ? '/terminal/' : kind === 'chart' ? '/terminal/?chart=2' : kind === 'screener' ? '/screener' : kind === 'news' ? '/terminal/' : APPS[kind].path!;
+  const path = kind === 'terminal' ? '/terminal/' : kind === 'chart' ? '/terminal/?chart=2' : DESK_SCREEN[kind] ? '/screener' : kind === 'news' ? '/terminal/' : APPS[kind].path!;
   const url = new URL(path, location.origin); url.searchParams.set('popout', '1');
   return url.pathname + url.search;
 }
@@ -226,24 +235,20 @@ function close(id: string): void {
   const v = views.get(id);
   if (v) { v.querySelectorAll('iframe').forEach(f => frames.delete(f)); v.remove(); views.delete(id); }
   const tab = state.tabs.find(t => t.id === id);
-  if (tab?.kind === 'screener') void import('./desk.ts').then(m => m.dropScreen());
   state = closeTab(state, id);
+  if (tab && DESK_SCREEN[tab.kind] && !state.tabs.some(t => DESK_SCREEN[t.kind])) void import('./desk.ts').then(m => m.dropScreen());
   show();
 }
 
 /** Open `kind` in a tab of the terminal (the stand-alone way where there is no tab bar: the page itself, or the floating screen). */
 export function openApp(kind: AppKind, screen?: 'MON' | 'MOV' | 'CAL'): void {
   if (!tabsOn() || !state) {
-    if (kind === 'screener') { void import('./desk.ts').then(m => m.openScreen(screen ?? 'MON')); return; }
+    if (DESK_SCREEN[kind]) { void import('./desk.ts').then(m => m.openScreen(screen ?? DESK_SCREEN[kind]!)); return; }
     if (kind === 'news') { void import('./news.ts').then(m => m.toggleNews(true)); return; }
     location.href = kind === 'chart' ? '/chart' : APPS[kind].path!;
     return;
   }
-  if (kind === 'screener') {
-    const have = state.tabs.find(t => t.kind === 'screener');
-    if (have && views.has(have.id)) void import('./desk.ts').then(m => m.openScreen(screen ?? 'MON', views.get(have.id)!));
-    else pendingScreen = screen ?? 'MON';
-  }
+  if (kind === 'screener' && screen) kind = deskKind(screen);
   const r = addTab(state, kind, `${kind}-${Date.now().toString(36)}`);
   state = r.state;
   show();

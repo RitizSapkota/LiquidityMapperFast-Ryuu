@@ -1,7 +1,8 @@
 // Ryuu Capital (2026-12-06): the live news feed, GET /api/news.
 //
-// Headlines, short summaries and links only, from publishers' own public feeds (RSS / Atom) and exchanges' own public announcement APIs.
-// Nothing is scraped and no article body is copied: each story links to its publisher. Polled on demand, at most once a minute per server
+// Headlines, short summaries and links only, from publishers' own public feeds (RSS / Atom), exchanges' own public announcement APIs
+// and one public Telegram channel's web preview.
+// No article body is copied: each story links to its publisher. Polled on demand, at most once a minute per server
 // (held in memory and in the edge cache), deduplicated, cleaned of markup, tagged with tickers, a category and an impact.
 //
 // Providers: every source is a NewsProvider ({ id, name, fetch(ctx) -> RawItem[] }). A paid wire is one more provider: set NEWS_WIRE_URL
@@ -32,6 +33,9 @@ const PROVIDERS = [
   rss('sec', 'SEC', 'https://www.sec.gov/news/pressreleases.rss', 2, 'REGULATION'),
   rss('fed', 'Federal Reserve', 'https://www.federalreserve.gov/feeds/press_all.xml', 2, 'MACRO'),
   rss('kraken', 'Kraken', 'https://blog.kraken.com/rss.xml', 1),
+  // Market News, a public Telegram channel of wire-style headlines (*CAPS lines). Read from Telegram's own public web preview of the
+  // channel (t.me/s/...), the same page anyone sees without an account; each story links to its post.
+  telegram('tg-market', 'Market News', 'Market_newsfeed', 3),
   {
     // Bybit's public announcements API (v5): new listings and delistings only, not campaigns.
     id: 'bybit', name: 'Bybit', weight: 2,
@@ -58,6 +62,33 @@ const PROVIDERS = [
     },
   },
 ];
+
+/** A public Telegram channel through its web preview: the newest ~20 posts, text and time, each linked to t.me/<channel>/<id>. */
+function telegram(id, name, channel, weight) {
+  return { id, name, weight, fetch: async () => parseTelegram(await getText(`https://t.me/s/${channel}`), channel) };
+}
+
+export function parseTelegram(html, channel) {
+  const out = [];
+  for (const m of html.matchAll(/data-post="([^"]+\/(\d+))"[\s\S]*?(?=data-post="|$)/g)) {
+    const b = m[0], post = m[1];
+    if (!post.toLowerCase().startsWith(channel.toLowerCase() + '/')) continue;
+    const textHtml = b.match(/<div class="tgme_widget_message_text[^"]*"[^>]*>([\s\S]*?)<\/div>/)?.[1];
+    if (!textHtml) continue;
+    const lines = decode(textHtml.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '')).split('\n').map(l => l.trim()).filter(Boolean);
+    const heads = lines.filter(l => !/^\$[A-Z.]+(\s+\$[A-Z.]+)*$/.test(l));
+    if (!heads.length) continue;
+    const tickers = lines.join(' ').match(/\$[A-Z][A-Z0-9.]{0,9}\b/g) ?? [];
+    out.push({
+      title: heads[0].replace(/^\*+\s*/, ''),
+      summary: heads.slice(1).map(l => l.replace(/^\*+\s*/, '')).join(' · '),
+      url: `https://t.me/${post}`,
+      publishedAt: b.match(/<time[^>]*datetime="([^"]+)"/)?.[1],
+      symbols: tickers.map(t => t.slice(1)),
+    });
+  }
+  return out.reverse();
+}
 
 /**
  * A paid wire, when configured: GET NEWS_WIRE_URL (Bearer NEWS_WIRE_KEY) answering a JSON list of items, or { items: [...] },
@@ -155,12 +186,30 @@ export function categorise(text, hint, symbols) {
   for (const [cat, re] of RULES) if (re.test(text)) return cat;
   if (symbols.includes('BTC')) return 'BTC';
   if (symbols.includes('ETH')) return 'ETH';
-  return symbols.length ? 'ALTS' : 'MACRO';
+  return symbols.some(x => BARE.has(x)) ? 'ALTS' : 'MACRO';
 }
 
 export function impactOf(text, weight) {
   const score = weight + (HIGH.test(text) ? 2 : 0) + (MEDIUM.test(text) ? 1 : 0);
   return score >= 4 ? 'HIGH' : score >= 3 ? 'MEDIUM' : 'LOW';
+}
+
+const BULL = /\b(approv(es|ed|al)|inflows?|surge[sd]?|soar(s|ed)?|rall(y|ies|ied)|jump(s|ed)?|record high|all-time high|beats?|tops?|raises?|buy(s|ing)?|accumulat\w*|adopt\w*|launch(es|ed)?|partnership|upgrade[sd]?|rate cuts?|eas(e|es|ing)|stimulus|bullish|gains?|rebound\w*|lists?|listing)\b/i;
+const BEAR = /\b(hack(ed|s)?|exploit(ed)?|drain(ed)?|stolen|breach(ed)?|outflows?|plunge[sd]?|crash\w*|tumbl\w*|slump\w*|drop(s|ped)?|fall(s|en)?|sell(s|ing)?[- ]?off|sells?|dump\w*|lawsuit|charges?d?|sues?d?|ban(s|ned)?|delist\w*|bankrupt\w*|insolven\w*|halt(s|ed)?|misses|rate hikes?|tighten\w*|tariffs?|recession|bearish|losses|liquidat\w*|veto\w*|probe|investigat\w*|slowdown|offline|cyberattack)\b/i;
+
+/** A plain read of the headline's tone: words that usually lift or weigh on prices, counted. Not a forecast. */
+export function toneOf(text) {
+  const b = (text.match(new RegExp(BULL, 'gi')) ?? []).length, s = (text.match(new RegExp(BEAR, 'gi')) ?? []).length;
+  return b > s ? 'BULL' : s > b ? 'BEAR' : 'NEUTRAL';
+}
+
+/** A number release against its estimate ("181K VS 195K EXPECTED", "3.1% VS EST 3.0%"): ABOVE, BELOW or INLINE, else none. */
+export function vsEstimate(text) {
+  const m = text.match(/(-?\d+(?:\.\d+)?)\s*([KMBT%]?)\s+VS\.?\s+(?:EST\.?\s+|EXP\.?\s+|EXPECTED\s+|ESTIMATE[SD]?\s+)?(-?\d+(?:\.\d+)?)\s*([KMBT%]?)\s*(?:EST\w*|EXP\w*|FORECAST|CONSENSUS)?/i);
+  if (!m || !/\b(EST|EXP|EXPECTED|ESTIMATES?|FORECAST|CONSENSUS)\b/i.test(text)) return undefined;
+  const a = Number(m[1]), e = Number(m[3]);
+  if (!Number.isFinite(a) || !Number.isFinite(e) || (m[2] || '').toUpperCase() !== (m[4] || m[2] || '').toUpperCase()) return undefined;
+  return a > e ? 'ABOVE' : a < e ? 'BELOW' : 'INLINE';
 }
 
 const key = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 90);
@@ -190,6 +239,7 @@ export async function normalise(batches, now = Date.now()) {
       id: await hash(uk), title, summary, source: clean(raw.sourceName, 40) || provider.name, sourceId: provider.id, url,
       publishedAt: new Date(at).toISOString(), ingestedAt, symbols,
       category: categorise(text, raw.category, symbols), impact: impactOf(text, provider.weight),
+      tone: toneOf(text), ...(vsEstimate(text) ? { vsEst: vsEstimate(text) } : {}),
     });
   }
   out.sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));

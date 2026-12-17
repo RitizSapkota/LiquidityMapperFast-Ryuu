@@ -36,9 +36,11 @@ export interface LevelOptions {
 export type LevelPreset = 'scalp' | 'intraday' | 'swing';
 /** `bin`: the price bucket a level is read in (share of the price), so a wall spread over a few rows counts once, in full. */
 export const LEVEL_PRESETS: Readonly<Record<LevelPreset, { range: number; mult: number; perSide: number; bin: number }>> = Object.freeze({
-  scalp: { range: 0.007, mult: 4, perSide: 6, bin: 0.0001 },
-  intraday: { range: 0.02, mult: 6, perSide: 8, bin: 0.0002 },
-  swing: { range: 0.06, mult: 10, perSide: 10, bin: 0.0005 },
+  // Ryuu (2026-12-17, fix): the floor is a small multiple of the typical bucket. On the aggregated book (11 venues) a bucket is already deep,
+  // and 4-10x left nearly every real wall under it: the ranking (largest, longest-standing, top N a side) is what keeps the lines few.
+  scalp: { range: 0.007, mult: 1.5, perSide: 6, bin: 0.0001 },
+  intraday: { range: 0.02, mult: 2, perSide: 8, bin: 0.0002 },
+  swing: { range: 0.06, mult: 3, perSide: 10, bin: 0.0005 },
 });
 
 /** The grid with every `k` rows summed into one (the top rows that do not fill a bucket left out). */

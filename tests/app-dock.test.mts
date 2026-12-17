@@ -55,8 +55,8 @@ test('the tab a phone opens on is the leftmost of the bar (Karl, 2026-10-26): Li
   // is no Liq tab either.
   const main = fs.readFileSync('src/app/main.ts', 'utf8');
   assert.match(main, /const liqOn = s\.liqLevels\.on && !!liqLevelsUrl\(\);\n\s+dock\.sync\(\{ \.\.\.s\.show, script: scriptRows\(s\), liq: liqOn,/);
-  assert.match(main, /const scriptRows = \(s: typeof store\.state\): boolean => s\.show\.script && script\.hasRows;/);
-  assert.match(fs.readFileSync('src/app/panes/script-pane.ts', 'utf8'), /get hasRows\(\): boolean \{ return this\.#records\.some\(r => r\.on && r\.place === 'pane'\); \}/);
+  assert.match(main, /const scriptRows = \(_s: typeof store\.state\): boolean => script\.hasRows;/);
+  assert.match(fs.readFileSync('src/app/panes/script-pane.ts', 'utf8'), /get hasRows\(\): boolean \{ return this\.#records\.some\(r => this\.#runs\(r\) && r\.place === 'pane'\); \}/);
   assert.ok(!starterScripts().some(s => s.on && s.place === 'pane'), 'no script a page starts with is on in the Scripts pane');
   assert.deepEqual(tabsFor({ ...DEFAULT_SHOW, cvd: true, book: true, lt: true, liq: true, script: false }), ['liq', 'candle', 'flow', 'map', 'book']);
   assert.ok(!tabsFor({ ...DEFAULT_SHOW, lt: true, liq: false }).some(tab => tab === 'liq' || (tab as string) === 'lt'));
