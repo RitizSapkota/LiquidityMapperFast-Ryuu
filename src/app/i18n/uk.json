@@ -5161,5 +5161,12 @@
  "What the newer version brings": "Що дає новіша версія",
  "What changed on this page, day by day": "Що змінилося на цій сторінці, день за днем",
  "What changed on this page, day by day. The dot: there is something you have not looked at yet.": "Що змінилося на цій сторінці, день за днем. Крапка: є те, чого ви ще не дивилися.",
- "Take a picture of the chart: select an area or click a pane, draw on it, hide anything private with pixelate or blur, then copy or save it.": "Зробіть знімок графіка: виберіть область або клацніть панель, малюйте на ньому, сховайте все приватне пікселізацією чи розмиттям, потім скопіюйте або збережіть."
+ "Take a picture of the chart: select an area or click a pane, draw on it, hide anything private with pixelate or blur, then copy or save it.": "Зробіть знімок графіка: виберіть область або клацніть панель, малюйте на ньому, сховайте все приватне пікселізацією чи розмиттям, потім скопіюйте або збережіть.",
+ "Library": "Бібліотека",
+ "Levels + liquidation levels": "Рівні + рівні ліквідацій",
+ "Levels: a few clear lines at the main walls, each from when it appeared to when it went (a dot: traded through; a cross: pulled).": "Рівні: кілька чітких ліній біля головних стін, кожна від появи до зникнення (крапка: проторговано; хрестик: знято).",
+ "Levels preset": "Пресет рівнів",
+ "Scalp: walls within 0.7% of the price, the smaller ones too. Intraday: within 2%. Swing: within 6%, only the largest.": "Скальп: стіни в межах 0,7% від ціни, і дрібні теж. Інтрадей: у межах 2%. Свінг: у межах 6%, лише найбільші.",
+ "Scalp": "Скальп",
+ "Intraday": "Інтрадей"
 }

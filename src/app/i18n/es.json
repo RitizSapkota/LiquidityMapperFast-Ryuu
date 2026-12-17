@@ -5071,5 +5071,12 @@
  "What the newer version brings": "Qué trae la versión más reciente",
  "What changed on this page, day by day": "Qué ha cambiado en esta página, día a día",
  "What changed on this page, day by day. The dot: there is something you have not looked at yet.": "Qué ha cambiado en esta página, día a día. El punto: hay algo que aún no has mirado.",
- "Take a picture of the chart: select an area or click a pane, draw on it, hide anything private with pixelate or blur, then copy or save it.": "Haz una captura del gráfico: selecciona un área o haz clic en un panel, dibuja sobre ella, oculta lo privado con pixelar o desenfocar, y luego cópiala o guárdala."
+ "Take a picture of the chart: select an area or click a pane, draw on it, hide anything private with pixelate or blur, then copy or save it.": "Haz una captura del gráfico: selecciona un área o haz clic en un panel, dibuja sobre ella, oculta lo privado con pixelar o desenfocar, y luego cópiala o guárdala.",
+ "Library": "Biblioteca",
+ "Levels + liquidation levels": "Niveles + niveles de liquidación",
+ "Levels: a few clear lines at the main walls, each from when it appeared to when it went (a dot: traded through; a cross: pulled).": "Niveles: unas pocas líneas claras en los muros principales, cada una desde que apareció hasta que se fue (punto: negociado; cruz: retirado).",
+ "Levels preset": "Preajuste de niveles",
+ "Scalp: walls within 0.7% of the price, the smaller ones too. Intraday: within 2%. Swing: within 6%, only the largest.": "Scalp: muros a menos del 0,7 % del precio, también los menores. Intradía: a menos del 2 %. Swing: a menos del 6 %, solo los mayores.",
+ "Scalp": "Scalp",
+ "Intraday": "Intradía"
 }

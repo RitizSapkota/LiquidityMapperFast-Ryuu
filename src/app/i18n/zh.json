@@ -4739,5 +4739,12 @@
  "What the newer version brings": "新版本带来了什么",
  "What changed on this page, day by day": "本页逐日的变化",
  "What changed on this page, day by day. The dot: there is something you have not looked at yet.": "本页逐日的变化。圆点表示有你还没看过的内容。",
- "Take a picture of the chart: select an area or click a pane, draw on it, hide anything private with pixelate or blur, then copy or save it.": "给图表拍一张图：选择一个区域或点击一个窗格，在上面绘制，用像素化或模糊隐藏隐私内容，然后复制或保存。"
+ "Take a picture of the chart: select an area or click a pane, draw on it, hide anything private with pixelate or blur, then copy or save it.": "给图表拍一张图：选择一个区域或点击一个窗格，在上面绘制，用像素化或模糊隐藏隐私内容，然后复制或保存。",
+ "Library": "指标库",
+ "Levels + liquidation levels": "价位线 + 清算价位",
+ "Levels: a few clear lines at the main walls, each from when it appeared to when it went (a dot: traded through; a cross: pulled).": "价位线：在主要挂单墙处画几条清晰的线，从出现到消失（圆点：被成交；叉号：被撤单）。",
+ "Levels preset": "价位线预设",
+ "Scalp: walls within 0.7% of the price, the smaller ones too. Intraday: within 2%. Swing: within 6%, only the largest.": "短线：价格0.7%以内的墙，小的也显示。日内：2%以内。波段：6%以内，只显示最大的。",
+ "Scalp": "短线",
+ "Intraday": "日内"
 }

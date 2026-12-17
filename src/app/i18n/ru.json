@@ -5156,5 +5156,12 @@
  "What the newer version brings": "Что даёт новая версия",
  "What changed on this page, day by day": "Что изменилось на этой странице, день за днём",
  "What changed on this page, day by day. The dot: there is something you have not looked at yet.": "Что изменилось на этой странице, день за днём. Точка: есть то, что вы ещё не смотрели.",
- "Take a picture of the chart: select an area or click a pane, draw on it, hide anything private with pixelate or blur, then copy or save it.": "Сделайте снимок графика: выберите область или нажмите на панель, рисуйте на нём, скройте личное пикселизацией или размытием, затем скопируйте или сохраните."
+ "Take a picture of the chart: select an area or click a pane, draw on it, hide anything private with pixelate or blur, then copy or save it.": "Сделайте снимок графика: выберите область или нажмите на панель, рисуйте на нём, скройте личное пикселизацией или размытием, затем скопируйте или сохраните.",
+ "Library": "Библиотека",
+ "Levels + liquidation levels": "Уровни + уровни ликвидаций",
+ "Levels: a few clear lines at the main walls, each from when it appeared to when it went (a dot: traded through; a cross: pulled).": "Уровни: несколько чётких линий у главных стен, каждая от появления до исчезновения (точка: проторговано; крест: снято).",
+ "Levels preset": "Пресет уровней",
+ "Scalp: walls within 0.7% of the price, the smaller ones too. Intraday: within 2%. Swing: within 6%, only the largest.": "Скальп: стены в пределах 0,7% от цены, и мелкие тоже. Интрадей: в пределах 2%. Свинг: в пределах 6%, только крупнейшие.",
+ "Scalp": "Скальп",
+ "Intraday": "Интрадей"
 }

@@ -1,3 +1,4 @@
+import { INDICATORS, indicatorId, withIndicator } from './guide/indicators.ts';
 import { EMBEDDED, SECOND_CHART, cleanSecondChart, syncVenues } from './ryuu-extras.ts';
 import { Hub, TIMEFRAMES } from './hub.ts';
 import { ServerSource } from './server-source.ts';
@@ -792,6 +793,18 @@ async function main(): Promise<void> {
   toolbar.attachNotify(notify, draw);
   /** The chart market's book's newest time seen: the bells' heartbeat moves on only when it does (`draw.alive`). */
   let bookStamp = 0;
+  // Ryuu (2026-12-17, owner: "where are our InSilico indicators"): the script library in the Desk's Indicators drop-down, InSilico's first.
+  {
+    const keys = ['hull', 'leledc', 'ema', 'sma', 'bb', 'rsi', 'macd', 'stochrsi', 'rvwap', 'amtvwap'];
+    toolbar.setLibrary(keys.flatMap(k => {
+      const ind = INDICATORS.find(x => x.key === k); if (!ind) return [];
+      const b = el('button', { type: 'button', class: 'led-btn lib-btn', textContent: ind.name, tip: ind.about });
+      const paint = (): void => { b.dataset.state = script.records.some(r => r.id === indicatorId(k) && r.on) ? 'on' : 'off'; };
+      b.onclick = () => { const on = b.dataset.state !== 'on'; script.setRecords(withIndicator(script.records, k, on)); if (on) script.showScripts(); paint(); };
+      b.onpointerenter = paint; paint(); setInterval(paint, 2000);
+      return [b];
+    }));
+  }
   // Ryuu (2026-12-16, owner): Remove all indicators (the chart's menu): the scripts (EMA, SMA, ...) and every lit overlay off.
   addEventListener('ryuu-remove-indicators', () => { script.setRecords(script.records.map(r => ({ ...r, on: false }))); toolbar.removeAllIndicators();
     // A phone has no Indicators drop-down: its chart overlays (the footprint, volume, the profile, trade bubbles) go off here too.

@@ -1,5 +1,6 @@
 import { freeDelayMinutes } from './delayed.ts';
 import { TIMEFRAMES } from './hub.ts';
+import { readLevelPreset } from './levels/detect.ts';
 import { DESIGNS, PALETTES, THEME_ORDER, paletteOf, themeKey } from './theme.ts';
 import { loadCustomThemes, registerCustomThemes } from './custom-themes.ts';
 import { buildThemeEditor, newThemeEditorState } from './theme-editor.ts';
@@ -288,11 +289,15 @@ export class Toolbar {
   /** The Ryuu deck's Mix drop-down: the venue mixer (point at a venue to hear it alone, click to switch it). Hidden by the back office's mixer switch. */
   /** Ryuu (2026-12-14): the Indicators drop-down's button, labelled with how many are on (`#labelMenus`). */
   #indicatorsBtn: HTMLButtonElement | null = null;
+  /** Ryuu (2026-12-17, owner: "where are our InSilico indicators"): the script library's indicators (guide/indicators.ts), filled by the page. */
+  readonly #library: HTMLElement[] = [];
+  setLibrary(rows: readonly HTMLElement[]): void { this.#library.splice(0, this.#library.length, ...rows); }
   #indicatorsPop: HTMLElement | null = null;
   #indicatorsMenu(groups: { flow: HTMLElement[]; studies: HTMLElement[]; ryuu: HTMLElement[]; cohorts: HTMLElement[] }): HTMLElement {
     const menu = dropMenu(t('Indicators'), [
       { title: t('Order flow'), items: groups.flow, cls: 'rm-keep rm-ind' },
       { title: t('Indicators'), items: groups.studies, cls: 'rm-keep rm-ind' },
+      ...(this.#library.length ? [{ title: t('Library'), items: this.#library, cls: 'rm-keep rm-ind' }] : []),
       { title: t('Ryuu overlays'), items: groups.ryuu, cls: 'rm-keep rm-ind' },
       { title: t('Cohorts'), items: groups.cohorts, cls: 'rm-keep rm-ind ryuu-flag-cohortchart' },
     ], 'rm-indicators', t('Order flow, indicators and Ryuu overlays: switch each on, or open its settings with the key at its right'));
@@ -392,7 +397,7 @@ export class Toolbar {
   #chartNews = el('button', { class: 'led-btn ryuu-flag-chartnews', textContent: t('News on chart'), tip: t('Marks each story of the live news feed about this coin, and macro, regulation or high-impact news, at the time it was published, and writes the latest at the chart\'s top right as they come. Gold: high impact.'),
     onclick: () => { setChartNews(!chartNewsOn()); lamp(this.#chartNews, chartNewsOn()); } });
   /** Book check (bookcheck/): each exchange's own book beside what the map holds. */
-  #bookCheck = el('button', { class: 'bc-btn ryuu-flag-bookcheck', type: 'button', textContent: t('Book check'), tip: t('Compares the order book each exchange publishes with what our heatmap holds for it, at the same moment, around the price.'),
+  #bookCheck = el('button', { class: 'led-btn bc-btn ryuu-flag-bookcheck', type: 'button', textContent: t('Book check'), tip: t('Compares the order book each exchange publishes with what our heatmap holds for it, at the same moment, around the price.'),
     onclick: () => this.onBookCheck() });
   #keyLevelPanel: Panel | null = null;
   /** Hyperliquid's liquidation levels over the map and in the profile column (liq-levels.ts), set in its panel; only where its file has an address. */
@@ -485,7 +490,7 @@ export class Toolbar {
     /** The heatmap's palette (Ryuu Capital, 2026-12-14): the theme's own ramp, Ryuu, Thermal (dark until a real wall) or Classic. */
     ramp: el('select', { ariaLabel: t('Palette'), tip: t('Heatmap palette. Match theme uses the colours of the theme you picked; Thermal keeps thin depth dark, so only real walls light up; Classic is the original rainbow.') }),
     /** Ryuu (2026-12-15, owner): the full map or only the main levels (the Walls colour scale), one click from the bar. */
-    view: el('select', { ariaLabel: t('Heatmap view'), tip: t('Full map: every resting order is coloured. Main levels only: the book stays dark and only the largest walls light up. Key bands: only the strongest resting levels, drawn as clean bands from cobalt and cyan up to emerald and gold. Walls lit and Band threshold in the heatmap settings set how many.') }),
+    view: el('select', { ariaLabel: t('Heatmap view'), tip: t('Levels: a few clear lines at the main walls, each from when it appeared to when it went (a dot: traded through; a cross: pulled).') + ' ' + t('Full map: every resting order is coloured. Main levels only: the book stays dark and only the largest walls light up. Key bands: only the strongest resting levels, drawn as clean bands from cobalt and cyan up to emerald and gold. Walls lit and Band threshold in the heatmap settings set how many.') }),
     style: el('select', { ariaLabel: t('Colours'), tip: `${t('Heatmap colouring.')} ${HEAT_STYLES.map(s => `${s.label}: ${s.title}.`).join(' ')}` }),
     lo: el('i'), hi: el('i'), legend: el('span', { class: 'legend' }),
     contrast: el('input', { type: 'range', min: String(CONTRAST.min), max: String(CONTRAST.max), step: '1', tip: t('Contrast: right reveals thinner liquidity, left keeps only the biggest walls, and the far left tones even those down. Double-click to reset.') }),
@@ -823,13 +828,15 @@ export class Toolbar {
     this.#absorption.onclick = () => this.store.set(togglePatch(this.store.state, 'absorption'));
     for (const style of HEAT_STYLES) this.#heat.style.append(new Option(style.label, style.id));
     this.#heat.style.onchange = () => this.store.set({ heat: { ...this.store.state.heat, style: this.#heat.style.value as HeatStyleId } });
-    for (const [value, label] of [['all', t('Full map')], ['walls', t('Main levels only')], ['bands', t('Key bands')]] as const) this.#heat.view.append(new Option(label, value));
+    for (const [value, label] of [['levels', t('Levels')], ['levels-liq', t('Levels + liquidation levels')], ['all', t('Full map')], ['walls', t('Main levels only')], ['bands', t('Key bands')]] as const) this.#heat.view.append(new Option(label, value));
     this.#heat.view.onchange = () => {
       const h = this.store.state.heat, v = this.#heat.view.value;
       // Key bands draw on the Walls scale (scored per level), keeping the last threshold chosen.
-      if (v === 'bands') this.store.set({ heat: { ...h, style: 'size', scale: 'walls', bands: h.bands > 0 ? h.bands : HEAT_BANDS.default } });
-      else if (v === 'walls') this.store.set({ heat: { ...h, scale: 'walls', bands: 0 } });
-      else this.store.set({ heat: { ...h, scale: h.scale === 'walls' ? 'apart' : h.scale, bands: 0 } });
+      // Ryuu (2026-12-17): Levels (levels/detect.ts) draws the main walls as lines in place of the heat; with liquidation levels it turns those on too.
+      if (v === 'levels' || v === 'levels-liq') this.store.set({ heat: { ...h, levels: true, bands: 0 }, ...(v === 'levels-liq' ? { liqLevels: { ...this.store.state.liqLevels, on: true } } : {}) });
+      else if (v === 'bands') this.store.set({ heat: { ...h, levels: false, style: 'size', scale: 'walls', bands: h.bands > 0 ? h.bands : HEAT_BANDS.default } });
+      else if (v === 'walls') this.store.set({ heat: { ...h, levels: false, scale: 'walls', bands: 0 } });
+      else this.store.set({ heat: { ...h, levels: false, scale: h.scale === 'walls' ? 'apart' : h.scale, bands: 0 } });
     };
     const rampLabels: Record<HeatRampChoice, string> = { theme: t('Match theme'), ryuu: t('Ryuu'), thermal: t('Thermal'), classic: t('Classic') };
     for (const ramp of HEAT_RAMP_CHOICES) this.#heat.ramp.append(new Option(rampLabels[ramp], ramp));
@@ -1565,7 +1572,7 @@ export class Toolbar {
     setValue(this.#waveStrength, String(state.waveStrength));
     if (this.#waveStrengthOut.textContent !== `${state.waveStrength}%`) this.#waveStrengthOut.textContent = `${state.waveStrength}%`;
     setValue(this.#heat.smooth, state.heat.smooth);
-    setValue(this.#heat.scale, state.heat.scale); setValue(this.#heat.view, state.heat.scale === 'walls' ? state.heat.bands > 0 ? 'bands' : 'walls' : 'all');
+    setValue(this.#heat.scale, state.heat.scale); setValue(this.#heat.view, state.heat.levels ? (state.liqLevels.on ? 'levels-liq' : 'levels') : state.heat.scale === 'walls' ? state.heat.bands > 0 ? 'bands' : 'walls' : 'all');
     setValue(this.#heat.details, state.cellDetails);
     setValue(this.#heat.detailsTouch, state.cellDetails === 'off' ? 'off' : 'menu');
     setValue(this.#heat.lit, String(state.heat.lit));
@@ -1845,6 +1852,9 @@ export class Toolbar {
     );
     if (h.scale === 'walls') body.append(
       rangeRow(t('Walls lit'), WALLS_LIT_TIP, { min: HEAT_LIT.min, max: HEAT_LIT.max, step: HEAT_LIT.step, value: h.lit, format: fmtLit }, v => set({ lit: readHeatLit(v) })),
+    );
+    if (h.levels) body.append(
+      selectRow(t('Levels preset'), t('Scalp: walls within 0.7% of the price, the smaller ones too. Intraday: within 2%. Swing: within 6%, only the largest.'), [['scalp', t('Scalp')], ['intraday', t('Intraday')], ['swing', t('Swing')]], h.levelPreset, v => set({ levelPreset: readLevelPreset(v) })),
     );
     if (h.scale === 'walls' && h.bands > 0) body.append(
       rangeRow(t('Band threshold'), t('Key bands: how strong a level must be to draw. Higher keeps only the heaviest, most persistent levels.'), { min: HEAT_BANDS.min, max: HEAT_BANDS.max, step: HEAT_BANDS.step, value: h.bands, format: v => `${Math.round(v * 100)} %` }, v => set({ bands: readHeatBands(v) })),

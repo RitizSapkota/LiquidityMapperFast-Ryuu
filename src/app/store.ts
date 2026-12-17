@@ -1,3 +1,4 @@
+import { readLevelPreset, type LevelPreset } from './levels/detect.ts';
 import type { LevelsFrame } from './wire.ts';
 import type { CandleRow, LayerLevel, Market, OiBar } from './types.ts';
 import type { OiPart } from './oi-change.ts';
@@ -226,7 +227,7 @@ export interface AppState {
   heatmapSource: string;
   disabledVenues: string[];
   /** Heatmap colouring: ramp style, one contrast slider (-100 to 100, 50 = percentile baseline; see heatmap/window.ts), colour scale, Walls lit (%) and whether the baseline follows the data. */
-  heat: { style: HeatStyleId; auto: boolean; contrast: number; smooth: 'auto' | 'off'; scale: HeatScale; lit: number; ramp: HeatRampChoice; /** Key bands threshold (0 = off; drawn under the Walls scale only). */ bands: number };
+  heat: { style: HeatStyleId; auto: boolean; contrast: number; smooth: 'auto' | 'off'; scale: HeatScale; lit: number; ramp: HeatRampChoice; /** Key bands threshold (0 = off; drawn under the Walls scale only). */ bands: number; /** Ryuu (2026-12-17): the Levels view (levels/detect.ts): a few crisp lines at the main walls in place of the heat, and its preset. */ levels: boolean; levelPreset: LevelPreset };
   grouping: 'auto' | number;
   ladderMode: LadderMode;
   ladderShow: LadderShow;
@@ -385,7 +386,7 @@ export type Settings = Pick<AppState, (typeof LAYOUT_KEYS)[number]>;
 
 /** The timeframes (hub.ts TIMEFRAMES; a test keeps the two the same). */
 export const TIMEFRAME_IDS: readonly string[] = ['1m', '5m', '15m', '30m', '1h', '4h', '1d', '3d', '1w'];
-const HEAT_DEFAULTS: AppState['heat'] = { style: 'size', auto: true, contrast: 50, smooth: 'auto', scale: 'apart', lit: HEAT_LIT.default, ramp: 'theme', bands: 0 };
+const HEAT_DEFAULTS: AppState['heat'] = { style: 'size', auto: true, contrast: 50, smooth: 'auto', scale: 'apart', lit: HEAT_LIT.default, ramp: 'theme', bands: 0, levels: true, levelPreset: 'intraday' };
 
 /** A flat settings object from storage or a file: each field the defaults have, kept when it has the default's type (a number must be finite). */
 export function sameShape<T extends object>(defaults: T, raw: unknown): T {
@@ -434,7 +435,7 @@ export function readSettings(saved: Partial<Record<keyof AppState, unknown>>): S
     depthCopies: copies, depthFirst: saved.depthFirst !== false || !copies.length,
     traded,
     scope: saved.scope === 'spot' || saved.scope === 'perp' ? saved.scope : 'all',
-    heat: { ...heat, style: HEAT_STYLES.some(style => style.id === heat.style) ? heat.style : 'size', smooth: heat.smooth === 'off' ? 'off' : 'auto', contrast: clampContrast(heat.contrast), scale: readHeatScale(heat.scale), lit: readHeatLit(heat.lit), ramp: readHeatRamp(heat.ramp), bands: readHeatBands(heat.bands) },
+    heat: { ...heat, style: HEAT_STYLES.some(style => style.id === heat.style) ? heat.style : 'size', smooth: heat.smooth === 'off' ? 'off' : 'auto', contrast: clampContrast(heat.contrast), scale: readHeatScale(heat.scale), lit: readHeatLit(heat.lit), ramp: readHeatRamp(heat.ramp), bands: readHeatBands(heat.bands), levels: heat.levels !== false, levelPreset: readLevelPreset(heat.levelPreset) },
     lt: { ...sameShape(LT_DEFAULTS, saved.lt), view: lt?.view === 'imbalance' ? 'imbalance' : 'lines' },
     // Bounded against a broken save, not below the statistics there are (38 since 2026-10-20: a cap of 24 lost the All preset's last 14 on reload).
     barStats: Array.isArray(saved.barStats) ? saved.barStats.filter((id): id is string => typeof id === 'string').slice(0, 64) : [...DEFAULT_BAR_STATS],

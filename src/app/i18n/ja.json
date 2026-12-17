@@ -4739,5 +4739,12 @@
  "What the newer version brings": "新しいバージョンの内容",
  "What changed on this page, day by day": "このページの変更点（日ごと）",
  "What changed on this page, day by day. The dot: there is something you have not looked at yet.": "このページの変更点（日ごと）。点は、まだ見ていない項目がある印です。",
- "Take a picture of the chart: select an area or click a pane, draw on it, hide anything private with pixelate or blur, then copy or save it.": "チャートを撮影します。範囲を選ぶかペインをクリックし、その上に描き込み、見せたくない部分はモザイクやぼかしで隠してから、コピーまたは保存します。"
+ "Take a picture of the chart: select an area or click a pane, draw on it, hide anything private with pixelate or blur, then copy or save it.": "チャートを撮影します。範囲を選ぶかペインをクリックし、その上に描き込み、見せたくない部分はモザイクやぼかしで隠してから、コピーまたは保存します。",
+ "Library": "ライブラリ",
+ "Levels + liquidation levels": "レベル＋清算レベル",
+ "Levels: a few clear lines at the main walls, each from when it appeared to when it went (a dot: traded through; a cross: pulled).": "レベル：主要な板の壁を数本のはっきりした線で表示。現れてから消えるまで（点：約定で消化、×：取り消し）。",
+ "Levels preset": "レベルのプリセット",
+ "Scalp: walls within 0.7% of the price, the smaller ones too. Intraday: within 2%. Swing: within 6%, only the largest.": "スキャルプ：価格の0.7%以内の壁（小さいものも）。デイトレ：2%以内。スイング：6%以内、最大のもののみ。",
+ "Scalp": "スキャルプ",
+ "Intraday": "デイトレ"
 }

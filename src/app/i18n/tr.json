@@ -4970,5 +4970,12 @@
  "What the newer version brings": "Yeni sürümün getirdikleri",
  "What changed on this page, day by day": "Bu sayfada nelerin değiştiği, gün gün",
  "What changed on this page, day by day. The dot: there is something you have not looked at yet.": "Bu sayfada nelerin değiştiği, gün gün. Nokta: henüz bakmadığınız bir şey var.",
- "Take a picture of the chart: select an area or click a pane, draw on it, hide anything private with pixelate or blur, then copy or save it.": "Grafiğin fotoğrafını çekin: bir alan seçin veya bir bölmeye tıklayın, üzerine çizin, özel olan her şeyi pikselleştirme veya bulanıklaştırmayla gizleyin, sonra kopyalayın veya kaydedin."
+ "Take a picture of the chart: select an area or click a pane, draw on it, hide anything private with pixelate or blur, then copy or save it.": "Grafiğin fotoğrafını çekin: bir alan seçin veya bir bölmeye tıklayın, üzerine çizin, özel olan her şeyi pikselleştirme veya bulanıklaştırmayla gizleyin, sonra kopyalayın veya kaydedin.",
+ "Library": "Kütüphane",
+ "Levels + liquidation levels": "Seviyeler + likidasyon seviyeleri",
+ "Levels: a few clear lines at the main walls, each from when it appeared to when it went (a dot: traded through; a cross: pulled).": "Seviyeler: ana duvarlarda birkaç net çizgi, her biri ortaya çıktığı andan kaybolduğu ana kadar (nokta: işlem gördü; çarpı: çekildi).",
+ "Levels preset": "Seviye ön ayarı",
+ "Scalp: walls within 0.7% of the price, the smaller ones too. Intraday: within 2%. Swing: within 6%, only the largest.": "Scalp: fiyatın %0,7 yakınındaki duvarlar, küçükler de. Gün içi: %2 içinde. Swing: %6 içinde, yalnızca en büyükler.",
+ "Scalp": "Scalp",
+ "Intraday": "Gün içi"
 }

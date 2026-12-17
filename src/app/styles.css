@@ -3059,3 +3059,9 @@ html[data-layout^="phone"] .dm-tab { min-height: 44px; }
 .pb-note { color: var(--muted); font-size: 11px; margin: 10px 0 0; }
 /* Ryuu (2026-12-16): the key strip spans the toolbar exactly (its padding is 5px a side), no pixel past the page. */
 .toolbar > .desk-strip { margin-left: -5px; margin-right: -5px; max-width: calc(100% + 10px); }
+
+/* Ryuu (2026-12-17, owner: "clean this up"): the Indicators drop-down in one tidy grid: wider, every row the same height with its lamp, long
+   names on two lines inside the row instead of spilling out. Book check is a lamp row like the others. In every theme. */
+.rm-indicators .rm-pop { min-width: 380px; }
+.rm-pop .rm-ind .rm-items { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+.rm-pop .rm-ind .rm-items > button, .rm-pop .rm-ind .rm-items > * > button { min-height: 26px; height: auto; white-space: normal; line-height: 1.15; text-align: left; overflow-wrap: anywhere; }

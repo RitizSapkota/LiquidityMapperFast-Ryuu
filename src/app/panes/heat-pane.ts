@@ -96,6 +96,7 @@ import { historyTarget, profileCompanion, profileTarget, type HistoryTarget, typ
 import { TakerRows } from '../measures/taker-rows.ts';
 import { findWalls, restingIn, WallTracker } from '../keywalls/detect.ts';
 import { paintKeyWalls } from '../keywalls/paint.ts';
+import { LEVEL_PRESETS, LEVEL_STEPS, binGrid, findLevels, levelEnd, levelFloor, levelStep, usdShort, type LevelGrid, type LevelLine } from '../levels/detect.ts';
 import { detectSignals, type Signal } from '../signals/detect.ts';
 import { signalsOn } from '../signals/state.ts';
 import { chartNewsOn, newsFor } from '../signals/news.ts';
@@ -2131,7 +2132,8 @@ export class HeatPane {
     this.#stepFootprint(state);
     // Under a dominant footprint the heatmap is gone altogether, so there is nothing to draw.
     this.#syncLut();
-    if (state.layer === 'liquidity' && this.#lodFrame.heatmapOpacity > 0.003 && !heatOff()) this.gl.draw(this.view, this.#style()); else this.gl.clear();
+    // Ryuu (2026-12-17): the Levels view draws crisp lines in place of the heat (#paintLevels), so the heat itself is not drawn.
+    if (state.layer === 'liquidity' && this.#lodFrame.heatmapOpacity > 0.003 && !heatOff() && !this.#levelsOn(state)) this.gl.draw(this.view, this.#style()); else this.gl.clear();
     this.#drawDust();
     this.#paintOverlay(state);
     // After the overlay: the strip's bars and the bubbles it judges the pointer against are this frame's.
@@ -2394,6 +2396,7 @@ export class HeatPane {
     }
     this.#paintPastProfiles(ctx, state, pw, ph); // under the candles: the shape of each past window behind its own bars
     this.#paintKeyBands(ctx, state, pw, ph); // Key bands: under the candles, as the heatmap they stand for
+    this.#paintLevels(ctx, state, pw, ph); // Levels: the main walls as lines, under the candles
     const pricePainted = this.#pricePainted(state);
     if (pricePainted) this.#paintOverview(ctx, state, pw, ph);
     if (pricePainted) this.#paintCandles(ctx, state, pw, ph, this.#lodFrame.narrowing);
@@ -6524,6 +6527,71 @@ export class HeatPane {
         }
       }
     }
+    ctx.restore();
+  }
+
+  /**
+   * Levels (Ryuu, 2026-12-17, owner: "a few clear lines at the main levels"; levels/detect.ts): in place of the heat, the main walls of the
+   * heatmap's own grid as crisp horizontal lines, each from when the wall appeared to when it went. Its colour and weight are fixed dollar
+   * steps from a floor that follows the coin (kept ten minutes, so a size keeps its colour while panning and zooming); a short-lived line is
+   * faint (flickering), a long-standing one solid (persistent). A line that went ends in a dot where the price traded through it and a cross
+   * where it was pulled without trading; a live one runs to the price axis with its size and age. A read of the book, not a signal.
+   */
+  #levelsOn(state: AppState): boolean { return state.heat.levels && state.layer === 'liquidity' && !heatOff() && !(document.documentElement.dataset.ryuuOff ?? '').split(' ').includes('levels'); }
+  #levelCache: { key: string; lines: LevelLine[] } | null = null;
+  #levelBins: { key: string; grid: LevelGrid } | null = null;
+  #levelFloor: { key: string; usd: number; at: number } | null = null;
+  #paintLevels(ctx: CanvasRenderingContext2D, state: AppState, pw: number, ph: number): void {
+    const g = this.#grid, mid = state.mark.price;
+    if (!this.#levelsOn(state) || !g || !(mid > 0)) return;
+    const preset = LEVEL_PRESETS[state.heat.levelPreset], b = g.bounds, unit = g.coins && g.floor > 0 ? 1 / g.floor : 1;
+    // Rows summed into buckets of the preset's share of the price (worked out once a grid, as the lines are).
+    const rowsPer = Math.max(1, Math.round(mid * preset.bin / ((b.p1 - b.p0) / g.h))), binKey = `${this.#gridGen}|${rowsPer}`;
+    if (this.#levelBins?.key !== binKey) this.#levelBins = { key: binKey, grid: binGrid({ data: g.data, w: g.w, h: g.h, t0: b.t0, t1: b.t1, p0: b.p0, p1: b.p1, unit }, rowsPer) };
+    const grid = this.#levelBins.grid;
+    // The floor: per coin, market, preset and row size (a coarser row holds more), worked out again every ten minutes at most.
+    const rowKey = Math.round(Math.log2(Math.max(1e-9, (grid.p1 - grid.p0) / grid.h))), floorKey = `${currentCoin().coin}|${state.marketId}|${state.heat.levelPreset}|${rowKey}`, now = pageNow();
+    if (this.#levelFloor?.key !== floorKey || now - this.#levelFloor.at > 600_000) { const usd = levelFloor(grid, preset.mult); if (usd > 0) this.#levelFloor = { key: floorKey, usd, at: now }; }
+    const floor = this.#levelFloor?.key === floorKey ? this.#levelFloor.usd : 0;
+    if (!(floor > 0)) return;
+    const key = `${this.#gridGen}|${floorKey}|${Math.round(mid)}`;
+    if (this.#levelCache?.key !== key) this.#levelCache = { key, lines: findLevels(grid, { mid, range: preset.range, minUsd: floor, ratio: 4, perSide: preset.perSide, minCols: 2, gapCols: 2, now }) };
+    const lines = this.#levelCache.lines, v = this.view, p = this.#palette;
+    const ramp = p.dark ? ['#127a74', '#22c4b4', '#f4d03f', '#ff8c2a', '#ffffff'] : ['#6aa9a4', '#0b8a80', '#c29b00', '#e06a00', '#6b1fa2'];
+    const tf = TIMEFRAMES[state.timeframe] ?? 3_600_000, colMs = (b.t1 - b.t0) / g.w, candles = this.candlesDrawn(state);
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, pw, ph); ctx.clip(); ctx.lineCap = 'butt';
+    const tags: { y: number; text: string; c: string; usd: number }[] = [];
+    for (const l of lines.slice().sort((a, c) => a.maxUsd - c.maxUsd)) {
+      const y = Math.round(v.yOf(l.price, ph)) + 0.5;
+      if (y < -2 || y > ph + 2) continue;
+      const step = levelStep(l.maxUsd, floor), c = ramp[step]!, x0 = Math.max(-2, v.xOf(l.t0, pw)), x1 = l.live ? pw : Math.min(pw + 2, v.xOf(l.t1, pw));
+      if (x1 < 0 || x0 > pw || x1 - x0 < 2) continue;
+      ctx.globalAlpha = l.cols >= 5 ? 1 : 0.5; ctx.strokeStyle = c; ctx.lineWidth = step >= 4 ? 3 : step >= 2 ? 2 : 1;
+      ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
+      if (l.live) { tags.push({ y, c, usd: l.maxUsd, text: `${usdShort(l.usd)} · ${heldFor(l.t1 - l.t0)}` }); continue; }
+      ctx.globalAlpha = 1; ctx.fillStyle = c; ctx.strokeStyle = c; ctx.lineWidth = 1.5;
+      if (levelEnd(l, candles, tf, Math.max(tf, colMs)) === 'taken') { ctx.beginPath(); ctx.arc(x1, y, 2.5, 0, Math.PI * 2); ctx.fill(); }
+      else { ctx.beginPath(); ctx.moveTo(x1 - 3, y - 3); ctx.lineTo(x1 + 3, y + 3); ctx.moveTo(x1 + 3, y - 3); ctx.lineTo(x1 - 3, y + 3); ctx.stroke(); }
+    }
+    // The live lines' sizes at the right edge, the largest first, none over another.
+    ctx.globalAlpha = 1; ctx.font = '600 9px "JetBrains Mono", ui-monospace, monospace'; ctx.textBaseline = 'middle'; ctx.textAlign = 'right';
+    const placed: number[] = [];
+    for (const tag of tags.sort((a, c) => c.usd - a.usd)) {
+      if (placed.length >= 8 || placed.some(y => Math.abs(y - tag.y) < 12)) continue;
+      placed.push(tag.y);
+      const w = ctx.measureText(tag.text).width + 8, x = pw - 4;
+      ctx.fillStyle = p.dark ? 'rgba(5,7,9,0.85)' : 'rgba(255,255,255,0.92)'; ctx.fillRect(x - w, tag.y - 6, w, 12);
+      ctx.fillStyle = tag.c; ctx.fillText(tag.text, x - 4, tag.y + 0.5);
+    }
+    // The legend: the five steps in dollars, under the chart's legend.
+    const top = Math.max(4, this.#legendBox.bottom + 4);
+    ctx.textAlign = 'left'; let x = 8;
+    ctx.fillStyle = p.dark ? 'rgba(5,7,9,0.7)' : 'rgba(255,255,255,0.85)'; ctx.fillRect(4, top, 5 * 58 + 8, 14);
+    LEVEL_STEPS.forEach((m, k) => {
+      ctx.fillStyle = ramp[k]!; ctx.fillRect(x, top + 6, 10, k >= 4 ? 3 : k >= 2 ? 2 : 1);
+      ctx.fillStyle = p.dark ? '#c9d3dd' : '#2a3440'; ctx.fillText(usdShort(floor * m) + (k === 4 ? '+' : ''), x + 13, top + 7.5);
+      x += 58;
+    });
     ctx.restore();
   }
 
