@@ -139,3 +139,22 @@ export async function readConf(d) {
   try { channels = JSON.parse(get('channels') || '{}'); } catch { /* defaults */ }
   return { channels: channelConf(channels), words: parseWords(get('words')) };
 }
+
+// ---- notifications (2026-12-17, flag_chatnotify) ----
+/** A reader's last-read message per channel, sent as `read=ch:id,ch:id` (unknown channels and bad numbers dropped). */
+export function parseRead(raw) {
+  const out = {};
+  for (const part of String(raw ?? '').split(',').slice(0, CHANNELS.length * 2)) {
+    const [ch, id] = part.split(':'), n = Math.floor(Number(id));
+    if (CHANNELS.some((c) => c.id === ch) && Number.isFinite(n) && n >= 0) out[ch] = n;
+  }
+  return out;
+}
+
+/** Mentions and replies as one list for pop-ups: newest last, one entry per message (a reply that also mentions counts as a reply). */
+export function mergeAlerts(mentions, replies, max = 5) {
+  const byId = new Map();
+  for (const r of mentions) byId.set(r.id, { id: r.id, ch: r.ch, name: r.name, body: String(r.body).slice(0, 140), kind: 'mention' });
+  for (const r of replies) byId.set(r.id, { id: r.id, ch: r.ch, name: r.name, body: String(r.body).slice(0, 140), kind: 'reply' });
+  return [...byId.values()].sort((a, b) => a.id - b.id).slice(-max);
+}

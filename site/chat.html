@@ -46,7 +46,8 @@
           <p class="ch-legal"><a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · Not financial advice</p>
         </nav>
         <div class="ch-room">
-          <header class="ch-head"><div><h1 data-title># general-desk</h1><p data-about></p></div></header>
+          <header class="ch-head"><div><h1 data-title># general-desk</h1><p data-about></p></div><button class="ch-gear" type="button" data-gear hidden aria-haspopup="menu" aria-expanded="false">⚙ Alerts</button></header>
+          <div class="ch-menu" data-menu role="menu" hidden></div>
           <p class="ch-notice" data-notice></p>
           <div class="ch-pins" data-pins hidden></div>
           <div class="ch-feed" data-feed role="log" aria-live="polite"></div>
@@ -54,13 +55,15 @@
           <div class="ch-reply" data-reply hidden></div>
           <p class="ch-why" data-why hidden></p>
           <div class="ch-compose" data-compose hidden>
-            <textarea data-text rows="2" maxlength="1000" placeholder="Message the desk. Enter sends, Shift+Enter for a new line. [BTC · 15m] makes a chart link."></textarea>
+            <div class="ch-preview" data-preview></div>
+            <textarea data-text rows="2" maxlength="1000" placeholder="Message the desk. Enter sends, Shift+Enter for a new line. re BTC 15m posts a live chart."></textarea>
             <div class="ch-send"><span data-count></span><button class="btn btn-primary btn-sm" type="button" data-send>Send</button></div>
           </div>
         </div>
       </section>
     </main>
   </div>
+  <div class="ch-toasts" data-toasts aria-live="polite"></div>
   <script src="assets/chat.js" defer></script>
   <script src="assets/site.js" defer></script>
 </body>

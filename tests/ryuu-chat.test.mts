@@ -4,7 +4,9 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
-import { chipFor, pieces, unread } from '../src/app/chat/text.ts';
+import { cardFor, chipFor, pieces, unread } from '../src/app/chat/text.ts';
+import { fmtPrice, niceStep } from '../src/app/chat/live-card.ts';
+import { badgeText, baseline, freshAlerts, readPrefs, readQuery, totalUnread } from '../src/app/chat/notify.ts';
 
 // Epic 4 (Member Desk Chat): the rules in functions/_lib/chat.js, the API end to end on an in-memory SQLite standing in for D1, the
 // terminal's message pieces, and the Office switch. Pages Functions are plain JavaScript loaded from the repository (tests run from its root).
@@ -187,4 +189,76 @@ test('chat: Discord is gone from the member area and /discord leads to the chat'
   assert.match(members, /href="\/chat"/);
   assert.match(fs.readFileSync('site/_redirects', 'utf8'), /^\/discord \/chat 301$/m);
   assert.ok(!fs.existsSync('functions/api/discord.js'));
+});
+
+// 2026-12-17: notifications (flag_chatnotify) and `rc BTC 5m` live chart cards.
+test('chat notifications: unread counts per channel, and pop-ups for mentions and replies to me', async () => {
+  await setFlag('members'); await dbLib.saveSettings(env, { flag_chatnotify: 'members' });
+  const carol = cookieOf(await member.memberCookie(env, 'cus_carol', 'sub_carol'));
+  const dave = cookieOf(await member.memberCookie(env, 'cus_dave', 'sub_dave'));
+  const me = (await call(carol, 'heads=1')).j;
+  assert.equal(me.notify, true);
+  const start = Math.max(0, ...Object.values(me.heads as Record<string, number>));
+  const read = `read=${encodeURIComponent(readQuery(me.heads))}&alerts=${start}`;
+  const mine = (await call(carol, '', { action: 'post', ch: 'btc-orderflow', body: 'Absorption at the lows' })).j.message;
+  await call(dave, '', { action: 'post', ch: 'btc-orderflow', body: 'seen it too', reply: mine.id });
+  await call(dave, '', { action: 'post', ch: 'general-desk', body: `@${me.me.name} check rc BTC 5m` });
+  await call(dave, '', { action: 'post', ch: 'general-desk', body: 'plain message' });
+  const h = (await call(carol, `heads=1&${read}`)).j;
+  assert.equal(h.counts['general-desk'], 2, 'two new messages from someone else');
+  assert.equal(h.counts['btc-orderflow'], 1, 'her own message is not unread');
+  assert.deepEqual(h.alerts.map((a: any) => a.kind), ['reply', 'mention']);
+  assert.equal(h.alerts[0].ch, 'btc-orderflow'); assert.equal(h.alerts[1].ch, 'general-desk');
+  assert.equal(h.alerts[0].who, undefined, 'alerts carry no account ids');
+  const later = (await call(carol, `heads=1&read=${encodeURIComponent(readQuery(h.heads))}&alerts=${h.alerts[1].id}`)).j;
+  assert.deepEqual(later.counts, {}, 'nothing unread once read');
+  assert.deepEqual(later.alerts, [], 'an alert is shown once');
+  assert.deepEqual(chat.parseRead('general-desk:5,nope:3,btc-orderflow:x,altcoin-flow:-1'), { 'general-desk': 5 });
+  await dbLib.saveSettings(env, { flag_chatnotify: 'off' });
+  const off = (await call(carol, `heads=1&${read}`)).j;
+  assert.equal(off.notify, false); assert.equal(off.counts, undefined); assert.equal(off.alerts, undefined);
+  await dbLib.saveSettings(env, { flag_chatnotify: 'owner' });
+  assert.equal((await call(carol, 'heads=1')).j.notify, false);
+  assert.equal((await call(owner, 'heads=1')).j.notify, true);
+  await dbLib.saveSettings(env, { flag_chatnotify: 'members' });
+  assert.equal(dbLib.DEFAULTS.flag_chatnotify, 'members');
+  assert.match(fs.readFileSync('site/office.html', 'utf8'), /name="flag_chatnotify"/);
+});
+
+test('chat notifications: the rules both chat screens share', () => {
+  assert.deepEqual(readPrefs(null), { muted: [], sound: false, desktop: false }, 'sound and browser alerts start off');
+  assert.deepEqual(readPrefs('not json'), { muted: [], sound: false, desktop: false });
+  const p = readPrefs(JSON.stringify({ muted: ['altcoin-flow', 7], sound: true }));
+  assert.deepEqual(p, { muted: ['altcoin-flow'], sound: true, desktop: false });
+  assert.equal(totalUnread({ 'general-desk': 3, 'altcoin-flow': 9, 'btc-orderflow': 2 }, p), 5, 'muted channels add nothing');
+  assert.equal(totalUnread({ 'general-desk': 3, 'btc-orderflow': 2 }, p, 'general-desk'), 2, 'the channel on screen adds nothing');
+  assert.equal(badgeText(0), ''); assert.equal(badgeText(7), '7'); assert.equal(badgeText(150), '99+');
+  const alerts = [{ id: 4, ch: 'general-desk', name: 'A', body: 'x', kind: 'mention' as const }, { id: 9, ch: 'btc-orderflow', name: 'B', body: 'y', kind: 'reply' as const }];
+  assert.deepEqual(freshAlerts(alerts, 4).map(a => a.id), [9]);
+  assert.deepEqual(freshAlerts(alerts, 0, 'btc-orderflow').map(a => a.id), [4], 'not for the channel being read');
+  assert.equal(readQuery({ 'general-desk': 12, x: 0 }), 'general-desk:12');
+  assert.deepEqual(baseline({}, { a: 5 }), { a: 5 }, 'a first visit starts with everything read');
+  const kept = { a: 2 }; assert.equal(baseline(kept, { a: 5 }), kept);
+});
+
+test('chat: re, a ticker and a timeframe make a live chart card, text around it kept', () => {
+  assert.deepEqual(pieces('re btc 5m this will fly'), [{ kind: 'card', coin: 'BTC', tf: '5m' }, { kind: 'text', text: ' this will fly' }]);
+  assert.deepEqual(pieces('look RC eth 1H then'), [{ kind: 'text', text: 'look ' }, { kind: 'card', coin: 'ETH', tf: '1h' }, { kind: 'text', text: ' then' }]);
+  assert.deepEqual(pieces('rc sol 15M'), [{ kind: 'card', coin: 'SOL', tf: '15m' }], 'rc, as first built, still works');
+  assert.deepEqual(pieces('RE sol 15M'), [{ kind: 'card', coin: 'SOL', tf: '15m' }]);
+  for (const plain of ['source code 5m', 'arc btc 5m', 'are btc 5m', 're btc 7m', 're btc', 're: the call'])
+    assert.deepEqual(pieces(plain), [{ kind: 'text', text: plain }], plain);
+  assert.equal(cardFor('btc', '15m'), 're BTC 15m');
+  assert.equal(cardFor('eth', '10m'), 're ETH 1h', 'a timeframe the card cannot show falls back to 1h');
+  const page = fs.readFileSync('site/assets/chat.js', 'utf8');
+  assert.match(page, /\[Rr\]\[EeCc\]/, 'the /chat page knows the same syntax');
+  assert.doesNotMatch(page, /innerHTML/, 'messages are never set as HTML');
+});
+
+test('chat: the chart picture has round price lines and readable prices', () => {
+  assert.equal(niceStep(1800, 6), 500); assert.equal(niceStep(12, 5), 2); assert.equal(niceStep(0.03, 6), 0.005);
+  assert.equal(fmtPrice(45437.2), '45,437.2'); assert.equal(fmtPrice(1.23456), '1.235'); assert.equal(fmtPrice(0.000123456), '0.0001235');
+  const page = fs.readFileSync('site/assets/chat.js', 'utf8');
+  assert.match(page, /endTime=/, 'a sent chart is the chart as it was when it was posted');
+  assert.match(page, /body\(m\.body, m\.at\)/);
 });

@@ -103,6 +103,8 @@ export const DEFAULTS = {
   flag_bookcheck: 'everyone',
   // Ryuu (Epic 4, 2026-12-15): Member Desk Chat, /chat and the terminal's Chat tab (functions/api/chat.js). Visitors never get messages.
   flag_chat: 'members',
+  // Ryuu (2026-12-17): chat notifications: unread counts, mention/reply pop-ups, opt-in browser alerts, per-channel mute, sound (off by default).
+  flag_chatnotify: 'members',
   // Ryuu (2026-12-14, owner): the free public chart (/chart) for anyone who is not a member, its data held back by free_delay minutes, with a
   // notice and the upgrade to live. 'off': /chart is members-only like the rest of the terminal.
   free_chart: 'on', free_delay: '5',

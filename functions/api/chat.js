@@ -1,6 +1,7 @@
 // Ryuu Capital (Epic 4, 2026-12-15): /api/chat, the Member Desk Chat (see functions/_lib/chat.js for the rules and tables).
 //   GET  ?heads=1[&since=id]              latest message id per channel, members online, channels with a mention of me since `since`
 //   GET  ?ch=<id>[&after=id|&before=id][&from=id]   messages (50 at a time), the channel's pins, and deletions since `from`
+//   GET  …&read=ch:id,…&alerts=id          (flag_chatnotify) unread counts per channel; mentions and replies to me after `alerts`
 //   GET  ?people=1                        (owner) everyone who has used the chat, with mute, ban and role
 //   POST { action: 'post', ch, body, reply? }      post a message (plain text)
 //   POST { action: 'delete', id }                  the author, the desk or the owner
@@ -11,7 +12,7 @@
 //   POST { action: 'conf', channels?, words? }     (owner) per channel { mode, slow }; the blocked word list
 import { readMember } from '../_lib/member.js';
 import { audit, db, settings } from '../_lib/db.js';
-import { BURST, CHANNELS, MAX_LEN, NOTICE, ONLINE_MS, allowed, chatDb, cleanText, displayName, mayPost, parseWords, postProblem, PROBLEMS, readConf, shape } from '../_lib/chat.js';
+import { BURST, CHANNELS, MAX_LEN, NOTICE, ONLINE_MS, allowed, chatDb, cleanText, displayName, mayPost, mergeAlerts, parseRead, parseWords, postProblem, PROBLEMS, readConf, shape } from '../_lib/chat.js';
 
 const out = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'private, no-store' } });
 const PAGE = 50;
@@ -73,6 +74,23 @@ async function heads(d, me, since) {
   return { heads: last, online: on.results?.[0]?.n ?? 0, mentions };
 }
 
+/**
+ * Notifications (Office switch flag_chatnotify): unread counts per channel since the reader's own last-read ids (others' messages only,
+ * at most 99 shown), and the messages since `after` that mention the reader or reply to one of theirs, for pop-ups and browser alerts.
+ */
+async function notify(d, me, readRaw, after) {
+  const read = parseRead(readRaw), args = [me.who], parts = [];
+  for (const c of CHANNELS) { parts.push('(ch = ? AND id > ?)'); args.push(c.id, read[c.id] ?? 0); }
+  const r = await d.prepare(`SELECT ch, COUNT(*) n FROM chat_msg WHERE gone = 0 AND who != ? AND (${parts.join(' OR ')}) GROUP BY ch`).bind(...args).all();
+  const counts = Object.fromEntries((r.results ?? []).map((x) => [x.ch, Math.min(x.n, 99)]));
+  if (!after || me.role === 'review') return { counts, alerts: [] };
+  const [m, rp] = await d.batch([
+    d.prepare('SELECT id, ch, name, body FROM chat_msg WHERE id > ? AND gone = 0 AND who != ? AND instr(lower(body), lower(?)) > 0 ORDER BY id DESC LIMIT 5').bind(after, me.who, `@${me.name}`),
+    d.prepare('SELECT m.id, m.ch, m.name, m.body FROM chat_msg m JOIN chat_msg p ON p.id = m.reply WHERE m.id > ? AND m.gone = 0 AND p.who = ? AND m.who != ? ORDER BY m.id DESC LIMIT 5').bind(after, me.who, me.who),
+  ]);
+  return { counts, alerts: mergeAlerts(m.results ?? [], rp.results ?? []) };
+}
+
 async function replies(d, rows) {
   const ids = [...new Set(rows.map((r) => r.reply).filter(Boolean))];
   if (!ids.length) return new Map();
@@ -92,6 +110,8 @@ export async function onRequestGet({ request, env }) {
   }
   const base = { me: meOut(me), channels: conf.channels.map((c) => ({ ...c, canPost: mayPost(c.mode, me.role) && !me.banned })), notice: NOTICE, max: MAX_LEN };
   const h = await heads(d, me, int(q('since')));
+  const on = allowed((await settings(env)).flag_chatnotify, me.role === 'owner' ? 'owner' : 'member');
+  Object.assign(h, { notify: on }, on ? await notify(d, me, q('read'), int(q('alerts'))) : {});
   if (q('heads')) return out({ ...base, ...h });
   const ch = q('ch') || 'general-desk';
   if (!CH.has(ch)) return out({ error: 'No such channel.' }, 404);
