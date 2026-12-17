@@ -1,5 +1,6 @@
 import { defineConfig, type HtmlTagDescriptor, type Plugin } from 'vite';
 import path from 'node:path';
+import { newsFiles } from './scripts/news-files.mts';
 
 /**
  * The page's first script waits for its language and then imports the rest (`boot.ts`), and the rest starts the workers and the kernels:
@@ -39,7 +40,8 @@ export default defineConfig({
   // Relative URLs, so the build works from any folder: the site root, a GitHub Pages project path, or a file share.
   base: './',
   publicDir: path.resolve('src/app/public'),
-  plugins: [preloadChain()],
+  // What's new (src/app/news/): its entries put together into news/<language>.json.
+  plugins: [preloadChain(), newsFiles(path.resolve('src/app/news/entries'))],
   // Source maps embed the original TypeScript: only a build asked for them (HLM_SOURCEMAP=on) has them; a published build never does
   // (directive 21 §7). A published build (HLM_SOURCEMAP=off, deploy.ps1) also drops console.log, debugger and every comment.
   build: { outDir: path.resolve('dist'), emptyOutDir: true, sourcemap: process.env.HLM_SOURCEMAP === 'on', target: 'es2022' },

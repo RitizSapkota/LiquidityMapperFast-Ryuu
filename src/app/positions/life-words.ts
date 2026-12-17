@@ -30,10 +30,12 @@ const coinsText = (coins: number, price: number): string => amount(inCoins() ? c
 const signed = (v: number, figure: string, none: string): string => figure === none ? figure : `${v < 0 ? '−' : '+'}${figure}`;
 
 /**
- * Past this, what is said of an open position is said of the moment it was known to: the checks come half an hour apart and reach the page some ten minutes
- * later, so one that is missed is still within it; what the trades themselves tell is read again within minutes.
+ * Past this, what is said of an open position is said of the moment it was known to. A check's positions are some 35 minutes old when it is made and reach
+ * the page 5 to 15 minutes after that, half an hour apart (measured 2026-12-15): 40 to 75 minutes old in a cycle, and an hour longer where one is missed,
+ * which is still within it (an hour, until 2026-12-15, every open position known from the checks alone passed late in each cycle, its line cut short and
+ * called no longer followed for a quarter of an hour, with nothing changed). What the trades themselves tell is read again within minutes.
  */
-export const LIFE_STALE_MS = HOUR, EXACT_STALE_MS = 10 * MIN;
+export const LIFE_STALE_MS = 2 * HOUR, EXACT_STALE_MS = 10 * MIN;
 export const isStale = (life: Life, now: number): boolean => !life.end && (life.stopped === true || now - life.asOf > (life.exact ? EXACT_STALE_MS : LIFE_STALE_MS));
 
 /** How its size changed, or '' where it did not. Every size in a box is worth what it was at the average entry, so they compare as the coins do. */
@@ -65,7 +67,7 @@ export function lifeLines(life: Life, o: { now: number; price: number | null; tr
     const from = clock(end.from, true), to = clock(end.to, true), sameDay = from.slice(0, -5) === to.slice(0, -5);
     lines.push(from === to ? { label: t('Closed'), text: to } : { label: t('Closed between'), text: t('{from} and {to}', { from, to: clock(end.to, !sameDay) }), ...(shut === null ? { rule: true } : {}) });
   } else if (stale) {
-    lines.push({ label: t('Still open at'), text: clock(life.asOf, true), rule: true });
+    lines.push({ label: t('Last checked'), text: clock(life.asOf, true), rule: true });
   } else {
     const ms = o.now - life.t, span = lastedText(ms), n = longerThan(o.held, ms);
     lines.push({ label: t('Open for'), text: n >= 6 ? t('{span} · longer than {n} in 10', { span, n }) : span, rule: true });

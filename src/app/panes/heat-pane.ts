@@ -6,13 +6,13 @@ import type { HeatScale } from '../heatmap/scales.ts';
 import { PREVIEW_CACHE_IDLE_MS, boundsCover, cachedForView, keepOnlyScale, nextScaleToWarm, pruneScaleCache, routeRasterAnswer, scaleViewKey, type CachedScaleMeta, type RasterPurpose } from '../heatmap/scale-preview.ts';
 import type { RasterGroup, RasterStats } from '../worker/raster.worker.ts';
 import { gridRowPrice, rasterFloor } from '../heatmap/coins.ts';
-import { amount, figure, inCoins, inUnits, unitFloor } from '../units.ts';
+import { amount, figure, inCoins, inUnits, unitFloor, units } from '../units.ts';
 import { isCoarse, isPhone } from '../device.ts';
 import { levelsHistoryShown } from '../depth-copies.ts';
 import { dimOutside, mirrorFrame, mirrorStats, paintBand, paintMirrorBox, percentText, type MirrorLine, type MirrorStats } from '../mirror.ts';
 import { PROFILE_CANDLES_BACK_MS, TIMEFRAMES, askedSpan, valueAreaKey, windowProfileKey, type Hub, type RasterResult, type RasterScale } from '../hub.ts';
 import { ensureDeltaFlow } from '../delta/flows.ts';
-import { StripHighlightMemo, coarseCandles, joinRows, paintVolumeStrip, stripBars, stripHistoryFrom, stripLines, stripNamesTop, stripTimeframe, withEarlier, type StripBar } from '../measures/volume-strip.ts';
+import { StripHighlightMemo, coarseCandles, drawnTimeframe, joinRows, paintVolumeStrip, stripBars, stripHistoryFrom, stripLines, stripNamesTop, withEarlier, type StripBar } from '../measures/volume-strip.ts';
 import { StripOrderCache, WHOLE_RANGE_STEP, stripOrdersOf } from '../measures/strip-orders.ts';
 import { gridStepFor } from '../../shared/grid.ts';
 import { chartLook, crossDash } from '../chart-look.ts';
@@ -41,7 +41,9 @@ import { LIQ_PROFILE_ROWS, binsBetween, captionPlace, dollarPriceOf, levelsInCoi
 import { SPLIT_COLUMN_W, captionKeepOut, cornerSpan, laneNames, laneNamesStep, liqColumnWidth, ownScalesOf, pinnedCaptions, placeCaptions, scaleRuns, scalesOfRuns, splitHeadsOf, splitWidth, stripePlan, subColumnsOf, subIndexAt, whyLines, type LaneName, type NamesStep, type Rect, type StripePlan, type Sub, type SubScale } from '../liq-split.ts';
 import { MAP_PLOT_FLOOR } from '../layouts/dock-model.ts';
 import { bubbleHidden, bubbleRadius, printPriceLines, readWhole, topPrints, type Print } from '../prints.ts';
-import { FlowLink, isPrint, paintLinked } from './flow-link.ts';
+import { FlowLink, isPrint, paintLinked, type LinkedMark } from './flow-link.ts';
+import { plotKey, RowPicture, RowPlaces, type RowMark } from './row-marks.ts';
+import { RowReads } from '../cvd/row-reads.ts';
 import type { FlowLit, FlowPick } from '../size-history/chart-link.ts';
 import type { Box } from '../placement.ts';
 import { periodRowLines, saidNet, tradedFigures, tradedLines, tradedNetLine, tradedRowAt, tradedRowsHeld, type TradedRows } from '../traded.ts';
@@ -57,7 +59,7 @@ import { venueLabel } from '../venues.ts';
 import { CellSlot, cellKey, describeSources, type CellAnswer } from '../cell-sources.ts';
 import { anomalies, type Anomalies } from '../anomaly.ts';
 import { paintWatermark } from '../watermark.ts';
-import { FOOTPRINT_SETTLE_MS, FootprintData, FootprintLod, VENUE_LINES, candleBody, footprintLayout, footprintWant, paintFootprint, readBar, type FootprintLoad, rowCellAt, rowCellLines, statsMargin, visibilityFactor, type Bar as FootprintBar, type LodFrame, type RowCell } from './footprint.ts';
+import { FOOTPRINT_SETTLE_MS, FootprintData, FootprintLod, VENUE_LINES, footprintLayout, footprintWant, paintFootprint, readBar, type FootprintLoad, rowCellAt, rowCellLines, statsMargin, visibilityFactor, type Bar as FootprintBar, type LodFrame, type RowCell } from './footprint.ts';
 import { besideRing, layoutInfo, measureInfoBox, paintInfoBox, type InfoColor, type InfoLine, type InfoRect } from '../infobox.ts';
 import { TrapData, trapStatusText, trapText, type Trap } from '../traps.ts';
 import { GestureRecognizer, axisPinchScale, bindTouch, type GestureHandlers, type PinchInfo, type Pt } from '../touch.ts';
@@ -125,7 +127,9 @@ import type { RangePoint, RangeTool } from '../range/tool.ts';
 import { paintDivergence, type Divergence } from '../delta/divergence.ts';
 import { TopBands, topMarks, type TopProfile } from '../measures/strip.ts';
 import { BAND_GAP, flowRows, volumeBand, withFlowCoins, type TimeRows } from '../measures/model.ts';
-import { CANDLE_LINE_PX, LINE_POINT_PX, countdown, lineSide, thinLine, type LinePoint } from '../price-line.ts';
+import { BAR_MOST_PX, candleBody, candleLeft, candleShape, edgeStrength, stickMinPx, type CandleShape } from '../candle-shape.ts';
+import { CandleBatch, type BatchInk, type CandleKind } from '../candle-paint.ts';
+import { LINE_POINT_PX, countdown, lineSide, thinLine, type LinePoint } from '../price-line.ts';
 import { candleInk, candleTone } from '../candle-colours.ts';
 import { candleHolding, newestCandle, sameButLast, zoomedCandles } from '../zoomed-candles.ts';
 import { EXTREME_TAG_H, extremeTagPlace, viewExtremes } from '../chart-extremes.ts';
@@ -142,7 +146,7 @@ import { wallRows, type CandleUnder } from '../draw/magnet.ts';
 import { CHART_HIDDEN, type ChartChoice, type ChartType } from '../chart-type.ts';
 import { candleCoverage, candlePriceRange, isCovered, priceBounds, priceOverviewNeeded, pricePointAt, pricePoints, priceWindow, uncoveredRuns, type Covered, type PricePoint, type PriceWindow } from '../price-history.ts';
 import { liveCanvas } from '../live-canvas.ts';
-import { pixelRatio, sharpens } from '../pixel-ratio.ts';
+import { deviceLength, pixelRatio, screenRatio, sharpens } from '../pixel-ratio.ts';
 import { TpoLayer, type TpoFrame } from '../tpo/layer.ts';
 import { paintTpo, tpoSessions, tpoStep } from '../tpo/chart.ts';
 import { SECOND_CHART, heatOff } from '../ryuu-extras.ts';
@@ -188,6 +192,10 @@ function glowOf(color: string, r: number, dpr: number): { image: HTMLCanvasEleme
 const LOADED_COLUMN_MS = 250;
 /** How strongly the trade bubbles, the absorption squares and the liquidations are drawn while position circles are lit, which they would cover. */
 const STEP_BACK = 0.12;
+/** The order drawn as the largest bubble where the map draws none to measure by (Trades off): BTC's, scaled with the coin. */
+const FULL_BUBBLE_USD = 25_000_000;
+/** Every order of a flow column's row from this size up is a circle, however many there are (panes/row-marks.ts). */
+const ROW_CIRCLE_USD = 5_000_000;
 /** How far behind a window that has ended the candles known may be for the column's estimate still to stand (the history asks for its newest bars every minute). */
 const LOADED_LAG_MS = 10 * 60_000;
 /** Replay: each VWAP line up to the last bar that ended by its moment (so its tag is the VWAP then); live, the lines as they are. */
@@ -596,9 +604,11 @@ export class HeatPane {
   positionsBar: ((ctx: CanvasRenderingContext2D, pw: number, ph: number) => void) | null = null;
   /** The bar read in Market orders while a lane is pointed at, or clicked (`held`): shaded across the map on the pointer's layer. */
   paneBar: (() => { from: number; to: number; held: boolean } | null) | null = null;
-  /** The bar of Flow history read there, whose own marks light up on the map (`#link`), and who is told what the map shows of it. */
+  /** The bar of Flow history, or the row of the flow column, read there, whose own marks light up on the map (`#link`), and who is told what the map shows of it. */
   flowPick: (() => FlowPick | null) | null = null;
   onFlowLit: ((pick: FlowPick | null, lit: FlowLit) => void) | null = null;
+  /** Whether a row's orders are on the map (`FlowLink.row`), said at every drawing of the pointer's layer, before the bar is shaded. */
+  onRowLit: ((on: boolean) => void) | null = null;
   /** Their rows in the map's legend, in the legend's room (positions/legend.ts, set with the dots): drawn under the candle's figures. */
   positionsLegend: ((ctx: CanvasRenderingContext2D, room: number) => { width: number; height: number; paint(ctx: CanvasRenderingContext2D, x: number, y: number): void } | null) | null = null;
   /**
@@ -767,7 +777,7 @@ export class HeatPane {
   /** A hand has moved or zoomed the view since it was last framed (`fit`, `placeAt`): a late refill of the candles does not frame it again (`untouched`). */
   #handled = false;
   /** Back to the live candle at the zoom the map has, shown while the map stays where it was left in time or a hand holds the price (`jumpToNow`). */
-  readonly #liveButton = el('button', { class: 'map-live', type: 'button', tip: t('Back to the live candle at this zoom (keyboard: End). While the live candle is on screen the chart follows it.') }, t('Live'));
+  readonly #liveButton = el('button', { class: 'map-live', type: 'button', tip: t('Back to the live candle at this zoom. While the live candle is on screen the chart follows it.') }, t('Live'));
   /**
    * The liquidation column's History (Karl, 2026-11-17: few visitors knew the levels have a history; 2026-11-21: people must see it to find
    * it): a map button under the heading's lines (map-top.ts `liqHeading`), it opens the Depth pane on Liquidation levels, which follows the kinds
@@ -1080,6 +1090,13 @@ export class HeatPane {
   #bubbles: { x: number; y: number; r: number; print: Print }[] = [];
   /** The trades' bubbles as last drawn, in the plot's px. */
   get bubblesDrawn(): readonly { x: number; y: number; r: number; print: Print }[] { return this.#bubbles; }
+  /** Where the Live button stands, in the plot's px; null while it is away. */
+  get liveArea(): { x0: number; x1: number; y0: number; y1: number } | null {
+    const b = this.#liveButton;
+    if (b.hidden || !b.offsetWidth) return null;
+    const x0 = b.offsetLeft - this.#left, y0 = b.offsetTop;
+    return { x0, x1: x0 + b.offsetWidth, y0, y1: y0 + b.offsetHeight };
+  }
   /** The liquidations drawn this frame (half-diagonal `r`), for the pointer. */
   #diamonds: { x: number; y: number; r: number; liq: Liquidation }[] = [];
   /** The raster drawn: in coins where `coins` says so (app/units.ts), with a dollar in its units (`floor`, heatmap/coins.ts `rasterFloor`). */
@@ -1167,7 +1184,7 @@ export class HeatPane {
     sharpens({ resize: () => this.#sizeCanvases(), paint: () => { if (!this.#suspended && !this.root.hidden) this.#render(); } });
     this.#drawEdit.className = 'draw-edit'; this.#drawEdit.setAttribute('data-no-capture', '');
     this.#hoverCanvas.className = 'hover';
-    this.#liveButton.hidden = true;
+    this.#liveButton.hidden = true; this.#liveButton.dataset.shortcut = 'now';
     this.#liveButton.addEventListener('click', () => this.jumpToNow());
     // The first Depth pane on Levels, brought back where it was closed beside a copy (depth-copies.ts), so the history is seen at once.
     this.#liqHistory.addEventListener('click', () => this.store.set({ show: { ...this.store.state.show, depth: true }, depthSource: 'liq', depthFirst: true }));
@@ -1239,6 +1256,8 @@ export class HeatPane {
   get sizesData(): FootprintData { return this.#sizes; }
   /** The source has more than it answered (a membership's older history, archive/chart-history.ts): the bars are asked for again. */
   olderChanged(): void { for (const bars of [this.#footprint, this.#sizes, this.#statSums]) bars.forget(); this.invalidate(); }
+  /** Hours of the recorded history over [from, to) came in late: their bars are asked for again, and drawn as held until then. */
+  lateHours(from: number, to: number): void { for (const bars of [this.#footprint, this.#sizes, this.#statSums]) bars.again(from, to); this.invalidate(); }
   /** The Bar stats' bars without rows (`#statSums`). */
   get statSums(): FootprintData { return this.#statSums; }
   /**
@@ -1363,7 +1382,8 @@ export class HeatPane {
     this.#paneW = Math.max(1, Math.floor(rect.width)); this.#h = Math.max(1, Math.floor(rect.height)); this.#dpr = pixelRatio();
     // A narrow map (a phone, or half of a landscape one) gives the axis and the profile less room, so the plot keeps most of it.
     setCompactGutters(this.#paneW < COMPACT_PANE, this.#paneW);
-    this.overlay.width = Math.round(this.#paneW * this.#dpr); this.overlay.height = Math.round(this.#h * this.#dpr);
+    // As many pixels as the screen gives the box, or the whole picture is drawn scaled by one and every thin line in it is blurred.
+    this.overlay.width = deviceLength(rect.left, this.#paneW, this.#dpr); this.overlay.height = deviceLength(rect.top, this.#h, this.#dpr);
     this.overlay.style.width = `${this.#paneW}px`; this.overlay.style.height = `${this.#h}px`;
     this.#pulse.width = this.overlay.width; this.#pulse.height = this.overlay.height;
     this.#pulse.style.width = this.overlay.style.width; this.#pulse.style.height = this.overlay.style.height;
@@ -2577,7 +2597,9 @@ export class HeatPane {
     if ((!vwap && !state.profileAnchoring) || (chosen === null && !hover)) return;
     // The candle drawn (a longer one zoomed out, `drawnTf`): a click puts the anchor at its start (main.ts `anchorSpot`).
     const tf = this.drawnTf(state), now = Date.now(), p = this.#palette;
-    const at = chosen ?? (vwap ? candleStartAt(hover!.t, tf) : this.profileAnchorAt(hover!.t, state)), x = Math.round(this.view.xOf(at, pw)) + 0.5;
+    const at = chosen ?? (vwap ? candleStartAt(hover!.t, tf) : this.profileAnchorAt(hover!.t, state));
+    // The line where the candle's slot begins, whole device pixels wide and in place, as the candles beside it are (candle-shape.ts).
+    const line = Math.max(1, Math.round(1.5 * this.#dpr)), x = (Math.round((this.#left + this.view.xOf(at, pw)) * this.#dpr - line / 2) + line / 2) / this.#dpr - this.#left;
     const tooOld = at < now - (vwap ? ANCHOR_REACH_MS : PROFILE_ANCHOR_REACH_MS), future = at > now;
     const text = future ? t('No candle there yet') : tooOld ? (vwap ? t('Too far back: an anchor reaches ten years.') : t('Too far back: the columns reach two years.'))
       : chosen !== null ? clockYear(at, now) : `${clockYear(at, now)} · ${t('click to place')}`;   // its year when not this year's (an anchor reaches ten years)
@@ -2587,7 +2609,7 @@ export class HeatPane {
       // The candle itself, faintly, and the line where it opens.
       const x2 = this.view.xOf(at + (vwap ? tf : Math.max(tf, ANCHOR_BAR_MS)), pw);
       ctx.fillStyle = color; ctx.globalAlpha = 0.1; ctx.fillRect(x, 0, Math.max(2, x2 - x), ph);
-      ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.globalAlpha = 0.95; ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = color; ctx.lineWidth = line / this.#dpr; ctx.globalAlpha = 0.95; ctx.setLineDash([5, 4]);
       ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, ph); ctx.stroke(); ctx.setLineDash([]);
     }
     ctx.font = '600 11px ui-sans-serif, system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
@@ -2630,14 +2652,14 @@ export class HeatPane {
     const zoom = this.#zoomedShown(state) ? this.drawnTf(state) : 0;
     const candles = zoom ? this.zoomedRows(state, zoom) : this.candlesDrawn(state), tf = zoom || (TIMEFRAMES[state.timeframe] ?? 3_600_000), v = this.view, pw = this.plotW, ph = this.plotH;
     if (!candles.length || !(pw > 0)) return null;
-    const bar = Math.max(1, pw * tf / (v.t1 - v.t0)), layout = footprintLayout(bar), narrowing = zoom ? 0 : this.#lodFrame.narrowing;
+    const bar = Math.max(1, pw * tf / (v.t1 - v.t0)), narrowing = zoom ? 0 : this.#lodFrame.narrowing, place = this.#candlePlace(tf, narrowing, state.chartType === 'bars');
     const at = v.tOf(x, pw);
     // The candles are in time order: the one whose slot holds the pointer, and its neighbours (a narrowed body sits left of its slot's middle).
     let lo = 0, hi = candles.length - 1;
     while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (candles[mid]![0] <= at) lo = mid; else hi = mid - 1; }
     let best: CandleUnder | null = null, bestD = Infinity;
     for (let i = Math.max(0, lo - 1); i <= Math.min(candles.length - 1, lo + 1); i++) {
-      const c = candles[i]!, xClassic = v.xOf(c[0] + tf / 2, pw), cx = xClassic + (v.xOf(c[0], pw) + layout.candleCenter - xClassic) * narrowing, d = Math.abs(cx - x);
+      const c = candles[i]!, cx = place.middle(c[0]), d = Math.abs(cx - x);
       if (d > bar / 2 + 1 || d >= bestD) continue;
       best = { t: narrowing > 0 ? v.tOf(cx, pw) : c[0] + tf / 2, x: cx, open: c[1], high: c[2], low: c[3], close: c[4], y: q => v.yOf(q, ph) }; bestD = d;
     }
@@ -2928,7 +2950,7 @@ export class HeatPane {
     const warm = this.scriptsReading() ? SCRIPT_WARM_BARS : 0;
     // Candles longer than the chart's while zoomed out (`drawnTf`): their length, so the exchange's candles before the chart's own are as long. Not
     // for a line, which keeps its own resolution, nor for a type only previewed in the menu.
-    const wide = state.chartType === 'line' ? tf : stripTimeframe(tf, v.t1 - v.t0, this.plotW).ms;
+    const wide = state.chartType === 'line' ? tf : drawnTimeframe(tf, v.t1 - v.t0, this.plotW).ms;
     const key = `${state.marketId}|${state.seriesInstrument}|${tf}|${Math.floor(v.t0 / 60_000)}|${Math.ceil(v.t1 / 60_000)}|${Math.floor(now / 60_000)}|${this.plotW}|${history.answer?.tfMs ?? 0}|${warm}|${wide}`;
     let context = this.#overviewContext;
     if (!context || context.key !== key || context.candles !== state.candles) {
@@ -3005,20 +3027,20 @@ export class HeatPane {
   }
 
   /**
-   * How long the candles drawn are: the chart's own; zoomed out until those would be narrower than CANDLE_LINE_PX, the shortest longer
-   * timeframe whose candles are not (the Volume bars' rule, `stripTimeframe`), or the price history's bars before the chart's candles where
+   * How long the candles drawn are: the chart's own; zoomed out until a slot has no room for a candle (`candleMinPx`), the shortest
+   * longer timeframe whose slots have (the Volume bars' rule, `drawnTimeframe`), or the price history's bars before the chart's candles where
    * they are longer still. The chart's own for a line, which runs through the closes at any zoom.
    */
   drawnTf(state: AppState = this.store.state): number {
     const tf = TIMEFRAMES[state.timeframe] ?? 3_600_000;
     if (this.#drawnType(state) === 'line' || !(this.plotW > 0)) return tf;
-    const v = this.view, wide = stripTimeframe(tf, v.t1 - v.t0, this.plotW).ms;
+    const v = this.view, wide = drawnTimeframe(tf, v.t1 - v.t0, this.plotW).ms;
     return wide > tf ? Math.max(wide, this.#coarseAnswer(state)?.tfMs ?? 0) : tf;
   }
-  /** Whether the candles drawn are longer ones (`drawnTf`), at least CANDLE_LINE_PX wide. */
+  /** Whether the candles drawn are longer ones (`drawnTf`), with room for a stick at least (`stickMinPx`). */
   #zoomedShown(state: AppState): boolean {
     const tf = TIMEFRAMES[state.timeframe] ?? 3_600_000, zoom = this.drawnTf(state), v = this.view;
-    return zoom > tf && this.plotW * zoom / (v.t1 - v.t0) >= CANDLE_LINE_PX;
+    return zoom > tf && this.plotW * zoom / (v.t1 - v.t0) >= stickMinPx(screenRatio());
   }
 
   /**
@@ -3044,61 +3066,6 @@ export class HeatPane {
     const rows = zoomedCandles(drawn, chart, tf, answer ? { rows: answer.candles, ms: answer.tfMs } : null, now, replaying() ? now : Infinity);
     this.#zoomed = { drawn, chart, answer, tf, cut, forming, rows };
     return rows;
-  }
-
-  /**
-   * The longer candles drawn while zoomed out, all of them in a few drawing calls (a path a colour: the halos, the wicks, the bodies, the
-   * borders), in the candles' own colours or the theme's (`candleInk`). No Highlights rings (the Volume bars still mark the candles) and no
-   * script colours, which are a chart candle's each. A body under 3 px has its wick in its own colour, not the theme's edge, so the direction
-   * still shows; the halo is one shape under them all, so it does not darken where neighbours meet.
-   */
-  #paintZoomed(ctx: CanvasRenderingContext2D, state: AppState, rows: readonly CandleRow[], tf: number, pw: number, ph: number, kind: 'filled' | 'outline' | 'dust' | 'bars'): void {
-    const v = this.view, p = this.#palette, slot = Math.max(1, pw * tf / (v.t1 - v.t0)), body = candleBody(slot);
-    const halo = p.dark ? 'rgba(0,0,0,0.55)' : 'rgba(255,255,255,0.7)';
-    const filled = kind === 'filled', ink = { up: candleInk(state.candleColors, 'up', p, filled), down: candleInk(state.candleColors, 'down', p, filled) };
-    // A plain candle chart (`#plain`): the candles in their own colours, edge and wick alike, no halo (as in #paintCandles).
-    const plain = filled && this.#plain(state);
-    if (plain) for (const d of ['up', 'down'] as const) {
-      const own = state.candleColors[d], b = own.body ?? (SECOND_CHART && !p.ownCandles ? (d === 'up' ? '#089981' : '#F23645') : ink[d].body);
-      ink[d] = { body: b, border: own.border ?? b, wick: own.wick ?? b };
-    }
-    const small = body < 3, wickW = small || plain ? 1 : 1.6;
-    const wickInk = (d: 'up' | 'down'): string => filled && small ? state.candleColors[d].wick ?? ink[d].body : ink[d].wick;
-    const shade = new Path2D(), wicks = { up: new Path2D(), down: new Path2D() }, bodies = { up: new Path2D(), down: new Path2D() }, borders = { up: new Path2D(), down: new Path2D() };
-    const tick = slot < 4 ? 0 : Math.min(8, slot / 2 - 1);
-    for (const c of rows) {
-      if (c[0] + tf < v.t0 || c[0] > v.t1) continue;
-      const x = v.xOf(c[0] + tf / 2, pw), cx = Math.round(x) + 0.5, d = c[4] >= c[1] ? 'up' : 'down';
-      const yh = v.yOf(c[2], ph), yl = v.yOf(c[3], ph), yo = v.yOf(c[1], ph), yc = v.yOf(c[4], ph), top = Math.min(yo, yc), height = Math.max(1.5, Math.abs(yc - yo));
-      if (kind === 'bars') {
-        const line = (path: Path2D): void => { path.moveTo(cx, yh); path.lineTo(cx, yl); if (tick > 0) { const o = Math.round(yo) + 0.5, k = Math.round(yc) + 0.5; path.moveTo(cx - tick, o); path.lineTo(cx, o); path.moveTo(cx, k); path.lineTo(cx + tick, k); } };
-        line(shade); line(bodies[d]);
-        continue;
-      }
-      shade.rect(cx - 1.75, yh, 3.5, Math.max(0, yl - yh)); shade.rect(x - body / 2 - 1.5, top - 1.5, body + 3, height + 3);
-      if (filled) {
-        wicks[d].rect(cx - wickW / 2, yh, wickW, Math.max(0, yl - yh));
-        bodies[d].rect(x - body / 2, top, body, height);
-        if (body >= 3) borders[d].rect(x - body / 2 + 0.5, top + 0.5, body - 1, Math.max(0.5, height - 1));
-      } else {
-        if (top > yh) wicks[d].rect(cx - 0.7, yh, 1.4, top - yh);
-        if (yl > top + height) wicks[d].rect(cx - 0.7, top + height, 1.4, yl - top - height);
-        borders[d].rect(Math.round(x - body / 2) + 0.75, Math.round(top) + 0.75, Math.max(1, Math.round(body) - 1.5), Math.max(1, Math.round(height) - 1.5));
-      }
-    }
-    ctx.save();
-    if (kind === 'bars') {
-      ctx.lineWidth = 3.6; ctx.strokeStyle = halo; ctx.stroke(shade);
-      ctx.lineWidth = 1.6; for (const d of ['up', 'down'] as const) { ctx.strokeStyle = ink[d].body; ctx.stroke(bodies[d]); }
-      ctx.restore(); return;
-    }
-    // Outline candles chosen as the type stand on the halo as filled ones do; under the trade dust the outline stays bare.
-    if (kind !== 'dust' && !plain) { ctx.fillStyle = halo; ctx.fill(shade); }
-    for (const d of ['up', 'down'] as const) { ctx.fillStyle = wickInk(d); ctx.fill(wicks[d]); }
-    if (filled) for (const d of ['up', 'down'] as const) { ctx.fillStyle = ink[d].body; ctx.fill(bodies[d]); }
-    ctx.lineWidth = filled ? 1 : 1.5;
-    for (const d of ['up', 'down'] as const) { ctx.strokeStyle = ink[d].border; ctx.stroke(borders[d]); }
-    ctx.restore();
   }
 
   /**
@@ -3606,13 +3573,13 @@ export class HeatPane {
     this.#strip = null; this.#stripNames = [];
     if (!state.show.volume || !this.candlesDrawn(state).length) return;
     const chartTf = TIMEFRAMES[state.timeframe] ?? 3_600_000, v = this.view, p = this.#palette;
-    // Zoomed out until the chart's bars would be narrower than STRIP_MIN_PX, the strip's are of a longer timeframe: what the venues traded
+    // Zoomed out until the chart's candles have no room (`drawnTimeframe`), the strip's bars are of a longer timeframe: what the venues traded
     // in it where the recording reaches, the exchange's own candles of it before (Karl, 2026-10-30: thousands of hourly bars froze the page).
     // Beside the footprint's rows the bars are the chart's candles, so they narrow with it only then.
-    const { ms: tf, name: tfName } = stripTimeframe(chartTf, v.t1 - v.t0, pw), coarse = tf !== chartTf;
+    const { ms: tf, name: tfName } = drawnTimeframe(chartTf, v.t1 - v.t0, pw), coarse = tf !== chartTf;
     if (coarse) narrowing = 0;
-    const slot = Math.max(1, pw * tf / (v.t1 - v.t0)), layout = footprintLayout(slot);
-    const normal = candleBody(slot), body = Math.max(1, (normal + (Math.max(1, layout.body) - normal) * narrowing));
+    // Each bar on its candle's own pixels.
+    const { shape, middle } = this.#candlePlace(tf, narrowing), body = shape.body / this.#dpr;
     // A profile by time where the recording reaches, the market's own candles before it (measures/volume-strip.ts, Karl, 2026-10-20): the
     // venues' flow on the candles' boundaries, from a run of the Highlights' length before the screen so their baseline starts on it.
     const now = pageNow(), ids = flowIds(state, this.hub.flow.ids), tracks = ids.flatMap(id => { const k = this.hub.flow.track(id); return k ? [k] : []; }), coins = inCoins();
@@ -3660,14 +3627,15 @@ export class HeatPane {
         candles = this.#stripCandles.rows;
       }
     }
-    const place = (start: number): { x: number; w: number } => { const xc = v.xOf(start + tf / 2, pw); return { x: xc + (v.xOf(start, pw) + layout.candleCenter - xc) * narrowing, w: body }; };
+    const place = (start: number): { x: number; w: number } => ({ x: middle(start), w: body });
     const all = stripBars(candles, tf, rows, since, now, v.t0 - margin, v.t1, place, start => own?.get(start), replaying(), coins);
     const first = all.findIndex(b => b.t + tf >= v.t0), cut = first < 0 ? all.length : first, bars = all.slice(cut);
     const found = state.highlight.on ? this.#stripHighlights.of(all, state.highlight) : null, highlights = found ? { flag: found.flag.slice(cut), threshold: found.threshold.slice(cut) } : null;
     const height = volumeBand(ph), top = ph - height - 6;
     const total = bars.reduce((sum, b) => b.source === 'recorded' ? sum + b.buy + b.sell : sum, 0);
-    const hv = state.hover, hy = hv && hv.source === 'heat' && hv.price !== null ? v.yOf(hv.price, ph) : NaN, hx = hv ? v.xOf(hv.t, pw) : NaN;
-    const hovered = hy >= top && hy <= ph ? bars.findIndex(b => Math.abs(hx - b.x) <= Math.max(b.w, slot) / 2) : -1;
+    const hv = state.hover, hy = hv && hv.source === 'heat' && hv.price !== null ? v.yOf(hv.price, ph) : NaN, at = hv?.t ?? NaN;
+    // A bar answers for the whole of its time, whichever pixels it stands on.
+    const hovered = hy >= top && hy <= ph ? bars.findIndex(b => at >= b.t && at < b.t + tf) : -1;
     // The candles' part named ≈ while any of its bars is an estimate (its volume at its typical price), plainly where all are as reported.
     const estimated = bars.some(b => b.source === 'candle' && !b.exact);
     this.#stripNames = paintVolumeStrip(ctx, bars, { pw, ph, height, palette: this.#tradedPalette(state), bars: state.traded.bars, emphasis: state.traded.emphasis, highlights, soft: this.#plain(state) ? 0.5 : 1,
@@ -3685,7 +3653,7 @@ export class HeatPane {
    */
   #stripOrders(state: AppState, s: StripState, bar: StripBar, whale: number): ReturnType<StripOrderCache['want']> | undefined {
     const to = replaying() ? Math.min(bar.t + s.tf, Math.floor(pageNow() / 60_000) * 60_000) : bar.t + s.tf;
-    // A bar of a longer timeframe than the chart's (zoomed out, `stripTimeframe`) is several of the footprint's candles: not asked.
+    // A bar of a longer timeframe than the chart's (zoomed out, `drawnTimeframe`) is several of the footprint's candles: not asked.
     if (bar.source === 'candle' || bar.source === 'gap' || !s.ids.length || s.ids.length > MAX_PROFILE_INSTRUMENTS || !(to > bar.t) || s.tf !== (TIMEFRAMES[state.timeframe] ?? 3_600_000)) { this.#orders.rest(); return undefined; }
     // The whale size is part of the question: another size is other whale dollars, even where neither is asked as a line.
     const cuts = linesToAsk([state.barStatOptions.whaleUsd], scaledUsd), index = cuts.findIndex(c => Math.abs(c - whale) <= 1e-6 * whale), inst = s.ids.join(',');
@@ -3700,8 +3668,8 @@ export class HeatPane {
   /** The volume strip's bar under the pointer, while it is over the strip (the strip owns its rectangle). */
   #stripAt(x: number, y: number, ph: number, pw: number): number {
     const s = this.#strip; if (!s || y < s.top || y > ph) return -1;
-    const slot = Math.max(1, pw * s.tf / (this.view.t1 - this.view.t0));
-    return s.bars.findIndex(b => Math.abs(x - b.x) <= Math.max(b.w, slot) / 2);
+    const at = this.view.tOf(x, pw);
+    return s.bars.findIndex(b => at >= b.t && at < b.t + s.tf);
   }
 
   /**
@@ -3733,57 +3701,88 @@ export class HeatPane {
 
   /** `STEP_BACK` while position circles are lit under the bubbles, the absorption squares and the liquidations, else 1: those circles answer the pointer before them. */
   #back = 1;
-  /** How strongly those three were last drawn: `#back`, or less while a bar of Flow history has its own lit over them (`#link`). */
+  /** How strongly those three were last drawn: `#back`, or less while a bar of Flow history has its own lit over them (`#link`, `#linkFades`). */
   #dim = 1;
   #bubbleMax = 0;
   #diamondMax = 0;
   /**
    * The bar of Flow history pointed at or clicked there (panes/flow-link.ts): its orders, or its liquidations, are drawn again in the pointer's layer
-   * at full strength, and the map's own step back behind them.
+   * at full strength, and the map's own step back behind them. With Trades off its orders are drawn all the same, and nothing steps back for them: no
+   * trade is on the map for them to stand out from.
    */
   readonly #link = new FlowLink({
-    read: async (from, to, minUsd, whole) => { if (whole) return readWhole((a, b) => this.hub.printsIn(a, b, minUsd), from, to, minUsd); const a = await this.hub.printsIn(from, to, minUsd); return { prints: a.prints, whole: a.floor <= minUsd }; },
-    floor: () => scaledUsd(this.store.state.tradeBubbles.minUsd), coin: () => currentCoin().coin,
-    redraw: () => { this.invalidate(); }, again: ms => { if (ms === undefined) { this.invalidateHover(); return; } clearTimeout(this.#linkTimer); this.#linkTimer = setTimeout(() => { this.invalidateHover(); }, ms); },
+    read: async (from, to, minUsd, whole) => { if (whole) return readWhole((a, b) => this.hub.printsIn(a, b, minUsd), from, to, minUsd); const a = await this.hub.printsIn(from, to, minUsd); return { ...a, whole: a.floor <= minUsd }; },
+    coin: () => currentCoin().coin,
+    redraw: () => { this.invalidateHover(); }, again: ms => { if (ms === undefined) { this.invalidateHover(); return; } clearTimeout(this.#linkTimer); this.#linkTimer = setTimeout(() => { this.invalidateHover(); }, ms); },
     told: (pick, lit) => { this.onFlowLit?.(pick, lit); },
     still: () => this.#stillMotion?.matches === true, now: () => performance.now(), clock: () => Date.now(),
   });
   #linkTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The orders of the flow column's row pointed at, where they stand on the map, and the picture of them the pointer's layer copies. */
+  readonly #rows = new RowReads({
+    ask: (from, to, minUsd, only, signal) => this.hub.printsOf(from, to, minUsd, only, signal), live: () => this.hub.prints, from: (from, to) => this.hub.printsFrom(from, to), revision: () => `${currentCoin().coin}|${this.hub.printsRevision}`,
+    now: () => performance.now(), clock: () => this.hub.sourceNow(), told: () => { this.invalidateHover(); },
+  });
+  readonly #rowPlaces = new RowPlaces();
+  readonly #rowPicture = new RowPicture();
+  /** Whether what is lit, or was last, is liquidations. */
+  #linkForced = false;
+  #linkFades(state: AppState): boolean { return this.#linkForced || state.show.bubbles; }
+  #dimOf(state: AppState): number { return Math.min(this.#back, 1 - (1 - STEP_BACK) * (this.#linkFades(state) ? this.#link.back : 0)); }
   readonly #stillMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 
   #paintLink(ctx: CanvasRenderingContext2D, state: AppState, pw: number, ph: number): void {
     const v = this.view, p = this.#palette, s = state.tradeBubbles, l = state.liquidations, shown = instrumentShown(state), until = replaying() ? pageNow() : Infinity, bar = this.flowPick?.() ?? null;
     const of = (pick: FlowPick): boolean => pick.kind === 'liquidations';
+    if (!bar?.row || bar.kind !== 'orders') this.#rows.leave();
+    // Against the largest bubble drawn; with none drawn on one scale for the coin, so a bar or a row of small orders is not drawn as one of large ones.
+    const radius = (usd: number, largest: number): number => bubbleRadius(usd, Math.max(this.#bubbleMax || scaledUsd(FULL_BUBBLE_USD), largest)) * s.scale;
     this.#link.find({
-      pick: bar && bar.to <= until ? bar : null, // a replay moved back past the bar: the pane lets go of it at its own drawing, after this one
+      pick: bar && (bar.row || bar.to <= until) ? bar : null, // a replay moved back past the bar: the pane lets go of it at its own drawing, after this one
       drawn: pick => of(pick) ? this.#diamonds : this.#bubbles,
       held: pick => of(pick) ? this.hub.liquidations.items : this.hub.prints.items,
-      allows: (_, item) => shown(item.id) && !(isPrint(item) ? bubbleHidden(item, s) : liquidationHidden(item, l)),
-      rule: pick => `${of(pick) ? `${scaledUsd(l.minUsd)}|${l.side}` : `${scaledUsd(s.minUsd)}|${s.side}`}|${shownKey(state)}`,
+      // A bar names its sizes and its side: the Trades button's are for the trades the map shows on its own.
+      allows: (_, item) => shown(item.id) && (isPrint(item) || !liquidationHidden(item, l)),
+      rule: pick => `${of(pick) ? `${scaledUsd(l.minUsd)}|${l.side}` : ''}|${shownKey(state)}`,
       place: (_, item, largest) => {
         const x = v.xOf(item.t, pw), y = v.yOf(item.price, ph);
         if (x < 0 || x > pw || y < 0 || y > ph || item.t >= until) return null;
-        return { x, y, r: isPrint(item) ? bubbleRadius(item.usd, Math.max(this.#bubbleMax, largest)) * s.scale : diamondRadius(item.usd, Math.max(this.#diamondMax, largest)) * l.scale };
+        return { x, y, r: isPrint(item) ? radius(item.usd, largest) : diamondRadius(item.usd, Math.max(this.#diamondMax, largest)) * l.scale };
       },
       hidden: pick => {
-        if (of(pick)) return !l.on ? 'off' : (pick.side !== null && l.side !== 'both' && (l.side === 'short' ? 'buy' : 'sell') !== pick.side) || !pick.ids.some(shown) ? 'settings' : null;
-        return !state.show.bubbles ? 'off' : pick.max <= scaledUsd(s.minUsd) || (pick.side !== null && s.side !== 'both' && s.side !== pick.side) || !pick.ids.some(shown) ? 'settings' : null;
+        if (!of(pick)) return null;
+        return !l.on ? 'off' : (pick.side !== null && l.side !== 'both' && (l.side === 'short' ? 'buy' : 'sell') !== pick.side) || !pick.ids.some(shown) ? 'settings' : null;
       },
+      floor: pick => this.hub.printsFrom(pick.from, pick.to), within: pick => this.hub.printsWithin(pick.from, pick.to),
+      row: pick => this.#rows.want({ key: pick.row!.key, from: pick.from, to: pick.to, min: pick.min, max: pick.max, ids: pick.ids }),
+      placed: (pick, orders) => this.#rowPlaces.place(orders, {
+        key: `${plotKey(v, pw, ph, this.#dpr, pick.row!.start)}|${this.#bubbleMax}|${s.scale}|${until === Infinity ? '' : Math.floor(until / 1000)}|${pick.to}`, w: pw, h: ph,
+        x: t => v.xOf(t, pw), y: price => v.yOf(price, ph), from: pick.row!.start, until: Math.min(until, pick.to), end: pick.row!.end, r: radius, circleUsd: scaledUsd(ROW_CIRCLE_USD),
+      }),
     });
+    this.onRowLit?.(this.#link.row);
+    const lit = this.#link.of ?? bar;
+    if (lit) this.#linkForced = of(lit); // what is lit, not what is pointed at: that may have none; but a bar clicked is read with nothing lit
+    if (Math.abs(this.#dimOf(state) - this.#dim) > 0.001) this.invalidate(); // the map's own were drawn for what was lit before: they step back, or no longer do
     const k = this.#link.back;
     if (k <= 0 || !this.#link.marks.length) return;
-    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, pw, ph); ctx.clip();
-    paintLinked(ctx, this.#link.marks, k, p, m => {
+    const mark = (on: CanvasRenderingContext2D, m: LinkedMark): void => {
       const size = m.liq ? Math.min(14, Math.round(m.r * 0.85)) : Math.min(18, Math.max(10, Math.round(m.r * 0.9)));
-      if (m.liq ? m.r >= 10 : s.marks && m.r >= 7) drawVenueMark(ctx, (m.print ?? m.liq!).id, m.x, !m.liq && s.labels && m.r >= 16 ? m.y - size * 0.45 : m.y, size);
+      if (m.liq ? m.r >= 10 : s.marks && m.r >= 7) drawVenueMark(on, (m.print ?? m.liq!).id, m.x, !m.liq && s.labels && m.r >= 16 ? m.y - size * 0.45 : m.y, size);
       if (!m.print || !s.labels || (s.marks && m.r < 16)) return;
       const label = amount(inUnits(m.print.usd, m.print.price)), font = Math.min(12, Math.max(9, m.r * 0.5));
-      ctx.font = `600 ${font}px ui-sans-serif, system-ui, sans-serif`;
-      if (ctx.measureText(label).width > 2 * m.r - 4) return;
+      on.font = `600 ${font}px ui-sans-serif, system-ui, sans-serif`;
+      if (on.measureText(label).width > 2 * m.r - 4) return;
       const y = s.marks ? m.y + size * 0.55 + font * 0.2 : m.y;
-      ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3; ctx.strokeStyle = p.dark ? 'rgba(0,0,0,0.65)' : 'rgba(255,255,255,0.85)'; ctx.fillStyle = p.text;
-      ctx.strokeText(label, m.x, y); ctx.fillText(label, m.x, y); ctx.restore();
-    });
+      on.save(); on.textAlign = 'center'; on.textBaseline = 'middle'; on.lineWidth = 3; on.strokeStyle = p.dark ? 'rgba(0,0,0,0.65)' : 'rgba(255,255,255,0.85)'; on.fillStyle = p.text;
+      on.strokeText(label, m.x, y); on.fillText(label, m.x, y); on.restore();
+    };
+    if (this.#link.of?.row) {
+      this.#rowPicture.draw(ctx, this.#link.marks, k, { w: pw, h: ph, dpr: this.#dpr, look: `${s.marks}|${s.labels}|${units()}` }, p, (on, marks) => { paintLinked(on, marks, 1, p, (m: RowMark) => { if (!m.bare) mark(on, m); }); });
+      return;
+    }
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, pw, ph); ctx.clip();
+    paintLinked(ctx, this.#link.marks, k, p, m => { mark(ctx, m); });
     ctx.restore();
   }
 
@@ -3805,7 +3804,7 @@ export class HeatPane {
   #paintBubbles(ctx: CanvasRenderingContext2D, state: AppState, pw: number, ph: number): void {
     this.#bubbles = [];
     this.#back = this.circlesLit?.() === true ? STEP_BACK : 1; // the dots are drawn first: they know by now
-    const back = this.#dim = Math.min(this.#back, 1 - (1 - STEP_BACK) * this.#link.back);
+    const back = this.#dim = this.#dimOf(state);
     this.#bubbleMax = 0;
     if (!state.show.bubbles) return;
     const v = this.view, p = this.#palette, fade = 1 - 0.85 * this.#lodFrame.barAlpha;
@@ -3869,100 +3868,77 @@ export class HeatPane {
     ctx.restore();
   }
 
+  /**
+   * Where candles `len` long stand and how they are shaped (candle-shape.ts), for everything drawn as one or beside one: `x`, the middle of the
+   * body of the candle starting at `t` before it is put on whole device pixels, and `middle`, where that puts it, both in the plot's CSS pixels.
+   * `narrowing`: how far the candle has slid to the left of its slot, its body narrowed, for the footprint's rows. An OHLC bar is no wider than
+   * BAR_MOST_PX.
+   */
+  #candlePlace(len: number, narrowing = 0, bars = false): { shape: CandleShape; x: (t: number) => number; middle: (t: number) => number } {
+    const v = this.view, pw = this.plotW, slot = Math.max(1, pw * len / (v.t1 - v.t0)), layout = footprintLayout(slot), normal = candleBody(slot);
+    const body = normal + (Math.max(1, layout.body) - normal) * narrowing, shape = candleShape(slot, this.#dpr, bars ? Math.min(BAR_MOST_PX, body) : body);
+    const x = (t: number): number => { const middle = v.xOf(t + len / 2, pw); return narrowing > 0 ? middle + (v.xOf(t, pw) + layout.candleCenter - middle) * narrowing : middle; };
+    return { shape, x, middle: t => (candleLeft((this.#left + x(t)) * this.#dpr, shape) + shape.body / 2) / this.#dpr - this.#left };
+  }
+
   #paintCandles(ctx: CanvasRenderingContext2D, state: AppState, pw: number, ph: number, narrowing = 0): void {
     const tf = TIMEFRAMES[state.timeframe] ?? 3_600_000, v = this.view, p = this.#palette;
-    const bar = Math.max(1, pw * tf / (v.t1 - v.t0));
-    // With the footprint on, the candle slides to the left of its slot and keeps a solid body, the row column takes the rest.
-    const layout = footprintLayout(bar), normal = candleBody(bar);
-    const body = normal + (Math.max(1, layout.body) - normal) * narrowing;
-    const volume = this.#volumeAnalysis(state), hot = (i: number) => state.highlight.on && volume.found.flag[i] === 1;
-    // A contrasting halo/outline keeps candles legible over both pink and green heat; it fades out over the dimmed footprint view.
-    const halo = p.dark ? 'rgba(0,0,0,0.55)' : 'rgba(255,255,255,0.7)', outline = 1 - 0.85 * narrowing;
     // While the trade dust or the +PnL positions show, a candle is its outline and a thin wick: a filled body (and its halo) would hide the
     // orders or the positions' dots inside it (Karl, 2026-12-10, for the positions). Outline candles are outlines always; OHLC bars and the line
     // are drawn their own way (chart-type.ts).
-    const type = this.#drawnType(state), hollow = type === 'outline' || (this.#dustOn(state) && !this.#dustFailed) || this.positionsDrawn?.() === true;
-    // A plain candle chart (`#plain`): solid candles with wicks and edges in their own colour, no halo, on whole pixels; on the clean chart
-    // the usual chart green and red unless one's own colours were chosen (Ryuu Capital, 2026-12-06).
+    const type = this.#drawnType(state), hollow = (this.#dustOn(state) && !this.#dustFailed) || this.positionsDrawn?.() === true;
     const plain = this.#plain(state);
-    // Narrower than CANDLE_LINE_PX a candle is a few overlapping marks per pixel (a 45-day view of hourly ones drew 1,100 of them, six to
-    // eight drawing calls and a blurred ring each, on every pointer move: 14 frames a second, 2026-10-30): the candles drawn are then longer
-    // ones made of them (`drawnTf`, `zoomedRows`; a user, 2026-11-11: "need to be able to see candles on higher zoom outs"), a few drawing
-    // calls for all of them. Only where even those would be too narrow (a view of years with no price history) is it the line through the closes.
     // Ryuu (2026-12-15, owner): the TPO chart type draws each session as a market profile in place of its candles (tpo/chart.ts).
     if (type === 'tpo') {
       const rows = [...this.historyCandles(state), ...state.candles], step = tpoStep(v.p1 - v.p0, ph);
       paintTpo(ctx, tpoSessions(rows, tf, step, v.t0, v.t1), t => v.xOf(t, pw), pr => v.yOf(pr, ph), { mono: '"JetBrains Mono", ui-monospace, monospace', value: p.dark ? '#dfe7ef' : '#1b2430', text: p.dark ? '#dfe7ef' : '#1b2430', dim: p.dark ? 'rgba(140,155,172,0.55)' : 'rgba(70,82,96,0.5)', poc: '#e8b84a', ib: '#3ad8ff', open: p.dark ? '#9aa5b1' : '#5b6672', close: '#e8b84a' });
       return;
     }
-    if (type !== 'line' && this.#zoomedShown(state)) { const zoom = this.drawnTf(state); this.#paintZoomed(ctx, state, this.zoomedRows(state, zoom), zoom, pw, ph, type === 'bars' ? 'bars' : type === 'outline' ? 'outline' : hollow ? 'dust' : 'filled'); return; }
-    const thin = bar < CANDLE_LINE_PX;
-    if (type === 'line' || thin) { this.#paintCloseLine(ctx, state, pw, ph, tf, layout, narrowing, hot, thin); return; }
-    const history = this.historyCandles(state), count = history.length + state.candles.length;
-    for (let k = 0; k < count; k++) {
-      // The exchange's candles before the chart's own, which are drawn over them; Highlights rings only the chart's own (its baseline is theirs).
-      const ci = k - history.length, c = ci < 0 ? history[k]! : state.candles[ci]!;
-      if (c[0] + tf < v.t0 || c[0] > v.t1) continue;
-      // Every candle, the one still forming too, has the same body and stands in the middle of its slot, so the spacing is the same all along.
-      const xClassic = v.xOf(c[0] + tf / 2, pw), x = xClassic + (v.xOf(c[0], pw) + layout.candleCenter - xClassic) * narrowing, up = c[4] >= c[1];
-      // Its own colours or the theme's (candle-colours.ts); a script's colour for the candle comes first.
-      const dir = up ? 'up' : 'down';
-      let ink = candleInk(state.candleColors, dir, p, type !== 'bars' && !hollow, this.candleColor(c[0]));
-      if (plain && type !== 'bars' && !hollow) {
-        const own = state.candleColors[dir], b = this.candleColor(c[0]) || own.body || (SECOND_CHART && !p.ownCandles ? (up ? '#089981' : '#F23645') : ink.body);
-        ink = { body: b, border: own.border ?? b, wick: own.wick ?? b };
+    const kind: CandleKind = type === 'bars' ? 'bars' : type === 'outline' ? 'outline' : hollow ? 'bare' : 'filled';
+    // Where a slot has no room for a candle (`candleMinPx`) the candles drawn are longer ones made of them (`drawnTf`, `zoomedRows`; a user,
+    // 2026-11-11: "need to be able to see candles on higher zoom outs"): hundreds of marks a pixel or two wide showed neither shape nor
+    // direction (and a 45-day view of hourly ones was drawn at 14 frames a second, 2026-10-30). Only where even those would be too narrow
+    // (a view of years with no price history) is it the line through the closes.
+    const zoomed = type !== 'line' && this.#zoomedShown(state), len = zoomed ? this.drawnTf(state) : tf, bar = Math.max(1, pw * len / (v.t1 - v.t0));
+    if (zoomed) narrowing = 0;
+    const volume = zoomed ? null : this.#volumeAnalysis(state), hot = (i: number): boolean => volume !== null && state.highlight.on && volume.found.flag[i] === 1;
+    const thin = !zoomed && bar < stickMinPx(screenRatio());
+    if (type === 'line' || thin) { this.#paintCloseLine(ctx, state, pw, ph, tf, footprintLayout(bar), narrowing, hot, thin); return; }
+    // Every candle, the one still forming too, has the same body and stands in the middle of its slot, so the spacing is the same all along. With
+    // the footprint on, it slides to the left of its slot and keeps a solid body, the row column takes the rest.
+    const { shape, x } = this.#candlePlace(len, narrowing, kind === 'bars'), batch = new CandleBatch(kind, shape, this.#left, ph);
+    // A candle's own colours or the theme's (candle-colours.ts); a script's colour for the candle comes first (not for the longer candles: it is
+    // a chart candle's). A candle too narrow for a body beside its wick has the wick in the body's colour, so its direction shows, unless a wick
+    // colour was chosen. The theme's border is for wide candles of the chart's own: the narrow ones have none, and so neither have the longer ones
+    // that take their place, however wide, or the look would change with the length.
+    const inks = new Map<string, BatchInk>(), stick = kind === 'filled' && shape.body < 3, rim = zoomed ? 0 : edgeStrength(bar);
+    const inkOf = (up: boolean, script: string): BatchInk => {
+      const key = up ? `up${script}` : `down${script}`, held = inks.get(key); if (held) return held;
+      const dir = up ? 'up' : 'down', own = state.candleColors[dir], ink = { ...candleInk(state.candleColors, dir, p, kind === 'filled', script) };
+      // Ryuu (2026-12-06): the clean chart's plain candles in the usual chart green and red unless one's own colours were chosen.
+      if (plain && SECOND_CHART && !p.ownCandles && !own.body && !script) { const c = up ? '#089981' : '#F23645'; ink.body = c; ink.border = own.border ?? c; ink.wick = own.wick ?? c; }
+      const tint = own.wick ?? ink.body;
+      const made = { ...ink, wick: stick ? tint : ink.wick, tint, rim: own.border ? 1 : rim, sheer: script !== '' };
+      inks.set(key, made); return made;
+    };
+    // Highlights rings a candle of unusual volume, hollow, filled or a bar, while it is wide enough to be told from its neighbours: narrower, the
+    // ring (a blur each) covers the candles beside it, and the volume strip marks the candle as well. Its width apart from the footprint's:
+    // beside the footprint's rows a body is thin by design, its neighbours far apart.
+    const ringed = candleBody(bar) >= 3;
+    const draw = (rows: readonly CandleRow[], rings: boolean): void => {
+      // Those in view alone: the rows are in time order, and a chart can hold tens of thousands.
+      for (let i = lowerBound(rows, v.t0 - len); i < rows.length; i++) {
+        const c = rows[i]!; if (c[0] > v.t1) return;
+        const ink = inkOf(c[4] >= c[1], zoomed ? '' : this.candleColor(c[0]));
+        batch.add(x(c[0]), v.yOf(c[2], ph), v.yOf(c[3], ph), v.yOf(c[1], ph), v.yOf(c[4], ph), ink, rings && hot(i) ? ink.body : '');
       }
-      const color = ink.body;
-      const yh = v.yOf(c[2], ph), yl = v.yOf(c[3], ph), yo = v.yOf(c[1], ph), yc = v.yOf(c[4], ph), cx = Math.round(x) + 0.5;
-      const top = Math.min(yo, yc), height = Math.max(1.5, Math.abs(yc - yo));
-      // A wick is a rectangle filled, not a line stroked: the same pixels (butt ends), and a canvas strokes even a straight line as a path,
-      // many times slower than a rectangle when hundreds of candles are drawn again on every pointer move (2026-10-30).
-      const wick = (width: number, from: number, to: number): void => { if (to > from) ctx.fillRect(cx - width / 2, from, width, to - from); };
-      if (type === 'bars') {
-        // A line from the low to the high, the open a tick to the left and the close a tick to the right, over the same halo as a candle.
-        const tick = bar < 4 ? 0 : Math.min(8, bar / 2 - 1), path = (): void => { ctx.beginPath(); ctx.moveTo(cx, yh); ctx.lineTo(cx, yl); if (tick > 0) { ctx.moveTo(cx - tick, Math.round(yo) + 0.5); ctx.lineTo(cx, Math.round(yo) + 0.5); ctx.moveTo(cx, Math.round(yc) + 0.5); ctx.lineTo(cx + tick, Math.round(yc) + 0.5); } };
-        ctx.globalAlpha = outline; ctx.lineWidth = 3.6; ctx.strokeStyle = halo; path(); ctx.stroke();
-        ctx.globalAlpha = 1; ctx.lineWidth = 1.6; ctx.strokeStyle = ink.body; path(); ctx.stroke();
-        ctx.lineWidth = 1;
-      } else if (hollow) {
-        const rect = [Math.round(x - body / 2) + 0.75, Math.round(top) + 0.75, Math.max(1, Math.round(body) - 1.5), Math.max(1, Math.round(height) - 1.5)] as const;
-        // Outline candles chosen as the chart's type read over bright heat as the filled ones do, on the same halo; under the trade dust the
-        // outline stays bare, so the orders inside the body show.
-        if (type === 'outline') {
-          ctx.globalAlpha = outline; ctx.strokeStyle = ctx.fillStyle = halo; ctx.lineWidth = 3.5;
-          wick(3.5, yh, top); wick(3.5, top + height, yl); ctx.strokeRect(...rect);
-        }
-        const thinWick = type === 'outline' ? 1.4 : 1;
-        ctx.globalAlpha = type === 'outline' ? 1 : 0.9; ctx.fillStyle = ink.wick;
-        wick(thinWick, yh, top); wick(thinWick, top + height, yl);
-        ctx.strokeStyle = ink.border; ctx.lineWidth = 1.5; ctx.strokeRect(...rect);
-      } else if (plain && narrowing < 0.01) {
-        // Whole pixels: an odd body width centred on the wick's pixel column, so neither blurs.
-        const px = Math.round(x), w = Math.max(1, Math.round(body) - (Math.round(body) % 2 === 0 ? 1 : 0)), t0 = Math.round(top), hgt = Math.max(1, Math.round(top + height) - t0);
-        ctx.globalAlpha = 1; ctx.fillStyle = ink.wick;
-        const yt = Math.round(yh), yb = Math.round(yl); if (yb > yt) ctx.fillRect(px, yt, 1, yb - yt);
-        ctx.fillStyle = color; ctx.fillRect(px - (w - 1) / 2, t0, w, hgt);
-        if (w >= 3 && ink.border !== color) { ctx.strokeStyle = ink.border; ctx.strokeRect(px - (w - 1) / 2 + 0.5, t0 + 0.5, w - 1, Math.max(0.5, hgt - 1)); }
-      } else {
-        ctx.globalAlpha = outline;
-        ctx.fillStyle = halo; wick(3.5, yh, yl);
-        ctx.fillStyle = ink.wick; wick(1.6, yh, yl);
-        // Beside the footprint's rows the wick takes the body's colour (its own, where it has one), the edge fading under it.
-        if (narrowing > 0.01) { ctx.globalAlpha = Math.min(1, narrowing * 1.5); ctx.fillStyle = state.candleColors[dir].wick ?? color; wick(1.4, yh, yl); }
-        ctx.lineWidth = 1;
-        ctx.globalAlpha = outline; ctx.fillStyle = halo; ctx.fillRect(x - body / 2 - 1.5, top - 1.5, body + 3, height + 3);
-        ctx.globalAlpha = 1; ctx.fillStyle = color; ctx.fillRect(x - body / 2, top, body, height);
-        if (body >= 3) { ctx.globalAlpha = outline; ctx.strokeStyle = ink.border; ctx.strokeRect(x - body / 2 + 0.5, top + 0.5, body - 1, Math.max(0.5, height - 1)); }
-      }
-      // Hollow, filled or a bar, a candle of unusual volume keeps its ring (Highlights), while it is wide enough to be told from its
-      // neighbours: narrower, the ring (a blur each) covers the candles beside it, and the volume strip marks the candle as well. Its width
-      // apart from the footprint's (`normal`): beside the footprint's rows a body is thin by design, its neighbours far apart.
-      if (ci >= 0 && hot(ci) && normal >= 3) { // unusually large volume: a glowing ring in the candle's own colour
-        ctx.save(); ctx.globalAlpha = 1; ctx.shadowColor = color; ctx.shadowBlur = 12; ctx.strokeStyle = color; ctx.lineWidth = 2.4;
-        ctx.strokeRect(x - body / 2 - 2.5, top - 2.5, body + 5, height + 5); ctx.restore();
-      }
-    }
-    ctx.globalAlpha = 1;
+    };
+    if (zoomed) draw(this.zoomedRows(state, len), false);
+    // The exchange's candles before the chart's own; Highlights rings only the chart's own (its baseline is theirs).
+    else { draw(this.historyCandles(state), false); draw(state.candles, ringed); }
+    // A contrasting halo/outline keeps candles legible over both pink and green heat; it fades out over the dimmed footprint view. Beside the
+    // footprint's rows the wick takes the body's colour (its own, where it has one), the edge fading under it.
+    batch.paint(ctx, { halo: p.dark ? 'rgba(0,0,0,0.55)' : 'rgba(255,255,255,0.7)', edge: 1 - 0.85 * narrowing, tint: Math.min(1, narrowing * 1.5) });
   }
 
   /**
@@ -3975,13 +3951,12 @@ export class HeatPane {
     const v = this.view, p = this.#palette, tf = TIMEFRAMES[state.timeframe] ?? 3_600_000, type = this.#drawnType(state);
     if (!(pw > 0) || !(v.t1 > v.t0)) return;
     const bar = Math.max(1, pw * tf / (v.t1 - v.t0)), zoomed = type !== 'line' && this.#zoomedShown(state), len = zoomed ? this.drawnTf(state) : tf;
-    const closes = !zoomed && (type === 'line' || bar < CANDLE_LINE_PX), rows = zoomed ? this.zoomedRows(state, len) : this.candlesDrawn(state);
+    const closes = !zoomed && (type === 'line' || bar < stickMinPx(screenRatio())), rows = zoomed ? this.zoomedRows(state, len) : this.candlesDrawn(state);
     const found = viewExtremes(rows, len, v.t0, v.t1, closes, replaying() ? pageNow() : Infinity);
     if (!found) return;
     // Where #paintCandles puts a candle: the middle of its slot, slid left beside the footprint's rows (`narrowing`); the zoomed ones in the middle.
-    const narrowing = zoomed ? 0 : this.#lodFrame.narrowing, layout = footprintLayout(bar);
-    const xOf = (t: number): number => { const middle = v.xOf(t + len / 2, pw); return middle + (v.xOf(t, pw) + layout.candleCenter - middle) * narrowing; };
-    const gap = closes ? 4 : Math.max(2, candleBody(Math.max(1, pw * len / (v.t1 - v.t0))) / 2) + 3;
+    const place = this.#candlePlace(len, zoomed ? 0 : this.#lodFrame.narrowing, type === 'bars'), xOf = closes ? place.x : place.middle;
+    const gap = closes ? 4 : Math.max(2, place.shape.body / this.#dpr / 2) + 3;
     const tags = found.high.price === found.low.price ? [found.high] : [found.high, found.low];
     ctx.save();
     ctx.font = '10px ui-sans-serif, system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.lineWidth = 1;
@@ -4014,7 +3989,7 @@ export class HeatPane {
       points.push({ x, y: v.yOf(c[4], ph), i: own ? own.get(c[0]) ?? -1 : k, t: c[0], brk: !points.length || c[0] - last > tf * 1.5 });
       last = c[0];
     }
-    // Candles narrower than CANDLE_LINE_PX: a point every LINE_POINT_PX, and no rings (the volume strip's Highlights still mark the candles).
+    // Candles narrower than `stickMinPx`: a point every LINE_POINT_PX, and no rings (the volume strip's Highlights still mark the candles).
     if (thin) points = thinLine(points, LINE_POINT_PX);
     const path = (): void => {
       ctx.beginPath();

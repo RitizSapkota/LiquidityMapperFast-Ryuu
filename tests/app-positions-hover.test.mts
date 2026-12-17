@@ -51,6 +51,9 @@ test('of two dots of one size the nearer answers, and only the traders drawn', (
   assert.equal(dotAt([set], plot, 'profitable', 240, 249.4)?.i, 0);
   assert.equal(dotAt([set], plot, 'losing', 240, 248)?.i, 2);
   assert.equal(dotAt([set], plot, 'all', 240, 248)?.i, 2);
+  // In a box: those at a price from its lower edge and below its upper one.
+  const price = set.price[2]!, boxed = (p0: number, p1: number): number | undefined => dotAt([set], plot, 'all', 240, 248, 1, { from: -Infinity, to: Infinity, p0, p1 })?.i;
+  assert.deepEqual([boxed(price, price + 1), boxed(price - 1, price), boxed(price + 1, price + 2)], [2, undefined, undefined]);
 });
 
 test('a dot of any day held is found, at a view between days too', () => {
@@ -71,7 +74,8 @@ test('the box says the side and size, whose it is, its entry and what it had mad
   setUnits('usd');
   try {
     const lines = dotLines(hit, 47_025), text = lines.map(l => `${l.label ?? ''}|${l.text}`);
-    assert.equal(lines[0]!.text, '▼ Short · $1M');
+    assert.equal(lines[0]!.text, '▼ Short · $1M · open then');
+    assert.ok(lines.some(l => l.label === 'Last checked'), text.join('\n'));
     assert.equal(lines[0]!.color, 'above', 'a short sells');
     assert.ok(text.includes('Trader|+PnL'), text.join('\n'));
     assert.ok(text.some(l => l.startsWith('Average entry|47,500')), text.join('\n'));
@@ -81,8 +85,8 @@ test('the box says the side and size, whose it is, its entry and what it had mad
     // Its profit is no buying or selling: it keeps the text's colour.
     assert.ok(lines.filter(l => l.label).every(l => l.color === undefined || l.color === 'muted'));
     setUnits('coin');
-    assert.equal(dotLines(hit, null)[0]!.text, '▼ Short', 'no coins without a price');
-    assert.equal(dotLines(hit, 50_000)[0]!.text, '▼ Short · ≈ 20 BTC');
+    assert.equal(dotLines(hit, null)[0]!.text, '▼ Short · open then', 'no coins without a price');
+    assert.equal(dotLines(hit, 50_000)[0]!.text, '▼ Short · ≈ 20 BTC · open then');
   } finally { setUnits('usd'); }
 });
 

@@ -32,11 +32,14 @@ import { SCOPE_OPTIONS, activeIds, chipClick, heatmapSourceOf, kindOf, scopeCoun
 import { HIGHLIGHT_LIMITS } from './anomaly.ts';
 import { rangeRow, switchRow, note, togglePanel, openPanel, checkRow, heading, selectRow, numberRow, openedPanel, button, sizeRow } from './ui.ts';
 import { SIZE_MAX_USD } from './sizes.ts';
-import { GROUP_TITLES, SHORTCUTS, togglePatch, type Feature, type ShortcutGroup } from './shortcuts.ts';
+import { showPatch, togglePatch, type Feature } from './shortcuts.ts';
+import { buildKeysPanel } from './keys-panel.ts';
 import { buildGallery, newGalleryState } from './layouts/gallery.ts';
 import type { LayoutActions } from './layouts/actions.ts';
 import { TourInvite } from './tour/invite.ts';
 import { UpdateNotice } from './update-notice.ts';
+import { toggleNews } from './news/panel.ts';
+import { newsSeen } from './news/seen.ts';
 import type { BuildAnswer } from './update-check.ts';
 import { clampGoTo, formatDateTime, parseDateTime } from './price-line.ts';
 import { ABSORPTION_LIMITS, type AbsorptionSettings } from './absorption.ts';
@@ -223,10 +226,10 @@ export class Toolbar {
    */
   #plus = el('button', { type: 'button', class: 'plus-btn', textContent: PLUS_NAME, tip: plusTiers() ? t('Plus, through Patreon: trader groups side by side in the liquidation column, BTC liquidation-level history from before today and the previous {n} UTC days, and the +PnL positions on the chart. Everything else stays free.', { n: FREE_DAYS }) : t('Plus: the liquidation levels\' whole history, the liquidations of Ryuu\'s +PnL traders, and stop and take-profit levels, for a monthly price that pays for the servers behind this page. Everything else stays free.'), onclick: () => { pressPlus(this.#plus); } });
   /** Says when the site serves a newer build than this tab runs (update-notice.ts): in the status bar on a computer, under the bar otherwise. */
-  readonly #update = new UpdateNotice();
+  readonly #update = new UpdateNotice(() => this.openNews());
   // Sprint 4 §2.4: Log Setup (camera with a plus): snapshot, tag and save the setup to the member's Trade Journal.
   #logSetup = el('button', { type: 'button', class: 'icon-btn ls-btn', onclick: () => { void import('./guide/log-setup.ts').then(m => m.logSetup()); } });
-  #shot = el('button', { type: 'button', class: 'icon-btn', ariaLabel: t('Screenshot'), tip: t('Take a picture of the chart (keyboard: S): select an area or click a pane, draw on it, hide anything private with pixelate or blur, then copy or save it.'), onclick: () => { void lazy(() => import('./screenshot/editor.ts')).then(m => m?.startScreenshot()); } });
+  #shot = el('button', { type: 'button', class: 'icon-btn', ariaLabel: t('Screenshot'), tip: t('Take a picture of the chart: select an area or click a pane, draw on it, hide anything private with pixelate or blur, then copy or save it.'), onclick: () => { void lazy(() => import('./screenshot/editor.ts')).then(m => m?.startScreenshot()); } });
   #author = el('button', { type: 'button', class: 'author-btn', textContent: t('About'), tip: t('About') });
   /** Ryuu Capital: the five questions the terminal answers, each with the switch that shows its answer (guide/questions.ts). */
   #questions = el('button', { type: 'button', class: 'questions-btn', textContent: t('5 Questions'), tip: t('Five questions this terminal answers, each one click from its answer on the chart.') });
@@ -463,7 +466,7 @@ export class Toolbar {
   /** The map's top-right corner: Select and Recenter, side by side. */
   #mapTools = el('div', { class: 'map-tools' });
   /** Go to a date and time (the map's corner, beside Select; G). */
-  #goto = el('button', { type: 'button', class: 'map-goto', textContent: t('Go to'), tip: t('Go to a date and time (keyboard: G)'), onclick: () => this.openGoTo() });
+  #goto = el('button', { type: 'button', class: 'map-goto', textContent: t('Go to'), tip: t('Go to a date and time'), onclick: () => this.openGoTo() });
   /** What Go to moves and reads (set by main). */
   goTo: { centre(): number; earliest(): { depth: number | null; candles: number | null; plus: number | null }; go(t: number): void; live(): void; replay(t: number): void } | null = null;
   /**
@@ -538,7 +541,9 @@ export class Toolbar {
    */
   #tapeView = el('button', { type: 'button', class: 'tape-view-btn', hidden: true, onclick: () => this.store.set({ phoneTape: this.store.state.phoneTape === 'chart' ? 'list' : 'chart' }) });
   /** The list of keyboard shortcuts (also the ? key); on the status bar, so a phone, which has no keyboard, does not show it. */
-  #keys = el('button', { type: 'button', class: 'keys-btn', textContent: t('Keys'), tip: t('Keyboard shortcuts (?)'), onclick: () => this.openShortcuts() });
+  #keys = el('button', { type: 'button', class: 'keys-btn', textContent: t('Keys'), tip: t('Keyboard shortcuts'), onclick: () => this.openShortcuts() });
+  /** What's new (news/panel.ts): in the status bar, and a tile of Settings on a compact bar. Its dot says the list has entries it was not opened for yet (`#lightNews`). */
+  #whatsNew = el('button', { type: 'button', class: 'news-btn', textContent: t('What\'s new'), onclick: () => this.openNews() });
   /** The data downloads (data/panel.ts), for the membership that has them (data/access.ts). */
   #data = el('button', { type: 'button', class: 'data-btn', textContent: t('Data'), tip: t('Download the recorded data'), hidden: !mayDownload(), onclick: () => this.openData() });
   /** The browser tab's switches (tab-title.ts): the price in its title, the candle under way as its icon. The status bar's key opens them; the Settings sheet holds them as rows. */
@@ -607,7 +612,7 @@ export class Toolbar {
   #spanned: HTMLElement[] = [];
   /** Settings' "Keep screen on" switch (only where the browser can hold the screen awake). */
   #awake = el('input', { type: 'checkbox' });
-  #recenter = el('button', { textContent: t('Recenter'), tip: t('Jump back to the live edge and fit the price range to the recent candles (keyboard: R, Home, or double-click the price scale).') });
+  #recenter = el('button', { textContent: t('Recenter'), tip: t('Jump back to the live edge and fit the price range to the recent candles (or double-click the price scale).') });
   onRecenter: () => void = () => {};
   /**
    * The map's maximize button, the corner's last (TradingView's): the map over the whole screen, the panes under it and the columns beside
@@ -668,6 +673,7 @@ export class Toolbar {
     for (const end of ['pointerup', 'pointercancel'] as const) window.addEventListener(end, () => { this.#pressing = false; }, true);
     // The Guide's link to the tour starts it as the Tour button does (the bar unfolded for it).
     setTourStarter(() => this.startTour());
+    newsSeen.onChange = () => this.#lightNews(); this.#lightNews();
     // Plus coming or going while the Liquidation levels panel is open redraws it: its Plus tags lock or unlock, and its note says what is drawn.
     let wasOn = plusLit();
     const lit = (): void => {
@@ -704,6 +710,7 @@ export class Toolbar {
       } }, 'left', { title: t('Chart type') });
     };
     for (const tf of Object.keys(TIMEFRAMES)) this.#timeframes.append(el('button', { textContent: tf, ...(tf === '3d' || tf === '1w' ? { class: 'tf-long' } : {}), tip: t('{timeframe} candles. The footprint, the bar stats and the open-interest bars follow this too.', { timeframe: TIMEFRAME_NAMES[tf] ?? tf }), onclick: () => this.store.set({ timeframe: tf }) }));
+    for (const b of this.#timeframes.children) (b as HTMLElement).dataset.shortcut = `tf-${b.textContent}`;
     this.#timeframes.append(this.#chartType);
     for (const [id, label] of LAYERS) {
       const available = AVAILABLE_LAYERS.includes(id), option = new Option(available ? label : `${label} · ${UPCOMING}`, id);
@@ -714,14 +721,12 @@ export class Toolbar {
     for (const [key, label] of PANE_TOGGLES) {
       const button = el('button', { textContent: label, tip: HELP[key as HelpId].tip, onclick: () => {
         const on = !this.store.state.show[key];
-        // Depth switched on brings every Depth pane back, the first too where it was closed beside a copy (depth-copies.ts): the switch is
-        // the way back to it, as it is to a pane closed alone.
-        this.store.set({ show: { ...this.store.state.show, [key]: on }, ...(key === 'depth' && on ? { depthFirst: true } : {}) });
+        this.store.set(showPatch(this.store.state, key));
         // Flow history sits under the map on a phone's Map tab, which the page opens as it is switched on (main.ts): Settings closes so that
         // it is seen at once.
         if (key === 'sizes' && on && isPhone()) this.#sheet?.close();
       } });
-      button.dataset.pane = key;
+      button.dataset.pane = key; button.dataset.shortcut = `show-${key}`;
       this.#toggleButtons.push(button); this.#toggles.append(button);
     }
     this.#settingsKeys.trades.onclick = () => {
@@ -770,6 +775,11 @@ export class Toolbar {
       if (!notify.settings.on && !notify.channels().length) { notify.set({ on: true }); this.#openNotify(this.#alertKeys.notify); return; }
       notify.set({ on: !notify.settings.on });
     };
+    // The buttons that have a key, or can be given one: their tooltips end with the one they have now (tip.ts).
+    for (const [button, id] of [[this.#trades, 'trades'], [this.#footprint, 'footprint'], [this.#vwap, 'vwap'], [this.#keyLevels, 'keyLevels'], [this.#liquidations, 'liquidations'],
+      [this.#liqLevels, 'liqLevels'], [this.#traded, 'traded'], [this.#absorption, 'absorption'], [this.#tpo, 'tpo'], [this.#highlights, 'highlights'], [this.#scripts, 'show-script'],
+      [this.#soundButton, 'sounds'], [this.#glass, 'waves'], [this.#coin, 'coin'], [this.#range, 'range'], [this.#rangeCorner, 'range'], [this.#goto, 'goto'], [this.#recenter, 'recenter'],
+      [this.#shot, 'screenshot'], [this.#keys, 'list'], [this.#flip, 'shade']] as const) button.dataset.shortcut = id;
     const k = this.#settingsKeys;
     this.#splits = {
       trades: splitButton(this.#trades, k.trades), footprint: splitButton(this.#footprint, k.footprint), vwap: splitButton(this.#vwap, k.vwap),
@@ -777,17 +787,13 @@ export class Toolbar {
       traded: splitButton(this.#traded, k.traded), absorption: splitButton(this.#absorption, k.absorption), tpo: splitButton(this.#tpo, k.tpo),
     };
     for (const [value, label] of SCOPE_OPTIONS) this.#scope.append(el('button', { textContent: label, onclick: () => this.store.set({ scope: value }) }));
+    for (const b of this.#scope.children) (b as HTMLElement).dataset.shortcut = 'scope';
     this.#alertKeys.sound.onclick = () => {
       const sounds = this.#sounds; if (!sounds) return;
       const build = (tools: HTMLElement, body: HTMLElement): void => { tools.append(helpButton('sounds')); buildSoundPanel(this.store, sounds, () => this.#soundPanel?.render(build), tools, body, this.#alerts); };
       this.#soundPanel = this.#track(togglePanel(this.#alertKeys.sound, { title: t('Sounds'), width: 420, align: 'left', onClose: () => { this.#soundPanel = null; } }, build), build);
     };
-    this.#soundButton.onclick = () => {
-      const on = !this.store.state.sounds.on, sounds = this.#sounds;
-      this.store.set({ sounds: { ...this.store.state.sounds, on } });
-      // The press is the gesture a browser waits for before it lets a page play sound.
-      if (on && sounds) void sounds.engine.unlock().then(() => this.store.set({ soundState: sounds.engine.state }));
-    };
+    this.#soundButton.onclick = () => this.toggleSounds();
     this.#alertKeys.highlights.onclick = () => {
       const build = (tools: HTMLElement, body: HTMLElement): void => { tools.append(helpButton('highlights')); this.#buildHighlights(tools, body); };
       this.#track(togglePanel(this.#alertKeys.highlights, { title: t('Highlights'), width: 380, align: 'left' }, build), build);
@@ -852,7 +858,7 @@ export class Toolbar {
     this.#unitsUsd.onclick = () => this.store.set({ units: 'usd' });
     this.#unitsCoin.onclick = () => this.store.set({ units: 'coin' });
     for (const [choice, b] of this.#historyChoices) b.onclick = () => this.store.set({ phoneHistory: choice });
-    this.#flip.onclick = () => { const s = this.store.state; this.store.set(themeChange(s, flippedTheme(s), true)); };
+    this.#flip.onclick = () => this.flipTheme();
     this.#recenter.onclick = () => this.onRecenter();
     // On a phone the button is in Settings, which would cover the map the selection is dragged on.
     this.#range.onclick = () => { this.#sheet?.close(); this.onRange(); };
@@ -900,7 +906,7 @@ export class Toolbar {
     this.#awake.onchange = () => this.store.set({ keepAwake: this.#awake.checked });
     this.#tabPrice.onchange = () => this.store.set({ tabPrice: this.#tabPrice.checked });
     this.#tabIcon.onchange = () => this.store.set({ tabIcon: this.#tabIcon.checked });
-    this.#glass.onclick = () => this.store.set({ material: this.store.state.material === 'glass' ? 'solid' : 'glass' });
+    this.#glass.onclick = () => this.toggleWaves();
     this.#glassSwitch.onchange = () => this.store.set({ material: this.#glassSwitch.checked ? 'glass' : 'solid' });
     this.#waveStrength.oninput = () => { const v = readWaveStrength(Number(this.#waveStrength.value)); this.#waveStrengthOut.textContent = `${v}%`; this.store.set({ waveStrength: v }); };
     const shoot = this.#shot.onclick;
@@ -1051,21 +1057,34 @@ export class Toolbar {
     const anchor = from ?? (this.#data.isConnected && !this.#data.hidden ? this.#data : this.#plus);
     void lazy(() => import('./data/panel.ts')).then(m => m?.openData(anchor, set));
   }
-  /** The list of keyboard shortcuts, made from the table itself so the two cannot disagree (the status bar's Keys button, and ?). */
+  /** The switches a key can have too (main.ts), as their buttons press them. */
+  toggleSounds(): void {
+    const on = !this.store.state.sounds.on, sounds = this.#sounds;
+    this.store.set({ sounds: { ...this.store.state.sounds, on } });
+    // The press is the gesture a browser waits for before it lets a page play sound.
+    if (on && sounds) void sounds.engine.unlock().then(() => this.store.set({ soundState: sounds.engine.state }));
+  }
+  toggleWaves(): void { this.store.set({ material: this.store.state.material === 'glass' ? 'solid' : 'glass' }); }
+  flipTheme(): void { const s = this.store.state; this.store.set(themeChange(s, flippedTheme(s), true)); }
+  openCoins(): void { this.#coin.click(); }
+
+  /** The list of keyboard shortcuts, where a key is changed too (keys-panel.ts; the status bar's Keys button, and ?). */
   openShortcuts(): void {
     if (!this.#keys.isConnected) return;
-    togglePanel(this.#keys, { title: t('Keyboard shortcuts'), width: 380, align: 'right' }, (_tools, body) => {
-      const list = el('div', { class: 'keys-list' });
-      for (const group of ['timeframe', 'chart', 'show', 'tools'] as ShortcutGroup[]) {
-        list.append(heading(GROUP_TITLES[group]));
-        const rows = SHORTCUTS.filter(s => s.group === group);
-        // The timeframes are one row of key and name pairs; every other shortcut has a row of its own.
-        if (group === 'timeframe') list.append(el('div', { class: 'keys-row keys-pairs' }, ...rows.map(s => el('span', {}, el('kbd', { textContent: s.caps[0] ?? '' }), ` ${s.label}`))));
-        else for (const s of rows) list.append(el('div', { class: 'keys-row' }, el('span', { class: 'keys-caps' }, ...s.caps.map(cap => el('kbd', { textContent: cap }))), el('span', { textContent: s.label })));
-      }
-      list.append(note(t('Keys do nothing while you type in a field or a window is open, or with Ctrl, Alt or ⌘ held.')));
-      body.append(list);
-    });
+    let stop = (): void => {};
+    togglePanel(this.#keys, { title: t('Keyboard shortcuts'), width: 720, align: 'right', onClose: () => stop() }, (tools, body) => { stop(); stop = buildKeysPanel(tools, body); });
+  }
+
+  /** What changed on the page, day by day: from its button, Settings, or the notice that a newer version is out. */
+  openNews(): void {
+    this.#sheet?.close();
+    toggleNews(this.#whatsNew.isConnected && !compactBar() ? this.#whatsNew : this.#more);
+  }
+  /** The dot on What's new, laid over the button's corner: it changes no box. */
+  #lightNews(): void {
+    const unseen = newsSeen.unseen;
+    this.#whatsNew.toggleAttribute('data-unseen', unseen);
+    setTip(this.#whatsNew, unseen ? t('What changed on this page, day by day. The dot: there is something you have not looked at yet.') : t('What changed on this page, day by day'));
   }
 
   /** Put the status buttons in the status bar's `host`, `leads` first (Run locally and Connect AI), and the update notice in its `notices`. */
@@ -1111,7 +1130,7 @@ export class Toolbar {
       // One that lies elsewhere (the update notice in the status bar) is not stacked; nor is the tour's invitation on a phone, which waits above
       // the tab bar (mobile.css): a phone opens on Liq, whose buttons are right under the bar (2026-11-29).
       if (notice.hidden || notice.parentElement !== this.root || (notice === this.#invite.root && isPhone())) { notice.style.top = ''; continue; }
-      notice.style.top = `calc(100% + ${top}px)`;
+      notice.style.top = `calc(100% + ${top}px)`; notice.style.setProperty('--stacked', `${top}px`);
       top += notice.offsetHeight + 4;
     }
   }
@@ -1216,7 +1235,7 @@ export class Toolbar {
       if (inCorner) { this.#mapTools.replaceChildren(this.#layoutCorner, this.#goto, this.#rangeCorner, ...(this.#drawCorner ? [this.#drawCorner] : []), this.#recenter, this.#mapMax); if (!toolsInBar) this.#mapHost!.prepend(this.#mapTools); }
       const host = this.#statusHost;
       // With a status bar the connection state and the language and theme buttons live there.
-      host?.replaceChildren(...this.#statusLeads, this.#data, this.#keys, this.#tab, this.#zone, this.#units, this.#language, this.#theme);
+      host?.replaceChildren(...this.#statusLeads, this.#data, this.#whatsNew, this.#keys, this.#tab, this.#zone, this.#units, this.#language, this.#theme);
       // A console of decks, each a framed group of what belongs together, at most two rows tall, wrapping as whole decks (Karl,
       // 2026-10-16: one wrapping row read as a jumble). The venues are switched from the Venues button, not listed as chips.
       setTip(this.#venuesButton!, t('Venues: switch each exchange on or off for the map, the book and the flow column, or choose which ones feed the page'));
@@ -1470,7 +1489,7 @@ export class Toolbar {
     this.#heatctl.replaceChildren();
     body.replaceChildren(
       ...own,
-      section('tools', t('Tools'), [tiles(...(PLUS_FREE ? [] : [this.#plus]), this.#tour, this.#news, this.#ask, this.#alertsBtn, this.#questions, this.#outlook, ...(plan.range ? [this.#range] : []), this.#guide, ...(plan.screenshot ? [this.#shot] : []), this.#logSetup, this.#author, this.#install.root, ...(isPhone() ? [backup] : []), ...(isPhone() && plusPlaced() ? [fold] : []))]),
+      section('tools', t('Tools'), [tiles(...(PLUS_FREE ? [] : [this.#plus]), this.#tour, this.#news, this.#ask, this.#alertsBtn, this.#questions, this.#outlook, ...(plan.range ? [this.#range] : []), this.#guide, this.#whatsNew, ...(plan.screenshot ? [this.#shot] : []), this.#logSetup, this.#author, this.#install.root, ...(isPhone() ? [backup] : []), ...(isPhone() && plusPlaced() ? [fold] : []))]),
       section('panels', t('Panels'), [this.#toggles, el('p', { class: 'sheet-note', textContent: t('Depth, OI, Delta, L/S and Stats each add a tab to the bar under the map.') })]),
       // A phone arranges its panes by tab; a touch tablet that keeps the desktop's arrangement has the layouts here, its map's corner being clear of buttons.
       ...(isPhone() ? [] : [section('layouts', t('Layouts'), [tiles(button(t('Layouts'), () => { this.#sheet?.close(); this.#openLayouts(this.#more); }, t('Layouts: choose a ready-made arrangement of the panels, or save your own')), backup)])]),

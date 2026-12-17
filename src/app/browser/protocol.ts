@@ -13,6 +13,7 @@ import type { ColumnsFrame } from '../../shared/columns.ts';
 import type { LevelsFrame } from '../wire.ts';
 import type { Coin } from '../../shared/coins.ts';
 import type { CoverageAnswer, CoverageMetric } from '../../shared/coverage.ts';
+import type { PrintsOnly } from '../../shared/prints.ts';
 import type { MemoryClass } from '../history-window.ts';
 
 import type { IcebergEpisode } from '../../shared/iceberg.ts';
@@ -23,7 +24,7 @@ export type RpcCall =
   /** `early`: the map's own load, which may be answered from the newest recordings before the day is read (browser/waits.ts `waitOf`). */
   | { method: 'columns'; ids: string[]; from: number; to: number; stepMs: number; close?: boolean; early?: boolean }
   | { method: 'footprint'; inst: string; tfMs: number; from: number; to: number; rowStep: number; cuts?: number[]; budget?: number; venues?: boolean; sums?: boolean }
-  | { method: 'prints'; from: number; to: number; minUsd?: number }
+  | { method: 'prints'; from: number; to: number; minUsd?: number; only?: PrintsOnly }
   | { method: 'liquidations'; from: number; to: number; minUsd?: number }
   | { method: 'printSums'; ids: string[]; from: number; to: number; minUsd: number; stepMs: number }
   | { method: 'flow'; ids: string[]; from: number; to: number }
@@ -80,6 +81,12 @@ export type FeedsOut =
    * `columnsEarly`: the map's columns were answered meanwhile from the newest recordings alone (`Engine.preview`), to be asked again.
    */
   | { type: 'history'; tiles?: TilesInfo | null; hourBooks?: boolean; columnsEarly?: boolean }
+  /**
+   * Hours of the recorded history over [from, to) came in after `history` (a slow line, large files: browser/history-import.ts) and are in the
+   * recordings now: what was asked about that stretch is to be asked for again. With `tiles` and `hourBooks` where the service's
+   * `latest.json` came that late too (from and to are then equal while no hour is in).
+   */
+  | { type: 'late'; from: number; to: number; tiles?: TilesInfo | null; hourBooks?: boolean }
   /** Where the long history's depth begins (its tiles' first window), as soon as the service's `latest.json` says: well before its hours are read. */
   | { type: 'depthFrom'; first: number }
   /** The engine could not be started: nothing will be answered, so the page should say so instead of waiting. */

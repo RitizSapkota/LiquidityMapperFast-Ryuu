@@ -56,7 +56,7 @@ jobs:
         run: |
           body="Automatic sync: ${{ steps.merge.outputs.count }} new commits from the original project. Check the brand (no outside names on screen), run the tests, then merge and deploy with deploy.ps1. Nothing is published until then."
           if [ -z "$(gh pr list --head upstream-sync --base master --state open --json number --jq '.[].number')" ]; then
-            gh pr create --head upstream-sync --base master --title "Upstream sync: ${{ steps.merge.outputs.count }} new commits" --body "$body"
+            gh pr create --head upstream-sync --base master --title "Upstream sync: ${{ steps.merge.outputs.count }} new commits" --body "$body" || echo "::warning::Could not open the pull request (allow Actions to create pull requests in Settings > Actions > General). The branch upstream-sync holds the merge."
           else
             gh pr edit upstream-sync --title "Upstream sync: ${{ steps.merge.outputs.count }} new commits" --body "$body"
           fi
@@ -66,5 +66,6 @@ jobs:
           title="Upstream sync needs a hand: merge conflicts"
           if [ -z "$(gh issue list --state open --search "$title in:title" --json number --jq '.[].number')" ]; then
             { echo "The original project has ${{ steps.merge.outputs.count }} new commits that do not merge cleanly. Files in conflict:"; echo; sed 's/^/- /' conflicts.txt; echo; echo "Ask Claude to merge upstream in the lt-sync folder."; } > body.md
-            gh issue create --title "$title" --body-file body.md
+            # A fork has Issues off by default: then the run says so as a warning instead of failing (2026-12-17).
+            gh issue create --title "$title" --body-file body.md || echo "::warning::Merge conflicts in $(wc -l < conflicts.txt) files; could not open an issue (Issues off?). Ask Claude to merge upstream in lt-sync."
           fi
