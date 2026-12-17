@@ -3160,3 +3160,24 @@ html[data-layout="desktop"] .pane.ladder > .pane-head > .fit-cells:not(.fit-meas
 .dm-imb-a { background: linear-gradient(to left, color-mix(in srgb, var(--ask) 70%, transparent), color-mix(in srgb, var(--ask) 30%, transparent)); }
 .dm-imb-t { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 600 9.5px/1 var(--mono); color: var(--text); text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .dm-row > span::before, .dm-imb > i { transition: none; } .dm-px.last, .dm-stack, .dm-pull, .dm-hit { animation: none; } }
+
+/* Ryuu (2026-12-17, owner): the Pulse box (guide/pulse.ts) in the toolbar's free room: four live readings and a mood needle, theme variables only. */
+.deck-pulse { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 10px; overflow: hidden; }
+.deck-pulse .pl-strip { display: grid; grid-template-columns: repeat(2, minmax(0, max-content)); gap: 3px 12px; font: 600 12px/1.3 var(--mono); }
+.pl-cell { display: inline-flex; gap: 5px; align-items: baseline; padding: 1px 5px; border-radius: 2px; white-space: nowrap; transition: background .4s; }
+.pl-cell i { font-style: normal; color: var(--muted); letter-spacing: .04em; }
+.pl-cell[data-state="up"] .pl-val { color: var(--bid); } .pl-cell[data-state="down"] .pl-val { color: var(--ask); }
+.pl-cell[data-state="hot"] .pl-val { color: var(--ask); } .pl-cell[data-state="warm"] .pl-val { color: #e8b84a; }
+.pl-flash { animation: pl-flash .6s ease-out; }
+@keyframes pl-flash { 0% { background: color-mix(in srgb, var(--ui) 35%, transparent); } 100% { background: transparent; } }
+.pl-gauge { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; margin-left: auto; padding-right: 4px; }
+.pl-dial { position: relative; width: 56px; height: 28px; overflow: hidden; border-radius: 56px 56px 0 0; background: conic-gradient(from -90deg at 50% 100%, var(--ask) 0deg, color-mix(in srgb, var(--muted) 60%, transparent) 90deg, var(--bid) 180deg, transparent 180deg); }
+.pl-dial::after { content: ""; position: absolute; left: 7px; right: 7px; bottom: -21px; height: 42px; border-radius: 50%; background: var(--panel); }
+.pl-needle { position: absolute; z-index: 1; left: calc(50% - 1px); bottom: 0; width: 2px; height: 25px; background: var(--text); transform-origin: 50% 100%; transition: transform .8s cubic-bezier(.3, 1.4, .5, 1); border-radius: 2px; }
+.pl-mood-t { font: 700 9.5px/1 var(--mono); letter-spacing: .06em; color: var(--muted); }
+.pl-gauge[data-state="up"] .pl-mood-t { color: var(--bid); } .pl-gauge[data-state="down"] .pl-mood-t { color: var(--ask); }
+:root[data-ryuu-off~="pulse"] .deck-pulse { display: none !important; }
+@media (max-width: 1279px) { .deck-pulse { display: none !important; } }
+@media (prefers-reduced-motion: reduce) { .pl-needle { transition: none; } .pl-flash { animation: none; } }
+@media (max-width: 1699px) { .deck-pulse .pl-strip { display: none; } .deck-pulse { flex: 0 0 auto; } }
+@media (min-width: 1700px) { .deck-pulse { min-width: 330px; } }

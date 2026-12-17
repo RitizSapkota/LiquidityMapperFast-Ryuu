@@ -4762,5 +4762,18 @@
  "Muted channels add nothing to the Chat button; mentions and replies still reach you.": "ミュートしたチャンネルはチャットボタンの件数に入りません。メンションと返信は引き続き届きます。",
  "Open {coin} {tf} on the chart": "{coin} {tf} をチャートで開く",
  "No chart for {coin}": "{coin} のチャートはありません",
- "Resting bids against resting asks in the rows shown": "表示中の行の買い指値と売り指値の比較"
+ "Resting bids against resting asks in the rows shown": "表示中の行の買い指値と売り指値の比較",
+ "Order flow imbalance, last minute: +1 all pressure on the bid side, −1 all on the ask side": "注文フローの不均衡（直近1分）：+1は買い側に全圧力、−1は売り側",
+ "Book ±1%": "板 ±1%",
+ "Resting bids against resting asks within 1% of the price, every venue switched on": "価格から1%以内の買い指値と売り指値（有効な全取引所）",
+ "How one-sided trading has been over the last 30 minutes: high before breakouts and cascades": "直近30分の取引の偏り：ブレイクやカスケードの前に高くなる",
+ "News 2h": "ニュース 2時間",
+ "Headlines of the last two hours that read bullish against bearish (word count, not a forecast)": "直近2時間の見出しの強気と弱気（語数による、予測ではない）",
+ "Mood: order flow, the book and the news read together, from sellers in control to buyers in control. A description of the last minutes, not a forecast.": "ムード：注文フロー・板・ニュースを合わせて、売り手優勢から買い手優勢まで。直近数分の説明であり予測ではない。",
+ "BUYERS": "買い手",
+ "LEAN BUY": "やや買い",
+ "SELLERS": "売り手",
+ "LEAN SELL": "やや売り",
+ "BALANCED": "均衡",
+ "Pulse": "パルス"
 }

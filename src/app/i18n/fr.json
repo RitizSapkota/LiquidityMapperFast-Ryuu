@@ -5094,5 +5094,18 @@
  "Muted channels add nothing to the Chat button; mentions and replies still reach you.": "Les canaux en sourdine ne comptent pas sur le bouton Chat ; les mentions et réponses vous parviennent toujours.",
  "Open {coin} {tf} on the chart": "Ouvrir {coin} {tf} sur le graphique",
  "No chart for {coin}": "Pas de graphique pour {coin}",
- "Resting bids against resting asks in the rows shown": "Ordres d’achat en attente face aux ordres de vente en attente dans les lignes affichées"
+ "Resting bids against resting asks in the rows shown": "Ordres d’achat en attente face aux ordres de vente en attente dans les lignes affichées",
+ "Order flow imbalance, last minute: +1 all pressure on the bid side, −1 all on the ask side": "Déséquilibre du flux d’ordres, dernière minute : +1 toute la pression à l’achat, −1 à la vente",
+ "Book ±1%": "Carnet ±1 %",
+ "Resting bids against resting asks within 1% of the price, every venue switched on": "Ordres d’achat en attente face aux ordres de vente à moins de 1 % du prix, toutes plateformes actives",
+ "How one-sided trading has been over the last 30 minutes: high before breakouts and cascades": "À quel point les échanges ont été unilatéraux sur 30 minutes : élevé avant les cassures et les cascades",
+ "News 2h": "Actus 2 h",
+ "Headlines of the last two hours that read bullish against bearish (word count, not a forecast)": "Titres des deux dernières heures, haussiers contre baissiers (comptage de mots, pas une prévision)",
+ "Mood: order flow, the book and the news read together, from sellers in control to buyers in control. A description of the last minutes, not a forecast.": "Humeur : flux d’ordres, carnet et actualités lus ensemble, des vendeurs aux acheteurs aux commandes. Une description des dernières minutes, pas une prévision.",
+ "BUYERS": "ACHETEURS",
+ "LEAN BUY": "PENCHE ACHAT",
+ "SELLERS": "VENDEURS",
+ "LEAN SELL": "PENCHE VENTE",
+ "BALANCED": "ÉQUILIBRÉ",
+ "Pulse": "Pouls"
 }

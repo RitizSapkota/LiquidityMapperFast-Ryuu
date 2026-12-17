@@ -394,6 +394,8 @@ export class Toolbar {
   #signals = el('button', { class: 'led-btn ryuu-flag-signals', textContent: t('Flow signals'), tip: t('Marks where the order flow disagrees with the price: a new high or low with weaker aggression behind it (delta divergence), and a volume climax whose aggression turns over on the next bar (exhaustion). A read of what traded, not a forecast. Not financial advice.'),
     onclick: () => { setSignals(!signalsOn()); lamp(this.#signals, signalsOn()); } });
   /** News on the chart (signals/news.ts). */
+  /** Ryuu (2026-12-17): the Pulse box between Tools and Ryuu Terminal (guide/pulse.ts), filled once. */
+  #pulse = ((): HTMLElement => { const box = el('fieldset', { class: 'deck deck-pulse' }, el('legend', { textContent: t('Pulse') })); void import('./guide/pulse.ts').then(m => m.mountPulse(box, this.store)); return box; })();
   #chartNews = el('button', { class: 'led-btn ryuu-flag-chartnews', textContent: t('News on chart'), tip: t('Marks each story of the live news feed about this coin, and macro, regulation or high-impact news, at the time it was published, and writes the latest at the chart\'s top right as they come. Gold: high impact.'),
     onclick: () => { setChartNews(!chartNewsOn()); lamp(this.#chartNews, chartNewsOn()); } });
   /** Book check (bookcheck/): each exchange's own book beside what the map holds. */
@@ -1285,6 +1287,7 @@ export class Toolbar {
         // happened, marked, heard and seen across the screen.
         ...(PLUS_FREE ? [] : [deck('alerts', t('Alerts'), [this.#alertSplits!.highlights, this.#notifyBell], [this.#alertSplits!.sound, this.#alertSplits!.waves])]),
         ...(toolsInBar ? [deck('maptools', t('Tools'), [this.#mapTools])] : []),
+        ...(PLUS_FREE ? [this.#pulse] : []),
         tools];
       // The update notice is a line of the status bar, where it covers nothing (under the bar it would lie over the map's own buttons);
       // without a status bar it waits under the bar with the others.

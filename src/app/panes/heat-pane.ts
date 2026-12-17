@@ -6616,7 +6616,17 @@ export class HeatPane {
     if (this.#signalCache?.key !== key) {
       // The last candle is still forming: a swing needs the bars after it, so it is left out.
       const closed = rows.slice(0, -1);
-      this.#signalCache = { key, out: detectSignals(closed, t => { const b = bars.get(t); return b ? { buy: b.buyUsd, sell: b.sellUsd } : null; }) };
+      // Ryuu (2026-12-17, owner: "only works on lower timeframes, nothing on 1h"): the Flow history's bars exist only where flow was
+      // recorded at this bar size. Where fewer than 70% of the candles have them, every candle's flow is estimated from the candle itself
+      // (its volume in dollars, split by where it closed in its range), so the whole chart is read, on every timeframe, the same way.
+      const real = closed.filter(c => bars.has(c[0]!)).length, proxy = real < closed.length * 0.7;
+      const est = (c: readonly (number | undefined)[]): { buy: number; sell: number } | null => {
+        const [, o, h, l, cl, vol] = c as number[]; if (!(vol! > 0) || !(h! >= l!)) return null;
+        const usdV = vol! * cl!, pos = h! > l! ? (cl! - l!) / (h! - l!) : 0.5, body = h! > l! ? (cl! - o!) / (h! - l!) : 0, buy = usdV * Math.min(1, Math.max(0, 0.5 * pos + 0.25 + 0.25 * body));
+        return { buy, sell: usdV - buy };
+      };
+      const byT = new Map(closed.map(c => [c[0]!, c]));
+      this.#signalCache = { key, out: detectSignals(closed, t => { const b = proxy ? undefined : bars.get(t); if (b) return { buy: b.buyUsd, sell: b.sellUsd }; const c = byT.get(t); return c ? est(c) : null; }) };
     }
     const p = this.#palette;
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, pw, ph); ctx.clip();
@@ -6656,16 +6666,19 @@ export class HeatPane {
       const x = Math.round(v.xOf(i.t, pw)) + 0.5, c = colour(i);
       // A line down the chart for the stories that matter (high and medium impact); the rest only their mark, so the chart stays clean.
       if (i.impact !== 'LOW') { ctx.globalAlpha = i.impact === 'HIGH' ? 0.45 : 0.25; ctx.strokeStyle = c; ctx.lineWidth = 1; ctx.setLineDash([2, 4]); ctx.beginPath(); ctx.moveTo(x, 14); ctx.lineTo(x, ph); ctx.stroke(); ctx.setLineDash([]); }
-      ctx.globalAlpha = 1; ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x - 4, 6); ctx.lineTo(x + 4, 6); ctx.lineTo(x, 13); ctx.closePath(); ctx.fill();
+      ctx.globalAlpha = 1; ctx.fillStyle = c; ctx.strokeStyle = p.dark ? '#050709' : '#ffffff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x - 6, 4); ctx.lineTo(x + 6, 4); ctx.lineTo(x, 14); ctx.closePath(); ctx.stroke(); ctx.fill();
     }
     const now = pageNow(), latest = list.filter(i => now - i.t <= 6 * 3_600_000).slice(-3).reverse();
     ctx.globalAlpha = 1; ctx.font = '600 10px ui-sans-serif, system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'top';
+    // Ryuu (2026-12-17, owner: "news don't work on the chart"): the headlines were written under the map's corner buttons; they now end at
+    // the live edge (or clear of the buttons when the edge is off the map), under the marks.
+    const edge = v.xOf(now, pw), right = edge > 60 && edge < pw - 200 ? edge - 8 : pw - 200;
     latest.forEach((i, k) => {
       const d = new Date(i.t), hhmm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
       let title = i.title; if (title.length > 90) title = `${title.slice(0, 88)}…`;
-      const text = `${hhmm} ${i.source}: ${title}`, y = 18 + k * 15, w = ctx.measureText(text).width;
-      ctx.fillStyle = p.dark ? 'rgba(5,7,9,0.72)' : 'rgba(255,255,255,0.85)'; ctx.fillRect(pw - 10 - w - 6, y - 2, w + 10, 14);
-      ctx.fillStyle = colour(i); ctx.fillText(text, pw - 12, y);
+      const text = `${hhmm} ${i.source}: ${title}`, y = 20 + k * 15, w = ctx.measureText(text).width;
+      ctx.fillStyle = p.dark ? 'rgba(5,7,9,0.8)' : 'rgba(255,255,255,0.9)'; ctx.fillRect(right + 2 - w - 6, y - 2, w + 10, 14);
+      ctx.fillStyle = colour(i); ctx.fillText(text, right, y);
     });
     ctx.restore();
   }

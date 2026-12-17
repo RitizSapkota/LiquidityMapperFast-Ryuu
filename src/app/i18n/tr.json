@@ -4993,5 +4993,18 @@
  "Muted channels add nothing to the Chat button; mentions and replies still reach you.": "Sessize alınan kanallar Sohbet düğmesine eklenmez; bahsetmeler ve yanıtlar yine gelir.",
  "Open {coin} {tf} on the chart": "{coin} {tf} grafikte aç",
  "No chart for {coin}": "{coin} için grafik yok",
- "Resting bids against resting asks in the rows shown": "Gösterilen satırlarda bekleyen alışlar ile bekleyen satışlar"
+ "Resting bids against resting asks in the rows shown": "Gösterilen satırlarda bekleyen alışlar ile bekleyen satışlar",
+ "Order flow imbalance, last minute: +1 all pressure on the bid side, −1 all on the ask side": "Emir akışı dengesizliği, son dakika: +1 tüm baskı alış tarafında, −1 satış tarafında",
+ "Book ±1%": "Defter ±%1",
+ "Resting bids against resting asks within 1% of the price, every venue switched on": "Fiyatın %1 yakınında bekleyen alışlar ile satışlar, açık tüm borsalar",
+ "How one-sided trading has been over the last 30 minutes: high before breakouts and cascades": "Son 30 dakikada işlemlerin ne kadar tek yönlü olduğu: kırılımlardan ve kaskadlardan önce yüksek",
+ "News 2h": "Haber 2 sa",
+ "Headlines of the last two hours that read bullish against bearish (word count, not a forecast)": "Son iki saatin başlıkları, yükseliş ve düşüş yönlü (kelime sayımı, tahmin değil)",
+ "Mood: order flow, the book and the news read together, from sellers in control to buyers in control. A description of the last minutes, not a forecast.": "Hava: emir akışı, defter ve haberler birlikte, satıcı hâkimiyetinden alıcı hâkimiyetine. Son dakikaların tarifi, tahmin değil.",
+ "BUYERS": "ALICILAR",
+ "LEAN BUY": "HAFİF ALIŞ",
+ "SELLERS": "SATICILAR",
+ "LEAN SELL": "HAFİF SATIŞ",
+ "BALANCED": "DENGELİ",
+ "Pulse": "Nabız"
 }

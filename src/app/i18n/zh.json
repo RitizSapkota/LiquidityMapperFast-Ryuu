@@ -4762,5 +4762,18 @@
  "Muted channels add nothing to the Chat button; mentions and replies still reach you.": "静音的频道不计入聊天按钮；提及和回复仍会送达。",
  "Open {coin} {tf} on the chart": "在图表上打开 {coin} {tf}",
  "No chart for {coin}": "{coin} 没有图表",
- "Resting bids against resting asks in the rows shown": "所显示各行中挂单买盘与挂单卖盘的对比"
+ "Resting bids against resting asks in the rows shown": "所显示各行中挂单买盘与挂单卖盘的对比",
+ "Order flow imbalance, last minute: +1 all pressure on the bid side, −1 all on the ask side": "订单流不平衡，最近一分钟：+1 压力全在买方，−1 全在卖方",
+ "Book ±1%": "盘口 ±1%",
+ "Resting bids against resting asks within 1% of the price, every venue switched on": "价格 1% 以内的挂单买盘与卖盘，所有已开启的交易所",
+ "How one-sided trading has been over the last 30 minutes: high before breakouts and cascades": "最近 30 分钟交易的单边程度：突破和连环清算前会升高",
+ "News 2h": "新闻 2小时",
+ "Headlines of the last two hours that read bullish against bearish (word count, not a forecast)": "最近两小时标题的看涨与看跌（按词计数，并非预测）",
+ "Mood: order flow, the book and the news read together, from sellers in control to buyers in control. A description of the last minutes, not a forecast.": "情绪：订单流、盘口和新闻合并解读，从卖方主导到买方主导。描述最近几分钟，并非预测。",
+ "BUYERS": "买方",
+ "LEAN BUY": "偏买",
+ "SELLERS": "卖方",
+ "LEAN SELL": "偏卖",
+ "BALANCED": "均衡",
+ "Pulse": "脉搏"
 }

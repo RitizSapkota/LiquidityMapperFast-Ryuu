@@ -5179,5 +5179,18 @@
  "Muted channels add nothing to the Chat button; mentions and replies still reach you.": "Заглушённые каналы не учитываются на кнопке чата; упоминания и ответы всё равно приходят.",
  "Open {coin} {tf} on the chart": "Открыть {coin} {tf} на графике",
  "No chart for {coin}": "Нет графика для {coin}",
- "Resting bids against resting asks in the rows shown": "Лимитные заявки на покупку против заявок на продажу в показанных строках"
+ "Resting bids against resting asks in the rows shown": "Лимитные заявки на покупку против заявок на продажу в показанных строках",
+ "Order flow imbalance, last minute: +1 all pressure on the bid side, −1 all on the ask side": "Дисбаланс потока заявок, последняя минута: +1 всё давление на стороне покупок, −1 продаж",
+ "Book ±1%": "Стакан ±1%",
+ "Resting bids against resting asks within 1% of the price, every venue switched on": "Лимитные заявки на покупку против продажи в пределах 1% от цены, все включённые биржи",
+ "How one-sided trading has been over the last 30 minutes: high before breakouts and cascades": "Насколько односторонней была торговля за 30 минут: высоко перед пробоями и каскадами",
+ "News 2h": "Новости 2 ч",
+ "Headlines of the last two hours that read bullish against bearish (word count, not a forecast)": "Заголовки за два часа, бычьи против медвежьих (подсчёт слов, не прогноз)",
+ "Mood: order flow, the book and the news read together, from sellers in control to buyers in control. A description of the last minutes, not a forecast.": "Настроение: поток заявок, стакан и новости вместе, от контроля продавцов до контроля покупателей. Описание последних минут, не прогноз.",
+ "BUYERS": "ПОКУПАТЕЛИ",
+ "LEAN BUY": "СКОРЕЕ ПОКУПКА",
+ "SELLERS": "ПРОДАВЦЫ",
+ "LEAN SELL": "СКОРЕЕ ПРОДАЖА",
+ "BALANCED": "РАВНОВЕСИЕ",
+ "Pulse": "Пульс"
 }

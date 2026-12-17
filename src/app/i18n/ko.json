@@ -4762,5 +4762,18 @@
  "Muted channels add nothing to the Chat button; mentions and replies still reach you.": "음소거한 채널은 채팅 버튼 숫자에 포함되지 않습니다. 멘션과 답장은 계속 받습니다.",
  "Open {coin} {tf} on the chart": "차트에서 {coin} {tf} 열기",
  "No chart for {coin}": "{coin} 차트 없음",
- "Resting bids against resting asks in the rows shown": "표시된 행의 대기 매수 대 대기 매도"
+ "Resting bids against resting asks in the rows shown": "표시된 행의 대기 매수 대 대기 매도",
+ "Order flow imbalance, last minute: +1 all pressure on the bid side, −1 all on the ask side": "주문 흐름 불균형, 최근 1분: +1 매수 쪽 압력 전부, −1 매도 쪽",
+ "Book ±1%": "호가 ±1%",
+ "Resting bids against resting asks within 1% of the price, every venue switched on": "가격 1% 이내 대기 매수 대 대기 매도, 켜진 모든 거래소",
+ "How one-sided trading has been over the last 30 minutes: high before breakouts and cascades": "최근 30분 거래의 편중도: 돌파와 연쇄 청산 전에 높아짐",
+ "News 2h": "뉴스 2시간",
+ "Headlines of the last two hours that read bullish against bearish (word count, not a forecast)": "최근 2시간 헤드라인의 강세 대 약세 (단어 수, 예측 아님)",
+ "Mood: order flow, the book and the news read together, from sellers in control to buyers in control. A description of the last minutes, not a forecast.": "분위기: 주문 흐름, 호가, 뉴스를 함께 읽어 매도자 우위에서 매수자 우위까지. 최근 몇 분의 설명이며 예측이 아님.",
+ "BUYERS": "매수자",
+ "LEAN BUY": "약간 매수",
+ "SELLERS": "매도자",
+ "LEAN SELL": "약간 매도",
+ "BALANCED": "균형",
+ "Pulse": "펄스"
 }

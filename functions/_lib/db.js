@@ -98,6 +98,8 @@ export const DEFAULTS = {
   flag_dom: 'everyone',
   flag_phonebar: 'everyone',
   flag_levels: 'everyone',
+  // Ryuu (2026-12-17, owner): the Pulse box on the toolbar (market pulse strip and mood gauge; src/app/guide/pulse.ts).
+  flag_pulse: 'everyone',
   flag_chartsync: 'everyone',
   // Ryuu (2026-12-15, owner): Book check, exchanges' own books beside the heatmap's (src/app/bookcheck/).
   flag_bookcheck: 'everyone',

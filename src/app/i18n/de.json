@@ -4999,5 +4999,18 @@
  "Muted channels add nothing to the Chat button; mentions and replies still reach you.": "Stumme Kanäle zählen nicht für den Chat-Button; Erwähnungen und Antworten erreichen dich trotzdem.",
  "Open {coin} {tf} on the chart": "{coin} {tf} im Chart öffnen",
  "No chart for {coin}": "Kein Chart für {coin}",
- "Resting bids against resting asks in the rows shown": "Ruhende Gebote gegen ruhende Angebote in den gezeigten Zeilen"
+ "Resting bids against resting asks in the rows shown": "Ruhende Gebote gegen ruhende Angebote in den gezeigten Zeilen",
+ "Order flow imbalance, last minute: +1 all pressure on the bid side, −1 all on the ask side": "Orderflow-Ungleichgewicht, letzte Minute: +1 aller Druck auf der Geldseite, −1 auf der Briefseite",
+ "Book ±1%": "Buch ±1%",
+ "Resting bids against resting asks within 1% of the price, every venue switched on": "Ruhende Gebote gegen ruhende Angebote innerhalb von 1 % des Preises, alle aktiven Börsen",
+ "How one-sided trading has been over the last 30 minutes: high before breakouts and cascades": "Wie einseitig in den letzten 30 Minuten gehandelt wurde: hoch vor Ausbrüchen und Kaskaden",
+ "News 2h": "News 2 Std.",
+ "Headlines of the last two hours that read bullish against bearish (word count, not a forecast)": "Schlagzeilen der letzten zwei Stunden, bullisch gegen bärisch gelesen (Wortzählung, keine Prognose)",
+ "Mood: order flow, the book and the news read together, from sellers in control to buyers in control. A description of the last minutes, not a forecast.": "Stimmung: Orderflow, Buch und News zusammen gelesen, von Verkäufern bis Käufern am Drücker. Eine Beschreibung der letzten Minuten, keine Prognose.",
+ "BUYERS": "KÄUFER",
+ "LEAN BUY": "LEICHT KAUF",
+ "SELLERS": "VERKÄUFER",
+ "LEAN SELL": "LEICHT VERKAUF",
+ "BALANCED": "AUSGEGLICHEN",
+ "Pulse": "Puls"
 }
