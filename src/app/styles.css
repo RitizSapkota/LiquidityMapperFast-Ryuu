@@ -3240,3 +3240,16 @@ html[data-layout="desktop"] .pane.ladder > .pane-head > .fit-cells:not(.fit-meas
 @media (prefers-reduced-motion: reduce) { .pl-needle { transition: none; } .pl-flash { animation: none; } }
 @media (max-width: 1699px) { .deck-pulse .pl-strip { display: none; } .deck-pulse { flex: 0 0 auto; } }
 @media (min-width: 1700px) { .deck-pulse { min-width: 330px; } }
+/* Ryuu (2026-12-18): with room right of the cross-venue strip's key (guide/xstrip.ts `placeEdgeTabs`), a phone's edge tabs stand there in a
+   row of icons, off the price axis: Wallets, Watchlist, Chat, DOM, left to right, each named for a screen reader and by its tip. */
+html[data-layout^="phone"].xs-tabs :is(.dm-tab, .ct-tab, .tw-tab, .wl-tab) { top: var(--xs-top); bottom: auto; width: var(--xs-w, 34px); height: var(--xs-h); min-height: 0; gap: 0;
+  border: 1px solid var(--line); border-radius: 8px; box-shadow: none; font-size: 0; }
+html[data-layout^="phone"].xs-tabs :is(.dm-tab, .ct-tab, .tw-tab, .wl-tab)::before { width: 18px; height: 18px; }
+html[data-layout^="phone"].xs-tabs :is(.dm-tab, .ct-tab, .tw-tab, .wl-tab) > span { font-size: 0; }
+html[data-layout^="phone"].xs-tabs .dm-tab { right: 6px; }
+html[data-layout^="phone"].xs-tabs .ct-tab { right: calc(6px + var(--xs-w, 34px) + 3px); }
+html[data-layout^="phone"].xs-tabs .tw-tab { right: calc(6px + 2 * (var(--xs-w, 34px) + 3px)); }
+html[data-layout^="phone"].xs-tabs .wl-tab { right: calc(6px + 3 * (var(--xs-w, 34px) + 3px)); }
+html[data-layout^="phone"].xs-tabs .ct-tab .ct-dot { top: 2px; left: 2px; }
+/* Open, a tab keeps its place in the row: its panel opens under the bar, and the tab, lit, closes it. */
+html[data-layout^="phone"].xs-tabs :is(.dm-tab, .ct-tab, .tw-tab, .wl-tab).on { z-index: 61; }

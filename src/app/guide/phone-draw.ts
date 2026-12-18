@@ -8,18 +8,19 @@ import type { DrawKind } from '../draw/model.ts';
  * Ryuu (2026-12-18, owner: "Why the pencil on the chart top right. Have it at the bottom like on trading view and also add more tools like
  * the price range and stuff", with a charting app's Drawings sheet): every drawing tool as a tile in groups, a star on each to keep it in
  * Favourites at the top, and the brush, the price and date range, undo, redo and the list of drawings. A tile arms its tool and closes the sheet.
+ * The price and date range is a drawing that stays (draw kind 'measure', 2026-12-18): it used to open the Range tool's report over the chart and
+ * leave nothing drawn.
  */
 export interface PhoneDrawHost {
   arm(kind: DrawKind): void;
   armed(): DrawKind | null;
   brush(): void;
   brushOn(): boolean;
-  range(): void;
   undo(): void;
   redo(): void;
   list(): void;
 }
-type TileId = DrawKind | 'brush' | 'range';
+type TileId = DrawKind | 'brush';
 interface Tile { id: TileId; name: string; glyph: GlyphName }
 
 /** The groups of tiles in order (exported for the tests). */
@@ -28,13 +29,14 @@ export function drawGroups(): { label: string; tiles: Tile[] }[] {
   return [
     { label: t('Lines'), tiles: [k('trend'), k('level'), k('vline'), k('channel')] },
     { label: t('Fibonacci'), tiles: [k('fib')] },
-    { label: t('Forecasting and measurement'), tiles: [k('position'), { id: 'range', name: t('Price and date range'), glyph: 'range' }] },
+    { label: t('Forecasting and measurement'), tiles: [k('position'), k('measure', 'range')] },
     { label: t('Shapes and notes'), tiles: [k('zone'), k('note'), { id: 'brush', name: t('Brush'), glyph: 'brush' }] },
   ];
 }
 
 const FAV = 'ryuu-draw-favs-v1';
-const readFavs = (): TileId[] => { try { const v = JSON.parse(localStorage.getItem(FAV) ?? '[]'); return Array.isArray(v) ? v as TileId[] : []; } catch { return []; } };
+// A favourite kept from before the range became a drawing ('range') is the drawing now.
+const readFavs = (): TileId[] => { try { const v = JSON.parse(localStorage.getItem(FAV) ?? '[]'); return Array.isArray(v) ? (v as string[]).map(x => (x === 'range' ? 'measure' : x) as TileId) : []; } catch { return []; } };
 const writeFavs = (v: TileId[]): void => { try { localStorage.setItem(FAV, JSON.stringify(v)); } catch { /* storage off */ } };
 
 export function openDrawings(host: PhoneDrawHost): void {
@@ -43,7 +45,7 @@ export function openDrawings(host: PhoneDrawHost): void {
     const all = drawGroups(), byId = new Map(all.flatMap(g => g.tiles).map(x => [x.id, x]));
     const run = (x: Tile): void => {
       s.close();
-      if (x.id === 'brush') host.brush(); else if (x.id === 'range') host.range(); else host.arm(x.id);
+      if (x.id === 'brush') host.brush(); else host.arm(x.id);
     };
     const paint = (): void => {
       body.replaceChildren();

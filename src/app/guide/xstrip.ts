@@ -25,6 +25,30 @@ const fmtBps = (v: number): string => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFi
 const fmtUsd = (v: number): string => { const a = Math.abs(v); return `${v < 0 ? '−' : ''}$${a >= 100 ? a.toFixed(0) : a >= 1 ? a.toFixed(2) : a.toPrecision(2)}`; };
 const fmtNotional = (v: number): string => v >= 1e6 ? `$${+(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `$${+(v / 1e3).toFixed(0)}k` : `$${v}`;
 
+/**
+ * Ryuu (2026-12-18, owner: "the wallets, chat and etc gets in the way of the prices. Let's move these where's there's space after cross
+ * venue"): on a phone the edge tabs (Wallets, Watchlist, Chat, DOM) stand in a row in the room right of this strip's key, off the price
+ * axis. The page says where that room is (`--xs-top`, `--xs-h`) and lights `xs-tabs` while there is enough of it for the four; where there
+ * is not (the bar folded away, the strip off, a narrow screen) the tabs keep their column on the right edge (styles.css).
+ */
+/** Each tab 30 to 40 px wide, 3 px apart, 6 px in from the edge. */
+const TAB_MIN = 30, TAB_MAX = 40, TAB_GAP = 3, TAB_EDGE = 6;
+function placeEdgeTabs(toggle: HTMLElement): void {
+  const html = document.documentElement;
+  let frame = 0;
+  const place = (): void => {
+    frame = 0;
+    const r = toggle.getBoundingClientRect(), w = Math.min(TAB_MAX, Math.floor((innerWidth - r.right - TAB_EDGE - 4 * TAB_GAP) / 4)), fits = r.height > 0 && w >= TAB_MIN;
+    html.classList.toggle('xs-tabs', fits);
+    if (fits) { html.style.setProperty('--xs-top', `${Math.round(r.top)}px`); html.style.setProperty('--xs-h', `${Math.round(r.height)}px`); html.style.setProperty('--xs-w', `${w}px`); }
+  };
+  const soon = (): void => { if (!frame) frame = requestAnimationFrame(place); };
+  const ro = new ResizeObserver(soon);
+  // The strip moves when the bar above it changes height (a notice, folded away) or the page does; it is placed once it is in the page.
+  requestAnimationFrame(() => { const bar = toggle.closest('.toolbar'); if (bar) ro.observe(bar); ro.observe(toggle); ro.observe(document.body); soon(); });
+  addEventListener('resize', soon); addEventListener('orientationchange', soon);
+}
+
 export function crossVenueStrip(store: Store): HTMLElement {
   const chip = (cls: string): HTMLElement => el('span', { class: `xs-chip ${cls}`, textContent: '–' });
   const premEl = chip('xs-prem'), basisEl = chip('xs-basis'), leadEl = chip('xs-lead'), impactEl = chip('xs-impact');
@@ -37,6 +61,7 @@ export function crossVenueStrip(store: Store): HTMLElement {
   const setOpen = (v: boolean): void => { open = v; root.classList.toggle('open', v); toggle.setAttribute('aria-expanded', String(v)); };
   toggle.onclick = () => { setOpen(!open); try { localStorage.setItem(OPEN_KEY, open ? '1' : '0'); } catch { /* private mode */ } };
   setOpen(open);
+  placeEdgeTabs(toggle);
 
   // Stablecoin rates: the alignment's when it is on (the books are then already in one quote), else read here once a minute.
   let aligned = false, usdt: number | null = null, ratesAt = 0;

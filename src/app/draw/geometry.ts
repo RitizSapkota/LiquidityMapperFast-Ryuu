@@ -83,6 +83,10 @@ export function strokesOf(d: Drawing, pr: Projection): Segment[] {
       const x0 = Math.min(pts[0]!.x, pts[1]!.x), x1 = d.extendRight ? FAR : Math.max(pts[0]!.x, pts[1]!.x), y0 = Math.min(pts[0]!.y, pts[1]!.y), y1 = Math.max(pts[0]!.y, pts[1]!.y);
       return [{ a: { x: x0, y: y0 }, b: { x: x1, y: y0 } }, { a: { x: x0, y: y1 }, b: { x: x1, y: y1 } }, { a: { x: x0, y: y0 }, b: { x: x0, y: y1 } }, ...(d.extendRight ? [] : [{ a: { x: x1, y: y0 }, b: { x: x1, y: y1 } }])];
     }
+    case 'measure': {
+      const x0 = Math.min(pts[0]!.x, pts[1]!.x), x1 = Math.max(pts[0]!.x, pts[1]!.x), y0 = Math.min(pts[0]!.y, pts[1]!.y), y1 = Math.max(pts[0]!.y, pts[1]!.y);
+      return [{ a: { x: x0, y: y0 }, b: { x: x1, y: y0 } }, { a: { x: x0, y: y1 }, b: { x: x1, y: y1 } }, { a: { x: x0, y: y0 }, b: { x: x0, y: y1 } }, { a: { x: x1, y: y0 }, b: { x: x1, y: y1 } }];
+    }
     case 'fib': return fibLevels(d, pr).map(l => ({ a: { x: l.x0, y: l.y }, b: { x: l.x1, y: l.y } }));
     case 'channel': { const c = channelLines(d, pr); return [c.base, c.parallel].filter((s): s is Segment => s !== null); }
     case 'note': return d.leader ? [{ a: pts[0]!, b: { x: pts[0]!.x + NOTE_OFFSET.x, y: pts[0]!.y + NOTE_OFFSET.y } }] : [];
@@ -190,12 +194,12 @@ export function hitDrawing(q: Pt, drawings: readonly Drawing[], pr: Projection, 
   }
   for (let i = drawings.length - 1; i >= 0; i--) {
     const d = drawings[i]!;
-    if (d.hidden || (d.kind !== 'zone' && d.kind !== 'channel' && d.kind !== 'position')) continue;
+    if (d.hidden || (d.kind !== 'zone' && d.kind !== 'channel' && d.kind !== 'position' && d.kind !== 'measure')) continue;
     if (d.kind === 'position') {
       const b = positionBox(d, pr);
       if (q.x >= Math.min(b.x0, b.x1) && q.x <= Math.max(b.x0, b.x1) && q.y >= Math.min(b.stop, b.target) && q.y <= Math.max(b.stop, b.target)) return { id: d.id, part: 'inside' };
-    } else if (d.kind === 'zone') {
-      const x0 = Math.min(pr.x(d.points[0]!.t), pr.x(d.points[1]!.t)), x1 = d.extendRight ? Infinity : Math.max(pr.x(d.points[0]!.t), pr.x(d.points[1]!.t));
+    } else if (d.kind === 'zone' || d.kind === 'measure') {
+      const x0 = Math.min(pr.x(d.points[0]!.t), pr.x(d.points[1]!.t)), x1 = d.kind === 'zone' && d.extendRight ? Infinity : Math.max(pr.x(d.points[0]!.t), pr.x(d.points[1]!.t));
       const y0 = Math.min(pr.y(d.points[0]!.p), pr.y(d.points[1]!.p)), y1 = Math.max(pr.y(d.points[0]!.p), pr.y(d.points[1]!.p));
       if (q.x >= x0 && q.x <= x1 && q.y >= y0 && q.y <= y1) return { id: d.id, part: 'inside' };
     } else if (insideChannel(q, d, pr)) return { id: d.id, part: 'inside' };

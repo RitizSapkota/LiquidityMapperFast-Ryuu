@@ -5274,5 +5274,6 @@
  "Order flow leans to buyers": "Ордерфлоу схиляється до покупців",
  "Order flow leans to sellers": "Ордерфлоу схиляється до продавців",
  "Order flow is mixed": "Ордерфлоу змішаний",
- "A read of what traded, not a forecast. Not financial advice.": "Розбір того, що проторговано, а не прогноз. Не фінансова порада."
+ "A read of what traded, not a forecast. Not financial advice.": "Розбір того, що проторговано, а не прогноз. Не фінансова порада.",
+ "Price and date range: a box between two corners that says how far the price moved, in percent, and how long it took.": "Діапазон ціни й часу: прямокутник між двома кутами, що показує, наскільки змінилася ціна, у відсотках, і за який час."
 }

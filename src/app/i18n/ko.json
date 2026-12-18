@@ -4852,5 +4852,6 @@
  "Order flow leans to buyers": "오더플로우가 매수자 쪽으로 기울었습니다",
  "Order flow leans to sellers": "오더플로우가 매도자 쪽으로 기울었습니다",
  "Order flow is mixed": "오더플로우가 혼조입니다",
- "A read of what traded, not a forecast. Not financial advice.": "체결된 내용의 해석이며 예측이 아닙니다. 투자 조언이 아닙니다."
+ "A read of what traded, not a forecast. Not financial advice.": "체결된 내용의 해석이며 예측이 아닙니다. 투자 조언이 아닙니다.",
+ "Price and date range: a box between two corners that says how far the price moved, in percent, and how long it took.": "가격 및 기간 범위: 두 모서리 사이의 상자로, 가격이 얼마나 움직였는지(퍼센트)와 걸린 시간을 보여줍니다."
 }

@@ -1046,3 +1046,22 @@ html[data-layout^="phone"] .pane.lt .lt-halves .seg button.on { background: var(
 /* Plus take-profit balance bar (stacked under the main summary): dashed to match the dashed TP profile on the ladder. */
 .liq-sum.liq-sum-tp.takes .liq-balance .long { background: repeating-linear-gradient(90deg, var(--candle-up) 0 4px, transparent 4px 7px); }
 .liq-sum.liq-sum-tp.takes .liq-balance .short { background: repeating-linear-gradient(90deg, var(--candle-down) 0 4px, transparent 4px 7px); }
+/* The compact bar's keys as inline SVG (toolbar.ts `barIcon`, 2026-12-18): on iOS Safari a CSS mask over a key's ::before drew nothing in the
+   top bar (the owner's iPhone showed empty boxes). Each key's drawn icon is shown there instead of its mask; the full bar keeps its masks. */
+.bar-ico { display: none; flex: none; pointer-events: none; }
+html[data-bar="compact"] .toolbar :is(.flip-btn, .tape-view-btn, .bar-collapse, .bar-expand)::before,
+html[data-bar="compact"] .tb-time > button::before { content: none; }
+html[data-bar="compact"] .toolbar .flip-btn .bar-ico-moon, html[data-bar="compact"] .toolbar .flip-btn[data-to="light"] .bar-ico-sun { display: block; width: 20px; height: 20px; }
+html[data-bar="compact"] .toolbar .flip-btn[data-to="light"] .bar-ico-moon { display: none; }
+html[data-bar="compact"] .tape-view-btn .bar-ico-tapeWave, html[data-bar="compact"] .tape-view-btn[data-shows="chart"] .bar-ico-tapeList { display: block; width: 22px; height: 22px; }
+html[data-bar="compact"] .tape-view-btn[data-shows="chart"] .bar-ico-tapeWave { display: none; }
+html[data-bar="compact"] .tb-time > button .bar-ico-recenter { display: block; width: 20px; height: 20px; }
+html[data-bar="compact"] .toolbar :is(.bar-collapse, .bar-expand) .bar-ico-up { display: block; width: 16px; height: 16px; }
+html[data-bar="compact"] .toolbar .bar-expand .bar-ico-up { transform: rotate(180deg); }
+/* The Waves key: two drawn waves, the far one fainter, drifting apart while it is on (the paths move; the 22 px box clips them). */
+.waves-ico .bar-ico-waves { display: block; width: 22px; height: 22px; overflow: hidden; }
+.waves-ico .wv-far { opacity: .5; transform: translateX(-11px); }
+@media (prefers-reduced-motion: no-preference) {
+  .waves-btn[data-state="on"] .waves-ico .wv-near { animation: waves-drift 2.8s linear infinite; }
+  .waves-btn[data-state="on"] .waves-ico .wv-far { animation: waves-drift-back 4.4s linear infinite; }
+}

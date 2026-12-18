@@ -198,6 +198,29 @@ function ryuuLegend(badge: HTMLElement | null = null): HTMLElement {
 /** The id of the theme menu's last row (it opens the Theme panel rather than choosing a theme). */
 const EDIT_THEMES = 'edit-themes';
 
+
+/**
+ * The compact bar's keys drawn as inline SVG (2026-12-18, owner's iPhone: "why is the empty boxes at the top?"): a CSS mask over a
+ * key's ::before drew nothing in the top bar on iOS Safari, while the chart type's inline glyph there did. In the full bar the masks stay.
+ */
+const BAR_ICONS = {
+  moon: '<path d="M19.8 14.6A8 8 0 1 1 9.4 4.2a6.6 6.6 0 0 0 10.4 10.4z"/>',
+  sun: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.3M12 19.1v2.3M2.6 12h2.3M19.1 12h2.3M5.35 5.35l1.6 1.6M17.05 17.05l1.6 1.6M5.35 18.65l1.6-1.6M17.05 6.95l1.6-1.6"/>',
+  recenter: '<circle cx="12" cy="12" r="6.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
+  up: '<path d="M6 15l6-6 6 6"/>',
+  tapeWave: '<path d="M2 12C3.5 7 5.5 7 7 12S10.5 17 12 12 15.5 7 17 12 20.5 17 22 12"/>',
+  tapeList: '<path d="M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01"/>',
+  waves: '<path class="wv-near" d="M-11 8C-9.2 10.7 -7.3 10.7 -5.5 8S-1.8 5.3 0.0 8S3.7 10.7 5.5 8S9.2 5.3 11.0 8S14.7 10.7 16.5 8S20.2 5.3 22.0 8S25.7 10.7 27.5 8S31.2 5.3 33.0 8S36.7 10.7 38.5 8S42.2 5.3 44.0 8"/><path class="wv-far" stroke-width="1.8" d="M-11 14.5C-9.2 16.6 -7.3 16.6 -5.5 14.5S-1.8 12.4 0.0 14.5S3.7 16.6 5.5 14.5S9.2 12.4 11.0 14.5S14.7 16.6 16.5 14.5S20.2 12.4 22.0 14.5S25.7 16.6 27.5 14.5S31.2 12.4 33.0 14.5S36.7 16.6 38.5 14.5S42.2 12.4 44.0 14.5"/>',
+} as const;
+function barIcon(name: keyof typeof BAR_ICONS): SVGSVGElement {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', name === 'waves' ? '0 0 22 22' : '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('class', `bar-ico bar-ico-${name}`); svg.setAttribute('fill', 'none'); svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', name === 'up' ? '2.4' : name === 'moon' || name === 'sun' ? '2.2' : '2'); svg.setAttribute('stroke-linecap', 'round'); svg.setAttribute('stroke-linejoin', 'round');
+  svg.innerHTML = BAR_ICONS[name];
+  return svg;
+}
+
 export class Toolbar {
   readonly root = el('header', { class: 'toolbar' });
   /** The coin every view shows; choosing another loads the page again for it (app/coin.ts). */
@@ -519,7 +542,7 @@ export class Toolbar {
    * key's place, which takes it back on that tab (`setTapeView`): an upright phone's top row has no room for both (2.9 px were left at 390 px
    * with Install offered), so the Waves wait in Settings there, and upright the row is never wider than the Tape tab's.
    */
-  #waves = el('button', { type: 'button', class: 'waves-btn', ariaLabel: t('Waves'), tip: t('Waves: the bars and panels around the chart turn to glass; large orders and large flow changes light it and send waves across the screen'), onclick: () => this.store.set({ material: this.store.state.material === 'glass' ? 'solid' : 'glass' }) }, el('span', { class: 'waves-ico' }, el('i'), el('i')));
+  #waves = el('button', { type: 'button', class: 'waves-btn', ariaLabel: t('Waves'), tip: t('Waves: the bars and panels around the chart turn to glass; large orders and large flow changes light it and send waves across the screen'), onclick: () => this.store.set({ material: this.store.state.material === 'glass' ? 'solid' : 'glass' }) }, el('span', { class: 'waves-ico' }, barIcon('waves')));
   /** A frame asked for to see whether the Waves key has room in the row (`#fitWaves`). */
   #wavesFrame = 0;
   /** How strongly the waves are drawn (store `waveStrength`): a slider under the Waves switch in a phone's Settings; the full bar has it in the Waves panel. */
@@ -541,13 +564,13 @@ export class Toolbar {
   #historyChoices = new Map<Exclude<PhoneHistory, 'auto'>, HTMLButtonElement>([['recent', el('button', { type: 'button', textContent: t('3 h') })], ['day', el('button', { type: 'button', textContent: t('Day') })], ['off', el('button', { type: 'button', textContent: t('Off') })]]);
   #historySeg = el('div', { class: 'seg zone-seg', role: 'group', ariaLabel: t('History'), tip: t('How much recorded history this device downloads when the page opens: the last 3 hours (a few MB), the whole day (tens of MB) or none. It applies the next time the page opens.') }, ...this.#historyChoices.values());
   /** The compact bar's light-or-dark key (Karl, 2026-11-01): one tap swaps the light theme and the dark one last shown (`flippedTheme`). */
-  #flip = el('button', { type: 'button', class: 'flip-btn' });
+  #flip = el('button', { type: 'button', class: 'flip-btn' }, barIcon('moon'), barIcon('sun'));
   /**
    * A phone's Tape tab: the tape as a list or as a chart (Karl, 2026-11-14: "a direct button at the top bar ... a wave icon"). A wave while the
    * list shows (press for the chart), lines while the chart does (press for the list); right after the spacer, so nothing else in the bar
    * moves when it comes, and only on that tab (`setTapeView`).
    */
-  #tapeView = el('button', { type: 'button', class: 'tape-view-btn', hidden: true, onclick: () => this.store.set({ phoneTape: this.store.state.phoneTape === 'chart' ? 'list' : 'chart' }) });
+  #tapeView = el('button', { type: 'button', class: 'tape-view-btn', hidden: true, onclick: () => this.store.set({ phoneTape: this.store.state.phoneTape === 'chart' ? 'list' : 'chart' }) }, barIcon('tapeWave'), barIcon('tapeList'));
   /** The list of keyboard shortcuts (also the ? key); on the status bar, so a phone, which has no keyboard, does not show it. */
   #keys = el('button', { type: 'button', class: 'keys-btn', textContent: t('Keys'), tip: t('Keyboard shortcuts'), onclick: () => this.openShortcuts() });
   /** What's new (news/panel.ts): in the status bar, and a tile of Settings on a compact bar. Its dot says the list has entries it was not opened for yet (`#lightNews`). */
@@ -603,8 +626,8 @@ export class Toolbar {
    * to collapse the header bar ... on an iPad ... to maximize screen space"). Folded, the bar is a thin strip, `#expand`, that brings it
    * back: a tab floating over the top of the screen covered one of the map's buttons or another, whatever the layout.
    */
-  #collapse = el('button', { type: 'button', class: 'bar-collapse', ariaLabel: t('Hide the controls'), tip: t('Hide the controls'), ariaExpanded: 'true', onclick: () => this.store.set({ barCollapsed: true }) });
-  #expand = el('button', { type: 'button', class: 'bar-expand', ariaLabel: t('Show the controls'), tip: t('Show the controls'), onclick: () => this.store.set({ barCollapsed: false }) });
+  #collapse = el('button', { type: 'button', class: 'bar-collapse', ariaLabel: t('Hide the controls'), tip: t('Hide the controls'), ariaExpanded: 'true', onclick: () => this.store.set({ barCollapsed: true }) }, barIcon('up'));
+  #expand = el('button', { type: 'button', class: 'bar-expand', ariaLabel: t('Show the controls'), tip: t('Show the controls'), onclick: () => this.store.set({ barCollapsed: false }) }, barIcon('up'));
   #sheet: Sheet | null = null;
   /** A phone's tab on screen (main.ts `syncTapeTab`): what the Settings sheet holds there (sheet-plan.ts), and what it was last filled for. */
   #dockTab: DockTab = 'map'; #sheetKey = '';
@@ -620,7 +643,7 @@ export class Toolbar {
   #spanned: HTMLElement[] = [];
   /** Settings' "Keep screen on" switch (only where the browser can hold the screen awake). */
   #awake = el('input', { type: 'checkbox' });
-  #recenter = el('button', { textContent: t('Recenter'), tip: t('Jump back to the live edge and fit the price range to the recent candles (or double-click the price scale).') });
+  #recenter = el('button', { tip: t('Jump back to the live edge and fit the price range to the recent candles (or double-click the price scale).') }, el('span', { class: 'recenter-word', textContent: t('Recenter') }), barIcon('recenter'));
   onRecenter: () => void = () => {};
   /**
    * The map's maximize button, the corner's last (TradingView's): the map over the whole screen, the panes under it and the columns beside

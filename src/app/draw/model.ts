@@ -15,13 +15,15 @@ import { canAlert } from './alerts.ts';
  * target over a stretch of time: a long when the stop is below the entry, a short when it is above; an X request of 2026-11-12, which
  * reverses the round of 2026-10-28 that had left positions out as a trading platform's tool).
  */
-export type DrawKind = 'level' | 'trend' | 'zone' | 'vline' | 'note' | 'fib' | 'channel' | 'position';
-export const DRAW_KINDS: readonly DrawKind[] = ['level', 'trend', 'zone', 'vline', 'note', 'fib', 'channel', 'position'];
+// Ryuu (2026-12-18, owner: "the drawing can't use it"): 'measure', a price and date range that stays on the chart (a box between two corners
+// saying the move, its percent and how long it took), where the phone's tile used to open the Range tool's report and leave nothing drawn.
+export type DrawKind = 'level' | 'trend' | 'zone' | 'vline' | 'note' | 'fib' | 'channel' | 'position' | 'measure';
+export const DRAW_KINDS: readonly DrawKind[] = ['level', 'trend', 'zone', 'vline', 'note', 'fib', 'channel', 'position', 'measure'];
 /**
  * How many points each kind is placed with, one click or tap each, and keeps. A position is placed by its entry, its stop and its target
  * and kept as [entry at its start, stop at its end, target at its end] (`positionFromClicks`).
  */
-export const ANCHORS: Readonly<Record<DrawKind, number>> = { level: 1, trend: 2, zone: 2, vline: 1, note: 1, fib: 2, channel: 3, position: 3 };
+export const ANCHORS: Readonly<Record<DrawKind, number>> = { level: 1, trend: 2, zone: 2, vline: 1, note: 1, fib: 2, channel: 3, position: 3, measure: 2 };
 
 export interface Anchor { t: number; p: number }
 
@@ -86,6 +88,8 @@ const DEFAULTS: Readonly<Record<DrawKind, Pick<Drawing, 'extendLeft' | 'extendRi
   channel: { extendLeft: false, extendRight: false, leader: false, style: { color: 'blue', width: 1, dashed: false } },
   // Drawn in the theme's rising and falling colours whatever its own; the style is kept for the list's swatch and a future choice.
   position: { extendLeft: false, extendRight: false, leader: false, style: { color: 'ink', width: 1, dashed: false } },
+  // Drawn rising or falling in the theme's colours, as a position is.
+  measure: { extendLeft: false, extendRight: false, leader: false, style: { color: 'blue', width: 1, dashed: false } },
 };
 
 /**

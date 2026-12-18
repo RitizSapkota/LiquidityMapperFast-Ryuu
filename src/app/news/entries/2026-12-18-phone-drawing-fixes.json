@@ -1,0 +1,19 @@
+{
+ "id": "2026-12-18-phone-drawing-fixes",
+ "date": "2026-12-18",
+ "kind": "fixed",
+ "text": {
+  "en": "Phone: a price and date range drawing that stays on the chart, showing the move, its percent and how long it took. Wallets, Watchlist, Chat and DOM now sit beside Cross-venue, clear of the prices, and the top bar's icons show on iPhone.",
+  "de": "Handy: eine Preis- und Zeitspanne als Zeichnung, die auf dem Chart bleibt und Bewegung, Prozent und Dauer zeigt. Wallets, Watchlist, Chat und DOM stehen jetzt neben Cross-venue, weg von den Preisen, und die Symbole oben erscheinen auf dem iPhone.",
+  "es": "Móvil: un dibujo de rango de precio y fecha que se queda en el gráfico, con el movimiento, su porcentaje y cuánto tardó. Wallets, Watchlist, Chat y DOM ahora están junto a Cross-venue, lejos de los precios, y los iconos de arriba se ven en iPhone.",
+  "fr": "Mobile : un tracé de plage de prix et de dates qui reste sur le graphique, avec le mouvement, son pourcentage et sa durée. Wallets, Watchlist, Chat et DOM sont désormais à côté de Cross-venue, loin des prix, et les icônes du haut s'affichent sur iPhone.",
+  "it": "Telefono: un disegno di intervallo di prezzo e data che resta sul grafico, con il movimento, la percentuale e quanto è durato. Wallets, Watchlist, Chat e DOM ora stanno accanto a Cross-venue, lontano dai prezzi, e le icone in alto si vedono su iPhone.",
+  "ja": "スマホ：チャート上に残る価格と期間の範囲ツール。値動き、その割合、かかった時間を表示します。Wallets、Watchlist、Chat、DOMはCross-venueの横に移り、価格に重なりません。上部バーのアイコンもiPhoneで表示されます。",
+  "ko": "휴대폰: 차트에 남는 가격 및 기간 범위 그리기로, 움직임과 그 비율, 걸린 시간을 보여줍니다. Wallets, Watchlist, Chat, DOM은 이제 Cross-venue 옆에 있어 가격을 가리지 않으며, 상단 바 아이콘이 iPhone에서도 보입니다.",
+  "pt": "Telemóvel: um desenho de intervalo de preço e data que fica no gráfico, com o movimento, a percentagem e quanto tempo levou. Wallets, Watchlist, Chat e DOM ficam agora ao lado de Cross-venue, longe dos preços, e os ícones do topo aparecem no iPhone.",
+  "ru": "Телефон: рисунок диапазона цены и времени, который остаётся на графике и показывает движение, его процент и длительность. Wallets, Watchlist, Chat и DOM теперь рядом с Cross-venue, не закрывают цены, а значки верхней панели видны на iPhone.",
+  "tr": "Telefon: grafikte kalan, hareketi, yüzdesini ve ne kadar sürdüğünü gösteren fiyat ve tarih aralığı çizimi. Wallets, Watchlist, Chat ve DOM artık Cross-venue yanında, fiyatların üstünde değil; üst çubuktaki simgeler iPhone'da görünüyor.",
+  "uk": "Телефон: малюнок діапазону ціни й часу, що лишається на графіку й показує рух, його відсоток і тривалість. Wallets, Watchlist, Chat і DOM тепер поруч із Cross-venue, не закривають ціни, а значки верхньої панелі видно на iPhone.",
+  "zh": "手机：价格与日期范围绘图会留在图表上，显示涨跌、百分比和用时。Wallets、Watchlist、Chat 和 DOM 现位于 Cross-venue 旁，不再挡住价格；顶部栏图标在 iPhone 上可正常显示。"
+ }
+}

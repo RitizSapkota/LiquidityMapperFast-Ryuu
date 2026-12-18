@@ -11,7 +11,7 @@ import { handlesOf, noteBox, type Projection, type Pt } from './geometry.ts';
 import type { DrawController } from './controller.ts';
 import type { DrawSettings } from './settings.ts';
 import { alertEnded, canAlert } from './alerts.ts';
-import { colorOf } from './paint.ts';
+import { colorOf, span } from './paint.ts';
 import type { Palette } from '../theme.ts';
 
 /**
@@ -56,6 +56,7 @@ const GLYPHS = {
   eye: '<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/>',
   eyeOff: '<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><path d="M4 4l16 16"/>',
   range: '<path d="M12 4v16M8 7l4-3 4 3M8 17l4 3 4-3"/><path d="M4 4h4M16 20h4"/>',
+  measure: '<path d="M12 4v16M8 7l4-3 4 3M8 17l4 3 4-3"/><path d="M4 4h4M16 20h4"/>',
   brush: '<path d="M14.5 4.5l5 5-7 7-5-5z"/><path d="M7.5 11.5c-2 0-3.5 1.5-3.5 3.5 0 2-1 3-1 3s4 .5 5.5-1 1.5-3.5 1.5-3.5"/>',
 } as const;
 export type GlyphName = keyof typeof GLYPHS;
@@ -73,8 +74,8 @@ const iconButton = (name: GlyphName, label: string, tip: string, cls = 'draw-ico
 };
 
 /** The tools in the order the rail offers them: levels and zones first, the map's own question (Karl, 2026-10-28). */
-const TOOL_ORDER: readonly DrawKind[] = ['level', 'zone', 'trend', 'vline', 'note', 'fib', 'channel', 'position'];
-export const toolName = (k: DrawKind): string => ({ level: t('Level'), trend: t('Trend line'), zone: t('Zone'), vline: t('Vertical line'), note: t('Note'), fib: t('Fib retracement'), channel: t('Parallel channel'), position: t('Long / short position') })[k];
+const TOOL_ORDER: readonly DrawKind[] = ['level', 'zone', 'trend', 'vline', 'note', 'fib', 'channel', 'position', 'measure'];
+export const toolName = (k: DrawKind): string => ({ level: t('Level'), trend: t('Trend line'), zone: t('Zone'), vline: t('Vertical line'), note: t('Note'), fib: t('Fib retracement'), channel: t('Parallel channel'), position: t('Long / short position'), measure: t('Price and date range') })[k];
 const toolTip = (k: DrawKind): string => ({
   level: t('Level: a line across the map at one price. Its tag on the price axis says the price; selected, it says how far the price is and what rests there in the book now.'),
   trend: t('Trend line: a line between two points, or run on past either end.'),
@@ -83,6 +84,7 @@ const toolTip = (k: DrawKind): string => ({
   note: t('Note: a few words pinned to a point, to remember why.'),
   fib: t('Fib retracement: the levels between two swings, at 23.6, 38.2, 50, 61.8 and 78.6 percent of the move.'),
   channel: t('Parallel channel: a line between two points and its parallel through a third.'),
+  measure: t('Price and date range: a box between two corners that says how far the price moved, in percent, and how long it took.'),
   position: t('Long / short position: an entry, a stop and a target over a stretch of time, with how far each is and the risk/reward. A stop below the entry makes it a long, above it a short.'),
 })[k];
 const magnetWord = (m: MagnetMode): string => ({ off: t('Off'), weak: t('Weak'), strong: t('Strong') })[m];
@@ -103,13 +105,6 @@ export function describe(d: Drawing): string {
 }
 
 const pct = (x: number): string => `${x >= 0 ? '+' : '−'}${Math.abs(x).toFixed(Math.abs(x) < 1 ? 2 : 1)} %`;
-function span(ms: number): string {
-  const m = Math.round(Math.abs(ms) / 60_000);
-  if (m < 60) return tn(m, '{n} min', '{n} min');
-  const h = Math.floor(m / 60), rest = m % 60;
-  if (h < 48) return rest ? t('{h} h {m} min', { h: String(h), m: String(rest) }) : tn(h, '{n} h', '{n} h');
-  return tn(Math.round(h / 24), '{n} day', '{n} days');
-}
 
 /**
  * What the bar says about a selected drawing: its prices, how far the price is, what rests there now, its height or its move. `resting` is in
@@ -139,6 +134,10 @@ export function readout(d: Drawing, mark: number, resting: { bid: number; ask: n
     }
     case 'vline': return clock(a!.t, true);
     case 'note': return '';
+    case 'measure': {
+      const move = b!.p - a!.p;
+      return t('{from} to {to}: {pct} in {span}', { from: fmtPrice(a!.p), to: fmtPrice(b!.p), pct: pct(move / a!.p * 100), span: span(b!.t - a!.t) });
+    }
     case 'position': {
       // The prices, how far the target and the stop are (in percent and in price), the risk/reward and how long it runs.
       const f = positionFigures(d), away = (x: number, pctOf: number): string => `${pct(pctOf).slice(1)}, ${fmtPrice(x)}`;

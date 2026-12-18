@@ -893,7 +893,7 @@ async function main(): Promise<void> {
       shown: () => isPhone() && dock.tab === 'map' && !SECOND_CHART && !switchedOff('phonebar'),
       openDrawings: () => void import('./guide/phone-draw.ts').then(d => d.openDrawings({
         arm: k => { if (penArmed()) setPenArmed(false); draw.arm(k); }, armed: () => draw.tool, brush: () => setPenArmed(!penArmed()), brushOn: penArmed,
-        range: () => range.toggle(), undo: () => { draw.undo(); heat.invalidate(); }, redo: () => { draw.redo(); heat.invalidate(); }, list: () => drawBar.openList(),
+        undo: () => { draw.undo(); heat.invalidate(); }, redo: () => { draw.redo(); heat.invalidate(); }, list: () => drawBar.openList(),
       })),
       drawArmed: () => draw.tool !== null,
       tools: () => phoneTools(), starred: () => w.starred(currentCoin().coin), toggleStar: () => w.setStar(currentCoin().coin, !w.starred(currentCoin().coin)),

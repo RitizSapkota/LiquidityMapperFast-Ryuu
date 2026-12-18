@@ -4852,5 +4852,6 @@
  "Order flow leans to buyers": "オーダーフローは買い手寄り",
  "Order flow leans to sellers": "オーダーフローは売り手寄り",
  "Order flow is mixed": "オーダーフローは拮抗",
- "A read of what traded, not a forecast. Not financial advice.": "約定内容の読み取りであり、予測ではありません。投資助言ではありません。"
+ "A read of what traded, not a forecast. Not financial advice.": "約定内容の読み取りであり、予測ではありません。投資助言ではありません。",
+ "Price and date range: a box between two corners that says how far the price moved, in percent, and how long it took.": "価格と期間の範囲：2つの角の間のボックスで、価格がどれだけ動いたか（パーセント）と、かかった時間を示します。"
 }

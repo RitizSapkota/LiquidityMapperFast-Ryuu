@@ -263,7 +263,7 @@ export class DrawController {
       if (kind === 'note') return touch ? t('Tap the point the note is about.') : t('Click the point the note is about.');
       return touch ? t('Tap the first point.') : t('Click the first point.');
     }
-    if (kind === 'zone') return touch ? t('Tap the opposite corner.') : t('Click the opposite corner.');
+    if (kind === 'zone' || kind === 'measure') return touch ? t('Tap the opposite corner.') : t('Click the opposite corner.');
     if (kind === 'channel' && n === 2) return touch ? t('Tap a point the parallel line passes through.') : t('Click a point the parallel line passes through.');
     if (kind === 'position') return n === 1 ? (touch ? t('Tap the stop: below the entry for a long, above it for a short.') : t('Click the stop: below the entry for a long, above it for a short.'))
       : touch ? t('Tap the target, on the other side of the entry. Where you tap is also where the position ends.') : t('Click the target, on the other side of the entry. Where you click is also where the position ends.');

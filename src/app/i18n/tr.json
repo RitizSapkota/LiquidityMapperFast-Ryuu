@@ -5083,5 +5083,6 @@
  "Order flow leans to buyers": "Emir akışı alıcılardan yana",
  "Order flow leans to sellers": "Emir akışı satıcılardan yana",
  "Order flow is mixed": "Emir akışı karışık",
- "A read of what traded, not a forecast. Not financial advice.": "İşlem görenin bir okuması, tahmin değil. Yatırım tavsiyesi değildir."
+ "A read of what traded, not a forecast. Not financial advice.": "İşlem görenin bir okuması, tahmin değil. Yatırım tavsiyesi değildir.",
+ "Price and date range: a box between two corners that says how far the price moved, in percent, and how long it took.": "Fiyat ve tarih aralığı: iki köşe arasında, fiyatın ne kadar hareket ettiğini yüzde olarak ve ne kadar sürdüğünü gösteren bir kutu."
 }

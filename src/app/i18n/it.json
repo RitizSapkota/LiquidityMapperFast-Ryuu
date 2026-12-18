@@ -5184,5 +5184,6 @@
  "Order flow leans to buyers": "L'order flow pende verso i compratori",
  "Order flow leans to sellers": "L'order flow pende verso i venditori",
  "Order flow is mixed": "L'order flow è misto",
- "A read of what traded, not a forecast. Not financial advice.": "Una lettura di ciò che è stato scambiato, non una previsione. Non è consulenza finanziaria."
+ "A read of what traded, not a forecast. Not financial advice.": "Una lettura di ciò che è stato scambiato, non una previsione. Non è consulenza finanziaria.",
+ "Price and date range: a box between two corners that says how far the price moved, in percent, and how long it took.": "Intervallo di prezzo e data: un riquadro tra due angoli che indica di quanto si è mosso il prezzo, in percentuale, e quanto tempo ci è voluto."
 }

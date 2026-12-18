@@ -1,4 +1,4 @@
-import { t } from '../i18n.ts';
+import { t, tn } from '../i18n.ts';
 import { price as fmtPrice } from '../format.ts';
 import { amount, inUnits } from '../units.ts';
 import type { Palette } from '../theme.ts';
@@ -28,6 +28,15 @@ export function colorOf(c: DrawColor, p: Palette): string {
     case 'bid': return p.bid;
     case 'ask': return p.ask;
   }
+}
+
+/** How long a stretch of time is, as a drawing's figures say it: 45 min, 3 h 20 min, 4 days. */
+export function span(ms: number): string {
+  const m = Math.round(Math.abs(ms) / 60_000);
+  if (m < 60) return tn(m, '{n} min', '{n} min');
+  const h = Math.floor(m / 60), rest = m % 60;
+  if (h < 48) return rest ? t('{h} h {m} min', { h: String(h), m: String(rest) }) : tn(h, '{n} h', '{n} h');
+  return tn(Math.round(h / 24), '{n} day', '{n} days');
 }
 
 const FONT = '600 11px ui-sans-serif, system-ui, sans-serif', NOTE_FONT = '12px ui-sans-serif, system-ui, sans-serif';
@@ -149,6 +158,25 @@ export function paintDrawing(ctx: CanvasRenderingContext2D, d: Drawing, pr: Proj
       if (d.mid) { const ym = (y0 + y1) / 2; strokeSegments(ctx, [{ a: { x: x0, y: ym }, b: { x: x1, y: ym } }], color, 1, true, p, alpha * 0.9); label(ctx, '0.5', Math.min(x1, pr.w) - 6, ym - 8, color, p, 'right', alpha); }
       if (d.text) label(ctx, d.text, Math.max(x0, 0) + 6, y0 + 10, color, p, 'left', alpha);
       if (d.alert) bell(ctx, Math.min(x1, pr.w) - 10, y0 + 10, color, alertEnded(d, now) ? 0.35 : 1);
+      return;
+    }
+    case 'measure': {
+      // A price and date range: the box in the rising colour where the second corner is higher, the falling one where lower, an arrow from
+      // the first corner's price to the second's and from its time to the second's, and the move, its percent and how long it took.
+      const [a, b] = d.points, xa = pr.x(a!.t), xb = pr.x(b!.t), ya = pr.y(a!.p), yb = pr.y(b!.p), up = b!.p >= a!.p, ink = up ? p.candleUp : p.candleDown;
+      const x0 = Math.min(xa, xb), x1 = Math.max(xa, xb), y0 = Math.min(ya, yb), y1 = Math.max(ya, yb), xm = (x0 + x1) / 2, ym = (y0 + y1) / 2;
+      ctx.save(); ctx.globalAlpha = 0.16 * alpha; ctx.fillStyle = ink; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); ctx.restore();
+      strokeSegments(ctx, strokesOf(d, pr), ink, 1, false, p, alpha * 0.8);
+      strokeSegments(ctx, [{ a: { x: xm, y: ya }, b: { x: xm, y: yb } }, { a: { x: xa, y: ym }, b: { x: xb, y: ym } }], ink, 1.5, false, p, alpha);
+      ctx.save(); ctx.globalAlpha = alpha; ctx.fillStyle = ink;
+      const head = (x: number, y: number, dx: number, dy: number): void => { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - dx * 6 - dy * 4, y - dy * 6 + dx * 4); ctx.lineTo(x - dx * 6 + dy * 4, y - dy * 6 - dx * 4); ctx.closePath(); ctx.fill(); };
+      if (Math.abs(yb - ya) > 8) head(xm, yb, 0, Math.sign(yb - ya));
+      if (Math.abs(xb - xa) > 8) head(xb, ym, Math.sign(xb - xa), 0);
+      ctx.restore();
+      const move = b!.p - a!.p, pctMove = a!.p > 0 ? move / a!.p * 100 : 0;
+      const text = `${move >= 0 ? '+' : '−'}${fmtPrice(Math.abs(move))} (${pctMove >= 0 ? '+' : '−'}${Math.abs(pctMove).toFixed(2)}%) · ${span(b!.t - a!.t)}`;
+      label(ctx, text, Math.min(Math.max(xm, 60), pr.w - 60), up ? y0 - 12 : y1 + 12, ink, p, 'center', alpha);
+      if (d.text) label(ctx, d.text, Math.max(x0, 0) + 6, up ? y1 + 12 : y0 - 12, ink, p, 'left', alpha);
       return;
     }
     case 'fib': {
