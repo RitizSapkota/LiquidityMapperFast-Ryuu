@@ -1065,3 +1065,11 @@ html[data-bar="compact"] .toolbar .bar-expand .bar-ico-up { transform: rotate(18
   .waves-btn[data-state="on"] .waves-ico .wv-near { animation: waves-drift 2.8s linear infinite; }
   .waves-btn[data-state="on"] .waves-ico .wv-far { animation: waves-drift-back 4.4s linear infinite; }
 }
+/* An iPhone's home-screen app (install.ts `data-ios-app`, 2026-12-18): iOS blurs and dims a band that fades out below the status bar, and the
+   bar's first row stood in it (the owner's recording: RYUU, the coin and the keys blurred, the timeframes under them sharp). The bar keeps its
+   colour up to the screen's edge and starts its keys below that band; the dock gives back part of the home bar's room, as an app's tab bar does. */
+html[data-ios-app][data-bar="compact"] .toolbar { padding-top: calc(var(--safe-t) + 40px); }
+html[data-ios-app][data-layout="phone"] .dock { padding-bottom: max(6px, calc(var(--safe-b) - 14px)); }
+html[data-ios-app][data-layout="phone"] .phone-bar { bottom: calc(53px + max(6px, calc(var(--safe-b) - 14px))); }
+/* Its side panels (Wallets, Watchlist, Chat, DOM) start below that band too, or their titles and close keys stood under the status bar. */
+html[data-ios-app] :is(.tw-panel, .wl-panel, .ct-panel, .dm-panel) { top: calc(var(--safe-t, 0px) + 40px); bottom: var(--safe-b, 0px); border-top: 1px solid var(--line); }

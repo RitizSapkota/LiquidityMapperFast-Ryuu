@@ -1,0 +1,19 @@
+{
+ "id": "2026-12-18-iphone-app-top",
+ "date": "2026-12-18",
+ "kind": "fixed",
+ "text": {
+  "en": "iPhone home-screen app: the top bar now starts below the blur iOS draws under the status bar, so its buttons stay sharp, and side panels such as Chat open below it. The gap under the bottom tabs is smaller.",
+  "de": "iPhone-Home-Bildschirm-App: Die obere Leiste beginnt jetzt unter der Unschärfe, die iOS unter der Statusleiste zeichnet, die Tasten bleiben scharf, und Seitenfenster wie Chat öffnen darunter. Der Abstand unter den unteren Tabs ist kleiner.",
+  "es": "App en la pantalla de inicio del iPhone: la barra superior empieza ahora debajo del desenfoque que iOS dibuja bajo la barra de estado, los botones se ven nítidos y paneles como Chat se abren debajo. El hueco bajo las pestañas inferiores es menor.",
+  "fr": "App sur l'écran d'accueil de l'iPhone : la barre du haut commence sous le flou qu'iOS dessine sous la barre d'état, ses boutons restent nets, et les panneaux comme Chat s'ouvrent dessous. L'espace sous les onglets du bas est réduit.",
+  "it": "App nella schermata Home dell'iPhone: la barra in alto ora inizia sotto la sfocatura che iOS disegna sotto la barra di stato, i pulsanti restano nitidi e i pannelli come Chat si aprono sotto. Lo spazio sotto le schede in basso è più piccolo.",
+  "ja": "iPhoneのホーム画面アプリ：上部バーはiOSがステータスバーの下に描くぼかしの下から始まるようになり、ボタンがくっきり表示されます。Chatなどのサイドパネルもその下に開きます。下部タブの下の余白も小さくなりました。",
+  "ko": "iPhone 홈 화면 앱: 상단 바가 이제 iOS가 상태 표시줄 아래에 그리는 흐림 효과 아래에서 시작해 버튼이 선명하게 보이고, Chat 같은 사이드 패널도 그 아래에서 열립니다. 하단 탭 아래 여백도 줄었습니다.",
+  "pt": "App no ecrã principal do iPhone: a barra superior começa agora abaixo do desfoque que o iOS desenha sob a barra de estado, os botões ficam nítidos e painéis como o Chat abrem abaixo. O espaço sob os separadores inferiores é menor.",
+  "ru": "Приложение на экране «Домой» iPhone: верхняя панель теперь начинается ниже размытия, которое iOS рисует под строкой состояния, кнопки остаются чёткими, а боковые панели вроде Chat открываются ниже. Отступ под нижними вкладками меньше.",
+  "tr": "iPhone ana ekran uygulaması: üst çubuk artık iOS'un durum çubuğunun altına çizdiği bulanıklığın altından başlıyor, düğmeler net kalıyor ve Chat gibi yan paneller onun altında açılıyor. Alt sekmelerin altındaki boşluk daha küçük.",
+  "uk": "Застосунок на екрані «Додому» iPhone: верхня панель тепер починається нижче розмиття, яке iOS малює під рядком стану, кнопки лишаються чіткими, а бічні панелі, як-от Chat, відкриваються нижче. Відступ під нижніми вкладками менший.",
+  "zh": "iPhone 主屏幕应用：顶部栏现从 iOS 在状态栏下方绘制的模糊区域之下开始，按钮保持清晰，Chat 等侧边面板也在其下方打开。底部标签下方的空白也变小了。"
+ }
+}

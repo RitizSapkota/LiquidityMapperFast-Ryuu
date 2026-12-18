@@ -20,6 +20,12 @@ const standalone = (): boolean => (typeof matchMedia === 'function' && (matchMed
 /** iOS and iPadOS, in any browser on them: all of them install a page through the Share menu, and none offers a prompt. */
 const onIos = (): boolean => typeof navigator !== 'undefined' && (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
 const manualInstall = (): boolean => onIos() && !standalone();
+/**
+ * Ryuu (2026-12-18, owner: "On browser looks good on phone but adding to homepage is not as good"): opened from an iPhone's home screen the
+ * page runs under the status bar (index.html, black-translucent), and iOS lays a blur that fades out below the status bar over what is there:
+ * it blurred and dimmed the bar's first row. `data-ios-app` lets mobile.css keep the bar's keys clear of it.
+ */
+if (typeof document !== 'undefined' && onIos() && standalone()) document.documentElement.dataset.iosApp = '';
 
 /**
  * Faceted-glass LED-meter download arrow (Fable + Karl, 2026-12-06): 6 crisp horizontal bars forming a download arrow & tray (also echoing a
