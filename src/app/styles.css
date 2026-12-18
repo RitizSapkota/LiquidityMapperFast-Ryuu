@@ -3043,13 +3043,40 @@ html[data-layout^="phone"] .dm-tab { min-height: 44px; }
 .dk-table tr.go:hover td { background: color-mix(in srgb, var(--ui) 16%, var(--bg)); }
 
 /* Ryuu (2026-12-16): the phone's chart bar (guide/phone-bar.ts), above the dock on the Map tab, in the theme's colours. */
-.phone-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(62px + env(safe-area-inset-bottom, 0px)); z-index: 30; display: flex; align-items: center; gap: 4px; padding: 4px; background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 4px 16px rgba(0,0,0,.35); backdrop-filter: blur(6px); }
+.phone-bar { position: fixed; left: 0; right: 0; bottom: calc(53px + env(safe-area-inset-bottom, 0px)); z-index: 30; display: flex; align-items: center; gap: 2px; height: 46px; padding: 0 6px; box-sizing: border-box; background: var(--panel); border-top: 1px solid var(--line); }
 .phone-bar[hidden] { display: none !important; }
-.pb-pill { display: flex; align-items: center; border-right: 1px solid var(--line); padding-right: 4px; margin-right: 2px; }
-.pb-coin, .pb-tf, .pb-btn { white-space: nowrap; font: 600 13px/1 Inter, system-ui, sans-serif; color: var(--text); background: transparent; border: 0; border-radius: 16px; height: 34px; padding: 0 10px; cursor: pointer; }
-.pb-tf { color: var(--muted); }
-.pb-btn { width: 38px; padding: 0; font-size: 17px; }
-.pb-btn.on { background: var(--ui, var(--accent)); color: var(--on-ui, #000); }
+:root.pb-on main { padding-bottom: 46px; box-sizing: border-box; }
+.pb-pill { display: flex; align-items: center; gap: 2px; border-right: 1px solid var(--line); padding-right: 6px; margin-right: auto; }
+.pb-coin, .pb-tf, .pb-btn { position: relative; white-space: nowrap; font: 700 14px/1 Inter, system-ui, sans-serif; color: var(--text); background: transparent; border: 0; border-radius: 10px; height: 38px; padding: 0 8px; cursor: pointer; }
+.pb-coin::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--ui, var(--accent)); margin-right: 6px; vertical-align: 0; }
+.pb-tf { color: var(--muted); font-weight: 600; }
+.pb-btn { width: 42px; padding: 0; font-size: 18px; color: var(--muted); }
+.pb-btn:active, .pb-coin:active, .pb-tf:active { background: color-mix(in srgb, var(--text) 10%, transparent); }
+.pb-ico { font: italic 700 15px/1 Georgia, serif; }
+.pb-badge { position: absolute; top: 2px; right: 3px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px; font: 700 10px/16px Inter, system-ui, sans-serif; background: var(--ui, var(--accent)); color: var(--on-ui, #000); }
+.pb-badge:empty { display: none; }
+.phone-bar .pb-star.on { background: transparent !important; color: var(--ui, var(--accent)) !important; box-shadow: none !important; }
+.pb-btn.on:not(.pb-star) { background: var(--ui, var(--accent)); color: var(--on-ui, #000); }
+/* Ryuu (2026-12-18): the phone's Tools sheet (guide/phone-tools.ts): groups of rows, lit when on, dimmed when off, a "?" for what each shows. */
+.pt-count { margin: 0 0 6px; color: var(--muted); font-size: 12px; }
+.pt-list { display: flex; flex-direction: column; }
+.pt-head { margin: 14px 0 4px; font: 700 11px/1.2 Inter, system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.pt-head:first-child { margin-top: 2px; }
+.pt-row { border-radius: 10px; }
+.pt-row.on { background: color-mix(in srgb, var(--text) 7%, transparent); }
+.pt-line { display: flex; align-items: center; gap: 6px; }
+.pt-main { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 0 10px; font: 600 15px/1.2 Inter, system-ui, sans-serif; color: var(--text); background: transparent; border: 0; text-align: left; cursor: pointer; opacity: .55; }
+.pt-row.on .pt-main { opacity: 1; }
+.pt-switch { flex: none; width: 34px; height: 20px; border-radius: 10px; background: var(--line); position: relative; transition: background .15s; }
+.pt-switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--text); transition: transform .15s; }
+.pt-row.on .pt-switch { background: var(--ui, var(--accent)); }
+.pt-row.on .pt-switch::after { transform: translateX(14px); background: var(--on-ui, #000); }
+.pt-help { flex: none; width: 30px; height: 30px; margin-right: 6px; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--muted); font: 700 13px/1 Inter, system-ui, sans-serif; cursor: pointer; }
+.pt-help.on { color: var(--ui, var(--accent)); border-color: var(--ui, var(--accent)); }
+.pt-about { margin: 0; padding: 0 12px 10px; color: var(--muted); font-size: 13px; line-height: 1.45; }
+@media (prefers-reduced-motion: reduce) { .pt-switch, .pt-switch::after { transition: none; } }
+/* A sheet open (the Tools list, the hub, a picker) covers the page's edge tabs too: they sat above its rows on a phone. */
+:root:has(.sheet.in) :is(.dm-tab, .ct-tab, .tw-tab, .wl-tab) { visibility: hidden; }
 .pb-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .pb-cell, .pb-row { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; min-height: 44px; cursor: pointer; }
 .pb-cell.on, .pb-row.on { border-color: var(--ui, var(--accent)); color: var(--ui, var(--accent)); }

@@ -108,6 +108,9 @@ import './mobile.css';
 import './chrome.css';
 import './ryuu-skin.css';
 import { t } from './i18n.ts';
+import { setSignals, signalsOn } from './signals/state.ts';
+import { chartNewsOn, setChartNews } from './signals/news.ts';
+import type { ToolRow } from './guide/phone-tools.ts';
 import { startHeatDefault } from './heat-default.ts';
 import { entOf, plus, plusEnt } from './plus/pass.ts';
 import { setPlusDoors, setPlusHeal } from './plus/panel.ts';
@@ -823,8 +826,50 @@ async function main(): Promise<void> {
     const pen = mountPen({ box: () => heat.plotBox(), at: (x, y) => heat.penAt(x, y), coin: () => currentCoin().coin, redraw: () => heat.invalidate(), armed: () => draw.disarm() });
     drawBar.rail.insertBefore(pen, drawBar.rail.querySelector('.draw-sep'));
     if (!compactBar()) drawBar.toggle(true);
+    // Ryuu (2026-12-18, owner: "for the phone mode can we have it like this please"): the Tools sheet's rows (guide/phone-tools.ts):
+    // what each reads and switches, from the same state the desktop's menus use.
+    const showRow = (id: string, name: string, about: string, group: ToolRow['group'], key: keyof typeof store.state.show): ToolRow =>
+      ({ id, name, about, group, on: () => store.state.show[key], set: on => store.set({ show: { ...store.state.show, [key]: on } }) });
+    const phoneTools = (): ToolRow[] => [
+      { id: 'signals', name: t('Order-flow signals'), about: t('Labels on the candles where buying and selling did something unusual: absorption, exhaustion, divergence, trapped traders. Patterns, not predictions.'), group: 'flow', on: signalsOn, set: setSignals },
+      { id: 'news', name: t('News on the chart'), about: t('Headlines marked at the time they came out, the latest beside the price.'), group: 'flow', on: chartNewsOn, set: setChartNews },
+      showRow('footprint', t('Footprint'), t('Each candle split into buying and selling at every price.'), 'flow', 'footprint'),
+      showRow('bubbles', t('Trade bubbles'), t('Large market orders as bubbles, sized by their dollar value.'), 'flow', 'bubbles'),
+      showRow('volume', t('Volume'), t('Volume under the candles, buying and selling.'), 'flow', 'volume'),
+      { id: 'vwap', name: t('Session VWAP'), about: t('The day\'s volume-weighted average price, with its bands, and anchored VWAPs.'), group: 'studies', on: () => store.state.vwap.on, set: on => store.set({ vwap: { ...store.state.vwap, on } }) },
+      { id: 'tpo', name: t('TPO'), about: t('Time at each price for the session: the value area and the point of control.'), group: 'studies', on: () => store.state.tpo.on, set: on => store.set({ tpo: { ...store.state.tpo, on } }) },
+      { id: 'keylevels', name: t('Key levels'), about: t('The previous day\'s, week\'s and month\'s highs, lows and opens.'), group: 'studies', on: () => store.state.keyLevels.on, set: on => store.set({ keyLevels: { ...store.state.keyLevels, on } }) },
+      showRow('profile', t('Volume profile'), t('Volume traded at each price over the chart\'s window.'), 'studies', 'profile'),
+      showRow('delta', t('Delta'), t('Market buying minus selling per candle, and its running total (CVD).'), 'panels', 'delta'),
+      showRow('oi', t('Open interest'), t('Open positions in futures, per candle.'), 'panels', 'oi'),
+      showRow('funding', t('Funding'), t('What longs pay shorts (or the reverse) on perpetual futures.'), 'panels', 'funding'),
+      showRow('sizes', t('Flow history'), t('Liquidations, open interest change and market orders by size, per candle.'), 'panels', 'sizes'),
+      ...INDICATORS.filter(i => i.key !== 'ofsig').map(i => ({ id: i.key, name: i.name, about: t(i.about), group: 'library' as const,
+        on: () => script.records.some(r => r.id === indicatorId(i.key) && r.on), set: (on: boolean) => script.setRecords(withIndicator(script.records, i.key, on)) })),
+      // The person's own scripts (the starter VWAP with bands among them): drawn while they are on and the Scripts switch is.
+      ...script.records.filter(r => !r.id.startsWith('ryuu-ind-')).map(r => ({ id: `script-${r.id}`, name: r.name, about: t('One of your scripts. Edit it in the Scripts panel (Settings).'), group: 'scripts' as const,
+        on: () => store.state.show.script && script.records.some(x => x.id === r.id && x.on),
+        set: (on: boolean) => { script.setRecords(script.records.map(x => x.id === r.id ? { ...x, on } : x)); if (on && !store.state.show.script) store.set({ show: { ...store.state.show, script: true } }); } })),
+    ];
+    // Ryuu (2026-12-18, owner: "i want it to start with clean and clear chart for phone use as default"): a phone's first visit opens on
+    // the chart (dock.ts) with candles, volume and the heatmap only: the scripts, bubbles, profile, footprint and other overlays off. Once per
+    // browser, so what is switched on after (Tools, guide/phone-tools.ts) stays. The liquidation levels stay on: the Liq tab needs them.
+    if (isPhone()) {
+      const CLEAN = 'ryuu-phone-clean-v1';
+      let fresh = false; try { fresh = localStorage.getItem(CLEAN) === null; localStorage.setItem(CLEAN, '1'); } catch { /* storage off */ }
+      if (fresh) {
+        script.setRecords(script.records.map(r => r.on ? { ...r, on: false } : r));
+        const s = store.state;
+        store.set({
+          show: { ...s.show, candles: true, volume: true, bubbles: false, profile: false, traded: false, footprint: false },
+          tpo: { ...s.tpo, on: false }, vwap: { ...s.vwap, on: false }, absorption: { ...s.absorption, on: false }, keyLevels: { ...s.keyLevels, on: false },
+          liquidations: { ...s.liquidations, on: false }, highlight: { ...s.highlight, on: false },
+        });
+        setSignals(false); setChartNews(false);
+      }
+    }
     // Ryuu (2026-12-16, owner): a phone's chart bar and Analysis hub, as easy as the usual charting apps (guide/phone-bar.ts).
-    void import('./guide/phone-bar.ts').then(m => document.body.append(m.mountPhoneBar({
+    void Promise.all([import('./guide/phone-bar.ts'), import('./guide/watchlist.ts')]).then(([m, w]) => document.body.append(m.mountPhoneBar({
       coin: () => currentCoin().coin, timeframe: () => store.state.timeframe, timeframes: Object.keys(TIMEFRAMES), setTimeframe: tf => store.set({ timeframe: tf }),
       chartType: () => store.state.chartType, setChartType: c => store.set({ chartType: c, show: { ...store.state.show, candles: true } }),
       openCoin: () => document.querySelector<HTMLElement>('.coin-btn')?.click(), togglePen: () => setPenArmed(!penArmed()), penOn: penArmed,
@@ -834,6 +879,7 @@ async function main(): Promise<void> {
       clearDrawings: () => { draw.removeAll(); clearPen(currentCoin().coin); heat.invalidate(); },
       clearIndicators: () => window.dispatchEvent(new Event('ryuu-remove-indicators')),
       shown: () => isPhone() && dock.tab === 'map' && !SECOND_CHART && !switchedOff('phonebar'),
+      tools: () => phoneTools(), starred: () => w.starred(currentCoin().coin), toggleStar: () => w.setStar(currentCoin().coin, !w.starred(currentCoin().coin)),
     })));
   }
   toolbar.onPreviewChartType = id => { heat.previewChartType = id; heat.invalidate(); };

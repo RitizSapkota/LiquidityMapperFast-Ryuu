@@ -30,6 +30,9 @@ export type TabNeeds = AppState['show'] & { liq?: boolean; liqHere?: boolean };
 interface TabSpec { id: DockTab; label: string; tip: string; icon: string; /** The switch that must be on; absent when the pane is always available. */ needs?: keyof TabNeeds }
 const svg = (body: string): string => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 export const DOCK_TABS: readonly TabSpec[] = [
+  // Ryuu (2026-12-18, owner: "i want it to start with clean and clear chart for phone use as default"): the chart first, and a phone opens on it.
+  { id: 'map', label: t('Chart'), tip: t('The heatmap alone, at full size.'),
+    icon: svg('<rect x="3.5" y="4" width="17" height="4.4" rx="1.2" fill="currentColor" fill-opacity=".28"/><rect x="3.5" y="10" width="17" height="4.4" rx="1.2" fill="currentColor" fill-opacity=".6"/><rect x="3.5" y="16" width="17" height="4.4" rx="1.2" fill="currentColor" fill-opacity=".16"/>') },
   // The liquidation ladder fills the area held upright, as the Book does (panes/liq-pane.ts): the tab a phone opens on (2026-11-29).
   { id: 'liq', label: t('Liq'), tip: t('Liquidation levels: where Hyperliquid\'s BTC positions would be liquidated, and how much would go if price got there.'), needs: 'liq',
     icon: svg('<path d="M4 12h16" stroke-dasharray="2 2.4"/><path d="M20 5.5h-9M20 8.5h-5M20 15.5h-7M20 18.5h-11"/>') },
@@ -40,8 +43,6 @@ export const DOCK_TABS: readonly TabSpec[] = [
   // The Flow view fills the area too: the price over the taker flow of every exchange, and a row for each (panes/cvd-pane.ts).
   { id: 'flow', label: t('Flow'), tip: t('Taker flow: what each exchange bought and sold at market, spot and perpetual, biggest first.'), needs: 'cvd',
     icon: svg('<path d="M3.5 17c3-1 4-8 7-8s3 5 5 5 3-8 5-8"/><path d="M3.5 20h17"/>') },
-  { id: 'map', label: t('Map'), tip: t('The heatmap alone, at full size.'),
-    icon: svg('<rect x="3.5" y="4" width="17" height="4.4" rx="1.2" fill="currentColor" fill-opacity=".28"/><rect x="3.5" y="10" width="17" height="4.4" rx="1.2" fill="currentColor" fill-opacity=".6"/><rect x="3.5" y="16" width="17" height="4.4" rx="1.2" fill="currentColor" fill-opacity=".16"/>') },
   { id: 'book', label: t('Book'), tip: t('The order book ladder: every price level, with the size resting at each venue.'), needs: 'book',
     icon: svg('<path d="M4 6.5h9M4 11h13M4 15.5h7M4 20h11"/>') },
   { id: 'depth', label: t('Depth'), tip: t('Total bid and ask liquidity near the price, over time.'), needs: 'depth',
@@ -63,7 +64,7 @@ export const DOCK_TABS: readonly TabSpec[] = [
  * The tab a phone opens on is Liq (Karl, 2026-11-29; the Tape from 2026-10-17); a desktop has the map. Only a tab that was tapped is saved,
  * and the key is new with each such choice, so a phone that kept another tab from before opens on Liq once and keeps whatever is chosen after.
  */
-const KEY = 'hlm-dock-tab-v4', SIZE_KEY = 'hlm-dock-size';
+const KEY = 'hlm-dock-tab-v5', SIZE_KEY = 'hlm-dock-size';
 /** Thickness of the handle in px (the stylesheet gives it the same). */
 const GRIP = 20;
 export type Axis = 'portrait' | 'landscape';
@@ -71,7 +72,9 @@ export type Axis = 'portrait' | 'landscape';
  * The tab shown when none was ever chosen: the map on a desktop; on a phone Liq, where the levels are there for the coin on screen
  * (`liqHere`), else the Tape (the levels off, no address for them, or another coin than BTC: a tab that would only say why it is empty).
  */
-export const defaultTab = (mode: LayoutMode, liqHere = true): DockTab => mode === 'desktop' ? 'map' : liqHere ? 'liq' : 'candle';
+// Ryuu (2026-12-18, owner): every layout opens on the chart now, a phone too (it was Liq, else the Tape); the key moved to v5 so a phone
+// that kept Liq or the Tape opens on the chart once and keeps whatever is tapped after.
+export const defaultTab = (_mode: LayoutMode, _liqHere = true): DockTab => 'map';
 /** The tab that was last tapped, or null: then the default of the layout the page is in NOW applies, so a window that becomes a phone's (a browser's phone view, a rotated tablet) opens on Liq too, not only a page loaded as one. */
 const read = (): DockTab | null => { try { const id = window.localStorage.getItem(KEY); return DOCK_TABS.some(t => t.id === id) ? id as DockTab : null; } catch { return null; } };
 
