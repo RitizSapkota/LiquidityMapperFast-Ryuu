@@ -5344,5 +5344,17 @@
  "Mostly: the Hyperliquid wallet group behind the liquidations.": "В основном: группа кошельков Hyperliquid, стоящая за ликвидациями.",
  "The 30 largest accounts of each Hyperliquid wallet group ({read} of {total} read).": "30 крупнейших счетов каждой группы кошельков Hyperliquid (прочитано {read} из {total}).",
  "A read of the levels, not a forecast. Not financial advice.": "Это прочтение уровней, а не прогноз. Не финансовый совет.",
- "Call walls, put walls and the gamma flip of BTC options on Deribit.": "Колл-стены, пут-стены и гамма-флип опционов BTC на Deribit."
+ "Call walls, put walls and the gamma flip of BTC options on Deribit.": "Колл-стены, пут-стены и гамма-флип опционов BTC на Deribit.",
+ "Turn GEX levels off": "Выключить уровни GEX",
+ "GEX levels: the choices, every expiry and the US options calendar. Drag to move.": "Уровни GEX: настройки, каждая экспирация и календарь опционов США. Перетащите, чтобы переместить.",
+ "Radar: liquidations within 5% of the price (shorts above, longs below), the GEX walls and gamma flip, the nearest level each way and where the larger pool lies. A read of the levels, not a forecast. Not financial advice.": "Радар: ликвидации в пределах 5% от цены (шорты выше, лонги ниже), стены GEX и гамма-флип, ближайший уровень в каждую сторону и где больше ликвидаций. Это прочтение уровней, а не прогноз. Не финансовый совет.",
+ "Radar ±5%": "Радар ±5%",
+ "Shorts {usd}": "Шорты {usd}",
+ "Longs {usd}": "Лонги {usd}",
+ "Pull –": "Тяга –",
+ "Pull even": "Тяга равная",
+ "Pull ↑ {pct}%": "Тяга ↑ {pct}%",
+ "Pull ↓ {pct}%": "Тяга ↓ {pct}%",
+ "−γ moves can run": "−γ движения могут разгоняться",
+ "+γ moves damped": "+γ движения гасятся"
 }

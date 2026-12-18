@@ -55,3 +55,14 @@ test('the calendar matches the exchanges: witching, VIX and CME dates and times 
   has(at(2027, 4, 18, 13, 30), 'vix', true);     // Juneteenth kept on Friday 18 June
   assert.ok(usHolidays(2027).has(Date.UTC(2027, 5, 18)));
 });
+
+import { radarRead } from '../src/app/guide/radar.ts';
+test('the Radar names the nearest level each way and where the larger pool of liquidations lies within 2 %', () => {
+  const px = 100;
+  const sl = { up: [{ lo: 100, hi: 101, usd: 1_000_000 }, { lo: 101, hi: 102, usd: 0 }], down: [{ lo: 99, hi: 100, usd: 3_000_000 }, { lo: 98, hi: 99, usd: 0 }] };
+  const r = radarRead(sl, null, px);
+  assert.equal(r.pull, 0.25);
+  assert.equal(r.above?.kind, 'shorts'); assert.equal(r.below?.kind, 'longs');
+  const g = radarRead(null, { spot: px, callWalls: [{ strike: 103, usd: 1 }], putWalls: [{ strike: 96, usd: 1 }], flip: 101.5, net: -1, oi: 1 }, px);
+  assert.equal(g.above?.kind, 'flip'); assert.equal(g.below?.kind, 'put'); assert.equal(g.pull, null);
+});

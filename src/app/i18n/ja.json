@@ -4927,5 +4927,17 @@
  "Mostly: the Hyperliquid wallet group behind the liquidations.": "主に：清算の背後にあるHyperliquidウォレットグループ。",
  "The 30 largest accounts of each Hyperliquid wallet group ({read} of {total} read).": "各Hyperliquidウォレットグループの上位30口座（{total}中{read}件取得）。",
  "A read of the levels, not a forecast. Not financial advice.": "レベルの読み取りであり、予測ではありません。投資助言ではありません。",
- "Call walls, put walls and the gamma flip of BTC options on Deribit.": "DeribitのBTCオプションのコールウォール、プットウォール、ガンマフリップ。"
+ "Call walls, put walls and the gamma flip of BTC options on Deribit.": "DeribitのBTCオプションのコールウォール、プットウォール、ガンマフリップ。",
+ "Turn GEX levels off": "GEXレベルをオフ",
+ "GEX levels: the choices, every expiry and the US options calendar. Drag to move.": "GEXレベル：設定、各満期、米国オプションカレンダー。ドラッグで移動。",
+ "Radar: liquidations within 5% of the price (shorts above, longs below), the GEX walls and gamma flip, the nearest level each way and where the larger pool lies. A read of the levels, not a forecast. Not financial advice.": "レーダー：価格の±5%以内の清算（上はショート、下はロング）、GEXウォールとガンマフリップ、各方向の最寄りレベル、大きな清算がある側。レベルの読み取りであり予測ではありません。投資助言ではありません。",
+ "Radar ±5%": "レーダー ±5%",
+ "Shorts {usd}": "ショート {usd}",
+ "Longs {usd}": "ロング {usd}",
+ "Pull –": "引力 –",
+ "Pull even": "引力 均衡",
+ "Pull ↑ {pct}%": "引力 ↑ {pct}%",
+ "Pull ↓ {pct}%": "引力 ↓ {pct}%",
+ "−γ moves can run": "−γ 値動きが伸びやすい",
+ "+γ moves damped": "+γ 値動きは抑えられやすい"
 }

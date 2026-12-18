@@ -5158,5 +5158,17 @@
  "Mostly: the Hyperliquid wallet group behind the liquidations.": "Çoğunlukla: tasfiyelerin arkasındaki Hyperliquid cüzdan grubu.",
  "The 30 largest accounts of each Hyperliquid wallet group ({read} of {total} read).": "Her Hyperliquid cüzdan grubunun en büyük 30 hesabı ({total} hesaptan {read} okundu).",
  "A read of the levels, not a forecast. Not financial advice.": "Seviyelerin bir okuması, tahmin değil. Yatırım tavsiyesi değildir.",
- "Call walls, put walls and the gamma flip of BTC options on Deribit.": "Deribit'teki BTC opsiyonlarının call duvarları, put duvarları ve gamma flip'i."
+ "Call walls, put walls and the gamma flip of BTC options on Deribit.": "Deribit'teki BTC opsiyonlarının call duvarları, put duvarları ve gamma flip'i.",
+ "Turn GEX levels off": "GEX seviyelerini kapat",
+ "GEX levels: the choices, every expiry and the US options calendar. Drag to move.": "GEX seviyeleri: ayarlar, her vade ve ABD opsiyon takvimi. Taşımak için sürükleyin.",
+ "Radar: liquidations within 5% of the price (shorts above, longs below), the GEX walls and gamma flip, the nearest level each way and where the larger pool lies. A read of the levels, not a forecast. Not financial advice.": "Radar: fiyatın %5 yakınındaki tasfiyeler (yukarıda short'lar, aşağıda long'lar), GEX duvarları ve gamma flip, her yöndeki en yakın seviye ve büyük havuzun nerede olduğu. Seviyelerin bir okuması, tahmin değil. Yatırım tavsiyesi değildir.",
+ "Radar ±5%": "Radar ±%5",
+ "Shorts {usd}": "Short'lar {usd}",
+ "Longs {usd}": "Long'lar {usd}",
+ "Pull –": "Çekim –",
+ "Pull even": "Çekim dengede",
+ "Pull ↑ {pct}%": "Çekim ↑ %{pct}",
+ "Pull ↓ {pct}%": "Çekim ↓ %{pct}",
+ "−γ moves can run": "−γ hareketler uzayabilir",
+ "+γ moves damped": "+γ hareketler sönümlenir"
 }

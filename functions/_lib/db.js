@@ -100,6 +100,9 @@ export const DEFAULTS = {
   flag_fptype: 'everyone',
   // Ryuu (2026-12-18, owner): GEX levels from Deribit's BTC options (src/app/gex/).
   flag_gex: 'everyone',
+  // Ryuu (2026-12-18, owner): the slim top bar (styles.css) and the Radar in the Pulse box (guide/radar.ts).
+  flag_slimbar: 'everyone',
+  flag_radar: 'everyone',
   flag_levels: 'everyone',
   // Ryuu (2026-12-17, owner): the Pulse box on the toolbar (market pulse strip and mood gauge; src/app/guide/pulse.ts).
   flag_pulse: 'everyone',

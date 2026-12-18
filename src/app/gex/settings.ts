@@ -4,7 +4,8 @@
  */
 import type { GexScope } from './data.ts';
 
-export interface GexSettings { on: boolean; scope: GexScope; walls: boolean; flip: boolean }
+/** `chip`: where the GEX box was dragged to, as shares of the chart's width and height (its top left corner); none for its own place. */
+export interface GexSettings { on: boolean; scope: GexScope; walls: boolean; flip: boolean; chip?: { x: number; y: number } }
 const KEY = 'ryuu-gex-v1';
 const DEFAULT: GexSettings = { on: false, scope: { kind: 'd30' }, walls: true, flip: true };
 
@@ -15,7 +16,8 @@ function read(): GexSettings {
     const sc = s.scope as GexScope | undefined;
     const scope: GexScope = sc && (sc.kind === 'all' || sc.kind === 'd30' || sc.kind === 'd7' || sc.kind === 'next') ? { kind: sc.kind }
       : sc && (sc.kind === 'only' || sc.kind === 'upTo') && Number.isFinite(sc.expiry) ? { kind: sc.kind, expiry: sc.expiry } : DEFAULT.scope;
-    return { on: s.on === true, scope, walls: s.walls !== false, flip: s.flip !== false };
+    const c = s.chip, chip = c && Number.isFinite(c.x) && Number.isFinite(c.y) ? { x: Math.min(1, Math.max(0, c.x)), y: Math.min(1, Math.max(0, c.y)) } : undefined;
+    return { on: s.on === true, scope, walls: s.walls !== false, flip: s.flip !== false, ...(chip ? { chip } : {}) };
   } catch { return { ...DEFAULT }; }
 }
 

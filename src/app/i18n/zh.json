@@ -4927,5 +4927,17 @@
  "Mostly: the Hyperliquid wallet group behind the liquidations.": "主要：清算背后的 Hyperliquid 钱包组。",
  "The 30 largest accounts of each Hyperliquid wallet group ({read} of {total} read).": "每个 Hyperliquid 钱包组最大的30个账户（已读取 {read}/{total}）。",
  "A read of the levels, not a forecast. Not financial advice.": "这是对水平的解读，不是预测。不构成投资建议。",
- "Call walls, put walls and the gamma flip of BTC options on Deribit.": "Deribit BTC 期权的看涨墙、看跌墙和 Gamma 翻转点。"
+ "Call walls, put walls and the gamma flip of BTC options on Deribit.": "Deribit BTC 期权的看涨墙、看跌墙和 Gamma 翻转点。",
+ "Turn GEX levels off": "关闭 GEX 水平",
+ "GEX levels: the choices, every expiry and the US options calendar. Drag to move.": "GEX 水平：设置、每个到期日和美国期权日历。拖动可移动。",
+ "Radar: liquidations within 5% of the price (shorts above, longs below), the GEX walls and gamma flip, the nearest level each way and where the larger pool lies. A read of the levels, not a forecast. Not financial advice.": "雷达：价格 ±5% 内的清算（上方空头、下方多头）、GEX 墙和 Gamma 翻转点、各方向最近的水平以及较大清算池所在方向。这是对水平的解读，不是预测。不构成投资建议。",
+ "Radar ±5%": "雷达 ±5%",
+ "Shorts {usd}": "空头 {usd}",
+ "Longs {usd}": "多头 {usd}",
+ "Pull –": "牵引 –",
+ "Pull even": "牵引 均衡",
+ "Pull ↑ {pct}%": "牵引 ↑ {pct}%",
+ "Pull ↓ {pct}%": "牵引 ↓ {pct}%",
+ "−γ moves can run": "−γ 波动可能延续",
+ "+γ moves damped": "+γ 波动受抑制"
 }

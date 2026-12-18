@@ -4927,5 +4927,17 @@
  "Mostly: the Hyperliquid wallet group behind the liquidations.": "주로: 청산 뒤에 있는 Hyperliquid 지갑 그룹.",
  "The 30 largest accounts of each Hyperliquid wallet group ({read} of {total} read).": "각 Hyperliquid 지갑 그룹의 상위 30개 계정 ({total}개 중 {read}개 읽음).",
  "A read of the levels, not a forecast. Not financial advice.": "레벨에 대한 해석이며 예측이 아닙니다. 투자 조언이 아닙니다.",
- "Call walls, put walls and the gamma flip of BTC options on Deribit.": "Deribit BTC 옵션의 콜 월, 풋 월, 감마 플립."
+ "Call walls, put walls and the gamma flip of BTC options on Deribit.": "Deribit BTC 옵션의 콜 월, 풋 월, 감마 플립.",
+ "Turn GEX levels off": "GEX 레벨 끄기",
+ "GEX levels: the choices, every expiry and the US options calendar. Drag to move.": "GEX 레벨: 설정, 모든 만기, 미국 옵션 캘린더. 드래그하여 이동.",
+ "Radar: liquidations within 5% of the price (shorts above, longs below), the GEX walls and gamma flip, the nearest level each way and where the larger pool lies. A read of the levels, not a forecast. Not financial advice.": "레이더: 가격 ±5% 이내 청산(위는 숏, 아래는 롱), GEX 월과 감마 플립, 각 방향의 가장 가까운 레벨, 더 큰 청산 물량이 있는 쪽. 레벨에 대한 해석이며 예측이 아닙니다. 투자 조언이 아닙니다.",
+ "Radar ±5%": "레이더 ±5%",
+ "Shorts {usd}": "숏 {usd}",
+ "Longs {usd}": "롱 {usd}",
+ "Pull –": "인력 –",
+ "Pull even": "인력 균형",
+ "Pull ↑ {pct}%": "인력 ↑ {pct}%",
+ "Pull ↓ {pct}%": "인력 ↓ {pct}%",
+ "−γ moves can run": "−γ 움직임이 커질 수 있음",
+ "+γ moves damped": "+γ 움직임이 완화됨"
 }

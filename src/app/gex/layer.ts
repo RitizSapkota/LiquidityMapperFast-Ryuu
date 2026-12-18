@@ -20,16 +20,30 @@ import { gexSettings, setGex, onGex } from './settings.ts';
 const READ_EVERY = 5 * 60_000;
 const CALL = '#6c7cff', PUT = '#e040fb', FLIP = '#f5a623';
 
-let rows: OptionRow[] = [], readAt = 0, reading = false, failed = false;
+let rows: OptionRow[] = [], readAt = 0, triedAt = 0, reading = false, failed = false;
 const changed = new Set<() => void>();
 async function readOptions(): Promise<void> {
-  if (reading) return; reading = true;
+  if (reading) return; reading = true; triedAt = Date.now();
   try {
     const r = await fetch(DERIBIT_SUMMARY);
     const got = r.ok ? parseSummary(await r.json()) : [];
     failed = !got.length; if (got.length) { rows = got; readAt = Date.now(); }
   } catch { failed = true; } finally { reading = false; for (const l of changed) l(); }
 }
+
+/** Read Deribit again where the last read is older than five minutes (a failed one waits a minute): for the lines and the Radar alike. */
+export function wantOptions(): void {
+  const now = Date.now();
+  if (document.visibilityState === 'visible' && now - readAt > READ_EVERY && now - triedAt > 60_000) void readOptions();
+}
+let held: { key: string; levels: GexLevels | null } = { key: '', levels: null };
+/** The GEX levels of the expiries chosen, at the last read (guide/radar.ts reads them too); null before a read or with none in scope. */
+export function gexNow(): GexLevels | null {
+  const s = gexSettings(), key = `${readAt}|${JSON.stringify(s.scope)}`;
+  if (held.key !== key) { const now = Date.now(), picked = inScope(rows, s.scope, now); held = { key, levels: picked.length ? gexLevels(picked, now) : null }; }
+  return held.levels;
+}
+export const onOptions = (l: () => void): (() => boolean) => { changed.add(l); return () => changed.delete(l); };
 
 const fmtPx = (x: number): string => Math.round(x).toLocaleString('en-US');
 const day = (ms: number): string => new Date(ms).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
@@ -56,25 +70,47 @@ export interface GexLayer { on(): boolean; set(on: boolean): void; open(): void 
 
 export function mountGex(store: Store, chart: RiskChart): GexLayer {
   const root = el('div', { class: 'gex-layer' }), canvas = el('canvas', { class: 'gex-lines' });
-  const chip = el('button', { type: 'button', class: 'gex-chip', tip: t('GEX levels: the choices, every expiry and the US options calendar.') });
+  // The box (owner, 2026-12-18: "i cannot drag the GEX details around or unselect it"): dragged by its body anywhere on the chart and kept
+  // there, a tap opens the sheet, its × turns the levels off.
+  const chipText = el('span', { class: 'gex-chip-t' }), chipX = el('button', { type: 'button', class: 'gex-chip-x', ariaLabel: t('Turn GEX levels off'), tip: t('Turn GEX levels off'), textContent: '×' });
+  const chip = el('div', { class: 'gex-chip', role: 'button', tabIndex: 0, tip: t('GEX levels: the choices, every expiry and the US options calendar. Drag to move.') }, chipText, chipX);
   root.append(canvas, chip); document.body.append(root);
-  chip.onclick = () => open();
+  chipX.onclick = e => { e.stopPropagation(); setGex({ on: false }); };
+  chip.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
+  chip.onpointerdown = e => {
+    if (e.button !== 0 || e.target === chipX) return;
+    const sx = e.clientX, sy = e.clientY, r0 = chip.getBoundingClientRect(), box = root.getBoundingClientRect();
+    let moved = false;
+    chip.setPointerCapture(e.pointerId);
+    const move = (m: PointerEvent): void => {
+      if (!moved && Math.hypot(m.clientX - sx, m.clientY - sy) < 4) return;
+      moved = true; chip.classList.add('dragging');
+      const x = Math.min(Math.max(0, r0.left - box.left + m.clientX - sx), Math.max(0, box.width - r0.width));
+      const y = Math.min(Math.max(0, r0.top - box.top + m.clientY - sy), Math.max(0, box.height - r0.height));
+      chip.style.left = `${x}px`; chip.style.top = `${y}px`;
+    };
+    const up = (u: PointerEvent): void => {
+      if (u.type === 'pointerup') move(u);
+      chip.removeEventListener('pointermove', move); chip.removeEventListener('pointerup', up); chip.removeEventListener('pointercancel', up);
+      chip.classList.remove('dragging');
+      if (!moved) { open(); return; }
+      const r = chip.getBoundingClientRect(), b = root.getBoundingClientRect();
+      setGex({ chip: { x: b.width ? (r.left - b.left) / b.width : 0, y: b.height ? (r.top - b.top) / b.height : 0 } });
+    };
+    chip.addEventListener('pointermove', move); chip.addEventListener('pointerup', up); chip.addEventListener('pointercancel', up);
+  };
 
   let raf = 0, timer = 0, levels: GexLevels | null = null, lastKey = '';
   const live = (): boolean => gexSettings().on && !switchedOff('gex') && chart.coin() === 'BTC';
-  const work = (): void => {
-    const s = gexSettings(), now = Date.now(), picked = inScope(rows, s.scope, now);
-    levels = picked.length ? gexLevels(picked, now) : null;
-    lastKey = '';
-  };
+  const work = (): void => { levels = gexNow(); lastKey = ''; };
   changed.add(() => { work(); kick(); });
   onGex(() => { work(); kick(); schedule(); });
 
   function schedule(): void {
     clearInterval(timer); timer = 0;
     if (!live()) return;
-    if (Date.now() - readAt > READ_EVERY) void readOptions();
-    timer = window.setInterval(() => { if (document.visibilityState === 'visible' && live()) void readOptions(); }, READ_EVERY);
+    wantOptions();
+    timer = window.setInterval(() => { if (live()) wantOptions(); }, 30_000);
   }
   const kick = (): void => { if (!raf) raf = requestAnimationFrame(frame); };
 
@@ -86,10 +122,16 @@ export function mountGex(store: Store, chart: RiskChart): GexLayer {
     root.style.left = `${b.left}px`; root.style.top = `${b.top}px`; root.style.width = `${b.width}px`; root.style.height = `${b.height}px`;
     const key = `${b.left}|${b.top}|${b.width}|${b.height}|${Math.round(chart.yOfPrice(levels?.spot || 1))}|${Math.round(chart.yOfPrice((levels?.spot || 1) * 1.01))}|${store.state.theme}|${s.walls}|${s.flip}|${readAt}`;
     if (key !== lastKey) { lastKey = key; paint(b, p); }
+    // The box where it was dragged to, kept inside the chart as it resizes.
+    const at = s.chip;
+    if (at && !chip.classList.contains('dragging')) {
+      chip.style.left = `${Math.min(at.x * b.width, Math.max(0, b.width - chip.offsetWidth))}px`; chip.style.top = `${Math.min(at.y * b.height, Math.max(0, b.height - chip.offsetHeight))}px`;
+    } else if (!at) { chip.style.left = ''; chip.style.top = ''; }
     const end = scopeEnd(rows, s.scope, Date.now());
-    chip.textContent = !rows.length ? (failed ? t('GEX · Deribit cannot be reached') : t('GEX · reading Deribit…'))
+    const text = !rows.length ? (failed ? t('GEX · Deribit cannot be reached') : t('GEX · reading Deribit…'))
       : !levels ? t('GEX · no options in {scope}', { scope: scopeName(s.scope) })
       : `${t('GEX {usd} per 1%', { usd: `${levels.net < 0 ? '−' : '+'}${amount(Math.abs(levels.net))}` })} · ${levels.flip === null ? t('no flip near') : levels.spot < levels.flip ? t('below the flip') : t('above the flip')}${end ? ` · ${t('up to {date}', { date: shortDay(end) })}` : ''}`;
+    if (chipText.textContent !== text) chipText.textContent = text;
     raf = requestAnimationFrame(frame);
   }
 
@@ -191,7 +233,8 @@ export function mountGex(store: Store, chart: RiskChart): GexLayer {
         }
       }
       show(0);
-      if (Date.now() - readAt > READ_EVERY) void readOptions().then(() => show(buttons.findIndex(b => b.classList.contains('on'))));
+      const again = onOptions(() => { if (body.isConnected) show(Math.max(0, buttons.findIndex(b => b.classList.contains('on')))); else again(); });
+      wantOptions();
     });
   }
 

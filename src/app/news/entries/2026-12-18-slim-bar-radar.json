@@ -1,0 +1,19 @@
+{
+ "id": "2026-12-18-slim-bar-radar",
+ "date": "2026-12-18",
+ "kind": "better",
+ "text": {
+  "en": "Slimmer top bar: the panels lose their titles and double frames, so the chart gets more room. New Radar beside Pulse: liquidations within 5% of the price, GEX walls and flip, the nearest level each way and the pull. The GEX box on the chart now drags anywhere and closes with ×.",
+  "de": "Schlankere obere Leiste: die Felder verlieren Titel und Doppelrahmen, der Chart bekommt mehr Platz. Neu: Radar neben Pulse mit Liquidationen in 5 % um den Kurs, GEX-Walls und Flip, dem nächsten Level je Richtung und dem Zug. Die GEX-Box lässt sich verschieben und mit × schließen.",
+  "es": "Barra superior más delgada: los paneles pierden títulos y marcos dobles y el gráfico gana espacio. Nuevo Radar junto a Pulse: liquidaciones a 5 % del precio, muros GEX y flip, el nivel más cercano en cada dirección y la atracción. La caja GEX se arrastra y se cierra con ×.",
+  "fr": "Barre du haut plus fine : les panneaux perdent titres et doubles cadres, le graphique gagne de la place. Nouveau Radar à côté de Pulse : liquidations à 5 % du prix, murs GEX et flip, le niveau le plus proche de chaque côté et l'attraction. La boîte GEX se déplace et se ferme avec ×.",
+  "it": "Barra superiore più sottile: i pannelli perdono titoli e doppie cornici, il grafico guadagna spazio. Nuovo Radar accanto a Pulse: liquidazioni entro il 5% dal prezzo, muri GEX e flip, il livello più vicino in ogni direzione e l'attrazione. Il box GEX si trascina e si chiude con ×.",
+  "ja": "上部バーをスリム化：各パネルのタイトルと二重枠をなくし、チャートが広くなりました。Pulseの横に新しいレーダー：価格±5%以内の清算、GEXウォールとフリップ、各方向の最寄りレベルと引力。チャート上のGEXボックスはドラッグで移動、×で閉じられます。",
+  "ko": "상단 바를 슬림하게: 패널 제목과 이중 테두리를 없애 차트 공간이 넓어졌습니다. Pulse 옆 새 레이더: 가격 ±5% 이내 청산, GEX 월과 플립, 각 방향의 가장 가까운 레벨과 인력. 차트의 GEX 상자는 드래그로 옮기고 ×로 닫을 수 있습니다.",
+  "pt": "Barra superior mais fina: os painéis perdem títulos e molduras duplas e o gráfico ganha espaço. Novo Radar ao lado do Pulse: liquidações a 5% do preço, muros GEX e flip, o nível mais próximo em cada direção e a atração. A caixa GEX agora se arrasta e fecha com ×.",
+  "ru": "Тонкая верхняя панель: блоки без заголовков и двойных рамок, графику больше места. Новый Радар рядом с Pulse: ликвидации в пределах 5% от цены, стены GEX и флип, ближайший уровень в каждую сторону и тяга. Блок GEX на графике можно перетаскивать и закрывать ×.",
+  "tr": "Daha ince üst çubuk: paneller başlık ve çift çerçeveden kurtuldu, grafiğe daha çok yer kaldı. Pulse yanında yeni Radar: fiyatın %5 yakınındaki tasfiyeler, GEX duvarları ve flip, her yöndeki en yakın seviye ve çekim. Grafikteki GEX kutusu sürüklenir ve × ile kapanır.",
+  "uk": "Тонша верхня панель: блоки без заголовків і подвійних рамок, графіку більше місця. Новий Радар поруч із Pulse: ліквідації в межах 5% від ціни, стіни GEX і фліп, найближчий рівень у кожен бік і тяга. Блок GEX на графіку можна перетягувати й закривати ×.",
+  "zh": "更窄的顶部栏：各面板去掉标题和双边框，图表空间更大。Pulse 旁新增雷达：价格 ±5% 内的清算、GEX 墙与翻转点、各方向最近的水平和牵引方向。图表上的 GEX 框现在可拖动，并可用 × 关闭。"
+ }
+}

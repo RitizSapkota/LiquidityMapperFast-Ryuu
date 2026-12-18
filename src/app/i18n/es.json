@@ -5259,5 +5259,17 @@
  "Mostly: the Hyperliquid wallet group behind the liquidations.": "Sobre todo: el grupo de wallets de Hyperliquid detrás de las liquidaciones.",
  "The 30 largest accounts of each Hyperliquid wallet group ({read} of {total} read).": "Las 30 mayores cuentas de cada grupo de wallets de Hyperliquid ({read} de {total} leídas).",
  "A read of the levels, not a forecast. Not financial advice.": "Una lectura de los niveles, no un pronóstico. No es asesoramiento financiero.",
- "Call walls, put walls and the gamma flip of BTC options on Deribit.": "Muros de calls, de puts y gamma flip de las opciones de BTC en Deribit."
+ "Call walls, put walls and the gamma flip of BTC options on Deribit.": "Muros de calls, de puts y gamma flip de las opciones de BTC en Deribit.",
+ "Turn GEX levels off": "Desactivar niveles GEX",
+ "GEX levels: the choices, every expiry and the US options calendar. Drag to move.": "Niveles GEX: opciones, cada vencimiento y el calendario de opciones de EE. UU. Arrastra para mover.",
+ "Radar: liquidations within 5% of the price (shorts above, longs below), the GEX walls and gamma flip, the nearest level each way and where the larger pool lies. A read of the levels, not a forecast. Not financial advice.": "Radar: liquidaciones a menos del 5 % del precio (shorts arriba, longs abajo), los muros GEX y el gamma flip, el nivel más cercano en cada dirección y dónde está el mayor bloque. Una lectura de los niveles, no un pronóstico. No es asesoramiento financiero.",
+ "Radar ±5%": "Radar ±5 %",
+ "Shorts {usd}": "Shorts {usd}",
+ "Longs {usd}": "Longs {usd}",
+ "Pull –": "Atracción –",
+ "Pull even": "Atracción pareja",
+ "Pull ↑ {pct}%": "Atracción ↑ {pct} %",
+ "Pull ↓ {pct}%": "Atracción ↓ {pct} %",
+ "−γ moves can run": "−γ los movimientos pueden extenderse",
+ "+γ moves damped": "+γ movimientos amortiguados"
 }

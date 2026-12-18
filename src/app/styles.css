@@ -3283,3 +3283,39 @@ html[data-layout^="phone"].xs-tabs :is(.dm-tab, .ct-tab, .tw-tab, .wl-tab).on { 
 @media (max-width: 600px) { .gex-table { font-size: 11px; } .gex-table :is(th, td):nth-child(5) { display: none; } }
 .gex-table td small { display: block; }
 .gex-table tr.gex-sum td { font-weight: 700; border-top: 1px solid var(--line); }
+
+/* Ryuu (2026-12-18, owner: "massive space - its taking 20% of the screen and could give more space to the charts"): the slim top bar. The
+   decks lose their titles and double frames and their rows close up, so the bar is about two controls high; Office switch `slimbar`. */
+:root:not([data-ryuu-off~="slimbar"]) .toolbar.cockpit { padding: 2px 4px 2px; gap: 2px 3px; }
+:root:not([data-ryuu-off~="slimbar"]) .toolbar.cockpit > .deck { padding: 2px 3px; border: 1px solid color-mix(in srgb, var(--edge, var(--line)) 55%, var(--line)) !important; border-image: none !important; box-shadow: none; }
+:root:not([data-ryuu-off~="slimbar"]) .toolbar.cockpit > .deck > legend { display: none; }
+:root:not([data-ryuu-off~="slimbar"]) .toolbar.cockpit :is(button, select) { height: 20px; }
+:root:not([data-ryuu-off~="slimbar"]) .toolbar.cockpit .deck-row { gap: 2px; }
+:root:not([data-ryuu-off~="slimbar"]) .toolbar.cockpit .deck > .deck-row + .deck-row { margin-top: 1px; }
+:root:not([data-ryuu-off~="slimbar"]) .toolbar.cockpit .deck.deck-grid { gap: 1px 2px; }
+:root:not([data-ryuu-off~="slimbar"]) .toolbar.cockpit .deck-tools > .bar-collapse { top: 1px; }
+
+/* GEX box: dragged by its body, × turns the levels off. */
+.gex-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 3px 3px 8px; cursor: grab; user-select: none; touch-action: none; }
+.gex-chip.dragging { cursor: grabbing; opacity: .9; }
+.gex-chip-t { overflow: hidden; text-overflow: ellipsis; }
+.gex-chip-x { flex: none; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--muted); font: 700 14px/1 system-ui; cursor: pointer; }
+.gex-chip-x:hover { background: color-mix(in srgb, var(--text) 14%, transparent); color: var(--text); }
+
+/* Radar (guide/radar.ts) in the Pulse box: the ±5 % strip, then the nearest levels and the pull. */
+.deck-pulse .rd { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; height: 40px; overflow: hidden; }
+.deck-pulse .rd-title { height: 38px; writing-mode: vertical-rl; transform: rotate(180deg); font: 700 9px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); text-align: center; }
+.deck-pulse .rd-canvas { flex: 1 1 200px; min-width: 120px; max-width: 520px; width: 200px; height: 38px; display: block; }
+.deck-pulse .rd-text { display: grid; align-content: center; gap: 1px; font: 600 11px/1.25 var(--mono); white-space: nowrap; min-width: 0; }
+.deck-pulse .rd-line { overflow: hidden; text-overflow: ellipsis; }
+.deck-pulse .rd-line.up { color: var(--bid, #2ecc71); }
+.deck-pulse .rd-line.down { color: var(--ask, #ff5c5c); }
+.deck-pulse .rd-state { color: var(--muted); }
+.deck-pulse .rd-state[data-state="up"] { color: var(--bid, #2ecc71); }
+.deck-pulse .rd-state[data-state="down"] { color: var(--ask, #ff5c5c); }
+:root[data-ryuu-off~="radar"] .ryuu-flag-radar { display: none !important; }
+@media (max-width: 1699px) { .deck-pulse:has(.rd) { flex: 1 1 0; } .deck-pulse .rd-title { display: none; } .deck-pulse .rd-text { display: none; } .deck-pulse .rd-canvas { min-width: 80px; flex-basis: 120px; } }
+/* The Pulse box's parts side by side: as a deck it was a column, its strip over its gauge, and that alone set the bar's height. */
+.toolbar .deck.deck-pulse { flex-direction: row; align-items: center; }
+/* The Pulse box takes the room the other decks leave, never asks for its own: what it holds never wraps the bar (toolbar.ts #fit). */
+.toolbar .deck.deck-pulse { contain: inline-size; }

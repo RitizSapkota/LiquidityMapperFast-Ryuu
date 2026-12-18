@@ -1231,6 +1231,8 @@ export class Toolbar {
   placePositions(button: HTMLElement | null): void { this.#positions = button; this.#arrange(); }
   /** Ryuu (2026-12-15): the full terminal's Cohorts switches (cohort layers and wallet bubbles), handed over by the page: a Cohorts section of Indicators. */
   #cohortBtns: HTMLElement[] = [];
+  /** Ryuu (2026-12-18): the Pulse box, where main.ts puts the Radar (guide/radar.ts). */
+  pulseBox(): HTMLElement { return this.#pulse; }
   placeCohorts(buttons: HTMLElement[]): void { this.#cohortBtns = buttons; this.#arrange(); }
 
   /** The Plus button where Plus is on: the full bar's lit look; the compact bar's key keeps its face and says it with its light (mobile.css). */

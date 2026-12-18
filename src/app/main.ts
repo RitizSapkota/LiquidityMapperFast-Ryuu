@@ -1009,8 +1009,19 @@ async function main(): Promise<void> {
     const gb = el('button', { type: 'button', class: 'led-btn ryuu-flag-gex', textContent: t('GEX levels'), tip: t('GEX levels: the choices, every expiry and the US options calendar.') });
     const paintAll = (): void => { paint(); if (gexLayer) lampOf(gb, gexLayer.on()); };
     let gexLayer: import('./gex/layer.ts').GexLayer | null = null;
-    void import('./gex/layer.ts').then(g => { gexLayer = g.mountGex(store, chart); paintAll(); });
-    gb.onclick = () => { if (!gexLayer) return; if (!gexLayer.on()) gexLayer.set(true); gexLayer.open(); paintAll(); };
+    void import('./gex/layer.ts').then(g => {
+      gexLayer = g.mountGex(store, chart); paintAll();
+      // Ryuu (2026-12-18, owner: "in the empty space add a really advanced cool feature"): the Radar in the Pulse box (guide/radar.ts).
+      if (!switchedOff('radar')) void import('./guide/radar.ts').then(r => r.mountRadar(toolbar.pulseBox(), store,
+        { liq: () => {
+          // With the chart's levels off nothing keeps them loaded: the Radar asks for everyone's free ones itself (the map draws none).
+          const got = hub.liqLevels.matrixStandings().liq;
+          if (!got && !store.state.liqLevels.on) hub.liqLevels.ensure(currentCoin(), () => {});
+          return got;
+        }, gex: g.gexNow, wantGex: g.wantOptions, coin: () => chart.coin() }));
+    });
+    // A switch like its neighbours (owner: "i cannot … unselect it"): its box on the chart opens the choices.
+    gb.onclick = () => { if (!gexLayer) return; gexLayer.set(!gexLayer.on()); paintAll(); };
     paint(); setInterval(paintAll, 1000);
     toolbar.placeCohorts([wb, ...parts.map(([, b]) => b), gb]);
   });
