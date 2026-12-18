@@ -1,4 +1,5 @@
 import { INDICATORS, indicatorId, withIndicator } from './guide/indicators.ts';
+import { gexSettings, setGex } from './gex/settings.ts';
 import { EMBEDDED, SECOND_CHART, cleanSecondChart, syncVenues, heatOff, setHeatOff } from './ryuu-extras.ts';
 import { Hub, TIMEFRAMES } from './hub.ts';
 import { ServerSource } from './server-source.ts';
@@ -839,6 +840,7 @@ async function main(): Promise<void> {
       { id: 'absorption', name: t('Absorption'), about: t('Where heavy market orders hit resting size and price did not move.'), group: 'chart', on: () => store.state.absorption.on, set: on => store.set({ absorption: { ...store.state.absorption, on } }) },
       { id: 'highlight', name: t('Big trades'), about: t('Large single trades highlighted on the chart.'), group: 'chart', on: () => store.state.highlight.on, set: on => store.set({ highlight: { ...store.state.highlight, on } }) },
       { id: 'signals', name: t('Order-flow signals'), about: t('Labels on the candles where buying and selling did something unusual: absorption, exhaustion, divergence, trapped traders. Patterns, not predictions.'), group: 'flow', on: signalsOn, set: setSignals },
+      { id: 'gex', name: t('GEX levels'), about: t('Call walls, put walls and the gamma flip of BTC options on Deribit.'), group: 'flow', on: () => gexSettings().on && !switchedOff('gex'), set: on => setGex({ on }) },
       { id: 'news', name: t('News on the chart'), about: t('Headlines marked at the time they came out, the latest beside the price.'), group: 'flow', on: chartNewsOn, set: setChartNews },
       showRow('footprint', t('Footprint'), t('Each candle split into buying and selling at every price.'), 'flow', 'footprint'),
       showRow('bubbles', t('Trade bubbles'), t('Large market orders as bubbles, sized by their dollar value.'), 'flow', 'bubbles'),
@@ -996,15 +998,21 @@ async function main(): Promise<void> {
   if (!freeDelayMinutes()) void import('./guide/dom-ladder.ts').then(m => m.mountDom(store, take => { const before = hub.onLivePrints; hub.onLivePrints = live => { before(live); take(live); }; }));
   if (!SECOND_CHART && !EMBEDDED) void Promise.all([import('./wallets/bubbles.ts'), import('./guide/cohort-layers.ts')]).then(([m, c]) => {
     const chart = { plotBox: () => heat.plotBox(), yOfPrice: (p: number) => heat.yOfPrice(p), priceAtY: (y: number) => heat.priceAtY(y), mark: () => store.state.mark.price, coin: () => currentCoin().coin };
-    const layers = c.mountCohortLayers(store, chart);
+    const layers = c.mountCohortLayers(store, chart, () => hub.liqLevels.matrixStandings());
     const bubbles = m.mountWalletBubbles(store, chart, { barsOn: () => layers.on('bars') });
     const lampOf = (b: HTMLElement, on: boolean): void => { const st = on ? 'on' : 'off'; if (b.dataset.state !== st) b.dataset.state = st; };
     const w = m.bubblesMenuWords(), wb = el('button', { type: 'button', class: 'led-btn ryuu-flag-wbubbles', textContent: w.title, tip: w.sub });
     wb.onclick = () => { bubbles.set(!bubbles.on()); lampOf(wb, bubbles.on()); };
     const parts = c.PARTS.map(x => { const b = el('button', { type: 'button', class: 'led-btn', textContent: x.title, tip: x.sub }); b.onclick = () => { layers.set(x.key, !layers.on(x.key)); lampOf(b, layers.on(x.key)); }; return [x.key, b] as const; });
     const paint = (): void => { lampOf(wb, bubbles.on()); for (const [k, b] of parts) lampOf(b, layers.on(k)); };
-    paint(); setInterval(paint, 1000);
-    toolbar.placeCohorts([wb, ...parts.map(([, b]) => b)]);
+    // Ryuu (2026-12-18, owner: "New feature we need"): GEX levels from Deribit's BTC options (gex/).
+    const gb = el('button', { type: 'button', class: 'led-btn ryuu-flag-gex', textContent: t('GEX levels'), tip: t('GEX levels: the choices, every expiry and the US options calendar.') });
+    const paintAll = (): void => { paint(); if (gexLayer) lampOf(gb, gexLayer.on()); };
+    let gexLayer: import('./gex/layer.ts').GexLayer | null = null;
+    void import('./gex/layer.ts').then(g => { gexLayer = g.mountGex(store, chart); paintAll(); });
+    gb.onclick = () => { if (!gexLayer) return; if (!gexLayer.on()) gexLayer.set(true); gexLayer.open(); paintAll(); };
+    paint(); setInterval(paintAll, 1000);
+    toolbar.placeCohorts([wb, ...parts.map(([, b]) => b), gb]);
   });
   addEventListener('ryuu-heat', () => heat.invalidate());
   // Ryuu (2026-12-15): the Book check, each exchange's own book beside the map's (bookcheck/).

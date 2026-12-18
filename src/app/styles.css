@@ -3253,3 +3253,33 @@ html[data-layout^="phone"].xs-tabs .wl-tab { right: calc(6px + 3 * (var(--xs-w, 
 html[data-layout^="phone"].xs-tabs .ct-tab .ct-dot { top: 2px; left: 2px; }
 /* Open, a tab keeps its place in the row: its panel opens under the bar, and the tab, lit, closes it. */
 html[data-layout^="phone"].xs-tabs :is(.dm-tab, .ct-tab, .tw-tab, .wl-tab).on { z-index: 61; }
+
+/* Ryuu (2026-12-18): GEX levels (src/app/gex/layer.ts): lines over the plot, a chip with the net gamma, the sheet's tabs and tables. */
+:root[data-ryuu-off~="gex"] :is(.ryuu-flag-gex, .gex-layer) { display: none !important; }
+.gex-layer { position: fixed; z-index: 6; pointer-events: none; }
+.gex-layer[hidden] { display: none; }
+.gex-lines { position: absolute; inset: 0; }
+.gex-chip { position: absolute; left: 44px; top: 40px; pointer-events: auto; font: 600 11px/1 var(--font-ui, system-ui); padding: 5px 8px; border-radius: 6px; border: 1px solid var(--line); background: color-mix(in srgb, var(--panel) 88%, transparent); color: var(--text); cursor: pointer; max-width: calc(100% - 16px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gex-chip:hover { border-color: var(--accent); }
+.gex-sheet { display: grid; gap: 10px; }
+.gex-tabs, .gex-mode { display: flex; gap: 4px; }
+.gex-tabs button, .gex-mode button { flex: 1; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; cursor: pointer; }
+.gex-tabs button.on, .gex-mode button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); }
+.gex-mode[hidden] { display: none; }
+.gex-pane { display: grid; gap: 10px; }
+.gex-pane h4 { margin: 2px 0; font-size: 13px; }
+.gex-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.gex-row.col { flex-direction: column; align-items: stretch; gap: 6px; }
+.gex-row span { display: grid; gap: 2px; }
+.gex-row small, .gex-note, .gex-table small { color: var(--muted); font-size: 11px; }
+.gex-select { width: 100%; padding: 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; }
+.gex-table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.gex-table th { text-align: right; color: var(--muted); font-weight: 600; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+.gex-table td { text-align: right; padding: 5px 6px; border-bottom: 1px solid color-mix(in srgb, var(--line) 50%, transparent); }
+.gex-table :is(th, td):first-child, .gex-table td:nth-child(2):not(:last-child) small { text-align: left; }
+.gex-table td:first-child { display: grid; gap: 1px; text-align: left; }
+.gex-table tr.big td:first-child b { color: var(--accent); }
+.gex-total { background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 22%, transparent) var(--w, 0%), transparent var(--w, 0%)); }
+@media (max-width: 600px) { .gex-table { font-size: 11px; } .gex-table :is(th, td):nth-child(5) { display: none; } }
+.gex-table td small { display: block; }
+.gex-table tr.gex-sum td { font-weight: 700; border-top: 1px solid var(--line); }

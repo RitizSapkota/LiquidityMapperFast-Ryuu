@@ -3,6 +3,9 @@ import type { RiskChart } from './risk-calc.ts';
 import { paletteOf } from '../theme.ts';
 import { pixelRatio } from '../pixel-ratio.ts';
 import { switchedOff } from './announce.ts';
+import { t } from '../i18n.ts';
+import { onTheWay, standingBelow, type LiqStanding } from '../liq-levels.ts';
+import { setMatrixWants } from '../liq-view.ts';
 import { useCohorts, cohortView, cohortVersion, setCohortCoin, mostly, groupIndex, usd, type CohortView, type Exposure, type Trigger } from './cohort-feed.ts';
 
 /**
@@ -52,7 +55,31 @@ export function matrixRows(v: Pick<CohortView, 'price' | 'liqs' | 'triggers'> & 
     const liq = sum(l), stops = sum(t.filter(x => x.kind === 'stop')), tp = sum(t.filter(x => x.kind === 'tp'));
     rows.push({ step: s, price: level, liq, coin: level ? liq / level : 0, mostly: v.groups ? mostly(v as CohortView, l) : null, stops, tp, ratio: tp ? (liq + stops) / tp : null, badge: '' });
   }
-  // Density of forced flow per 1 % of move, step by step from the price outwards on each side; badges against that side's average.
+  markBadges(rows);
+  return rows;
+}
+
+/**
+ * Ryuu (2026-12-18, owner: "our if price gets here don't work"): the table from the chart's own levels (liq-levels.ts `matrixStandings`):
+ * every tracked trader's liquidations and stops a move would set off, and the take profits it would fill on the way, at once and in full,
+ * where the wallet groups' 30 largest accounts each left most rows empty and took minutes to read. Exported for the tests.
+ */
+export interface LevelStandings { liq: LiqStanding | null; stops: LiqStanding | null; takes: LiqStanding | null }
+export function levelRows(st: LevelStandings, px: number, steps: readonly number[] = STEPS): MatrixRow[] {
+  const both = (s: LiqStanding | null, lo: number, hi: number): number => s
+    ? Math.max(0, standingBelow(s, 'long', hi) - standingBelow(s, 'long', lo)) + Math.max(0, standingBelow(s, 'short', hi) - standingBelow(s, 'short', lo)) : 0;
+  const rows = steps.map((s): MatrixRow => {
+    const level = px * (1 + s / 100);
+    const liq = st.liq ? onTheWay(st.liq, px, level)?.usd ?? 0 : 0, stops = st.stops ? onTheWay(st.stops, px, level)?.usd ?? 0 : 0;
+    const tp = both(st.takes, Math.min(px, level), Math.max(px, level));
+    return { step: s, price: level, liq, coin: level ? liq / level : 0, mostly: null, stops, tp, ratio: tp ? (liq + stops) / tp : null, badge: '' };
+  });
+  markBadges(rows);
+  return rows;
+}
+
+/** Density of forced flow per 1 % of move, step by step from the price outwards on each side; badges against that side's average. */
+function markBadges(rows: MatrixRow[]): void {
   for (const dir of [1, -1]) {
     const side = rows.filter(r => Math.sign(r.step) === dir).sort((a, b) => Math.abs(a.step) - Math.abs(b.step));
     let prevStep = 0, prevFuel = 0;
@@ -60,19 +87,18 @@ export function matrixRows(v: Pick<CohortView, 'price' | 'liqs' | 'triggers'> & 
     const live = dens.filter(x => x.d > 0), mean = live.length ? live.reduce((a, x) => a + x.d, 0) / live.length : 0;
     for (const x of dens) if (mean && x.d >= 4 * mean && x.inc >= 1e6) x.r.badge = 'Extreme'; else if (mean && x.d >= 2 * mean && x.inc >= 250_000) x.r.badge = 'Overweight';
   }
-  return rows;
 }
 
 export interface CohortLayers { on(part: Part): boolean; set(part: Part, on: boolean): void }
 
-export function mountCohortLayers(store: Store, chart: RiskChart): CohortLayers {
+export function mountCohortLayers(store: Store, chart: RiskChart, levels?: () => LevelStandings | null): CohortLayers {
   const saved: Saved = (() => { try { return { matrix: false, bars: false, winners: false, sentiment: false, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') } as Saved; } catch { return { matrix: false, bars: false, winners: false, sentiment: false }; } })();
   const write = (): void => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch { /* storage off */ } };
 
   const root = h('div', 'co-layers ryuu-flag-cohortchart');
   const bars = h('canvas', 'co-bars'), legend = h('div', 'co-legend');
   const matrix = h('section', 'co-matrix'), mHead = h('header', 'co-mhead'), mTitle = h('b'), mClose = h('button', 'co-x', '×'), mBody = h('div', 'co-mbody'), mFoot = h('p', 'co-foot');
-  mClose.type = 'button'; mClose.title = 'Hide If Price Gets Here'; mClose.onclick = () => set('matrix', false);
+  mClose.type = 'button'; mClose.title = t('Hide If price gets here'); mClose.onclick = () => set('matrix', false);
   mHead.append(mTitle, mClose); matrix.append(mHead, mBody, mFoot);
   const win = h('section', 'co-win'), wHead = h('header', 'co-whead'), wCanvas = h('canvas', 'co-wchart'), wFoot = h('p', 'co-foot');
   win.append(wHead, wCanvas, wFoot);
@@ -147,25 +173,33 @@ export function mountCohortLayers(store: Store, chart: RiskChart): CohortLayers 
   }
 
   function paintMatrix(v: CohortView | null): void {
-    mTitle.textContent = `If price gets here · ${v?.coin ?? ''}`;
-    if (!v || !v.price) { mBody.replaceChildren(h('p', 'co-empty', 'Loading the wallet groups…')); mFoot.textContent = ''; return; }
-    const rows = matrixRows(v);
-    const t = h('table', 'co-table'), head = h('tr');
-    for (const c of ['Level', 'Price', 'Liq $', 'Liq coin', 'Mostly', 'Stops', 'TP', 'Ratio', '']) head.append(h('th', '', c));
-    t.append(head);
+    const coin = chart.coin(), px = chart.mark() || v?.price || 0, st = levels?.() ?? null;
+    mTitle.textContent = `${t('If price gets here')} · ${coin}`;
+    const fromLevels = !!st && !!(st.liq || st.stops || st.takes) && px > 0;
+    if (!fromLevels && (!v || !v.price)) { mBody.replaceChildren(h('p', 'co-empty', t('Reading the levels…'))); mFoot.textContent = ''; return; }
+    const rows = fromLevels ? levelRows(st!, px) : matrixRows(v!);
+    // Which wallet group stands behind the liquidations of each row, where the groups are read (cohort-feed.ts): the levels have no names.
+    if (fromLevels && v?.price && v.groups) { const named = matrixRows(v); rows.forEach((r, i) => { r.mostly = named[i]?.mostly ?? null; }); }
+    const tb = h('table', 'co-table'), head = h('tr');
+    for (const c of [t('Level'), t('Price'), t('Liq $'), t('Liq coin'), t('Mostly'), t('Stops'), t('TP'), t('Ratio'), '']) head.append(h('th', '', c));
+    tb.append(head);
     const coinFmt = (n: number): string => n >= 100 ? n.toLocaleString('en-US', { maximumFractionDigits: 0 }) : n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+    const badgeWord = (b: MatrixRow['badge']): string => b === 'Extreme' ? t('Extreme') : t('Overweight');
     rows.forEach((r, i) => {
-      if (i > 0 && rows[i - 1]!.step > 0 && r.step < 0) { const now = h('tr', 'co-now'), td = h('td', '', `Price now ${fmtPx(v.price)}`); td.colSpan = 9; now.append(td); t.append(now); }
+      if (i > 0 && rows[i - 1]!.step > 0 && r.step < 0) { const now = h('tr', 'co-now'), td = h('td', '', t('Price now {price}', { price: fmtPx(px) })); td.colSpan = 9; now.append(td); tb.append(now); }
       const tr = h('tr', r.step > 0 ? 'up' : 'down');
       tr.append(h('td', 'co-lvl', `${r.step > 0 ? '+' : '−'}${Math.abs(r.step)}%`), h('td', '', fmtPx(r.price)), h('td', 'co-liq', r.liq ? usd(r.liq) : '–'), h('td', '', r.liq ? coinFmt(r.coin) : '–'),
         h('td', 'co-who', r.mostly ? `${r.mostly.name} ${r.mostly.pct}%` : '–'), h('td', 'co-stop', r.stops ? usd(r.stops) : '–'), h('td', 'co-tp', r.tp ? usd(r.tp) : '–'),
-        h('td', '', r.ratio == null ? (r.liq + r.stops ? 'no TP' : '–') : `${r.ratio.toFixed(1)}×`));
-      const badge = h('td'); if (r.badge) badge.append(h('span', `co-badge ${r.badge.toLowerCase()}`, r.badge)); tr.append(badge);
-      t.append(tr);
+        h('td', '', r.ratio == null ? (r.liq + r.stops ? t('no TP') : '–') : `${r.ratio.toFixed(1)}×`));
+      const badge = h('td'); if (r.badge) badge.append(h('span', `co-badge ${r.badge.toLowerCase()}`, badgeWord(r.badge))); tr.append(badge);
+      tb.append(tr);
     });
-    mBody.replaceChildren(t);
-    mFoot.textContent = `Running totals from the price to each level. Ratio: (liquidations + stops) ÷ take-profits. Overweight / Extreme: 2× / 4× the average dollars per 1 % of move on that side. `
-      + `The 30 largest accounts of each Hyperliquid wallet group (${v.accountsRead} of ${v.accountsTotal} read, ${ago(v.positionsAt)}; stops and take-profits ${ago(v.ordersAt)}). Hyperliquid public data. Not financial advice.`;
+    mBody.replaceChildren(tb);
+    const rules = t('Running totals from the price to each level. Ratio: (liquidations + stops) ÷ take profits. Overweight / Extreme: 2× / 4× the average dollars per 1 % of move on that side.');
+    const source = fromLevels
+      ? `${t('From the chart\'s liquidation, stop and take-profit levels (the traders chosen in Liq levels).')}${st!.stops && st!.takes ? '' : ` ${t('Stops and take profits come with Plus, once they are read.')}`}${v?.groups ? ` ${t('Mostly: the Hyperliquid wallet group behind the liquidations.')}` : ''}`
+      : t('The 30 largest accounts of each Hyperliquid wallet group ({read} of {total} read).', { read: String(v!.accountsRead), total: String(v!.accountsTotal) });
+    mFoot.textContent = `${rules} ${source} ${t('A read of the levels, not a forecast. Not financial advice.')}`;
   }
 
   function paintWinners(v: CohortView | null): void {
@@ -213,6 +247,7 @@ export function mountCohortLayers(store: Store, chart: RiskChart): CohortLayers 
 
   function frame(): void {
     raf = 0;
+    setMatrixWants(!!levels && saved.matrix && live());
     if (!live()) { root.hidden = true; return; }
     root.hidden = false;
     setCohortCoin(chart.coin(), chart.mark);

@@ -1539,6 +1539,14 @@ export class LiqLevelsSource implements LiqSet {
   taken(): { long: Taken; short: Taken } | null { return this.#main()?.derive(this.candles).taken ?? null; }
   /** What stands of each side, added up, for the profile column. */
   standing(): LiqStanding | null { return this.#main()?.derive(this.candles).standing ?? null; }
+  /**
+   * Ryuu (2026-12-18, owner: "our if price gets here don't work"): the view's traders' liquidations, stops and take profits each apart,
+   * whatever the view draws, for the If price gets here table (guide/cohort-layers.ts); each null while it is not held.
+   */
+  matrixStandings(): { liq: LiqStanding | null; stops: LiqStanding | null; takes: LiqStanding | null } {
+    const l = this.#liqLayer(), o = this.#orders();
+    return { liq: l ? l.derive(this.candles).standing : null, stops: o ? o.stops.derive(this.candles).standing : null, takes: o ? o.takes.derive(this.candles).standing : null };
+  }
   /** Liquidations and stops apart while the view adds them up (see `LiqParts`), else null. */
   partStandings(): LiqParts | null {
     const main = this.#main();

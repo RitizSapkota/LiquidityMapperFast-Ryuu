@@ -98,6 +98,8 @@ export const DEFAULTS = {
   flag_dom: 'everyone',
   flag_phonebar: 'everyone',
   flag_fptype: 'everyone',
+  // Ryuu (2026-12-18, owner): GEX levels from Deribit's BTC options (src/app/gex/).
+  flag_gex: 'everyone',
   flag_levels: 'everyone',
   // Ryuu (2026-12-17, owner): the Pulse box on the toolbar (market pulse strip and mood gauge; src/app/guide/pulse.ts).
   flag_pulse: 'everyone',

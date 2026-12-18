@@ -295,8 +295,14 @@ export function liveAsk(s: LiqChoice): { view: LiqView; right: LiqView | null; a
   // is drawn too: its files and its snapshots count where the candles that take levels away start (Sol, review 2026-11-29: a column drawn from
   // a file only kept loaded could keep an order price had crossed before midnight UTC).
   if (phoneDrawn) for (const v of phoneDrawn(s)) add(v);
+  // The If price gets here table's stops and take profits, of the traders the view draws, while it shows (guide/cohort-layers.ts).
+  if (matrixWants && plusOn()) add({ liq: true, stops: true, takes: true, group: view.group });
   return { view, right, also, warm: plusOn() ? warmViews : [] };
 }
+
+let matrixWants = false;
+/** Ryuu (2026-12-18): the If price gets here table is open, so its stops and take profits are asked for whatever the chart draws (`liveAsk`). */
+export const setMatrixWants = (on: boolean): void => { matrixWants = on; };
 
 let phoneDrawn: ((s: LiqChoice) => readonly LiqView[]) | null = null;
 /**

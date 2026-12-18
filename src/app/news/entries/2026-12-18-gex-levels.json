@@ -1,0 +1,19 @@
+{
+ "id": "2026-12-18-gex-levels",
+ "date": "2026-12-18",
+ "kind": "new",
+ "text": {
+  "en": "GEX levels: call walls, put walls and the gamma flip of BTC options on Deribit drawn on the chart, by expiry or all together, with every expiry's open interest and the US options calendar (VIX, CME Bitcoin, witching). If price gets here now reads the chart's own levels in full.",
+  "de": "GEX-Level: Call-Walls, Put-Walls und Gamma-Flip der BTC-Optionen auf Deribit im Chart, je Verfall oder zusammen, mit dem Open Interest jedes Verfalls und dem US-Optionskalender (VIX, CME-Bitcoin, Hexensabbat). „Wenn der Kurs hierher kommt“ liest jetzt die Level des Charts vollständig.",
+  "es": "Niveles GEX: muros de calls, de puts y gamma flip de las opciones de BTC en Deribit en el gráfico, por vencimiento o juntos, con el interés abierto de cada vencimiento y el calendario de opciones de EE. UU. (VIX, Bitcoin del CME). «Si el precio llega aquí» ya lee los niveles del gráfico completos.",
+  "fr": "Niveaux GEX : murs de calls, de puts et gamma flip des options BTC sur Deribit sur le graphique, par échéance ou ensemble, avec l'intérêt ouvert de chaque échéance et le calendrier des options américaines (VIX, Bitcoin CME). « Si le prix arrive ici » lit désormais tous les niveaux du graphique.",
+  "it": "Livelli GEX: muri call, muri put e gamma flip delle opzioni BTC su Deribit sul grafico, per scadenza o insieme, con l'open interest di ogni scadenza e il calendario opzioni USA (VIX, Bitcoin CME, witching). «Se il prezzo arriva qui» ora legge per intero i livelli del grafico.",
+  "ja": "GEXレベル：DeribitのBTCオプションのコールウォール、プットウォール、ガンマフリップをチャートに表示。満期別または合算、各満期の建玉、米国オプションカレンダー（VIX、CMEビットコイン、ウィッチング）付き。「価格がここに来たら」はチャートのレベルを完全に読むようになりました。",
+  "ko": "GEX 레벨: Deribit BTC 옵션의 콜 월, 풋 월, 감마 플립을 차트에 표시. 만기별 또는 합산, 만기별 미결제약정과 미국 옵션 캘린더(VIX, CME 비트코인, 위칭) 포함. '가격이 여기 오면'은 이제 차트 레벨 전체를 읽습니다.",
+  "pt": "Níveis GEX: muros de calls, de puts e gamma flip das opções de BTC na Deribit no gráfico, por vencimento ou juntos, com o interesse aberto de cada vencimento e o calendário de opções dos EUA (VIX, Bitcoin da CME). «Se o preço chegar aqui» agora lê todos os níveis do gráfico.",
+  "ru": "Уровни GEX: колл-стены, пут-стены и гамма-флип опционов BTC на Deribit на графике, по экспирации или вместе, с открытым интересом каждой экспирации и календарём опционов США (VIX, биткоин CME). «Если цена дойдёт сюда» теперь читает все уровни графика.",
+  "tr": "GEX seviyeleri: Deribit'teki BTC opsiyonlarının call duvarları, put duvarları ve gamma flip'i grafikte, vadeye göre ya da toplu, her vadenin açık pozisyonu ve ABD opsiyon takvimiyle (VIX, CME Bitcoin). 'Fiyat buraya gelirse' artık grafiğin seviyelerini tam okuyor.",
+  "uk": "Рівні GEX: кол-стіни, пут-стіни та гамма-фліп опціонів BTC на Deribit на графіку, за експірацією або разом, з відкритим інтересом кожної експірації та календарем опціонів США (VIX, біткоїн CME). «Якщо ціна дійде сюди» тепер читає всі рівні графіка.",
+  "zh": "GEX 水平：在图表上显示 Deribit BTC 期权的看涨墙、看跌墙和 Gamma 翻转点，可按到期日或合并查看，并附各到期日未平仓量和美国期权日历（VIX、CME 比特币、巫日）。“如果价格到这里”现在完整读取图表自身的水平。"
+ }
+}
