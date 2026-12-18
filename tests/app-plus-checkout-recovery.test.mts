@@ -238,7 +238,7 @@ test('the answers of design 6.4: taken, dropped, asked again, ran out, too many 
   // The server would not set Plus up for it (N3): write in with the receipt.
   for (const answer of [err(403, 'not_active', undefined, { status: 'canceled' }), err(403, 'not_paid', undefined, { status: 'draft' }), err(403, 'wrong_price'), err(403, 'no_subscription'), err(404, 'not_found')]) {
     const r = await run([answer]);
-    assert.deepEqual(r.out, { kind: 'no', text: 'The payment went through, but the server would not set up Plus for it. Write to support@liquiditymapper.com with your receipt; nothing is lost.' }, JSON.stringify(answer.body));
+    assert.deepEqual(r.out, { kind: 'no', text: 'The payment went through, but the server would not set up Plus for it. Write to support@ryuucapital.xyz with your receipt; nothing is lost.' }, JSON.stringify(answer.body));
     assert.ok(r.record);
   }
   // Turned down: 400, another 4xx, a refusal without the server's JSON.

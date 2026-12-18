@@ -514,6 +514,8 @@ test('stale edge copy missing expected final hour is not pinned as final and ret
 
   // Pending flow gap past `through`: ask flow() covering [OPEN, OPEN + 15m) where coverage is missing.
   await source.flow([PERP], OPEN - HOUR, OPEN + HOUR);
+  // Its coverage check runs in the background; it settles long before the next refresh (20 minutes), so let it here too.
+  await tick(10);
   // Advance clock 25m and advance `through` by 1h -> fires narrow onFlowChange!
   through = OPEN + HOUR;
   clock.now += 25 * MINUTE;
