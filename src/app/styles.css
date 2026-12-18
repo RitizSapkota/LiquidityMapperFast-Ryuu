@@ -2905,9 +2905,9 @@ html[data-layout="desktop"] .pane-head .fit-cells > .folded { display: none !imp
 .toolbar .deck-maptools .map-draw::before { left: 7px; }
 .toolbar .deck-maptools .map-draw .draw-glyph { width: 14px; height: 14px; }
 .toolbar .deck-maptools .map-draw-phone { display: none; }
-[data-bar="compact"]) .toolbar .deck-maptools .map-draw-phone { display: inline-flex; position: absolute; z-index: 3; top: 8px; right: calc(var(--gutter, 0px) + 8px); width: 42px; height: 36px; padding: 0 0 0 14px;
+html:is([data-layout^="phone"], [data-bar="compact"]) .toolbar .deck-maptools .map-draw-phone { display: inline-flex; position: absolute; z-index: 3; top: 8px; right: calc(var(--gutter, 0px) + 8px); width: 42px; height: 36px; padding: 0 0 0 14px;
   align-items: center; justify-content: center; border-radius: var(--radius); background: color-mix(in srgb, var(--panel) 90%, transparent); box-shadow: 3px 3px 0 var(--shadow); }
-[data-bar="compact"]) .toolbar .deck-maptools .map-draw-phone::before { left: 7px; }
+html:is([data-layout^="phone"], [data-bar="compact"]) .toolbar .deck-maptools .map-draw-phone::before { left: 7px; }
 :root:not([data-palette="desk"]) .toolbar.cockpit > .deck { margin: 1px 2px; padding: 1px 6px 5px; }
 .toolbar .deck-maptools .map-tools { gap: 4px; }
 
@@ -3046,13 +3046,12 @@ html[data-layout^="phone"] .dm-tab { min-height: 44px; }
 .phone-bar { position: fixed; left: 0; right: 0; bottom: calc(53px + env(safe-area-inset-bottom, 0px)); z-index: 30; display: flex; align-items: center; gap: 2px; height: 46px; padding: 0 6px; box-sizing: border-box; background: var(--panel); border-top: 1px solid var(--line); }
 .phone-bar[hidden] { display: none !important; }
 :root.pb-on main { padding-bottom: 46px; box-sizing: border-box; }
-.pb-pill { display: flex; align-items: center; gap: 2px; border-right: 1px solid var(--line); padding-right: 6px; margin-right: auto; }
+.pb-pill { display: flex; align-items: center; gap: 2px; border-right: 1px solid var(--line); padding-right: 6px; }
 .pb-coin, .pb-tf, .pb-btn { position: relative; white-space: nowrap; font: 700 14px/1 Inter, system-ui, sans-serif; color: var(--text); background: transparent; border: 0; border-radius: 10px; height: 38px; padding: 0 8px; cursor: pointer; }
 .pb-coin::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--ui, var(--accent)); margin-right: 6px; vertical-align: 0; }
 .pb-tf { color: var(--muted); font-weight: 600; }
 .pb-btn { width: 42px; padding: 0; font-size: 18px; color: var(--muted); }
 .pb-btn:active, .pb-coin:active, .pb-tf:active { background: color-mix(in srgb, var(--text) 10%, transparent); }
-.pb-ico { font: italic 700 15px/1 Georgia, serif; }
 .pb-badge { position: absolute; top: 2px; right: 3px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px; font: 700 10px/16px Inter, system-ui, sans-serif; background: var(--ui, var(--accent)); color: var(--on-ui, #000); }
 .pb-badge:empty { display: none; }
 .phone-bar .pb-star.on { background: transparent !important; color: var(--ui, var(--accent)) !important; box-shadow: none !important; }
@@ -3077,6 +3076,39 @@ html[data-layout^="phone"] .dm-tab { min-height: 44px; }
 @media (prefers-reduced-motion: reduce) { .pt-switch, .pt-switch::after { transition: none; } }
 /* A sheet open (the Tools list, the hub, a picker) covers the page's edge tabs too: they sat above its rows on a phone. */
 :root:has(.sheet.in) :is(.dm-tab, .ct-tab, .tw-tab, .wl-tab) { visibility: hidden; }
+/* Ryuu (2026-12-18, owner: "Make the side button like the chat and DOM etc more better and visual"): on a phone the edge tabs are a
+   column of icon buttons on the right, above the chart bar: an icon in the tab's colour over a short label, on glass. */
+html[data-layout^="phone"] :is(.dm-tab, .ct-tab, .tw-tab, .wl-tab) { top: auto; transform: none; writing-mode: horizontal-tb; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  width: 46px; height: 50px; padding: 0; box-sizing: border-box; border: 1px solid var(--line); border-right: 0; border-radius: 12px 0 0 12px;
+  background: color-mix(in srgb, var(--panel) 82%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: -2px 2px 10px rgb(0 0 0 / .35);
+  color: var(--text); font: 600 9px/1 Inter, system-ui, sans-serif; letter-spacing: .02em; }
+html[data-layout^="phone"] :is(.dm-tab, .ct-tab, .tw-tab, .wl-tab) > span { writing-mode: horizontal-tb; transform: none; overflow: visible; }
+html[data-layout^="phone"] :is(.dm-tab, .ct-tab, .tw-tab, .wl-tab) .edge-chev { display: none; }
+html[data-layout^="phone"] :is(.dm-tab, .ct-tab, .tw-tab, .wl-tab)::before { content: ''; width: 20px; height: 20px; background: var(--tab-c, var(--ui)); -webkit-mask: var(--tab-i) center / contain no-repeat; mask: var(--tab-i) center / contain no-repeat; }
+html[data-layout^="phone"] .dm-tab { --tab-i: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%205h7M4%209h10M4%2013h6M4%2017h9%22/%3E%3Cpath%20d%3D%22M14%205h6M17%209h3M13%2013h7M15%2017h5%22%20opacity%3D%22.55%22/%3E%3C/svg%3E"); --tab-c: var(--ui); bottom: calc(112px + env(safe-area-inset-bottom, 0px)); }
+html[data-layout^="phone"] .ct-tab { --tab-i: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%205h16v11H10l-5%204v-4H4z%22/%3E%3C/svg%3E"); --tab-c: #3ad8ff; bottom: calc(166px + env(safe-area-inset-bottom, 0px)); }
+html[data-layout^="phone"] .wl-tab { --tab-i: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%203.5l2.6%205.3%205.9.9-4.3%204.1%201%205.8L12%2016.9l-5.2%202.7%201-5.8-4.3-4.1%205.9-.9z%22/%3E%3C/svg%3E"); --tab-c: #ffc940; bottom: calc(220px + env(safe-area-inset-bottom, 0px)); }
+html[data-layout^="phone"] .tw-tab { --tab-i: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223%22%20y%3D%226%22%20width%3D%2218%22%20height%3D%2213%22%20rx%3D%222%22/%3E%3Cpath%20d%3D%22M3%2010h18%22/%3E%3Ccircle%20cx%3D%2216.5%22%20cy%3D%2214.5%22%20r%3D%221.2%22/%3E%3C/svg%3E"); --tab-c: var(--bid); bottom: calc(274px + env(safe-area-inset-bottom, 0px)); }
+html[data-layout^="phone"] :is(.dm-tab, .ct-tab, .tw-tab, .wl-tab):is(:active, .on) { background: color-mix(in srgb, var(--tab-c) 22%, var(--panel)); border-color: var(--tab-c); }
+html[data-layout^="phone"] .ct-tab .ct-dot { position: absolute; top: 5px; left: 6px; }
+/* The chart bar's drawing button replaces the pencil in the chart's corner on a phone. */
+:root.pb-on .map-draw-phone { display: none !important; }
+/* Ryuu (2026-12-18): the phone's Drawings sheet (guide/phone-draw.ts): tiles in groups, a star on each for Favourites. */
+.pd-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pd-cell { position: relative; }
+.pd-tile { width: 100%; min-height: 82px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 10px 6px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 12px;
+  background: color-mix(in srgb, var(--text) 5%, var(--panel)); color: var(--text); font: 500 12px/1.25 Inter, system-ui, sans-serif; text-align: center; cursor: pointer; }
+.pd-tile .draw-glyph { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.pd-tile.on { border-color: var(--ui, var(--accent)); color: var(--ui, var(--accent)); }
+.pd-star { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; border: 0; background: transparent; color: var(--muted); font-size: 15px; line-height: 1; cursor: pointer; }
+.pd-star.fav { color: var(--ui, var(--accent)); }
+.pd-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.pd-act { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: var(--text); font: 600 13px Inter, system-ui, sans-serif; cursor: pointer; }
+.pd-act .draw-glyph { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+/* The chart bar's icons, evenly spaced after the coin and timeframe. */
+.pb-icons { flex: 1; display: flex; align-items: center; justify-content: space-evenly; min-width: 0; }
+.pb-btn svg, .pb-ico svg { display: block; margin: auto; }
+.pb-ico { display: block; }
 .pb-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .pb-cell, .pb-row { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; min-height: 44px; cursor: pointer; }
 .pb-cell.on, .pb-row.on { border-color: var(--ui, var(--accent)); color: var(--ui, var(--accent)); }

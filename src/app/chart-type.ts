@@ -9,15 +9,18 @@ import { t } from './i18n.ts';
  * traded, on a map whose whole point is where real prices are; Renko, Kagi, line break, point and figure and range charts, which give up the
  * time axis the heat map is drawn on; area, baseline, HLC area and columns, which fill over the heat.
  */
-export type ChartType = 'candles' | 'outline' | 'bars' | 'line' | 'tpo';
-export const CHART_TYPES: readonly ChartType[] = ['candles', 'outline', 'bars', 'line', 'tpo'];
+// Ryuu (2026-12-18, owner: "select the type of candle to be just footprint"): the footprint as the chart type: each candle a thin OHLC bar
+// beside its footprint cells (footprint/settings.ts `style`), which show from the zoom where a row has room. Choosing it turns the footprint on.
+export type ChartType = 'candles' | 'outline' | 'bars' | 'line' | 'tpo' | 'footprint';
+export const CHART_TYPES: readonly ChartType[] = ['candles', 'outline', 'bars', 'line', 'footprint', 'tpo'];
 
-export const chartTypeName = (c: ChartType): string => ({ candles: t('Candles'), outline: t('Outline candles'), bars: t('OHLC bars'), line: t('Line'), tpo: t('TPO (market profile)') })[c];
+export const chartTypeName = (c: ChartType): string => ({ candles: t('Candles'), outline: t('Outline candles'), bars: t('OHLC bars'), line: t('Line'), tpo: t('TPO (market profile)'), footprint: t('Footprint') })[c];
 export const chartTypeTip = (c: ChartType): string => ({
   candles: t('Candles: filled bodies, drawn as outlines while live trades show so the orders inside them stay visible.'),
   outline: t('Outline candles: every body an outline, so the liquidity under the candles shows through.'),
   bars: t('OHLC bars: a line from the low to the high, the open a tick to the left and the close a tick to the right.'),
   line: t('Line: the closes joined, the lightest way to see the price over the heat.'),
+  footprint: t('Footprint: each candle a thin bar beside its cells, what was sold and bought at every price. Zoom in until the rows show; choose the cells (bid × ask, delta, volume or heat) in the Footprint panel.'),
   tpo: t('TPO: each session drawn as a market profile, a letter for every 30 minutes at each price it traded; gold box the point of control, bright rows the value area.'),
 })[c];
 
@@ -52,6 +55,7 @@ const GLYPHS: Record<ChartType, string> = {
   bars: '<path d="M8 4v16M5 8h3M8 16h3M16 6v12M13 15h3M16 9h3"/>',
   line: '<path d="M3 17l5-6 4 3 4-7 5 4"/>',
   tpo: '<path d="M4 5h4M4 9h8M4 13h12M4 17h7M4 21h3" stroke-width="2.2"/>',
+  footprint: '<path d="M12 3v18"/><path d="M10 6H6M10 10H4M10 14H7M10 18H5M14 6h3M14 10h6M14 14h4M14 18h2" stroke-width="2.4"/>',
 };
 export function chartTypeGlyph(c: ChartType): SVGSVGElement {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');

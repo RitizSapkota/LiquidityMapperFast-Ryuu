@@ -1,3 +1,4 @@
+import { switchedOff } from './announce.ts';
 import { SESSION_PRESETS } from '../traded/settings.ts';
 import type { Store } from '../store.ts';
 import type { ScriptRecord } from '../script/records.ts';
@@ -205,7 +206,7 @@ export function mountCleanChart(app: HTMLElement, host: CleanHost): void {
     const s = store.state, p = paletteOf(s.theme);
     const preset = (name: string, colors: CandleColors, type: ChartType): HTMLElement => h('button', { type: 'button', class: 'cc-preset', textContent: name, onclick: () => { store.set({ candleColors: colors, chartType: type, show: { ...store.state.show, candles: true } }); host.redraw(); paint(); } });
     const mono = p.text, hollow = p.bg;
-    const styles = h('div', { class: 'cc-seg' }, ...CHART_TYPES.filter(c => c !== 'tpo' || freeDelayMinutes() === 0).map(c => h('button', { type: 'button', class: s.chartType === c ? 'on' : '', textContent: ({ candles: 'Solid', outline: 'Hollow', bars: 'Bars', line: 'Line', tpo: 'TPO' } as const)[c], onclick: () => { store.set({ chartType: c, show: { ...store.state.show, candles: true } }); paint(); } })));
+    const styles = h('div', { class: 'cc-seg' }, ...CHART_TYPES.filter(c => ((c !== 'tpo' && c !== 'footprint') || freeDelayMinutes() === 0) && (c !== 'footprint' || !switchedOff('fptype'))).map(c => h('button', { type: 'button', class: s.chartType === c ? 'on' : '', textContent: ({ candles: 'Solid', outline: 'Hollow', bars: 'Bars', line: 'Line', tpo: 'TPO', footprint: 'Footprint' } as const)[c], onclick: () => { store.set({ chartType: c, show: { ...store.state.show, candles: true } }); paint(); } })));
     const colour = (label: string, dir: 'up' | 'down', parts: ('body' | 'border' | 'wick')[]): HTMLElement => {
       const cur = store.state.candleColors[dir][parts[0]!] ?? (dir === 'up' ? p.candleUp : p.candleDown);
       const input = h('input', { type: 'color', value: cur });

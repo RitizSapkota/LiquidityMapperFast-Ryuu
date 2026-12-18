@@ -62,6 +62,7 @@ import { paintWatermark } from '../watermark.ts';
 import { FOOTPRINT_SETTLE_MS, FootprintData, FootprintLod, VENUE_LINES, footprintLayout, footprintWant, paintFootprint, readBar, type FootprintLoad, rowCellAt, rowCellLines, statsMargin, visibilityFactor, type Bar as FootprintBar, type LodFrame, type RowCell } from './footprint.ts';
 import { besideRing, layoutInfo, measureInfoBox, paintInfoBox, type InfoColor, type InfoLine, type InfoRect } from '../infobox.ts';
 import { TrapData, trapStatusText, trapText, type Trap } from '../traps.ts';
+import { readCached, readLines, type CandleOhlc } from '../footprint/read.ts';
 import { GestureRecognizer, axisPinchScale, bindTouch, type GestureHandlers, type PinchInfo, type Pt } from '../touch.ts';
 import { PRICE_SPAN_SHARE, TIME_SPAN_MS, fitPrices, focusWindow, followPrice, holdPixel, limitFactor, liveEdgeShown, priceAtEdge, priceHeldAfter, priceRef, regionAt, wheelZoom, zoomedView } from './heat-zoom.ts';
 import { language, t, tn } from '../i18n.ts';
@@ -1516,8 +1517,15 @@ export class HeatPane {
     this.#liveMargin = span * this.#liveShare();
     // A plain candle chart (no heatmap, no levels) opens on about 100 candles, whatever depth is recorded.
     if (this.#plain(this.store.state)) { span = tf * 100; this.#liveMargin = span * 0.05; }
+    // Ryuu (2026-12-18): the Footprint type frames its last few candles, about fourteen across the plot (60 to 140 px each), the price on them.
+    let framed = prices;
+    if (this.store.state.chartType === 'footprint' && this.plotW > 0) {
+      const n = Math.max(6, Math.round(this.plotW / Math.min(140, Math.max(60, this.plotW / 14))));
+      span = tf * n; this.#liveMargin = span * this.#liveShare();
+      framed = fitPrices(recent.slice(-n), mark.price) ?? prices;
+    }
     this.#autoOff = false; this.#autoP = null;
-    this.view.set({ t0: now + this.#liveMargin - span, t1: now + this.#liveMargin, p0: prices.p0, p1: prices.p1 });
+    this.view.set({ t0: now + this.#liveMargin - span, t1: now + this.#liveMargin, p0: framed.p0, p1: framed.p1 });
     this.#priceHeld = false; this.#panDx = 0; this.#panDy = 0; this.#settlePending = false; this.#followPaused = false; this.store.set({ followLive: true });
     this.#rasteredKey = ''; this.onView(); this.invalidate();
   }
@@ -2385,7 +2393,7 @@ export class HeatPane {
         const drawn = this.candlesDrawn(state), own = drawn.indexOf(state.candles[0]!), whole = own <= 0 || drawn[own - 1]![0] >= drawn[own]![0] - tfMs;
         paintRuns(ctx, this.#footprintRuns.get(this.#footprintMarks.key, marks, drawn, tfMs, this.#footprint.step, pageNow(), { zones: fp.zones, pocs: fp.nakedPoc && whole }, v.t1), v, pw, ph, p, this.#lodFrame.barAlpha);
       }
-      paintFootprint(ctx, this.#footprint, this.#lodFrame, state.timeframe, v, pw, ph, p, this.#trapMarks(), { marks, settings: fp, ...(replaying() ? { until: pageNow() } : {}) });
+      paintFootprint(ctx, this.#footprint, this.#lodFrame, state.timeframe, v, pw, ph, p, this.#trapMarks(), { marks, settings: fp, ohlcAt: this.#ohlcAt(state), ...(replaying() ? { until: pageNow() } : {}) });
     }
     this.#startPulse();
     this.#labels.clear(); // the frame's labels begin here: the profiles' captions first, then the lines'
@@ -3899,7 +3907,8 @@ export class HeatPane {
       paintTpo(ctx, tpoSessions(rows, tf, step, v.t0, v.t1), t => v.xOf(t, pw), pr => v.yOf(pr, ph), { mono: '"JetBrains Mono", ui-monospace, monospace', value: p.dark ? '#dfe7ef' : '#1b2430', text: p.dark ? '#dfe7ef' : '#1b2430', dim: p.dark ? 'rgba(140,155,172,0.55)' : 'rgba(70,82,96,0.5)', poc: '#e8b84a', ib: '#3ad8ff', open: p.dark ? '#9aa5b1' : '#5b6672', close: '#e8b84a' });
       return;
     }
-    const kind: CandleKind = type === 'bars' ? 'bars' : type === 'outline' ? 'outline' : hollow ? 'bare' : 'filled';
+    // The Footprint type: each candle a thin OHLC bar, so its cells beside it carry the picture (chart-type.ts).
+    const kind: CandleKind = type === 'bars' || type === 'footprint' ? 'bars' : type === 'outline' ? 'outline' : hollow ? 'bare' : 'filled';
     // Where a slot has no room for a candle (`candleMinPx`) the candles drawn are longer ones made of them (`drawnTf`, `zoomedRows`; a user,
     // 2026-11-11: "need to be able to see candles on higher zoom outs"): hundreds of marks a pixel or two wide showed neither shape nor
     // direction (and a 45-day view of hourly ones was drawn at 14 frames a second, 2026-10-30). Only where even those would be too narrow
@@ -6343,6 +6352,19 @@ export class HeatPane {
   }
   #footprintUnder(x: number, t: number, price: number, pw: number): ReturnType<HeatPane['footprintCellUnder']> { return this.footprintCellUnder(x, t, price, pw); }
 
+  /**
+   * The chart's candle that starts at a time, as open, high, low and close (for the footprint's read: footprint/read.ts), or undefined where
+   * the footprint's market is not the chart's.
+   */
+  #ohlcAt(state: AppState): (t: number) => CandleOhlc | undefined {
+    let byT: Map<number, CandleOhlc> | null = null;
+    return t => {
+      if (state.seriesInstrument && state.seriesInstrument !== state.marketId) return undefined;
+      byT ??= new Map(this.candlesDrawn(state).map(c => [c[0], { open: c[1], high: c[2], low: c[3], close: c[4] }] as const));
+      return byT.get(t);
+    };
+  }
+
   /** Box the row under the pointer and say what it holds. */
   #paintFootprintPopup(ctx: CanvasRenderingContext2D, hit: NonNullable<ReturnType<HeatPane['footprintCellUnder']>>, x: number, y: number, pw: number, ph: number, touch: boolean): void {
     const p = this.#palette;
@@ -6351,8 +6373,12 @@ export class HeatPane {
     const state = this.store.state, diagonal = state.footprint.diagonal ? this.#footprintMarks.get(this.#footprint, state.barStatOptions).get(hit.bar.t)?.flags.get(hit.cell.low) : undefined;
     // As many of the row's venues by name as the pane has room for (a short map, a phone with another pane open): the rest go together.
     const markets = this.footprintMarkets(state).length;
-    let venueLines = VENUE_LINES, lines = rowCellLines(hit.cell, hit.bar, this.footprintData.step, state.timeframe, diagonal, markets, venueLines);
-    while (venueLines >= 0 && layoutInfo(() => 0, lines).height > ph - 8) lines = rowCellLines(hit.cell, hit.bar, this.footprintData.step, state.timeframe, diagonal, markets, --venueLines);
+    // Ryuu (2026-12-18): what the candle's footprint reads as, in words, first (footprint/read.ts).
+    const zones = this.#footprintMarks.get(this.#footprint, state.barStatOptions).get(hit.bar.t)?.zones ?? [];
+    const read = readCached(hit.bar, this.footprintData.step, zones, this.#ohlcAt(state)(hit.bar.t)), said = readLines(read);
+    const ruled = (rows: InfoLine[]): InfoLine[] => said.length && rows[0] ? [{ ...rows[0], rule: true }, ...rows.slice(1)] : rows;
+    let venueLines = VENUE_LINES, lines = [...said, ...ruled(rowCellLines(hit.cell, hit.bar, this.footprintData.step, state.timeframe, diagonal, markets, venueLines))];
+    while (venueLines >= 0 && layoutInfo(() => 0, lines).height > ph - 8) lines = [...said, ...ruled(rowCellLines(hit.cell, hit.bar, this.footprintData.step, state.timeframe, diagonal, markets, --venueLines))];
     paintInfoBox(ctx, lines, x, y, { x0: 0, y0: 0, x1: pw, y1: ph }, p, { placement: touch ? 'up' : 'center' });
   }
 

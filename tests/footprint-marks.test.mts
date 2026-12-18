@@ -59,7 +59,10 @@ test('a zone runs from its candle until a later one trades into it; a point of c
 test('footprint settings are read field by field', () => {
   assert.deepEqual(readFootprint(undefined), FOOTPRINT_DEFAULTS);
   assert.deepEqual([FOOTPRINT_DEFAULTS.text, FOOTPRINT_DEFAULTS.diagonal, FOOTPRINT_DEFAULTS.zones, FOOTPRINT_DEFAULTS.nakedPoc], ['split', true, false, false]);
-  assert.deepEqual(readFootprint({ text: 'delta', diagonal: false, zones: true, nakedPoc: 'yes', markets: 'all' }), { text: 'delta', diagonal: false, zones: true, nakedPoc: false, markets: 'all', widths: 'sqrt' });
+  assert.deepEqual(readFootprint({ text: 'delta', diagonal: false, zones: true, nakedPoc: 'yes', markets: 'all' }), { text: 'delta', diagonal: false, zones: true, nakedPoc: false, markets: 'all', widths: 'sqrt', style: 'cluster', labels: true });
+  // Ryuu (2026-12-18): the cells' style, bid × ask (the Tetris cluster) until another is chosen.
+  assert.equal(readFootprint({ style: 'heat' }).style, 'heat');
+  assert.equal(readFootprint({ style: 'tetris' }).style, 'cluster');
   assert.equal(readFootprint({ widths: 'log' }).widths, 'log');
   assert.equal(readFootprint({ widths: 'cubic' }).widths, 'sqrt', 'square root until chosen');
   assert.equal(FOOTPRINT_DEFAULTS.markets, 'all', 'every venue added together until the chart market is chosen');

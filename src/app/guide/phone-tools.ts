@@ -7,12 +7,13 @@ import { openSheet } from '../sheet.ts';
  * every study, panel and library indicator of the phone's chart in one sheet, in groups. A row lit is on, a dimmed row off; tapping the row
  * switches it, its "?" opens a line on what it shows. The page hands over the rows (what each reads and switches).
  */
-export type ToolGroup = 'flow' | 'studies' | 'panels' | 'library' | 'scripts';
+export type ToolGroup = 'chart' | 'flow' | 'studies' | 'panels' | 'library' | 'scripts';
 export interface ToolRow { id: string; name: string; about: string; group: ToolGroup; on(): boolean; set(on: boolean): void }
 
 /** The groups in order with their headings (exported for the tests). */
 export function toolGroups(): { id: ToolGroup; label: string }[] {
   return [
+    { id: 'chart', label: t('Chart') },
     { id: 'flow', label: t('Ryuu order flow') },
     { id: 'studies', label: t('Studies') },
     { id: 'panels', label: t('Panels under the chart') },

@@ -97,6 +97,7 @@ export const DEFAULTS = {
   flag_breaking: 'everyone',
   flag_dom: 'everyone',
   flag_phonebar: 'everyone',
+  flag_fptype: 'everyone',
   flag_levels: 'everyone',
   // Ryuu (2026-12-17, owner): the Pulse box on the toolbar (market pulse strip and mood gauge; src/app/guide/pulse.ts).
   flag_pulse: 'everyone',

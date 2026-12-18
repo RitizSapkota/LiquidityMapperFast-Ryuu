@@ -1,5 +1,5 @@
 import { INDICATORS, indicatorId, withIndicator } from './guide/indicators.ts';
-import { EMBEDDED, SECOND_CHART, cleanSecondChart, syncVenues } from './ryuu-extras.ts';
+import { EMBEDDED, SECOND_CHART, cleanSecondChart, syncVenues, heatOff, setHeatOff } from './ryuu-extras.ts';
 import { Hub, TIMEFRAMES } from './hub.ts';
 import { ServerSource } from './server-source.ts';
 import { BrowserSource } from './browser-source.ts';
@@ -831,6 +831,13 @@ async function main(): Promise<void> {
     const showRow = (id: string, name: string, about: string, group: ToolRow['group'], key: keyof typeof store.state.show): ToolRow =>
       ({ id, name, about, group, on: () => store.state.show[key], set: on => store.set({ show: { ...store.state.show, [key]: on } }) });
     const phoneTools = (): ToolRow[] => [
+      // The chart itself (2026-12-18, owner: "The heatmap I can't turn on and off make it easy"): the heatmap and every overlay of the map.
+      { id: 'heat', name: t('Heatmap'), about: t('Resting orders on every venue as colour behind the candles: brighter is more size.'), group: 'chart', on: () => !heatOff(), set: on => setHeatOff(!on) },
+      { id: 'liqlevels', name: t('Liquidation levels'), about: t('Where positions would be liquidated, drawn on the chart. The Liq tab needs them on.'), group: 'chart', on: () => store.state.liqLevels.on, set: on => store.set({ liqLevels: { ...store.state.liqLevels, on } }) },
+      { id: 'liquidations', name: t('Liquidations'), about: t('Forced closes as they happen, marked on the candles.'), group: 'chart', on: () => store.state.liquidations.on, set: on => store.set({ liquidations: { ...store.state.liquidations, on } }) },
+      { id: 'keywalls', name: t('Key walls'), about: t('Tags on the biggest resting bids and asks near the price.'), group: 'chart', on: () => store.state.keyWalls.on, set: on => store.set({ keyWalls: { on } }) },
+      { id: 'absorption', name: t('Absorption'), about: t('Where heavy market orders hit resting size and price did not move.'), group: 'chart', on: () => store.state.absorption.on, set: on => store.set({ absorption: { ...store.state.absorption, on } }) },
+      { id: 'highlight', name: t('Big trades'), about: t('Large single trades highlighted on the chart.'), group: 'chart', on: () => store.state.highlight.on, set: on => store.set({ highlight: { ...store.state.highlight, on } }) },
       { id: 'signals', name: t('Order-flow signals'), about: t('Labels on the candles where buying and selling did something unusual: absorption, exhaustion, divergence, trapped traders. Patterns, not predictions.'), group: 'flow', on: signalsOn, set: setSignals },
       { id: 'news', name: t('News on the chart'), about: t('Headlines marked at the time they came out, the latest beside the price.'), group: 'flow', on: chartNewsOn, set: setChartNews },
       showRow('footprint', t('Footprint'), t('Each candle split into buying and selling at every price.'), 'flow', 'footprint'),
@@ -843,7 +850,12 @@ async function main(): Promise<void> {
       showRow('delta', t('Delta'), t('Market buying minus selling per candle, and its running total (CVD).'), 'panels', 'delta'),
       showRow('oi', t('Open interest'), t('Open positions in futures, per candle.'), 'panels', 'oi'),
       showRow('funding', t('Funding'), t('What longs pay shorts (or the reverse) on perpetual futures.'), 'panels', 'funding'),
-      showRow('sizes', t('Flow history'), t('Liquidations, open interest change and market orders by size, per candle.'), 'panels', 'sizes'),
+      showRow('cvd', t('Flow by venue'), t('What each exchange bought and sold at market, in the Flow tab.'), 'panels', 'cvd'),
+      showRow('book', t('Order book'), t('The order book ladder, in the Book tab.'), 'panels', 'book'),
+      showRow('depth', t('Depth'), t('Total bid and ask size near the price, in the Depth tab.'), 'panels', 'depth'),
+      showRow('ls', t('Long/Short'), t('The share of accounts long and short on each exchange.'), 'panels', 'ls'),
+      showRow('stats', t('Bar stats'), t('A table of numbers per candle under the chart.'), 'panels', 'stats'),
+      showRow('sizes', t('Flow by size'), t('Liquidations, open interest change and market orders by size, per candle.'), 'panels', 'sizes'),
       ...INDICATORS.filter(i => i.key !== 'ofsig').map(i => ({ id: i.key, name: i.name, about: t(i.about), group: 'library' as const,
         on: () => script.records.some(r => r.id === indicatorId(i.key) && r.on), set: (on: boolean) => script.setRecords(withIndicator(script.records, i.key, on)) })),
       // The person's own scripts (the starter VWAP with bands among them): drawn while they are on and the Scripts switch is.
@@ -879,6 +891,11 @@ async function main(): Promise<void> {
       clearDrawings: () => { draw.removeAll(); clearPen(currentCoin().coin); heat.invalidate(); },
       clearIndicators: () => window.dispatchEvent(new Event('ryuu-remove-indicators')),
       shown: () => isPhone() && dock.tab === 'map' && !SECOND_CHART && !switchedOff('phonebar'),
+      openDrawings: () => void import('./guide/phone-draw.ts').then(d => d.openDrawings({
+        arm: k => { if (penArmed()) setPenArmed(false); draw.arm(k); }, armed: () => draw.tool, brush: () => setPenArmed(!penArmed()), brushOn: penArmed,
+        range: () => range.toggle(), undo: () => { draw.undo(); heat.invalidate(); }, redo: () => { draw.redo(); heat.invalidate(); }, list: () => drawBar.openList(),
+      })),
+      drawArmed: () => draw.tool !== null,
       tools: () => phoneTools(), starred: () => w.starred(currentCoin().coin), toggleStar: () => w.setStar(currentCoin().coin, !w.starred(currentCoin().coin)),
     })));
   }
@@ -1203,7 +1220,17 @@ async function main(): Promise<void> {
   let tableShape = `${store.state.barStats.join(',')}|${store.state.barStatOptions.grouped}|${store.state.barStatOptions.folded.join(',')}`;
   // The Flow history sits under the map on a phone's Map tab: switched on from any of its switches there, that tab opens so it is seen.
   let sizesOn = store.state.show.sizes;
+  // Ryuu (2026-12-18): the Footprint chart type draws the footprint: choosing it switches the footprint on, and leaving it puts the switch back
+  // as it was before (on stays on where it was on already). Choosing it frames the last few candles wide, so the cells show without zooming
+  // (owner, 2026-12-18: "i dont need to zoom in to see the footprint"; `HeatPane.fit`).
+  let fpType = store.state.chartType === 'footprint', fpBefore = store.state.show.footprint;
+  if (fpType && !store.state.show.footprint) store.set({ show: { ...store.state.show, footprint: true } });
   store.subscribe((state, changed) => {
+    if (changed.has('chartType') && (state.chartType === 'footprint') !== fpType) {
+      fpType = state.chartType === 'footprint';
+      if (fpType) { fpBefore = state.show.footprint; if (!state.show.footprint) store.set({ show: { ...state.show, footprint: true } }); requestAnimationFrame(() => heat.fit()); }
+      else if (!fpBefore && state.show.footprint) store.set({ show: { ...state.show, footprint: false } });
+    }
     if (changed.has('show') && state.show.sizes !== sizesOn) { sizesOn = state.show.sizes; if (sizesOn && isPhone()) dock.show('map'); }
     if (changed.has('keepAwake')) wake.set(state.keepAwake);
     // Every time on the page is written from the one setting: say it changed, and have what shows times draw again.

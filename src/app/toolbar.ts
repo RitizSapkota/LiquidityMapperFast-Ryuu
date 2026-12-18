@@ -1,3 +1,4 @@
+import { switchedOff } from './guide/announce.ts';
 import { freeDelayMinutes } from './delayed.ts';
 import { TIMEFRAMES } from './hub.ts';
 import { readLevelPreset } from './levels/detect.ts';
@@ -707,7 +708,7 @@ export class Toolbar {
       // colours (a panel). A type draws the price that way, Hidden takes it away and keeps the type (chartChoicePatch).
       // A switch after them: the highest and the lowest price on screen tagged with their prices (chart-extremes.ts, on by default).
       const state = this.store.state;
-      const items: MenuItem[] = [...CHART_TYPES.filter(id => id !== 'tpo' || !freeDelayMinutes()).map(id => ({ id, label: chartTypeName(id) })), { id: CHART_HIDDEN, label: chartChoiceName(CHART_HIDDEN) },
+      const items: MenuItem[] = [...CHART_TYPES.filter(id => (id !== 'tpo' && id !== 'footprint') || !freeDelayMinutes()).filter(id => id !== 'footprint' || !switchedOff('fptype')).map(id => ({ id, label: chartTypeName(id) })), { id: CHART_HIDDEN, label: chartChoiceName(CHART_HIDDEN) },
         { id: EXTREME_TAGS_ITEM, label: t('High and low prices'), checked: state.extremeTags, tip: t('The highest and the lowest price of the candles on screen, each with a small tag of its exact price.') },
         { id: CANDLE_COLOURS_ITEM, label: t('Candle colours…'), action: true }];
       openMenu(this.#chartType, items, chartChoiceOf(state.chartType, state.show.candles), { onPreview: id => this.onPreviewChartType(readChartChoice(id)), onSelect: id => {

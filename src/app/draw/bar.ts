@@ -55,10 +55,12 @@ const GLYPHS = {
   trash: '<path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13"/>',
   eye: '<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/>',
   eyeOff: '<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><path d="M4 4l16 16"/>',
+  range: '<path d="M12 4v16M8 7l4-3 4 3M8 17l4 3 4-3"/><path d="M4 4h4M16 20h4"/>',
+  brush: '<path d="M14.5 4.5l5 5-7 7-5-5z"/><path d="M7.5 11.5c-2 0-3.5 1.5-3.5 3.5 0 2-1 3-1 3s4 .5 5.5-1 1.5-3.5 1.5-3.5"/>',
 } as const;
-type GlyphName = keyof typeof GLYPHS;
+export type GlyphName = keyof typeof GLYPHS;
 
-function glyph(name: GlyphName): SVGSVGElement {
+export function glyph(name: GlyphName): SVGSVGElement {
   const svg = document.createElementNS(SVG, 'svg');
   svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('class', 'draw-glyph');
   svg.innerHTML = GLYPHS[name];
@@ -413,6 +415,9 @@ export class DrawBar {
     controls.push(copy, remove);
     this.#controls.append(...controls);
   }
+
+  /** The Drawings panel (the list, the settings, Delete all), for a phone's Drawings sheet (guide/phone-draw.ts). */
+  openList(): void { if (!this.#panel) this.#openPanel(); }
 
   #openPanel(): void {
     this.#armedDelete = false;

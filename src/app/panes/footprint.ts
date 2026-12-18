@@ -12,6 +12,7 @@ import { venueLabel } from '../venues.ts';
 import { venueOfInstrument } from '../cvd/families.ts';
 import type { BarMarks } from '../footprint/marks.ts';
 import type { FootprintSettings } from '../footprint/settings.ts';
+import { readCached, type CandleOhlc } from '../footprint/read.ts';
 import { barPieces } from './ladder-pieces.ts';
 import { drawVenueMark } from '../venue-marks.ts';
 import { footprintPerVenue } from '../guide/footprint-venues.ts';
@@ -491,7 +492,7 @@ export function barVwap(bar: Bar, step: number): number {
 export interface RowMarks { wants(barT: number, mid: number, side: 'buy' | 'sell'): boolean; add(x: number, y: number, w: number, h: number, barT: number): void }
 
 /** What the footprint draws besides its rows' bars: each candle's imbalance marks, and how it is set (what a row prints, whether diagonal imbalances are outlined). */
-export interface FootprintLook { marks: ReadonlyMap<number, BarMarks> | null; settings: FootprintSettings; /** Replay: only candles that ended by then. */ until?: number }
+export interface FootprintLook { marks: ReadonlyMap<number, BarMarks> | null; settings: FootprintSettings; /** The chart candle that starts at `t`, for the read's labels. */ ohlcAt?: (t: number) => CandleOhlc | undefined; /** Replay: only candles that ended by then. */ until?: number }
 
 const FONT = '10.5px ui-monospace, SFMono-Regular, Menlo, monospace', BOLD = `600 ${FONT}`;
 
@@ -509,9 +510,12 @@ export function paintFootprint(ctx: CanvasRenderingContext2D, data: FootprintDat
   // the page's units (app/units.ts: `barCoins`, each row over the price in its middle).
   const coins = inCoins();
   // The busiest row in view (sold and bought together) is a full column.
-  let busiest = 0;
-  const until = look?.until ?? Infinity, widths = look?.settings.widths ?? 'sqrt';
-  for (const bar of data.bars.values()) if (bar.t + tfMs >= view.t0 && bar.t <= view.t1 && bar.t + tfMs <= until) for (const r of bar.rows) busiest = Math.max(busiest, r[1] + r[2]);
+  // The cluster's cells are sized against the biggest single side in view, the delta cells against the biggest net in view.
+  let busiest = 0, busiestSide = 0, busiestNet = 0;
+  const until = look?.until ?? Infinity, widths = look?.settings.widths ?? 'sqrt', style = look?.settings.style ?? 'bars';
+  for (const bar of data.bars.values()) if (bar.t + tfMs >= view.t0 && bar.t <= view.t1 && bar.t + tfMs <= until) for (const r of bar.rows) {
+    busiest = Math.max(busiest, r[1] + r[2]); busiestSide = Math.max(busiestSide, r[1], r[2]); busiestNet = Math.max(busiestNet, Math.abs(r[1] - r[2]));
+  }
   if (!(busiest > 0)) return;
   ctx.font = FONT; ctx.textBaseline = 'middle';
   const numberWidth = ctx.measureText('999.9M').width, textColor = p.dark ? '#f1f1f1' : p.text, mode = look?.settings.text ?? 'split';
@@ -524,6 +528,10 @@ export function paintFootprint(ctx: CanvasRenderingContext2D, data: FootprintDat
     // Whether the numbers print: a venue mark is not drawn over them (their spans across, worked out per row below).
     const numbers = lod.sellBuyAlpha > 0.3 && mode !== 'none';
     const said = coins ? barCoins(bar, step).rows : bar.rows;
+    if (style !== 'bars') {
+      paintCells(ctx, bar, said, { style, left, width: layout.colWidth, step, view, ph, rowPx, p, lod, busiest, busiestSide, busiestNet, widths, mode, numbers, textColor, flags, poc: look?.marks?.get(bar.t)?.poc ?? null, zones: diagonal?.get(bar.t)?.zones ?? [], marks });
+      continue;
+    }
     for (let r = 0; r < bar.rows.length; r++) {
       // `own`: the row's dollars, which lay it out; `buy` and `sell`: what it prints.
       const own = bar.rows[r]!, [low, buy, sell] = said[r]!;
@@ -568,7 +576,96 @@ export function paintFootprint(ctx: CanvasRenderingContext2D, data: FootprintDat
       }
     }
   }
+  if (look?.settings.labels !== false && look?.marks && lod.barAlpha > 0.3) paintReadLabels(ctx, data, look, tfMs, until, view, pw, ph, p, lod.barAlpha, layout);
   ctx.globalAlpha = 1; ctx.font = '11px ui-sans-serif, system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+}
+
+/**
+ * Ryuu (2026-12-18): over a candle whose footprint reads one way strongly (footprint/read.ts), a short label in that side's colour: under
+ * the candle for a buying read (absorption at the low, stacked buys), over it for a selling one. Hover the candle's rows for the full read.
+ */
+function paintReadLabels(ctx: CanvasRenderingContext2D, data: FootprintData, look: FootprintLook, tfMs: number, until: number, view: View, pw: number, ph: number, p: Palette, alpha: number, layout: ReturnType<typeof footprintLayout>): void {
+  ctx.font = '600 10px ui-sans-serif, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const bar of data.bars.values()) {
+    if (bar.t + tfMs > until || bar.t + tfMs < view.t0 || bar.t > view.t1) continue;
+    const ohlc = look.ohlcAt?.(bar.t), read = readCached(bar, data.step, look.marks?.get(bar.t)?.zones ?? [], ohlc);
+    if (read.lean === 'neutral') continue;
+    const lead = read.reads.find(r => r.tag && r.side === read.lean);
+    if (!lead?.tag) continue;
+    const buy = read.lean === 'buy', rows = bar.rows.filter(r => r[1] + r[2] > 0);
+    if (!rows.length) continue;
+    const top = ohlc?.high ?? Math.max(...rows.map(r => r[0])) + data.step, low = ohlc?.low ?? Math.min(...rows.map(r => r[0]));
+    const x = view.xOf(bar.t, pw) + layout.colLeft + layout.colWidth / 2, y = buy ? view.yOf(low, ph) + 12 : view.yOf(top, ph) - 12;
+    const text = `${buy ? '▲' : '▼'} ${lead.tag}`, w = ctx.measureText(text).width + 10;
+    ctx.globalAlpha = alpha; ctx.fillStyle = buy ? p.candleUp : p.candleDown;
+    ctx.beginPath(); ctx.roundRect(x - w / 2, y - 8, w, 16, 4); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.fillText(text, x, y + 0.5);
+  }
+}
+
+interface CellFrame {
+  style: 'cluster' | 'delta' | 'heat'; left: number; width: number; step: number; view: View; ph: number; rowPx: number; p: Palette; lod: LodFrame;
+  busiest: number; busiestSide: number; busiestNet: number; widths: 'linear' | 'sqrt' | 'log'; mode: FootprintSettings['text']; numbers: boolean; textColor: string;
+  flags: Map<number, { sell?: number; buy?: number }> | undefined; poc: number | null; zones: readonly { side: 'buy' | 'sell'; low: number; high: number }[]; marks?: RowMarks;
+}
+/** The point of control's outline in every style: the busiest row of the candle. */
+const POC_INK = '#f5a623';
+
+/**
+ * Ryuu (2026-12-18, owner: "Tetris style"): one candle's rows as cells (`FootprintSettings.style`). Bid × ask: from a middle line, the sells
+ * to the left and the buys to the right, each as long as its own size against the biggest side in view and brighter the bigger; a side that
+ * is a diagonal imbalance is drawn full and outlined, the busiest row is outlined in amber, and a stack of imbalances on one side gets a bar
+ * down that side's edge. Delta: one cell from the middle, as long as the row's net against the biggest net in view. Heat: the whole row, its
+ * colour from cold (little) to hot (the busiest row in view).
+ */
+function paintCells(ctx: CanvasRenderingContext2D, bar: Bar, said: readonly Row[], f: CellFrame): void {
+  const { left, width, step, view, ph, rowPx, p, lod } = f, mid = left + width / 2, half = width / 2 - 1, h = Math.max(1, rowPx - 1);
+  const alphaOf = (fraction: number, strong: boolean): number => (strong ? 1 : (p.dark ? 0.32 : 0.24) + (p.dark ? 0.55 : 0.45) * fraction) * lod.barAlpha;
+  for (let r = 0; r < bar.rows.length; r++) {
+    const own = bar.rows[r]!, [low, buy, sell] = said[r]!, yTop = view.yOf(low + step, ph);
+    if (yTop + h < 0 || yTop > ph) continue;
+    const flag = f.flags?.get(low), total = own[1] + own[2];
+    if (f.style === 'cluster') {
+      const sf = barFraction(own[2], f.busiestSide, f.widths), bf = barFraction(own[1], f.busiestSide, f.widths);
+      const sw = sf > 0 ? Math.max(2, half * sf) : 0, bw = bf > 0 ? Math.max(2, half * bf) : 0;
+      if (sw) { ctx.globalAlpha = alphaOf(sf, flag?.sell !== undefined); ctx.fillStyle = p.candleDown; ctx.fillRect(mid - 1 - sw, yTop, sw, h); }
+      if (bw) { ctx.globalAlpha = alphaOf(bf, flag?.buy !== undefined); ctx.fillStyle = p.candleUp; ctx.fillRect(mid + 1, yTop, bw, h); }
+      if (h >= 4) {
+        ctx.globalAlpha = lod.barAlpha; ctx.lineWidth = 1;
+        if (flag?.sell !== undefined && sw) { ctx.strokeStyle = p.dark ? '#ffd2d2' : '#7a0010'; ctx.strokeRect(mid - 1 - sw + 0.5, yTop + 0.5, sw - 1, h - 1); }
+        if (flag?.buy !== undefined && bw) { ctx.strokeStyle = p.dark ? '#d2ffe4' : '#00521f'; ctx.strokeRect(mid + 1.5, yTop + 0.5, bw - 1, h - 1); }
+      }
+    } else if (f.style === 'delta') {
+      const net = own[1] - own[2], nf = barFraction(Math.abs(net), f.busiestNet, f.widths), w = nf > 0 ? Math.max(2, half * nf) : 0;
+      if (w) { ctx.globalAlpha = alphaOf(nf, false); ctx.fillStyle = net > 0 ? p.candleUp : p.candleDown; ctx.fillRect(net > 0 ? mid + 1 : mid - 1 - w, yTop, w, h); }
+      ctx.globalAlpha = 0.35 * lod.barAlpha; ctx.fillStyle = p.muted; ctx.fillRect(mid - 0.5, yTop, 1, h);
+    } else {
+      const share = Math.min(1, total / f.busiest), heat = barFraction(total, f.busiest, f.widths);
+      ctx.globalAlpha = (0.25 + 0.7 * heat) * lod.barAlpha; ctx.fillStyle = `hsl(${Math.round(230 - 230 * heat)}, 90%, ${Math.round(28 + 30 * heat)}%)`;
+      if (share > 0) ctx.fillRect(left, yTop, width, h);
+    }
+    if (f.poc === low && h >= 3) { ctx.globalAlpha = lod.barAlpha; ctx.lineWidth = 1.5; ctx.strokeStyle = POC_INK; ctx.strokeRect(left + 0.75, yTop + 0.75, width - 1.5, h - 1.5); }
+    const side = imbalance(own[1], own[2]);
+    if (side && f.marks?.wants(bar.t, low + step / 2, side)) f.marks.add(left, yTop, width, h, bar.t);
+    if (f.numbers && lod.sellBuyAlpha > 0.01) {
+      ctx.globalAlpha = lod.sellBuyAlpha; const y = yTop + h / 2;
+      if (f.mode === 'split' && f.style !== 'delta') {
+        ctx.font = flag?.sell !== undefined ? BOLD : FONT; ctx.fillStyle = f.textColor; ctx.textAlign = 'right'; ctx.fillText(rowText(sell), mid - 4, y);
+        ctx.font = flag?.buy !== undefined ? BOLD : FONT; ctx.textAlign = 'left'; ctx.fillText(rowText(buy), mid + 4, y);
+      } else {
+        const value = f.mode === 'total' ? buy + sell : buy - sell, text = f.mode === 'total' ? rowText(value) : signed(value);
+        ctx.font = flag ? BOLD : FONT; ctx.fillStyle = f.textColor; ctx.textAlign = 'center'; ctx.fillText(text, mid, y);
+      }
+    }
+  }
+  // A stack of imbalances: a bar down the edge of its side, over its rows (buys on the right, sells on the left).
+  ctx.globalAlpha = lod.barAlpha;
+  for (const z of f.zones) {
+    const yA = view.yOf(z.high, ph), yB = view.yOf(z.low, ph), top = Math.min(yA, yB), tall = Math.max(2, Math.abs(yB - yA));
+    ctx.fillStyle = z.side === 'buy' ? p.candleUp : p.candleDown;
+    ctx.fillRect(z.side === 'buy' ? left + width + 1 : left - 4, top, 3, tall);
+  }
+  ctx.globalAlpha = 1;
 }
 
 /** The most venues a footprint row's popup names one by one. */
