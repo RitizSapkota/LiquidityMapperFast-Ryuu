@@ -1,0 +1,19 @@
+{
+ "id": "2026-12-18-footprint-chart",
+ "date": "2026-12-18",
+ "kind": "new",
+ "text": {
+  "en": "New chart type: Footprint. Each candle shows as blocks what was sold and bought at every price (bid × ask, delta, volume or heat). Labels flag strong order flow such as absorption or stacked imbalances, and pointing at a candle explains what its order flow did. No zooming needed.",
+  "de": "Neuer Charttyp: Footprint. Jede Kerze zeigt als Blöcke, was auf jedem Preis verkauft und gekauft wurde (Bid × Ask, Delta, Volumen oder Heat). Labels markieren starken Orderflow wie Absorption oder gestapelte Ungleichgewichte, und der Zeiger auf einer Kerze erklärt ihren Orderflow. Ohne Zoomen.",
+  "es": "Nuevo tipo de gráfico: Footprint. Cada vela muestra en bloques lo vendido y comprado en cada precio (bid × ask, delta, volumen o calor). Etiquetas marcan order flow fuerte como absorción o desequilibrios apilados, y al señalar una vela se explica su order flow. Sin hacer zoom.",
+  "fr": "Nouveau type de graphique : Footprint. Chaque bougie montre en blocs ce qui a été vendu et acheté à chaque prix (bid × ask, delta, volume ou chaleur). Des étiquettes signalent un order flow fort comme l'absorption, et pointer une bougie explique son order flow. Sans zoomer.",
+  "it": "Nuovo tipo di grafico: Footprint. Ogni candela mostra a blocchi cosa è stato venduto e comprato a ogni prezzo (bid × ask, delta, volume o calore). Etichette segnalano order flow forte come assorbimento o squilibri impilati, e puntando una candela si legge il suo order flow. Senza zoom.",
+  "ja": "新しいチャートタイプ：フットプリント。各ローソク足が各価格の売買量をブロックで表示します（Bid × Ask、デルタ、出来高、ヒート）。吸収やスタック・インバランスなど強いオーダーフローにはラベルが付き、足を指すとその動きを説明します。拡大は不要です。",
+  "ko": "새 차트 유형: 풋프린트. 각 캔들이 가격별 매도·매수량을 블록으로 보여줍니다(Bid × Ask, 델타, 거래량, 히트). 흡수나 누적 불균형 같은 강한 오더플로우에는 라벨이 붙고, 캔들을 가리키면 오더플로우를 설명합니다. 확대할 필요가 없습니다.",
+  "pt": "Novo tipo de gráfico: Footprint. Cada vela mostra em blocos o que foi vendido e comprado em cada preço (bid × ask, delta, volume ou calor). Rótulos assinalam order flow forte como absorção ou desequilíbrios empilhados, e apontar uma vela explica o seu order flow. Sem zoom.",
+  "ru": "Новый тип графика: Футпринт. Каждая свеча показывает блоками, что продано и куплено на каждой цене (bid × ask, дельта, объём или тепло). Метки отмечают сильный ордерфлоу вроде поглощения или стопок дисбалансов, а наведение на свечу объясняет её ордерфлоу. Без увеличения.",
+  "tr": "Yeni grafik türü: Footprint. Her mum, her fiyatta satılanı ve alınanı bloklarla gösteriyor (bid × ask, delta, hacim veya ısı). Etiketler emilim veya yığılmış dengesizlikler gibi güçlü emir akışını işaretliyor; bir mumun üzerine gelince emir akışı anlatılıyor. Yakınlaştırma gerekmez.",
+  "uk": "Новий тип графіка: Футпринт. Кожна свічка показує блоками, що продано й куплено на кожній ціні (bid × ask, дельта, обсяг або тепло). Мітки позначають сильний ордерфлоу на кшталт поглинання чи стосів дисбалансів, а наведення на свічку пояснює її ордерфлоу. Без наближення.",
+  "zh": "新图表类型：足迹图。每根K线以方块显示每个价位的卖出和买入（买卖对比、差值、成交量或热度）。吸收、堆叠失衡等强烈订单流会有标签，指向K线即可说明其订单流。无需放大。"
+ }
+}

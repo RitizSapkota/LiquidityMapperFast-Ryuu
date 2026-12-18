@@ -1,0 +1,19 @@
+{
+ "id": "2026-12-18-phone-chart",
+ "date": "2026-12-18",
+ "kind": "new",
+ "text": {
+  "en": "On a phone the terminal opens on a clean chart with a bar along the bottom: coin, timeframe, Tools (the heatmap and every study, each with a line of help), chart type and a Drawings sheet with a price and date range. Chat, DOM and Watchlist are icon buttons at the side.",
+  "de": "Auf dem Handy öffnet das Terminal mit einem aufgeräumten Chart und einer Leiste unten: Coin, Zeitrahmen, Tools (Heatmap und jede Studie, je mit einer Zeile Hilfe), Charttyp und Zeichnungen mit Preis- und Zeitspanne. Chat, DOM und Watchlist sind Symbol-Buttons am Rand.",
+  "es": "En el móvil el terminal abre con un gráfico limpio y una barra abajo: moneda, temporalidad, Herramientas (el mapa de calor y cada estudio, con una línea de ayuda), tipo de gráfico y Dibujos con rango de precio y fecha. Chat, DOM y Lista son botones con icono al lado.",
+  "fr": "Sur téléphone, le terminal s'ouvre sur un graphique épuré avec une barre en bas : crypto, unité de temps, Outils (la heatmap et chaque étude, avec une ligne d'aide), type de graphique et Dessins avec plage de prix et de dates. Chat, DOM et Liste sont des boutons à icône sur le côté.",
+  "it": "Sul telefono il terminale si apre su un grafico pulito con una barra in basso: moneta, timeframe, Strumenti (la heatmap e ogni studio, con una riga di aiuto), tipo di grafico e Disegni con intervallo di prezzo e data. Chat, DOM e Watchlist sono pulsanti a icona sul lato.",
+  "ja": "スマホではターミナルがすっきりしたチャートで開き、下部にバーが付きました：銘柄、時間足、ツール（ヒートマップと各スタディ、1行の説明付き）、チャートタイプ、価格と期間のレンジを含む描画。チャット、DOM、ウォッチリストは横のアイコンボタンです。",
+  "ko": "휴대폰에서 터미널이 깔끔한 차트로 열리고 아래에 바가 생겼습니다: 코인, 시간대, 도구(히트맵과 모든 스터디, 한 줄 도움말 포함), 차트 유형, 가격·기간 범위가 있는 그리기. 채팅, DOM, 관심 목록은 옆의 아이콘 버튼입니다.",
+  "pt": "No telemóvel o terminal abre num gráfico limpo com uma barra em baixo: moeda, tempo gráfico, Ferramentas (o mapa de calor e cada estudo, com uma linha de ajuda), tipo de gráfico e Desenhos com intervalo de preço e data. Chat, DOM e Lista são botões com ícone ao lado.",
+  "ru": "На телефоне терминал открывается на чистом графике с панелью внизу: монета, таймфрейм, Инструменты (тепловая карта и каждое исследование, со строкой справки), тип графика и Рисование с диапазоном цены и дат. Чат, DOM и Список — кнопки-иконки сбоку.",
+  "tr": "Telefonda terminal sade bir grafikle ve altta bir çubukla açılıyor: coin, zaman dilimi, Araçlar (ısı haritası ve her çalışma, bir satır yardımla), grafik türü ve fiyat ile tarih aralığı içeren Çizimler. Sohbet, DOM ve İzleme listesi yanda simge düğmeleri.",
+  "uk": "На телефоні термінал відкривається на чистому графіку з панеллю внизу: монета, таймфрейм, Інструменти (теплова карта й кожне дослідження, з рядком довідки), тип графіка й Малювання з діапазоном ціни й дат. Чат, DOM і Список — кнопки-іконки збоку.",
+  "zh": "在手机上，终端以简洁图表打开，底部有工具栏：币种、周期、工具（热力图和每个指标，各带一行说明）、图表类型，以及含价格与日期区间的绘图。聊天、DOM 和自选是侧边的图标按钮。"
+ }
+}
