@@ -588,6 +588,8 @@ export class HeatPane {
   positionsLayer: ((ctx: CanvasRenderingContext2D, pw: number, ph: number) => void) | null = null;
   /** What the Range panel lights of them, over everything drawn on the plot (none at rest). */
   positionsOver: ((ctx: CanvasRenderingContext2D, pw: number, ph: number) => void) | null = null;
+  /** Ryuu (2026-12-20): the replay's practice trades on the plot (replay/paint.ts), under the replay's cover so nothing after its moment shows. */
+  practiceOver: ((ctx: CanvasRenderingContext2D, pw: number, ph: number) => void) | null = null;
   /** The dot under the pointer: its box, ahead of the heatmap's, and what it draws on the pointer's layer (positions/hover.ts). */
   positionsHover: ((x: number, y: number, pw: number, ph: number, touch: boolean) => { lines: InfoLine[]; edge: string; x: number; y: number; r: number; line: readonly (readonly [number, number])[]; over: boolean; moving: boolean; paint(ctx: CanvasRenderingContext2D): void } | null) | null = null;
   /** The dot under the pointer, its radius and whether it is one lit, or null: a trade's bubble gives way to a dot no larger than it, and to one lit. */
@@ -2033,9 +2035,13 @@ export class HeatPane {
     const v = this.view, span = v.t1 - v.t0, margin = span * 0.08;
     let lo = Infinity, hi = -Infinity;
     const tf = TIMEFRAMES[this.store.state.timeframe] ?? 3_600_000;
-    for (const c of this.store.state.candles) if (c[0] + 1 > t - span && c[0] + tf <= t) { lo = Math.min(lo, c[3]); hi = Math.max(hi, c[2]); }
+    // Ryuu (2026-12-20): the exchange's candles too (`candlesDrawn`), where the chart's own 500 do not reach back to the moment.
+    const shown = this.store.state;
+    for (const c of this.candlesDrawn({ ...shown, candles: candlesAt(shown.candles, tf, t, null) })) if (c[0] + 1 > t - span && c[0] + tf <= t) { lo = Math.min(lo, c[3]); hi = Math.max(hi, c[2]); }
     const pad = (hi - lo) * 0.18;
     v.set({ t0: t + margin - span, t1: t + margin, p0: hi > lo ? lo - pad : v.p0, p1: hi > lo ? hi + pad : v.p1 });
+    // No candles held there yet (the exchange's are on their way): fitted to them when they are drawn (`#render`).
+    this.#replayFit = !(hi > lo);
     this.#liveMargin = margin; this.#priceHeld = false; this.#panDx = 0; this.#panDy = 0; this.#settlePending = false; this.#followPaused = false; this.#handled = false; this.store.set({ followLive: true }); this.#rasteredKey = ''; this.#atCandles = null; this.onView(); this.invalidate();
   }
 
@@ -2067,13 +2073,20 @@ export class HeatPane {
     return rows;
   }
 
+  /** Ryuu (2026-12-20): the price a replay shows now (the close of its candle under way, as drawn), 0 without one; the live mark otherwise. */
+  replayPrice(): number { return this.#displayState().mark.price; }
+
   /** The state as the map draws it: while replaying, the candles as they were at its moment and the price then. */
   #displayState(): AppState {
     const state = this.store.state;
     if (!replaying()) return state;
-    const candles = this.#shownCandles(state) as CandleRow[], last = candles[candles.length - 1];
-    return { ...state, candles, mark: { price: last ? last[4] : 0, asOf: pageNow() } };
+    const candles = this.#shownCandles(state) as CandleRow[], shown = { ...state, candles };
+    // Ryuu (2026-12-20): before the chart's own candles, the price then is the last of the exchange's candles closed by the moment.
+    const last = candles[candles.length - 1] ?? this.historyCandles(shown).at(-1);
+    return { ...shown, mark: { price: last ? last[4] : 0, asOf: pageNow() } };
   }
+  /** A replay placed where no candles were drawn yet: the price range is fitted to them once they are (`placeAt`). */
+  #replayFit = false;
 
   #render(): void {
     this.#lastRender = performance.now();
@@ -2084,6 +2097,14 @@ export class HeatPane {
     this.#followPaused = held;
     const state = this.#displayState();
     if (this.#paneW <= 1 || this.#h <= 1) return;
+    if (this.#replayFit) {
+      // Fitted once, unless the price was moved by hand meanwhile or the replay ended.
+      if (!replaying() || this.#priceHeld) this.#replayFit = false;
+      else {
+        const tf = TIMEFRAMES[state.timeframe] ?? 3_600_000, range = candlePriceRange(this.candlesDrawn(state), tf, this.view.t0, pageNow());
+        if (range) { const pad = (range.hi - range.lo) * 0.18; this.view.p0 = range.lo - pad; this.view.p1 = range.hi + pad; this.#replayFit = false; this.#rasteredKey = ''; }
+      }
+    }
     if (!(this.view.t1 > this.view.t0) && (state.candles.length || state.mark.price)) this.fit();
     const plain = this.#plain(state);
     if (plain && this.#autoP && (this.view.p0 !== this.#autoP.p0 || this.view.p1 !== this.#autoP.p1)) this.#autoOff = true;
@@ -2427,6 +2448,7 @@ export class HeatPane {
     this.scriptLayer?.(ctx, pw, ph);
     this.#drawTags = this.draw ? paintDrawings(ctx, this.draw, this.drawProjection(), p) : [];
     this.positionsOver?.(ctx, pw, ph);
+    if (replaying()) this.practiceOver?.(ctx, pw, ph);
     // Replay: nothing after its moment is shown (the heatmap under this canvas included), and a line marks it.
     if (replaying()) {
       const x = Math.max(0, Math.min(pw, v.xOf(pageNow(), pw)));

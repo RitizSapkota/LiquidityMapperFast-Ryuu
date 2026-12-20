@@ -1870,6 +1870,48 @@ html[data-layout^="phone"] .script-row-tool > button { width: 26px; height: 22px
 .pane.heat .replay-bar { position: absolute; z-index: 3; left: calc(var(--gutter-left, 0px) + 8px); bottom: 30px; display: flex; align-items: center; gap: 8px; padding: 4px 8px; font-size: 11px; color: var(--text); background: var(--face, var(--panel)); border-radius: var(--radius); box-shadow: inset 1px 1px 0 var(--hi, transparent), inset -1px -1px 0 var(--lo, transparent), 2px 2px 0 var(--shadow); }
 .pane.heat .replay-bar[hidden] { display: none; }
 .replay-bar .replay-time { font-variant-numeric: tabular-nums; min-width: 9.5em; }
+/* Ryuu (2026-12-20): the replay's badge, steps, jump field and practice row; a frame round the map while a replay is on (replay/bar.ts). */
+.pane.heat .replay-bar { flex-direction: column; align-items: stretch; gap: 4px; max-width: calc(100% - var(--gutter-left, 0px) - 16px - var(--axis-w, 64px)); }
+.replay-bar .replay-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.replay-bar .replay-row[hidden] { display: none; }
+.replay-bar .replay-badge { display: inline-flex; align-items: center; gap: 5px; padding: 2px 7px; border-radius: var(--radius); background: var(--accent); color: var(--bg); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
+.replay-bar .replay-badge::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: replay-pulse 1.2s ease-in-out infinite; }
+.replay-bar.paused .replay-badge::before { animation: none; opacity: .55; }
+@keyframes replay-pulse { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .replay-bar .replay-badge::before { animation: none; } }
+.replay-bar .replay-step { width: 24px; height: 22px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.replay-bar .replay-step[hidden] { display: none; }
+.replay-bar .replay-step::before { content: ""; width: 12px; height: 12px; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 4h3v16H4zM9 12l11-8v16z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 4h3v16H4zM9 12l11-8v16z'/%3E%3C/svg%3E") center / contain no-repeat; }
+.replay-bar .replay-step.fwd::before { -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M17 4h3v16h-3zM4 4l11 8-11 8z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M17 4h3v16h-3zM4 4l11 8-11 8z'/%3E%3C/svg%3E") center / contain no-repeat; }
+.replay-bar button.replay-time { padding: 0 6px; height: 22px; background: transparent; border: 1px dashed var(--line); color: var(--text); font: inherit; font-variant-numeric: tabular-nums; cursor: pointer; }
+.replay-bar button.replay-time:disabled { border-color: transparent; cursor: default; }
+.replay-bar button.replay-time[hidden], .replay-bar .replay-jump[hidden] { display: none; }
+.replay-bar .replay-jump { height: 22px; font: inherit; font-size: 11px; }
+.replay-bar .replay-practice-btn.on { background: var(--accent); color: var(--bg); }
+.replay-bar .replay-practice-btn[hidden] { display: none; }
+.replay-bar .replay-field { display: inline-flex; align-items: center; gap: 3px; color: var(--muted); }
+.replay-bar .replay-size { width: 76px; height: 22px; font: inherit; font-size: 11px; }
+.replay-bar .replay-fee { width: 52px; height: 22px; font: inherit; font-size: 11px; }
+.replay-bar .replay-buy { background: var(--bid); color: var(--bg); border-color: var(--bid); font-weight: 600; }
+.replay-bar .replay-sell { background: var(--ask); color: var(--bg); border-color: var(--ask); font-weight: 600; }
+.replay-bar .replay-sheet { flex: 1 0 100%; font-variant-numeric: tabular-nums; color: var(--muted); }
+.replay-bar .replay-sheet.up { color: var(--bid); }
+.replay-bar .replay-sheet.down { color: var(--ask); }
+.replay-bar.ended :is(.replay-step, .replay-practice-btn, .replay-badge), .replay-bar.ended .replay-practice { display: none; }
+:root.is-replay .pane.heat { position: relative; }
+/* Clear of the drawing tools' rail on the map's left edge while it is out (desktop; a phone's rail is a row along the bottom). */
+.pane.heat:has(> .draw-rail:not([hidden]):not(.phone)) .replay-bar { left: calc(var(--gutter-left, 0px) + 50px); }
+:root.is-replay .pane.heat::after { content: ""; position: absolute; inset: 0; border: 3px solid var(--accent); pointer-events: none; z-index: 7; }
+/* A finger's size on a touch screen (the bar's 22 px controls are for a mouse). */
+@media (pointer: coarse) {
+  .replay-bar :is(button, select, input) { min-height: 32px; }
+  .replay-bar :is(.replay-step, .replay-play) { min-width: 34px; }
+  .pane.heat .replay-bar { bottom: 22px; }
+}
+.goto-replay { align-items: center; margin-top: 6px; }
+.goto-replay .goto-label { color: var(--muted); font-size: 11px; }
+.pane.heat .map-replay[hidden], .toolbar .deck-maptools .map-replay[hidden] { display: none; }
+
 .replay-bar.ended .replay-play, .replay-bar.ended select, .replay-bar.ended .replay-live { display: none; }
 .replay-bar .replay-play { width: 24px; height: 22px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 .replay-bar .replay-play::before { content: ""; width: 12px; height: 12px; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 4h4v16H6zM14 4h4v16h-4z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 4h4v16H6zM14 4h4v16h-4z'/%3E%3C/svg%3E") center / contain no-repeat; }
@@ -3319,3 +3361,5 @@ html[data-layout^="phone"].xs-tabs :is(.dm-tab, .ct-tab, .tw-tab, .wl-tab).on { 
 .toolbar .deck.deck-pulse { flex-direction: row; align-items: center; }
 /* The Pulse box takes the room the other decks leave, never asks for its own: what it holds never wraps the bar (toolbar.ts #fit). */
 .toolbar .deck.deck-pulse { contain: inline-size; }
+/* Ryuu (2026-12-20): the Replay button's own icon, after the Go to button's (it shares that button's look). */
+.pane.heat .map-replay::before, .toolbar .deck-maptools .map-replay::before { -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 1 0 3-6.7'/%3E%3Cpath d='M3 4v5h5'/%3E%3Cpath d='M10 9l5 3-5 3z' fill='black'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 1 0 3-6.7'/%3E%3Cpath d='M3 4v5h5'/%3E%3Cpath d='M10 9l5 3-5 3z' fill='black'/%3E%3C/svg%3E") center / contain no-repeat; }

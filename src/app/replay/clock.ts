@@ -1,4 +1,5 @@
 import type { CandleRow } from '../store.ts';
+import { barCeil, barStart } from '../../shared/series.ts';
 
 /**
  * Replay: the page's display clock (`pageNow`) runs from a moment in the past at a chosen speed, and everything drawn takes it as now.
@@ -7,7 +8,11 @@ import type { CandleRow } from '../store.ts';
  * It never passes real time: a replay that catches up is live again.
  */
 
-export const REPLAY_SPEEDS = [1, 10, 60, 300] as const;
+/**
+ * Ryuu (2026-12-20, owner: "1x/2x/5x/10x like ATAS"): the slow speeds for reading a move bar by bar, and 60x and 300x kept for whole sessions
+ * (the marketing reels play at 300x).
+ */
+export const REPLAY_SPEEDS = [1, 2, 5, 10, 60, 300] as const;
 export type ReplaySpeed = (typeof REPLAY_SPEEDS)[number];
 /** What the controls show (the store's `replay`); never saved, so a page always opens live. */
 export interface ReplayView { from: number; speed: ReplaySpeed; playing: boolean }
@@ -45,6 +50,29 @@ export function playReplay(): void { if (clock && !clock.playing) { clock.starte
 /** A new speed from where the replay is now (the moment shown does not jump). */
 export function setReplaySpeed(speed: ReplaySpeed): void { if (!clock) return; clock.at = pageNow(); clock.startedPerf = perf(); clock.speed = speed; }
 export function stopReplay(): void { clock = null; }
+/**
+ * Ryuu (2026-12-20): jump the replay to `t` (never past the edge), paused or playing as it was. The moment shown is `t` at once.
+ */
+export function seekReplay(t: number): void {
+  if (!clock) return;
+  clock.at = Math.min(t, real() - delayMs); clock.startedPerf = perf();
+}
+/**
+ * Ryuu (2026-12-20): where one step of a bar-by-bar replay goes from `at`. Forward: the end of the candle under way (the next candle start
+ * after `at`), so the candle is shown whole. Back: the start of the candle under way, or the one before when `at` is already on a start.
+ * The same grid as the chart's candles (`barStart`: 3d and 1w on Binance's). Never before `floor`, nor after `ceil`.
+ */
+export function barStep(at: number, tfMs: number, dir: 1 | -1, floor = -Infinity, ceil = Infinity): number {
+  const to = dir > 0 ? barStart(at, tfMs) + tfMs : barCeil(at, tfMs) - tfMs;
+  return Math.max(floor, Math.min(ceil, to));
+}
+/** A step of the replay: paused where it lands (a bar-by-bar reading moves only when asked). */
+export function stepReplay(tfMs: number, dir: 1 | -1, floor = -Infinity): number | null {
+  if (!clock) return null;
+  const to = barStep(pageNow(), tfMs, dir, floor, real() - delayMs);
+  clock.at = to; clock.playing = false; clock.startedPerf = perf();
+  return to;
+}
 /** How many times as fast as the clock the replay plays: 0 while it is paused, null with none. */
 export function replayPace(): number | null { return clock ? (clock.playing ? clock.speed : 0) : null; }
 export function replayView(): ReplayView | null {

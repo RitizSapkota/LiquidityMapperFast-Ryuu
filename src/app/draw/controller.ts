@@ -35,6 +35,8 @@ export interface DrawHost {
   /** The page's clock (a replay's moment while one plays). */
   now(): number;
   replaying(): boolean;
+  /** Ryuu (2026-12-20, owner: tools usable in a replay for practice): drawings can be added and changed during a replay. Bells stay silent. */
+  drawsInReplay?(): boolean;
   settings(): DrawSettings;
   /** Switch the drawings back on (a tool armed while they are hidden). */
   reveal(): void;
@@ -141,7 +143,9 @@ export class DrawController {
   get placing(): boolean { return this.tool !== null; }
   get canUndo(): boolean { return this.#history().canUndo; }
   get canRedo(): boolean { return this.#history().canRedo; }
-  get readOnly(): boolean { return this.#newer || this.host.settings().locked || this.host.replaying(); }
+  get readOnly(): boolean { return this.#newer || this.host.settings().locked || this.#replayBlocks(); }
+  /** A replay keeps the drawings as they are, unless the practice tools allow changes (`drawsInReplay`). */
+  #replayBlocks(): boolean { return this.host.replaying() && !(this.host.drawsInReplay?.() ?? false); }
   /** The document, to write to a file. */
   exportText(): string { return exportText(this.#doc); }
 
@@ -232,9 +236,9 @@ export class DrawController {
 
   // ---- placing ----------------------------------------------------------------------------------------------------------------
 
-  /** Arm a tool: the next clicks place its points. Not while replaying, while the drawings are locked or kept by a newer page. */
+  /** Arm a tool: the next clicks place its points. Not while replaying (unless the practice tools allow it), while the drawings are locked or kept by a newer page. */
   arm(kind: DrawKind): void {
-    if (this.host.replaying()) { this.message = { text: t('Drawings are added on the live chart, not during a replay.'), warn: false }; this.onChange(); return; }
+    if (this.#replayBlocks()) { this.message = { text: t('Drawings are added on the live chart, not during a replay.'), warn: false }; this.onChange(); return; }
     if (this.host.settings().locked) { this.message = { text: t('The drawings are locked: unlock them in Drawings to add one.'), warn: false }; this.onChange(); return; }
     if (this.#newer) { this.onChange(); return; }
     if (!this.host.settings().shown) this.host.reveal();
@@ -514,7 +518,7 @@ export class DrawController {
   /** Read drawings from a file into what is kept, as one step for this coin (and kept for the others); what it did, in words. */
   importText(text: string): string {
     if (this.#newer) return t('These drawings were saved by a newer version of the page: reload it to see and change them.');
-    if (this.host.replaying()) return t('Drawings are added on the live chart, not during a replay.');
+    if (this.#replayBlocks()) return t('Drawings are added on the live chart, not during a replay.');
     if (this.host.settings().locked) return t('The drawings are locked: unlock them in Drawings to add one.');
     const before = this.list(), read = importInto(this.#doc, text);
     if (read.error === 'size') return t('That file is too large to be drawings from this page.');

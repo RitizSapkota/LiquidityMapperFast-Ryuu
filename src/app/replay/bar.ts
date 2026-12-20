@@ -1,64 +1,210 @@
 import { el } from '../dom.ts';
-import { t } from '../i18n.ts';
-import { clock } from '../format.ts';
+import { t, tn } from '../i18n.ts';
+import { clock, price as fmtPrice } from '../format.ts';
 import { helpButton } from '../help.ts';
+import { switchedOff } from '../guide/announce.ts';
+import { formatDateTime, parseDateTime } from '../price-line.ts';
 import type { Store } from '../store.ts';
-import { REPLAY_SPEEDS, caughtUp, delayed, pageNow, pauseReplay, playReplay, replayView, replaying, setReplaySpeed, startReplay, stopReplay, type ReplaySpeed } from './clock.ts';
+import { REPLAY_SPEEDS, caughtUp, delayed, pageNow, pauseReplay, playReplay, replayView, replaying, seekReplay, setReplaySpeed, startReplay, stepReplay, stopReplay, type ReplaySpeed } from './clock.ts';
+import { PRACTICE_FEE, emptyBook, flatten, rewind, summary, trade, type PracticeBook, type PracticeSide } from './practice.ts';
 
 /** The moment shown, to the second (seconds are the same on every clock). */
 const withSeconds = (t: number): string => `${clock(t, true)}:${String(new Date(t).getUTCSeconds()).padStart(2, '0')}`;
+/** Signed dollars to the cent, for the practice sheet. */
+export const money = (v: number): string => `${v < 0 ? '−' : v > 0 ? '+' : ''}$${Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+/** Ryuu (2026-12-20): the replay's step buttons, jump, practice and keys; the Office can switch them off (`flag_replaypro`), leaving the old bar. */
+export const replayPro = (): boolean => !switchedOff('replaypro');
+/** A replay the person started (the free chart's delay alone is not one), with the practice tools on: drawings can be changed in it. */
+export const practiceReplay = (): boolean => replayPro() && ownReplay();
+const ownReplay = (): boolean => replaying() && !(delayed() && (replayView()?.from ?? 0) < 0);
+
+export interface ReplayHost {
+  redraw(): void;
+  placeAt(t: number): void;
+  live(): void;
+  /** The chart's candle length, for a step. */
+  tf(): number;
+  /** The earliest moment anything is held (a step back or a jump stops there); null when unknown. */
+  floor(): number | null;
+  /** The price the replay shows now (the close of its candle under way), 0 without one. */
+  price(): number;
+  /** The coin traded, for the practice sheet's sizes. */
+  coin(): string;
+}
 
 /**
- * The replay's controls, on the map above its time axis: play or pause, the speed, the moment shown, and Live (back to now). While it
- * runs the map is drawn about four times a second (the panes under it follow the map's frames); it never touches the store per tick.
+ * The replay's controls, on the map above its time axis: a REPLAY badge, a step back, play or pause, a step forward (one candle, paused), the
+ * speed, the moment shown (a click types another to jump to), practice trades and Live (back to now). While it runs the map is drawn about
+ * four times a second (the panes under it follow the map's frames); it never touches the store per tick.
  */
 export class ReplayBar {
   readonly root = el('div', { class: 'replay-bar', hidden: true });
+  #main = el('div', { class: 'replay-row' });
+  #badge = el('strong', { class: 'replay-badge', textContent: t('Replay') });
+  #back = el('button', { type: 'button', class: 'replay-step back', ariaLabel: t('Back one candle'), tip: t('Back one candle (←)') });
   #play = el('button', { type: 'button', class: 'replay-play', ariaLabel: t('Pause') });
+  #fwd = el('button', { type: 'button', class: 'replay-step fwd', ariaLabel: t('Forward one candle'), tip: t('Forward one candle (→)') });
   #speed = el('select', { ariaLabel: t('Speed') });
-  #time = el('span', { class: 'replay-time' });
+  #time = el('button', { type: 'button', class: 'replay-time', tip: t('Jump to another moment') });
+  #jump = el('input', { type: 'datetime-local', class: 'replay-jump', ariaLabel: t('Date and time'), hidden: true });
+  #practiceBtn = el('button', { type: 'button', class: 'replay-practice-btn', textContent: t('Practice'), tip: t('Practice trades: buy and sell at the replay\'s price; nothing is sent') });
+  #practice = el('div', { class: 'replay-row replay-practice', hidden: true });
+  #size = el('input', { type: 'number', class: 'replay-size', min: '10', step: '100', value: '1000', ariaLabel: t('Order size in dollars') });
+  #fee = el('input', { type: 'number', class: 'replay-fee', min: '0', max: '1', step: '0.01', value: String(PRACTICE_FEE * 100), ariaLabel: t('Fee per fill, %') });
+  #sheet = el('span', { class: 'replay-sheet' });
   #frame = 0;
   #lastDraw = 0;
-
   #hideTimer = 0;
+  #book: PracticeBook = emptyBook();
+  /** Practice trades on the map: read by the map's painter (main.ts), only while the practice row is open. */
+  get book(): PracticeBook | null { return this.#practice.hidden || !this.#own() ? null : this.#book; }
 
-  constructor(private store: Store, private host: { redraw(): void; placeAt(t: number): void; live(): void }) {
+  constructor(private store: Store, private host: ReplayHost) {
     for (const s of REPLAY_SPEEDS) this.#speed.append(new Option(`${s}×`, String(s)));
     this.#speed.onchange = () => { setReplaySpeed(Number(this.#speed.value) as ReplaySpeed); this.#sync(); };
-    this.#play.onclick = () => { if (replayView()?.playing) pauseReplay(); else playReplay(); this.#sync(); };
+    this.#play.onclick = () => this.toggle();
+    this.#back.onclick = () => this.step(-1);
+    this.#fwd.onclick = () => this.step(1);
+    this.#time.onclick = () => this.#openJump();
+    this.#jump.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); this.#doJump(); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.#closeJump(); } });
+    this.#jump.addEventListener('blur', () => window.setTimeout(() => { if (!this.#jump.hidden) this.#doJump(); }, 0));
+    this.#practiceBtn.onclick = () => {
+      const open = this.#practice.hidden;
+      this.#practice.hidden = !open; this.#practiceBtn.classList.toggle('on', open); this.#practiceBtn.setAttribute('aria-pressed', String(open));
+      this.#renderSheet(); this.host.redraw();
+    };
     const live = el('button', { type: 'button', class: 'replay-live', textContent: t('Live'), tip: t('Leave the replay and go back to now') });
     live.onclick = () => this.stop();
-    this.root.append(el('strong', { textContent: t('Replay') }), this.#play, this.#speed, this.#time, live, helpButton('replay'));
+    this.#main.append(this.#badge, this.#back, this.#play, this.#fwd, this.#speed, this.#time, this.#jump, this.#practiceBtn, live, helpButton('replay'));
+    const buy = el('button', { type: 'button', class: 'replay-buy', textContent: t('Buy'), tip: t('Buy at the replay\'s price') });
+    const sell = el('button', { type: 'button', class: 'replay-sell', textContent: t('Sell'), tip: t('Sell at the replay\'s price') });
+    const flat = el('button', { type: 'button', class: 'replay-flat', textContent: t('Flatten'), tip: t('Close the whole position at the replay\'s price') });
+    const reset = el('button', { type: 'button', class: 'replay-reset', textContent: t('Reset'), tip: t('Clear the practice trades') });
+    buy.onclick = () => this.#order(1); sell.onclick = () => this.#order(-1);
+    flat.onclick = () => { const p = this.host.price(); if (p > 0) { this.#book = flatten(this.#book, p, pageNow(), this.#feeRate()); this.#changed(); } };
+    reset.onclick = () => { this.#book = emptyBook(); this.#changed(); };
+    this.#practice.append(
+      el('label', { class: 'replay-field' }, el('span', { textContent: '$' }), this.#size),
+      buy, sell, flat,
+      el('label', { class: 'replay-field', tip: t('Fee per fill, %') }, el('span', { textContent: t('Fee %') }), this.#fee),
+      reset, this.#sheet,
+    );
+    this.root.append(this.#main, this.#practice);
     // A hidden tab draws nothing: the replay waits for it, rather than jumping on by the time it was away.
     document.addEventListener('visibilitychange', () => {
       if (!replaying()) return;
       if (document.hidden) { if (replayView()?.playing) { pauseReplay(); this.#autoPaused = true; this.#sync(); } }
       else if (this.#autoPaused) { this.#autoPaused = false; playReplay(); this.#sync(); }
     });
+    // The replay's keys, while one plays (its own, not the shortcut table's, so they do nothing live): Space plays or pauses, the arrows step.
+    window.addEventListener('keydown', e => {
+      if (!this.#own() || !replayPro() || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+      const a = document.activeElement;
+      if (a instanceof HTMLInputElement || a instanceof HTMLSelectElement || a instanceof HTMLTextAreaElement || (a instanceof HTMLElement && a.isContentEditable)) return;
+      if (document.querySelector('dialog[open], .menu') !== null) return;
+      if (e.key === ' ' && !(a instanceof HTMLButtonElement)) { e.preventDefault(); this.toggle(); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); this.step(1); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); this.step(-1); }
+    });
   }
   #autoPaused = false;
+
+  /** A replay of the person's own runs (the free chart's delay alone is not one to control). */
+  #own(): boolean { return ownReplay(); }
 
   /** Replay from `from` (already within what is held): the map's live edge becomes that moment and moves on at the chosen speed. */
   start(from: number, speed: ReplaySpeed = 10): void {
     window.clearTimeout(this.#hideTimer);
+    // A new replay is a new practice sheet (its trades were at other moments).
+    if (!this.#own()) this.#book = emptyBook();
     startReplay(from, speed);
     this.host.placeAt(from);
     this.root.hidden = false; this.root.classList.remove('ended');
+    this.#applyPro();
     this.#sync();
   }
 
   /** Back to live; with a `note`, the bar says it for a few seconds before it goes. */
   stop(note = ''): void {
     // The free chart's delay alone (no replay of its own running) is not a replay to leave.
-    if (!replaying() || (delayed() && (replayView()?.from ?? 0) < 0)) return;
+    if (!this.#own()) return;
     stopReplay();
     cancelAnimationFrame(this.#frame); this.#frame = 0;
+    this.#closeJump();
     // On the free chart a replay ends back on the delayed edge, never live.
     this.store.set({ replay: replayView() });
+    document.documentElement.classList.remove('is-replay');
     this.host.live();
     if (!note) { this.root.hidden = true; return; }
     this.root.classList.add('ended'); this.#time.textContent = note;
     this.#hideTimer = window.setTimeout(() => { this.root.hidden = true; this.root.classList.remove('ended'); }, 4_000);
+  }
+
+  /** Play or pause. */
+  toggle(): void { if (!this.#own()) return; if (replayView()?.playing) pauseReplay(); else playReplay(); this.#sync(); }
+
+  /** One candle on or back, paused there (bar by bar). Going back takes back the practice fills after the new moment. */
+  step(dir: 1 | -1): void {
+    if (!this.#own()) return;
+    const to = stepReplay(this.host.tf(), dir, this.host.floor() ?? -Infinity);
+    if (to === null) return;
+    if (dir < 0) this.#book = rewind(this.#book, to);
+    this.#sync(); this.host.redraw();
+  }
+
+  /** Jump to `at` (never before what is held nor after now), paused or playing as it was. */
+  seek(at: number): void {
+    if (!this.#own()) return;
+    seekReplay(Math.max(this.host.floor() ?? -Infinity, at));
+    this.#book = rewind(this.#book, pageNow());
+    this.host.placeAt(pageNow());
+    this.#sync();
+  }
+
+  #openJump(): void {
+    if (!replayPro() || !this.#own()) return;
+    this.#jump.value = formatDateTime(pageNow(), this.store.state.timeZone);
+    this.#time.hidden = true; this.#jump.hidden = false;
+    requestAnimationFrame(() => this.#jump.focus());
+  }
+  #closeJump(): void { this.#jump.hidden = true; this.#time.hidden = false; }
+  #doJump(): void {
+    if (this.#jump.hidden) return;
+    const at = parseDateTime(this.#jump.value, this.store.state.timeZone);
+    this.#closeJump();
+    if (at !== null && Math.abs(at - pageNow()) >= 1_000) this.seek(at);
+  }
+
+  #feeRate(): number { const v = Number(this.#fee.value); return this.#fee.value !== '' && Number.isFinite(v) && v >= 0 ? Math.min(v, 1) / 100 : PRACTICE_FEE; }
+  #order(side: PracticeSide): void {
+    const p = this.host.price(), usd = Number(this.#size.value);
+    if (!(p > 0)) { this.#sheet.textContent = t('No price at this moment yet.'); return; }
+    if (!(usd > 0)) { this.#sheet.textContent = t('Type an order size in dollars.'); return; }
+    this.#book = trade(this.#book, side, usd, p, pageNow(), this.#feeRate());
+    this.#changed();
+  }
+  #changed(): void { this.#renderSheet(); this.host.redraw(); }
+
+  /** The practice sheet: the position, its entry and open result, and the closed round trips after fees. */
+  #renderSheet(): void {
+    if (this.#practice.hidden) return;
+    const s = summary(this.#book, this.host.price()), coin = this.host.coin();
+    const qty = s.qty.toPrecision(4).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, ''), at = fmtPrice(s.entry);
+    const pos = s.side === 'flat' ? t('No position') : s.side === 'long' ? t('Long {qty} {coin} at {price}', { qty, coin, price: at }) : t('Short {qty} {coin} at {price}', { qty, coin, price: at });
+    const open = s.side === 'flat' ? '' : ` · ${t('open {pnl}', { pnl: money(s.open) })}`;
+    const won = s.winRate === null ? '' : ` · ${tn(s.trades, '{n} trade, {pct}% won', '{n} trades, {pct}% won', { pct: String(Math.round(s.winRate * 100)) })}`;
+    const text = `${pos}${open} · ${t('net {pnl}', { pnl: money(s.net) })} (${t('fees {fees}', { fees: money(-s.fees) })})${won}`;
+    if (this.#sheet.textContent !== text) this.#sheet.textContent = text;
+    this.#sheet.classList.toggle('up', s.net > 0); this.#sheet.classList.toggle('down', s.net < 0);
+  }
+
+  /** The new controls follow the Office switch, checked each time a replay starts (it can change while the page is open). */
+  #applyPro(): void {
+    const on = replayPro();
+    for (const x of [this.#back, this.#fwd, this.#practiceBtn]) x.hidden = !on;
+    if (!on) { this.#practice.hidden = true; this.#closeJump(); }
+    this.#time.disabled = !on;
+    document.documentElement.classList.toggle('is-replay', on);
   }
 
   #sync(): void {
@@ -67,9 +213,11 @@ export class ReplayBar {
     if (!view) return;
     this.#play.classList.toggle('paused', !view.playing);
     this.#play.ariaLabel = view.playing ? t('Pause') : t('Play');
-    this.#play.dataset.tip = view.playing ? t('Pause') : t('Play');
+    this.#play.dataset.tip = view.playing ? t('Pause (Space)') : t('Play (Space)');
+    this.root.classList.toggle('paused', !view.playing);
     if (this.#speed.value !== String(view.speed)) this.#speed.value = String(view.speed);
     this.#time.textContent = withSeconds(pageNow());
+    this.#renderSheet();
     if (view.playing && !this.#frame) this.#frame = requestAnimationFrame(this.#tick);
   }
 
@@ -82,7 +230,7 @@ export class ReplayBar {
       this.#lastDraw = now;
       const text = withSeconds(pageNow());
       if (this.#time.textContent !== text) this.#time.textContent = text;
-      if (replayView()?.playing) this.host.redraw();
+      if (replayView()?.playing) { this.host.redraw(); this.#renderSheet(); }
     }
     // Paused: nothing moves, so no frames; play asks for them again (#sync).
     if (replayView()?.playing) this.#frame = requestAnimationFrame(this.#tick);

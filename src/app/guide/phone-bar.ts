@@ -27,6 +27,8 @@ export interface PhoneBarHost {
   openDraw(): void;
   openSettings(): void;
   goTo(): void;
+  /** Ryuu (2026-12-20): the Replay sheet (a past moment bar by bar or at a speed, with practice trades). */
+  replay(): void;
   screenshot(): void;
   recenter(): void;
   clearDrawings(): void;
@@ -46,6 +48,7 @@ export function hubRows(): { id: string; label: string; danger?: boolean }[] {
     { id: 'settings', label: t('Indicators, panels and alerts') },
     { id: 'draw', label: t('Drawing tools') },
     { id: 'goto', label: t('Go to date…') },
+    ...(switchedOff('replaypro') ? [] : [{ id: 'replay', label: t('Replay…') }]),
     { id: 'shot', label: t('Screenshot') },
     { id: 'recenter', label: t('Reset chart view') },
     { id: 'clear-draw', label: t('Remove all drawings'), danger: true },
@@ -101,6 +104,7 @@ export function mountPhoneBar(host: PhoneBarHost): HTMLElement {
         else if (r.id === 'settings') host.openSettings();
         else if (r.id === 'draw') host.openDraw();
         else if (r.id === 'goto') host.goTo();
+        else if (r.id === 'replay') host.replay();
         else if (r.id === 'shot') host.screenshot();
         else if (r.id === 'recenter') host.recenter();
         else if (r.id === 'clear-draw') host.clearDrawings();

@@ -1,0 +1,19 @@
+{
+ "id": "2026-12-20-replay-pro",
+ "date": "2026-12-20",
+ "kind": "new",
+ "text": {
+  "en": "Replay, upgraded: a Replay button, bar-by-bar steps (← →), 1×/2×/5×/10× speeds (60× and 300× kept), a click on the time jumps to another moment, and practice trades at the replay's price with fees and win rate. Candles now reach back past the chart's last 500. Works on phones too.",
+  "de": "Wiedergabe verbessert: eine Wiedergabe-Schaltfläche, Kerze für Kerze (← →), 1×/2×/5×/10× (60× und 300× bleiben), ein Klick auf die Zeit springt zu einem anderen Moment, und Übungstrades zum Preis der Wiedergabe mit Gebühren und Trefferquote. Kerzen reichen jetzt über die letzten 500 hinaus. Auch auf dem Handy.",
+  "es": "Repetición mejorada: un botón Repetición, paso a paso por velas (← →), velocidades 1×/2×/5×/10× (se mantienen 60× y 300×), un clic en la hora salta a otro momento y operaciones de práctica al precio de la repetición con comisiones y tasa de acierto. Las velas ya van más allá de las últimas 500. También en el móvil.",
+  "fr": "Relecture améliorée : un bouton Relecture, bougie par bougie (← →), vitesses 1×/2×/5×/10× (60× et 300× gardées), un clic sur l'heure saute à un autre moment, et des trades d'entraînement au prix de la relecture avec frais et taux de réussite. Les bougies remontent au-delà des 500 dernières. Aussi sur mobile.",
+  "it": "Replay migliorato: un pulsante Replay, candela per candela (← →), velocità 1×/2×/5×/10× (restano 60× e 300×), un clic sull'ora salta a un altro momento e operazioni di pratica al prezzo del replay con commissioni e percentuale di successo. Le candele ora vanno oltre le ultime 500. Anche su telefono.",
+  "ja": "リプレイを強化：リプレイボタン、ローソク足1本ずつのステップ（← →）、1×/2×/5×/10×の速度（60×と300×も継続）、時刻クリックで別の時点へ移動、リプレイ価格での練習トレード（手数料・勝率付き）。ローソク足はチャートの直近500本より前まで遡れます。スマホでも使えます。",
+  "ko": "리플레이 강화: 리플레이 버튼, 캔들 하나씩 이동(← →), 1×/2×/5×/10× 속도(60×와 300× 유지), 시간을 클릭하면 다른 시점으로 이동, 리플레이 가격으로 수수료와 승률이 표시되는 연습 거래. 캔들이 이제 차트의 최근 500개 이전까지 거슬러 올라갑니다. 휴대폰에서도 됩니다.",
+  "pt": "Repetição melhorada: um botão Repetição, passo a passo por velas (← →), velocidades 1×/2×/5×/10× (60× e 300× mantidas), um clique na hora salta para outro momento e operações de prática ao preço da repetição com taxas e taxa de acerto. As velas agora vão além das últimas 500. Também no celular.",
+  "ru": "Повтор улучшен: кнопка «Повтор», шаг по одной свече (← →), скорости 1×/2×/5×/10× (60× и 300× остались), щелчок по времени переносит в другой момент, учебные сделки по цене повтора с комиссиями и долей выигрышей. Свечи теперь уходят дальше последних 500. Работает и на телефоне.",
+  "tr": "Tekrar oynatma geliştirildi: Tekrar oynat düğmesi, mum mum adım (← →), 1×/2×/5×/10× hızlar (60× ve 300× duruyor), saate tıklayınca başka bir ana atlama ve tekrarın fiyatından ücret ve kazanma oranıyla pratik işlemler. Mumlar artık son 500'ün ötesine gidiyor. Telefonda da çalışır.",
+  "uk": "Повтор покращено: кнопка «Повтор», крок по одній свічці (← →), швидкості 1×/2×/5×/10× (60× і 300× залишилися), клік по часу переносить в інший момент, навчальні угоди за ціною повтору з комісіями та часткою виграшів. Свічки тепер сягають далі останніх 500. Працює і на телефоні.",
+  "zh": "回放升级：新增回放按钮、逐根 K 线步进（← →）、1×/2×/5×/10× 速度（保留 60× 和 300×）、点击时间跳到其他时刻，以及按回放价格的练习交易（含手续费和胜率）。K 线现可回溯到图表最近 500 根之前。手机上也可使用。"
+ }
+}
