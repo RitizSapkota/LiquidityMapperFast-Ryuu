@@ -3,6 +3,7 @@ import { knownZone, localZone, minutesOf, type SessionDef } from './sessions.ts'
 import { PROFILE_METRICS, isMetric, type ProfileMetric } from '../measures/registry.ts';
 import { defaultSet, readProfileSet, setFromLegacy, type ProfileSet } from './profiles.ts';
 import { ANCHOR_BAR_MS, ANCHOR_EVERY, ANCHOR_EVERY_DEFAULT } from './anchor.ts';
+import { NODES_OFF, readNodes, type NodeSettings } from './nodes.ts';
 import { newAnchorId, readAnchor, readColor, type Anchor, type AnchorRule } from '../anchors/anchors.ts';
 
 /**
@@ -88,6 +89,8 @@ export interface TradedSettings {
    * value area, wherever the profile is drawn. Layouts carry them.
    */
   colors: TradedColors;
+  /** Ryuu Capital (2026-12-20): the high and low volume nodes of what is on the chart (traded/nodes.ts), drawn as lines across it. */
+  nodes: NodeSettings;
 }
 
 /** The volume profile's own colours (`#rrggbb`); one not chosen is the theme's (its buy, sell and point-of-control colours). */
@@ -174,7 +177,7 @@ export const TRADED_DEFAULTS: Readonly<TradedSettings> = {
   // longer (Karl, 2026-10-28: the daily profile off by default, the profiles at the side kept): one click in the panel's Profiles row.
   lines: ['day'], windowLines: true, profiles: null, source: 'recorded', zone: 'page', count: 5, naked: true, carry: true,
   sessions: [preset(0, 's1'), preset(1, 's2'), preset(2, 's3')],
-  columns: 'chart', anchors: {}, every: ANCHOR_EVERY_DEFAULT, colors: {},
+  columns: 'chart', anchors: {}, every: ANCHOR_EVERY_DEFAULT, colors: {}, nodes: { ...NODES_OFF },
 };
 
 /** The IANA name of a stored zone: `page` follows the page's clock setting, `local` is this computer's. */
@@ -232,7 +235,7 @@ export function readTraded(saved: unknown, strip: LegacyTop | null = null): Trad
     source: oneOf(['recorded', 'candles'] as const, s.source, d.source),
     zone: zoneOk(s.zone) ? s.zone : d.zone, count, naked: flag(s.naked, d.naked), carry: flag(s.carry, d.carry), sessions,
     columns: s.columns === 'anchor' ? 'anchor' : 'chart', anchors: readAnchors(s.anchors), every: oneOf(ANCHOR_EVERY, s.every, d.every),
-    colors: readTradedColors(s.colors),
+    colors: readTradedColors(s.colors), nodes: readNodes(s.nodes),
   };
 }
 

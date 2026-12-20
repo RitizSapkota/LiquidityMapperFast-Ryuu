@@ -1,0 +1,19 @@
+{
+ "id": "2026-12-20-replay-explained",
+ "date": "2026-12-20",
+ "kind": "new",
+ "text": {
+  "en": "Replay now says what it can show: a line of chips under the controls (candles, heatmap, footprint and CVD, DOM) changes as the replay moves through gaps, the map says where it is blank, and the ⓘ button explains what each part shows and how far back. Practice trades stay pretend. Not financial advice.",
+  "de": "Die Wiedergabe sagt jetzt, was sie zeigen kann: Chips unter den Steuerelementen (Kerzen, Heatmap, Footprint und CVD, DOM) ändern sich mit Lücken, die Karte sagt, wo sie leer ist, und die Schaltfläche ⓘ erklärt jeden Teil und wie weit er zurückreicht. Übungstrades bleiben zum Schein. Keine Finanzberatung.",
+  "es": "La repetición ahora dice qué puede mostrar: etiquetas bajo los controles (velas, mapa de calor, footprint y CVD, DOM) que cambian con los huecos, avisos en el mapa donde queda en blanco y el botón ⓘ que explica cada parte y hasta dónde llega. La práctica sigue siendo ficticia. No es asesoramiento financiero.",
+  "fr": "La relecture dit maintenant ce qu’elle peut montrer : des pastilles sous les commandes (bougies, heatmap, footprint et CVD, DOM) suivent les trous, la carte dit où elle est vide et le bouton ⓘ explique chaque partie et jusqu’où elle remonte. L’entraînement reste fictif. Pas un conseil financier.",
+  "it": "Il replay ora dice cosa può mostrare: etichette sotto i comandi (candele, heatmap, footprint e CVD, DOM) che cambiano con i buchi, scritte sulla mappa dove è vuota e il pulsante ⓘ che spiega ogni parte e fin dove arriva. Le operazioni di prova restano finte. Non è consulenza finanziaria.",
+  "ja": "リプレイで表示できる内容がわかるようになりました：操作ボタンの下のチップ（ローソク足、ヒートマップ、フットプリントと CVD、DOM）が記録の途切れに合わせて変わり、空白の箇所はマップに表示され、ⓘ ボタンで各部分と遡れる範囲を説明します。練習取引は架空のままです。投資助言ではありません。",
+  "ko": "리플레이가 이제 보여 줄 수 있는 것을 알려 줍니다: 컨트롤 아래 칩(캔들, 히트맵, 풋프린트와 CVD, DOM)이 공백에 따라 바뀌고, 비어 있는 곳은 맵에 표시되며, ⓘ 버튼이 각 부분과 과거 범위를 설명합니다. 연습 거래는 여전히 가상입니다. 투자 조언이 아닙니다.",
+  "pt": "A repetição agora diz o que pode mostrar: etiquetas sob os controles (candles, mapa de calor, footprint e CVD, DOM) mudam com as lacunas, o mapa avisa onde está vazio e o botão ⓘ explica cada parte e até onde vai. O treino continua fictício. Não é aconselhamento financeiro.",
+  "ru": "Повтор теперь говорит, что он может показать: метки под кнопками (свечи, тепловая карта, футпринт и CVD, DOM) меняются на пропусках, карта говорит, где она пуста, а кнопка ⓘ объясняет каждую часть и как далеко назад. Тренировочные сделки по-прежнему понарошку. Не финансовый совет.",
+  "tr": "Tekrar oynatma artık neyi gösterebileceğini söylüyor: kontrollerin altındaki etiketler (mumlar, ısı haritası, footprint ve CVD, DOM) boşluklarla değişir, harita boş olduğu yeri söyler ve ⓘ düğmesi her parçayı ve ne kadar geriye gittiğini açıklar. Alıştırma işlemleri sahte kalır. Yatırım tavsiyesi değildir.",
+  "uk": "Повтор тепер каже, що він може показати: мітки під кнопками (свічки, теплова карта, футпринт і CVD, DOM) змінюються на пропусках, карта каже, де вона порожня, а кнопка ⓘ пояснює кожну частину і як далеко назад. Тренувальні угоди й далі не справжні. Не фінансова порада.",
+  "zh": "回放现在会说明它能显示什么：控件下方的标签（K 线、热力图、足迹图和 CVD、DOM）随记录空缺变化，空白处地图上会注明，ⓘ 按钮说明每部分的内容和可回溯范围。练习交易仍是模拟的。不构成投资建议。"
+ }
+}

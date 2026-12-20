@@ -1,4 +1,4 @@
-import { delayOf } from './replay/clock.ts';
+import { delayOf, replayView } from './replay/clock.ts';
 import { el } from './dom.ts';
 import { setTip } from './tip.ts';
 import { clock, price as fmtPrice } from './format.ts';
@@ -155,6 +155,8 @@ export class StatusBar {
     // The free chart (delayed.ts) says how far behind it is, and leaves out the live price that would give the delay away.
     const late = delayOf();
     if (late) this.#set(this.#connection, t('Delayed {n} min', { n: Math.round(late / 60_000) }), 'stale', t('Free chart: prices, book and flow are {n} minutes behind the market.', { n: Math.round(late / 60_000) }));
+    // Ryuu (2026-12-20): a replay of the person's own says so here too, so the bar never reads "live" over the past.
+    else if ((replayView()?.from ?? 0) > 0) this.#set(this.#connection, t('Replay'), 'stale', t('A replay is on: the chart shows the past. Live goes back to now.'));
     else this.#set(this.#connection, info.connection.text, info.connection.state, t('Connection to the data source: live when frames are arriving.'));
     this.#set(this.#venues, info.venues?.text ?? '', info.venues?.state ?? '', info.venues?.tip ?? '');
     this.#set(this.#mark, late ? '' : info.mark?.text ?? '', info.mark?.stale ? 'stale' : '', info.mark?.tip ?? '');

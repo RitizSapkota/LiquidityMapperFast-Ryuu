@@ -1,0 +1,19 @@
+{
+ "id": "2026-12-20-replay-files",
+ "date": "2026-12-20",
+ "kind": "new",
+ "text": {
+  "en": "Replay any date with footprint, CVD and delta: before the last 48 hours, a replay reads Binance's free daily trade files (spot and USD-M futures) for the hours you replay. Binance only; a day's file comes out the next morning (UTC), and the replay bar says when there is none. Not financial advice.",
+  "de": "Jedes Datum mit Footprint, CVD und Delta wiedergeben: Vor den letzten 48 Stunden liest die Wiedergabe die kostenlosen Tagesdateien von Binance (Spot und USD-M-Futures) für die wiedergegebenen Stunden. Nur Binance; die Datei eines Tages erscheint am nächsten Morgen (UTC). Keine Finanzberatung.",
+  "es": "Repite cualquier fecha con footprint, CVD y delta: antes de las últimas 48 horas, la repetición lee los archivos diarios gratuitos de Binance (spot y futuros USD-M) de las horas repetidas. Solo Binance; el archivo de un día sale a la mañana siguiente (UTC). No es asesoramiento financiero.",
+  "fr": "Relisez n’importe quelle date avec footprint, CVD et delta : avant les 48 dernières heures, la relecture lit les fichiers quotidiens gratuits de Binance (spot et futures USD-M) des heures relues. Binance seulement ; le fichier d’un jour paraît le lendemain matin (UTC). Pas un conseil financier.",
+  "it": "Riproduci qualsiasi data con footprint, CVD e delta: prima delle ultime 48 ore il replay legge i file giornalieri gratuiti di Binance (spot e futures USD-M) delle ore riprodotte. Solo Binance; il file di un giorno esce la mattina dopo (UTC). Non è consulenza finanziaria.",
+  "ja": "どの日付でもフットプリント、CVD、デルタ付きでリプレイ：直近48時間より前は、再生する時間の分だけ Binance の無料の日次取引ファイル（現物と USD-M 先物）を読み込みます。Binance のみ。1日分のファイルは翌朝（UTC）に公開されます。投資助言ではありません。",
+  "ko": "어느 날짜든 풋프린트, CVD, 델타와 함께 리플레이: 최근 48시간 이전은 재생하는 시간만큼 바이낸스의 무료 일별 체결 파일(현물과 USD-M 선물)을 읽습니다. 바이낸스만 해당; 하루치 파일은 다음 날 아침(UTC)에 나옵니다. 투자 조언이 아닙니다.",
+  "pt": "Reproduza qualquer data com footprint, CVD e delta: antes das últimas 48 horas, a repetição lê os arquivos diários gratuitos da Binance (spot e futuros USD-M) das horas reproduzidas. Só Binance; o arquivo de um dia sai na manhã seguinte (UTC). Não é aconselhamento financeiro.",
+  "ru": "Повтор любой даты с футпринтом, CVD и дельтой: до последних 48 часов повтор читает бесплатные ежедневные файлы сделок Binance (спот и фьючерсы USD-M) за воспроизводимые часы. Только Binance; файл за день выходит на следующее утро (UTC). Не финансовый совет.",
+  "tr": "Her tarihi footprint, CVD ve deltayla tekrar oynatın: son 48 saatten önce tekrar oynatma, oynatılan saatler için Binance'in ücretsiz günlük işlem dosyalarını (spot ve USD-M vadeli) okur. Yalnızca Binance; bir günün dosyası ertesi sabah (UTC) çıkar. Yatırım tavsiyesi değildir.",
+  "uk": "Повтор будь-якої дати з футпринтом, CVD і дельтою: до останніх 48 годин повтор читає безкоштовні щоденні файли угод Binance (спот і ф'ючерси USD-M) за години, що відтворюються. Лише Binance; файл за день виходить наступного ранку (UTC). Не фінансова порада.",
+  "zh": "任意日期回放都带足迹图、CVD 和 Delta：最近 48 小时之前，回放会读取币安免费的每日成交文件（现货和 USD-M 合约）中回放时段的数据。仅限币安；某一天的文件在次日早晨（UTC）发布。不构成投资建议。"
+ }
+}

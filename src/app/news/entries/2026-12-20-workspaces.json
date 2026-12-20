@@ -1,0 +1,19 @@
+{
+ "id": "2026-12-20-workspaces",
+ "date": "2026-12-20",
+ "kind": "new",
+ "text": {
+  "en": "Workspaces: the ◫ button on the tab bar shows up to four tabs at once, each Chart tab with its own coin, timeframe, chart type and indicators. Save tabs, layout and charts as a named workspace and open it again in one click; members' workspaces follow them to any browser. On computers.",
+  "de": "Arbeitsbereiche: ◫ in der Tab-Leiste zeigt bis zu vier Tabs zugleich, jeder Chart-Tab mit eigener Coin, Zeitrahmen, Charttyp und Indikatoren. Tabs, Layout und Charts als benannten Arbeitsbereich speichern und per Klick öffnen; Mitglieder haben sie in jedem Browser. Am Computer.",
+  "es": "Espacios de trabajo: ◫ en la barra de pestañas muestra hasta cuatro pestañas a la vez, cada gráfico con su moneda, temporalidad, tipo e indicadores. Guarda pestañas, diseño y gráficos con un nombre y ábrelos con un clic; los miembros los tienen en cualquier navegador. En ordenador.",
+  "fr": "Espaces de travail : ◫ dans la barre d'onglets affiche jusqu'à quatre onglets, chaque graphique avec sa crypto, son unité de temps, son type et ses indicateurs. Enregistrez onglets, disposition et graphiques sous un nom, rouvrez-les en un clic ; les membres les retrouvent partout. Sur ordinateur.",
+  "it": "Spazi di lavoro: ◫ nella barra delle schede mostra fino a quattro schede insieme, ogni grafico con moneta, timeframe, tipo e indicatori propri. Salva schede, layout e grafici con un nome e riaprili con un clic; i membri li ritrovano in ogni browser. Su computer.",
+  "ja": "ワークスペース：タブバーの◫ボタンで最大4つのタブを同時に表示。各チャートタブは独自の銘柄・時間足・チャートタイプ・インジケーターを持ちます。タブ・レイアウト・チャートを名前を付けて保存し、ワンクリックで再び開けます。メンバーはどのブラウザでも使えます。パソコン向け。",
+  "ko": "작업 공간: 탭 바의 ◫ 버튼으로 최대 4개의 탭을 한 번에 표시하며, 각 차트 탭은 고유한 코인·시간 단위·차트 유형·지표를 가집니다. 탭·레이아웃·차트를 이름을 붙여 저장하고 한 번의 클릭으로 다시 열 수 있으며, 회원은 어느 브라우저에서나 사용할 수 있습니다. 컴퓨터용.",
+  "pt": "Espaços de trabalho: ◫ na barra de abas mostra até quatro abas ao mesmo tempo, cada gráfico com sua moeda, tempo gráfico, tipo e indicadores. Salve abas, layout e gráficos com um nome e abra de novo com um clique; membros os têm em qualquer navegador. No computador.",
+  "ru": "Рабочие области: ◫ на панели вкладок показывает до четырёх вкладок сразу, у каждого графика своя монета, таймфрейм, тип и индикаторы. Сохраните вкладки, раскладку и графики под именем и открывайте одним щелчком; у участников они в любом браузере. На компьютере.",
+  "tr": "Çalışma alanları: sekme çubuğundaki ◫ aynı anda dört sekmeye kadar gösterir; her grafiğin kendi coin'i, zaman dilimi, türü ve göstergeleri var. Sekmeleri, düzeni ve grafikleri adla kaydedip tek tıkla açın; üyeler her tarayıcıda kullanır. Bilgisayarda.",
+  "uk": "Робочі області: ◫ на панелі вкладок показує до чотирьох вкладок одразу, у кожного графіка своя монета, таймфрейм, тип та індикатори. Збережіть вкладки, розкладку й графіки під назвою та відкривайте одним клацанням; в учасників вони в будь-якому браузері. На комп'ютері.",
+  "zh": "工作区：标签栏上的 ◫ 按钮可同时显示最多四个标签，每个图表标签都有自己的币种、周期、图表类型和指标。把标签、布局和图表以名称保存，一键再次打开；会员可在任何浏览器中使用。适用于电脑。"
+ }
+}

@@ -19,4 +19,16 @@ export class LabelBoard {
     this.#kept.push(box);
     return true;
   }
+
+  /**
+   * The stretches of x0..x1 at height `y` that no kept name covers (each name widened by `pad`), left to right: a line drawn after the names
+   * runs in these and stops short of every one, so it never strikes through a name (Tester, 2026-12-20: a big absorption level through a wall's).
+   */
+  gaps(y: number, x0: number, x1: number, pad = 3): [number, number][] {
+    const cuts = this.#kept.filter(k => k.y0 - 1 <= y && y <= k.y1 + 1 && k.x1 + pad > x0 && k.x0 - pad < x1).map(k => [k.x0 - pad, k.x1 + pad] as const).sort((a, b) => a[0] - b[0]);
+    const out: [number, number][] = []; let at = x0;
+    for (const [a, b] of cuts) { if (a > at) out.push([at, Math.min(a, x1)]); at = Math.max(at, b); if (at >= x1) break; }
+    if (at < x1) out.push([at, x1]);
+    return out.filter(([a, b]) => b - a >= 1);
+  }
 }

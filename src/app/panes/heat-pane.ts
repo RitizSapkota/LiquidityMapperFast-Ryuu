@@ -18,6 +18,7 @@ import { gridStepFor } from '../../shared/grid.ts';
 import { chartLook, crossDash } from '../chart-look.ts';
 import { MAX_PROFILE_INSTRUMENTS, type ProfileAnswer } from '../../shared/footprint.ts';
 import type { ValueLevels } from '../../shared/profile.ts';
+import { answerNodes, nodeOptions, nodesOff, type VolumeNodes } from '../traded/nodes.ts';
 import { DRAWN_SHARE, answerLevels, candleAnswer, candleBarMs, candleLevels, gatedCarries, LinesCalendar, loadedColumnWanted, mergeCandleProfiles, periodWindows, recordedWindowLevels, recordedWindows, recordingStart, requestStep, touchedAt, windowKind, windowLabel, windowZone } from '../traded/levels.ts';
 import { LABEL_FLOOR, ageAlpha, ageRanks, carriedLines, runPieces, type CarriedLine, type Carry } from '../traded/carry.ts';
 import { LabelBoard } from '../labels.ts';
@@ -53,7 +54,7 @@ import { MAX_BANDS, arrangeProfiles, arrangeSides, columnHit, type Arranged, typ
 import { flowIds, flowLoadIds, instrumentShown, liquidationIds, mapVenues, oiFlowIds, shownKey } from '../cvd/ids.ts';
 import { aggregateIds } from '../cvd/model.ts';
 import { resolvePicks } from '../market-choice.ts';
-import { iconsOf, markLines, markSize, marksCoins, sameMarks, type AbsorptionMark, type MarkIcon } from '../absorption.ts';
+import { bigMarks, bigOff, brokenAt, iconsOf, markLines, markSize, marksCoins, sameMarks, type AbsorptionMark, type MarkIcon } from '../absorption.ts';
 import { diamondRadius, liquidationCoins, liquidationHidden, liquidationLines, type Liquidation } from '../liquidations.ts';
 import { venueLabel } from '../venues.ts';
 import { CellSlot, cellKey, describeSources, type CellAnswer } from '../cell-sources.ts';
@@ -471,6 +472,8 @@ type Side = 'right' | 'left';
 export function priceQuestions(state: AppState): ProfileMetric[] {
   const s = state.traded, sides = sideColumns(state), asked = new Set([...sides.right, ...sides.left].map(p => p.metric));
   if (s.windowLines && (s.poc || s.va)) asked.add(lineMetric(s.placements));
+  // The high and low volume nodes are read from the traded-volume answer of what is on the chart.
+  if (s.nodes.on && !nodesOff()) asked.add('volume');
   // The periods judge which venues the recording holds by the traded-volume answer (`#recordedIds`): asked for them, columns or none.
   if (chartKinds(s).length) asked.add('volume');
   return [...asked];
@@ -588,6 +591,8 @@ export class HeatPane {
   positionsLayer: ((ctx: CanvasRenderingContext2D, pw: number, ph: number) => void) | null = null;
   /** What the Range panel lights of them, over everything drawn on the plot (none at rest). */
   positionsOver: ((ctx: CanvasRenderingContext2D, pw: number, ph: number) => void) | null = null;
+  /** Ryuu (2026-12-20): the replay's practice trades on the plot (replay/paint.ts), under the replay's cover so nothing after its moment shows. */
+  practiceOver: ((ctx: CanvasRenderingContext2D, pw: number, ph: number) => void) | null = null;
   /** The dot under the pointer: its box, ahead of the heatmap's, and what it draws on the pointer's layer (positions/hover.ts). */
   positionsHover: ((x: number, y: number, pw: number, ph: number, touch: boolean) => { lines: InfoLine[]; edge: string; x: number; y: number; r: number; line: readonly (readonly [number, number])[]; over: boolean; moving: boolean; paint(ctx: CanvasRenderingContext2D): void } | null) | null = null;
   /** The dot under the pointer, its radius and whether it is one lit, or null: a trade's bubble gives way to a dot no larger than it, and to one lit. */
@@ -2031,11 +2036,15 @@ export class HeatPane {
   placeAt(t: number): void {
     this.#demo = null; this.#stopFling();
     const v = this.view, span = v.t1 - v.t0, margin = span * 0.08;
-    let lo = Infinity, hi = -Infinity;
+    let lo = Infinity, hi = -Infinity, n = 0;
     const tf = TIMEFRAMES[this.store.state.timeframe] ?? 3_600_000;
-    for (const c of this.store.state.candles) if (c[0] + 1 > t - span && c[0] + tf <= t) { lo = Math.min(lo, c[3]); hi = Math.max(hi, c[2]); }
+    // Ryuu (2026-12-20): the exchange's candles too (`candlesDrawn`), where the chart's own 500 do not reach back to the moment.
+    const shown = this.store.state;
+    for (const c of this.candlesDrawn({ ...shown, candles: candlesAt(shown.candles, tf, t, null) })) if (c[0] + 1 > t - span && c[0] + tf <= t) { lo = Math.min(lo, c[3]); hi = Math.max(hi, c[2]); n++; }
     const pad = (hi - lo) * 0.18;
     v.set({ t0: t + margin - span, t1: t + margin, p0: hi > lo ? lo - pad : v.p0, p1: hi > lo ? hi + pad : v.p1 });
+    // Few or no candles held there yet (the exchange's are on their way): fitted again as they are drawn (`#render`).
+    this.#replayFit = !(hi > lo) || n < 0.5 * (span - margin) / tf;
     this.#liveMargin = margin; this.#priceHeld = false; this.#panDx = 0; this.#panDy = 0; this.#settlePending = false; this.#followPaused = false; this.#handled = false; this.store.set({ followLive: true }); this.#rasteredKey = ''; this.#atCandles = null; this.onView(); this.invalidate();
   }
 
@@ -2067,13 +2076,20 @@ export class HeatPane {
     return rows;
   }
 
+  /** Ryuu (2026-12-20): the price a replay shows now (the close of its candle under way, as drawn), 0 without one; the live mark otherwise. */
+  replayPrice(): number { return this.#displayState().mark.price; }
+
   /** The state as the map draws it: while replaying, the candles as they were at its moment and the price then. */
   #displayState(): AppState {
     const state = this.store.state;
     if (!replaying()) return state;
-    const candles = this.#shownCandles(state) as CandleRow[], last = candles[candles.length - 1];
-    return { ...state, candles, mark: { price: last ? last[4] : 0, asOf: pageNow() } };
+    const candles = this.#shownCandles(state) as CandleRow[], shown = { ...state, candles };
+    // Ryuu (2026-12-20): before the chart's own candles, the price then is the last of the exchange's candles closed by the moment.
+    const last = candles[candles.length - 1] ?? this.historyCandles(shown).at(-1);
+    return { ...shown, mark: { price: last ? last[4] : 0, asOf: pageNow() } };
   }
+  /** A replay placed where no candles were drawn yet: the price range is fitted to them once they are (`placeAt`). */
+  #replayFit = false;
 
   #render(): void {
     this.#lastRender = performance.now();
@@ -2084,6 +2100,19 @@ export class HeatPane {
     this.#followPaused = held;
     const state = this.#displayState();
     if (this.#paneW <= 1 || this.#h <= 1) return;
+    if (this.#replayFit) {
+      // Fitted to the candles as they arrive, until they fill half the window, unless the price was moved by hand or the replay ended.
+      if (!replaying() || this.#priceHeld) this.#replayFit = false;
+      else {
+        const tf = TIMEFRAMES[state.timeframe] ?? 3_600_000, now = pageNow(), drawn = this.candlesDrawn(state), range = candlePriceRange(drawn, tf, this.view.t0, now);
+        if (range) {
+          const pad = (range.hi - range.lo) * 0.18, p0 = range.lo - pad, p1 = range.hi + pad;
+          if (p0 !== this.view.p0 || p1 !== this.view.p1) { this.view.p0 = p0; this.view.p1 = p1; this.#rasteredKey = ''; }
+          let n = 0; for (const c of drawn) if (c[0] + tf > this.view.t0 && c[0] < now) n++;
+          if (n >= 0.5 * (now - this.view.t0) / tf) this.#replayFit = false;
+        }
+      }
+    }
     if (!(this.view.t1 > this.view.t0) && (state.candles.length || state.mark.price)) this.fit();
     const plain = this.#plain(state);
     if (plain && this.#autoP && (this.view.p0 !== this.#autoP.p0 || this.view.p1 !== this.#autoP.p1)) this.#autoOff = true;
@@ -2135,7 +2164,7 @@ export class HeatPane {
     this.#arranged = this.#arrange(state);
     const hiddenKey = this.#arranged.hidden.map(p => p.id).join(',');
     if (hiddenKey !== this.#hiddenKey) { this.#hiddenKey = hiddenKey; queueMicrotask(() => this.onArrangedChange()); }
-    const set = state.traded.placements, column = state.show.traded && MEASURES.some(m => m.judgedByMarks && onPriceAxis(set, m.id)), marked = state.absorption.on || topMarks(state, this.#arranged.top);
+    const set = state.traded.placements, column = state.show.traded && MEASURES.some(m => m.judgedByMarks && onPriceAxis(set, m.id)), marked = state.absorption.on || (state.absorption.big && !bigOff()) || topMarks(state, this.#arranged.top);
     if (marked || (column && state.absorption.mode === 'auto')) { const { ids, thresholds } = this.#absorptionContext(state); this.hub.ensureAbsorption(ids, ids.map(id => thresholds.get(id) ?? null), this.view, state.absorption.sdMinutes, !marked); }
     this.#stepFootprint(state);
     // Under a dominant footprint the heatmap is gone altogether, so there is nothing to draw.
@@ -2421,12 +2450,17 @@ export class HeatPane {
     this.#paintPen(ctx, pw, ph); // the pen's freehand strokes (draw/pen.ts)
     this.#paintKeyWalls(ctx, state, pw, ph); // their names claim the board before the other lines' do: they are the most current
     // The Volume profile's, the key levels' and the VWAP's names at the lines' right ends share one board, so none is printed over another.
+    this.#valueYs = [];
     this.#valueTags = this.#paintValueLines(ctx, state, pw, ph);
+    this.#valueTags.push(...this.#paintNodes(ctx, state, pw, ph));
+    // Big absorption levels over the candles and the profile's lines, so neither hides a break's cross or a level's name (Tester, 2026-12-20).
+    this.#paintBigLevels(ctx, state, pw, ph);
     this.#keyTags = state.keyLevels.on ? paintKeyLevels(ctx, this.#keyLevelLines(state), v, pw, ph, p, state.keyLevels, pageNow(), this.#keyLevelContext(state).zone, this.#labels) : [];
     this.#vwapTags = state.vwap.on ? paintVwap(ctx, this.#vwapLines(state), v, pw, ph, p, state.vwap, this.#labels, state.vwap.anchors[currentCoin().coin] ?? []) : [];
     this.scriptLayer?.(ctx, pw, ph);
     this.#drawTags = this.draw ? paintDrawings(ctx, this.draw, this.drawProjection(), p) : [];
     this.positionsOver?.(ctx, pw, ph);
+    if (replaying()) this.practiceOver?.(ctx, pw, ph);
     // Replay: nothing after its moment is shown (the heatmap under this canvas included), and a line marks it.
     if (replaying()) {
       const x = Math.max(0, Math.min(pw, v.xOf(pageNow(), pw)));
@@ -4248,7 +4282,7 @@ export class HeatPane {
   /** Whether anything on the chart is drawn from the traded-volume column's numbers: a volume column at a side, or the chart window's lines read from volume. */
   #loadedServes(state: AppState): boolean {
     const sides = sideColumns(state), s = state.traded;
-    return [...sides.right, ...sides.left].some(c => c.metric === 'volume') || (s.windowLines && (s.poc || s.va) && lineMetric(s.placements) === 'volume');
+    return [...sides.right, ...sides.left].some(c => c.metric === 'volume') || (s.windowLines && (s.poc || s.va) && lineMetric(s.placements) === 'volume') || (s.nodes.on && !nodesOff());
   }
   /** Ask for the candles the column's estimate is read from, only while the recording holds too little of the window to be the column. */
   #ensureLoadedColumn(state: AppState): void {
@@ -5067,6 +5101,7 @@ export class HeatPane {
     const halo = p.dark ? 'rgba(0,0,0,0.55)' : 'rgba(255,255,255,0.75)';
     const line = (x0: number, x1: number, price: number, width: number, dash: number[]): void => {
       const y = Math.round(v.yOf(price, ph)) + 0.5; if (y < -2 || y > ph + 2 || x1 <= x0) return;
+      this.#valueYs.push(y);
       ctx.setLineDash(dash);
       ctx.strokeStyle = halo; ctx.lineWidth = width + 2; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
       ctx.strokeStyle = p.poc; ctx.lineWidth = width; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
@@ -5121,6 +5156,62 @@ export class HeatPane {
       if (!this.#labels.claim(box)) continue;
       ctx.globalAlpha = l.alpha * 0.85; ctx.fillStyle = p.panel; ctx.fillRect(box.x0, box.y0, w, 14);
       ctx.globalAlpha = l.alpha; ctx.fillStyle = p.poc; ctx.fillText(l.text, right - 4, l.y);
+    }
+    ctx.restore(); ctx.globalAlpha = 1; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.font = '11px ui-sans-serif, system-ui, sans-serif';
+    return tags;
+  }
+
+  /** The heights of the point-of-control and value-area lines drawn this frame (`#paintValueLines`), for the nodes to give way to. */
+  #valueYs: number[] = [];
+  /** The nodes last read, kept until the answer, the rows or the settings change (`traded/nodes.ts`). */
+  #nodesMemo: { answer: ProfileAnswer; step: number; key: string; nodes: VolumeNodes } | null = null;
+  /**
+   * Ryuu Capital (2026-12-20): the high and low volume nodes of what is on the chart, read from the traded-volume answer on the level rows
+   * (as the point of control is), drawn across the part of the chart the answer adds up: an HVN solid, an LVN dashed, the stronger the more
+   * prominent, each named at its right end and tagged on the price axis. Not while the back office has them off (`flag_nodes`).
+   */
+  #paintNodes(ctx: CanvasRenderingContext2D, state: AppState, pw: number, ph: number): KeyTag[] {
+    const s = state.traded, n = s.nodes;
+    if (!state.show.traded || !n.on || nodesOff() || (!n.hvn && !n.lvn)) return [];
+    const answer = this.#columnAnswer('volume'); if (!answer) return [];
+    const step = this.#levelStep(), key = `${n.max}|${n.smooth}|${n.minPct}`;
+    let memo = this.#nodesMemo;
+    if (!memo || memo.answer !== answer || memo.step !== step || memo.key !== key) memo = this.#nodesMemo = { answer, step, key, nodes: answerNodes(answer, step, nodeOptions(n)) };
+    const v = this.view, p = this.#tradedPalette(state), start = this.#columnCovers('volume') ?? this.anchoredWindow()?.from ?? null;
+    const x0 = start === null ? 0 : Math.max(0, v.xOf(start, pw)), estimate = !!this.#loadedColumn('volume');
+    const list = [...(n.hvn ? memo.nodes.hvn.map(x => ({ ...x, kind: 'hvn' as const })) : []), ...(n.lvn ? memo.nodes.lvn.map(x => ({ ...x, kind: 'lvn' as const })) : [])];
+    if (!list.length || x0 >= pw) return [];
+    const tags: KeyTag[] = [], halo = p.dark ? 'rgba(0,0,0,0.55)' : 'rgba(255,255,255,0.75)', hvnColor = p.poc, lvnColor = p.dark ? '#8fa3b8' : '#5b6b7c';
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, pw, ph); ctx.clip();
+    ctx.font = '600 10px ui-sans-serif, system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    // A node within a row (or 4 px) of a point-of-control or value-area line is that line: no second line over or beside it, and its word
+    // goes on that line's axis tag ("POC HVN"), so an HVN on the POC still shows (Tester, 2026-12-20: hidden in the POC's colour).
+    const rowPx = Math.abs(v.yOf(0, ph) - v.yOf(step, ph)), near = Math.max(4, rowPx * 1.01), valueTags = this.#valueTags;
+    for (const node of list.sort((a, b) => b.strength - a.strength)) {
+      const y = Math.round(v.yOf(node.price, ph)) + 0.5; if (y < -2 || y > ph + 2) continue;
+      const word0 = node.kind === 'hvn' ? t('HVN') : t('LVN');
+      if (this.#valueYs.some(vy => Math.abs(vy - y) <= near)) {
+        const own = valueTags.filter(g => Math.abs(g.y - y) <= near).sort((a, b) => Math.abs(a.y - y) - Math.abs(b.y - y))[0];
+        if (own && !own.text.includes(word0)) own.text = `${own.text} ${word0}`;
+        continue;
+      }
+      const color = node.kind === 'hvn' ? hvnColor : lvnColor, alpha = 0.45 + 0.5 * Math.min(1, node.strength * 2), dash = node.kind === 'hvn' ? [] : [5, 4];
+      ctx.globalAlpha = alpha; ctx.setLineDash(dash);
+      // Only where no name already on its row is (a wall's, a value line's, another node's): it stops short of each (Tester, 2026-12-20).
+      const runs = this.#labels.gaps(y, x0, pw), stroke = (): void => { ctx.beginPath(); for (const [a, b] of runs) { ctx.moveTo(a, y); ctx.lineTo(b, y); } ctx.stroke(); };
+      ctx.strokeStyle = halo; ctx.lineWidth = 3; stroke();
+      ctx.strokeStyle = color; ctx.lineWidth = 1; stroke();
+      ctx.setLineDash([]);
+      const word = node.kind === 'hvn' ? t('HVN') : t('LVN'), text = `${estimate ? '≈ ' : ''}${word} ${fmtPrice(node.price, step)}`;
+      if (n.labels && pw - x0 > 90) {
+        // At the right end, or where that is taken (a value-area name beside it), further in along its own line.
+        const w = ctx.measureText(text).width + 8;
+        for (const right of [pw - 2, pw - 2 - 140, pw - 2 - 280]) {
+          const box = { x0: right - w, x1: right, y0: y - 7, y1: y + 7 }; if (box.x0 < x0 + 4) break;
+          if (this.#labels.claim(box)) { ctx.globalAlpha = 0.85; ctx.fillStyle = p.panel; ctx.fillRect(box.x0, box.y0, w, 14); ctx.globalAlpha = 1; ctx.fillStyle = color; ctx.fillText(text, right - 4, y); break; }
+        }
+      }
+      if (s.tags) tags.push({ key: `node|${node.kind}|${node.price}`, y: v.yOf(node.price, ph), rank: 4 + (1 - node.strength), text: word, older: node.kind === 'lvn', color });
     }
     ctx.restore(); ctx.globalAlpha = 1; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.font = '11px ui-sans-serif, system-ui, sans-serif';
     return tags;
@@ -6711,7 +6802,7 @@ export class HeatPane {
 
   #paintAbsorption(ctx: CanvasRenderingContext2D, state: AppState, pw: number, ph: number): void {
     this.#absorptionIcons = [];
-    const s = state.absorption; if (!s.on) return;
+    const s = state.absorption, big = s.big && !bigOff(); if (!s.on && !big) return;
     const v = this.view, p = this.#palette, { ids, thresholds } = this.#absorptionContext(state);
     const OFFSET = 20, span = v.t1 - v.t0, pixelMs = span / pw;
     // The squares are worked out again only when the marks, the scale or the plot change, or the map has moved by a whole pixel: a frame that
@@ -6731,7 +6822,7 @@ export class HeatPane {
       }
     }
     const { shown } = layout, dx = (layout.t0 - v.t0) / pixelMs;
-    if (shown.length) {
+    if (s.on && shown.length) {
       ctx.save(); ctx.beginPath(); ctx.rect(0, 0, pw, ph); ctx.clip();
       const edge = p.dark ? '#f2f2f2' : '#14171c', largest = shown[0]!.usd, back = this.#dim;
       ctx.font = '600 10px ui-sans-serif, system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
@@ -6773,6 +6864,64 @@ export class HeatPane {
       notes.forEach((text, i) => { const y = ph - bandH - 10 - (notes.length - 1 - i) * 14; ctx.lineWidth = 3; ctx.strokeStyle = p.dark ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255,0.85)'; ctx.strokeText(text, 8, y); ctx.fillStyle = '#e6a700'; ctx.fillText(text, 8, y); });
       ctx.restore();
     }
+  }
+
+  /**
+   * Ryuu Capital (2026-12-20): big absorption levels. From each of the largest absorptions in view (`bigMarks`: a single mark at least
+   * the chosen multiple of its venue's threshold), a line at its price in the
+   * passive side's colour, running right until a candle of the chart closes through it (`brokenAt`), where it ends with a cross, or to the right
+   * edge while it holds; named with its size where there is room. A level says where size was absorbed, not that it will hold.
+   */
+  #paintBigLevels(ctx: CanvasRenderingContext2D, state: AppState, pw: number, ph: number): void {
+    const layout = this.#absorptionLayout;
+    if (state.absorption.big && !bigOff() && layout) this.#paintBigAbsorption(ctx, state, layout.marks, pw, ph);
+  }
+  #paintBigAbsorption(ctx: CanvasRenderingContext2D, state: AppState, marks: readonly AbsorptionMark[], pw: number, ph: number): void {
+    const s = state.absorption, v = this.view, candidates = bigMarks(marks, s.bigX, s.bigMax * 8, m => v.yOf(m.price, ph)); if (!candidates.length) return;
+    // Judged on the candles drawn: the longer ones while zoomed out (Tester, 2026-12-20: a 5m close broke a level no 15m candle on screen did).
+    const zoomed = this.#zoomedShown(state), barMs = zoomed ? this.drawnTf(state) : TIMEFRAMES[state.timeframe] ?? 3_600_000;
+    const p = this.#palette, candles = zoomed ? this.zoomedRows(state, barMs) : this.candlesDrawn(state), closed = { by: pageNow(), barMs };
+    // The levels that still hold (or whose candles do not reach back to tell) are what the count is for, the largest first; as many broken
+    // ones again are drawn faint up to where they broke, so a level that gave way still shows where size had been (live, 2026-12-20: the five
+    // largest in view had all been closed through, and the count drew nothing that still mattered).
+    const held: { mark: AbsorptionMark; broke: number | null | undefined }[] = [], gone: typeof held = [];
+    for (const mark of candidates) {
+      const broke = brokenAt(mark.price, mark.side, Math.floor(mark.t1 / barMs) * barMs + barMs, candles, closed);
+      if (typeof broke === 'number') { if (gone.length < s.bigMax) gone.push({ mark, broke }); } else if (held.length < s.bigMax) held.push({ mark, broke });
+      if (held.length >= s.bigMax && gone.length >= s.bigMax) break;
+    }
+    const list = [...gone, ...held];
+    // Steps back with the squares while circles are lit (`#dim`), and its figure is left out then, as theirs are.
+    const halo = p.dark ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255,0.8)', back = this.#dim;
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, pw, ph); ctx.clip();
+    ctx.font = '600 10px ui-sans-serif, system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'right';
+    for (const { mark, broke } of list) {
+      const price = mark.price, x = v.xOf((mark.t0 + mark.t1) / 2, pw);
+      const passiveBuyers = mark.side === 'sell', color = passiveBuyers ? p.bid : p.ask, y = Math.round(v.yOf(price, ph)) + 0.5;
+      if (y < -2 || y > ph + 2) continue;
+      const x0 = Math.max(0, x), x1 = typeof broke === 'number' ? Math.min(pw, v.xOf(broke, pw) - 1) : pw;
+      if (x1 <= x0) continue;
+      ctx.globalAlpha = (typeof broke === 'number' ? 0.55 : 0.95) * back;
+      ctx.setLineDash(broke === undefined ? [4, 3] : []);
+      // Drawn last, so only in the stretches no name already holds: it stops short of a wall's or a value line's name on its row.
+      const runs = this.#labels.gaps(y, x0, x1), stroke = (): void => { ctx.beginPath(); for (const [a, b] of runs) { ctx.moveTo(a, y); ctx.lineTo(b, y); } ctx.stroke(); };
+      ctx.strokeStyle = halo; ctx.lineWidth = 4; stroke();
+      ctx.strokeStyle = color; ctx.lineWidth = 2; stroke();
+      ctx.setLineDash([]);
+      // The cross at the left edge of the candle that closed through it, in the gap before its body, haloed (Tester, 2026-12-20: at the
+      // candle's middle a big body covered it).
+      if (typeof broke === 'number' && x1 < pw) {
+        const c = x1 - 4, cross = (): void => { ctx.beginPath(); ctx.moveTo(c - 4, y - 4); ctx.lineTo(c + 4, y + 4); ctx.moveTo(c + 4, y - 4); ctx.lineTo(c - 4, y + 4); ctx.stroke(); };
+        ctx.globalAlpha = 0.95 * back; ctx.strokeStyle = halo; ctx.lineWidth = 4; cross(); ctx.strokeStyle = color; ctx.lineWidth = 2; cross();
+      }
+      const text = `${t('Big absorption')} ${amount(inCoins() ? marksCoins([mark]) : mark.usd)}`, w = ctx.measureText(text).width + 8;
+      // Near the line's end, or further in where another name has that place (drawn last, a name on the board is never printed over).
+      for (const right of back === 1 ? [Math.min(pw - 2, x1 - 12), Math.min(pw - 2, x1 - 12) - 150] : []) {
+        const box = { x0: right - w, x1: right, y0: y - 7, y1: y + 7 }; if (box.x0 < x0 + 4) break;
+        if (this.#labels.claim(box)) { ctx.globalAlpha = 0.85 * back; ctx.fillStyle = p.panel; ctx.fillRect(box.x0, box.y0, w, 14); ctx.globalAlpha = back; ctx.fillStyle = color; ctx.fillText(text, right - 4, y); break; }
+      }
+    }
+    ctx.restore();
   }
 
   /** The threshold each venue is judged at now, in words for the settings panel ("Binance $774K · Bybit $472K"); empty before any is known. */

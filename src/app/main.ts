@@ -60,6 +60,8 @@ import { DEPTH_PANES_MAX, canAddDepth, closeDepth, columnPanes, copyNumber, dept
 import { copyDepthSetup, depthSetupOf } from './depth-setup.ts';
 import { coinHas, dataBase, mayDownload } from './data/access.ts';
 import { ChartHistory } from './archive/chart-history.ts';
+import { tradeShown } from './cvd/ids.ts';
+import { ReplayFiles } from './replay/files.ts';
 import { HEAL_URL, HealMember, serverSays, isLoopbackOrigin } from './archive/heal-member.ts';
 import { TileGapHealer } from './archive/tile-healer.ts';
 import { historyUrl } from './history-url.ts';
@@ -78,7 +80,8 @@ import { foldPatch, matchShortcut, scopePatch, showPatch, timeframePatch, toggle
 import { KEYS_KEY, keyCaps, keysFromStorage, shortcuts } from './keys.ts';
 import { SEEN_KEY } from './news/news.ts';
 import { newsSeen } from './news/seen.ts';
-import { ReplayBar } from './replay/bar.ts';
+import { ReplayBar, practiceReplay } from './replay/bar.ts';
+import { paintPractice } from './replay/paint.ts';
 import { delayed, pageNow, replayPace, replaying, replayView, startDelay } from './replay/clock.ts';
 // Ryuu (2026-12-20, owner): drawings lock during a replay, not on the free chart's fixed delay (its drawing tools are free and stay usable).
 const drawLocked = (): boolean => replayPace() !== null;
@@ -247,6 +250,8 @@ async function main(): Promise<void> {
   const hub = new Hub(store, source, { paced: true });
   // A membership's older history: the source answers from weeks back (archive/chart-history.ts).
   const older = hub.older = plusTiers() && choice.coin.coin === 'BTC' && dataBase('BTC') ? new ChartHistory(source, { base: dataBase('BTC'), pass: () => plusEnt() >= PLUS_ENT ? plus().pass() : null, gone: () => plusEnt() < PLUS_ENT && plus().state !== 'checking', phone: memoryClass(isHandheldPhone(), isTablet()) !== 'desktop' }) : null;
+  // Ryuu (2026-12-20): a replay older than the source's recording reads its footprint, CVD and delta from Binance's daily trade files (replay/files.ts).
+  const replayFiles = new ReplayFiles(source, { unitOf: id => (currentCoin().markets as Record<string, { unit: number } | undefined>)[id.slice(0, id.indexOf(':'))]?.unit ?? 1, olderFirst: () => hub.older?.first ?? null, shown: id => tradeShown(store.state)(id) });
   // The flow keeps its coins beside its dollars while the page writes sizes in coins (units.ts).
   hub.flow.setCoins(store.state.units === 'coin');
   const wake = new ScreenWake(); wake.set(store.state.keepAwake);
@@ -434,6 +439,10 @@ async function main(): Promise<void> {
     cvd.trades.invalidateRange(from, to);
     heat.olderChanged(); cvd.olderChanged(); bars.invalidate(); sizes.invalidate(); lt.invalidate();
     for (const d of depthAll()) d.refresh();
+  };
+  replayFiles.onChange = (from, to, all) => {
+    hub.flowChanged(); bars.invalidate(); sizes.invalidate();
+    if (all) { heat.olderChanged(); cvd.olderChanged(); } else { heat.lateHours(from, to); cvd.lateHours(from, to); }
   };
   hub.onLate = (from, to) => {
     older?.invalidateRange(from, to);
@@ -739,8 +748,16 @@ async function main(): Promise<void> {
   // The countdown under the price tag: a redraw a second when nothing else draws the map.
   window.setInterval(() => heat.tick(), 1_000);
   // Replay (replay/): its bar sits on the map; the map is drawn as it plays and the panes under it follow its frames.
-  const replayBar = new ReplayBar(store, { redraw: () => heat.invalidate(), placeAt: t => heat.placeAt(t), live: () => toolbar.onRecenter() });
-  heat.root.append(replayBar.root);
+  // The earliest moment held (depth recorded, or the chart's candles): a replay's step back or jump stops there.
+  const heldFrom = (): number | null => { const d = hub.depthSince(), c = store.state.candles[0]?.[0] ?? null, all = [d > 0 ? d : null, c].filter((v): v is number => v !== null); return all.length ? Math.min(...all) : null; };
+  const replayBar = new ReplayBar(store, {
+    redraw: () => heat.invalidate(), placeAt: t => heat.placeAt(t), live: () => toolbar.onRecenter(),
+    tf: () => TIMEFRAMES[store.state.timeframe] ?? 3_600_000, floor: heldFrom, price: () => heat.replayPrice(), coin: () => currentCoin().coin,
+    files: replayFiles, avail: { depthAt: t => hub.depthAt(t), flowSince: () => hub.recordedSince },
+  });
+  heat.root.append(replayBar.root, replayBar.gap);
+  // Ryuu (2026-12-20): the practice trades on the map while the practice row is open (replay/paint.ts).
+  heat.practiceOver = (ctx, pw, ph) => { const book = replayBar.book; if (book && book.fills.length) paintPractice(ctx, book, heat.view, pw, ph, paletteOf(store.state.theme), pageNow(), heat.replayPrice()); };
   // The free chart: its notice, and the map drawn on as the delayed edge moves (live, new data draws it; delayed, the clock does).
   if (freeDelay) {
     document.body.append(delayNotice(freeDelay));
@@ -748,7 +765,7 @@ async function main(): Promise<void> {
     window.setInterval(() => { if (!document.hidden) heat.invalidate(); }, 1_000);
   }
   toolbar.goTo = {
-    replay: t => replayBar.start(t),
+    replay: (t, speed) => replayBar.start(t, speed),
     centre: () => (heat.view.t0 + heat.view.t1) / 2,
     earliest: () => ({ depth: hub.depthSince() > 0 ? hub.depthSince() : null, candles: store.state.candles[0]?.[0] ?? null, plus: hub.older && plusEnt() >= PLUS_ENT ? PLUS_LEVELS_FROM : null }),
     go: t => heat.goTo(t),
@@ -787,7 +804,7 @@ async function main(): Promise<void> {
   const draw = new DrawController({
     view: heat.view, plotW: () => heat.plotW, plotH: () => heat.plotH,
     candleAt: x => heat.candleAt(x), closesOnly: () => store.state.chartType === 'line', wallsAt: x => heat.wallsAt(x), restingAt: price => heat.restingAt(price),
-    mark: () => store.state.mark.price, coin: () => currentCoin().coin, now: pageNow, replaying: drawLocked, settings: () => store.state.draw,
+    mark: () => replaying() ? heat.replayPrice() : store.state.mark.price, coin: () => currentCoin().coin, now: pageNow, replaying: drawLocked, drawsInReplay: practiceReplay, settings: () => store.state.draw,
     reveal: () => store.set({ draw: { ...store.state.draw, shown: true } }),
     disarmOthers: () => { if (store.state.rangeTool) range.stop(); if (store.state.vwapAnchoring) store.set({ vwapAnchoring: false }); if (store.state.profileAnchoring) store.set({ profileAnchoring: false }); },
     focus: box => heat.focusOn(box),
@@ -818,7 +835,7 @@ async function main(): Promise<void> {
     heat.invalidate(); });
   const drawBar = new DrawBar(draw, {
     settings: () => store.state.draw, setSettings: patch => store.set({ draw: { ...store.state.draw, ...patch } }),
-    palette: () => paletteOf(store.state.theme), mark: () => store.state.mark.price, restingAt: price => delayed() ? null : heat.restingAt(price), replaying: drawLocked, redraw: () => heat.invalidate(),
+    palette: () => paletteOf(store.state.theme), mark: () => replaying() ? heat.replayPrice() : store.state.mark.price, restingAt: price => delayed() ? null : heat.restingAt(price), replaying: () => drawLocked() && !practiceReplay(), redraw: () => heat.invalidate(),
   });
   heat.root.append(drawBar.rail, drawBar.editor, drawBar.say, drawBar.phoneButton);
   heat.onDrawFrame = f => drawBar.place(f);
@@ -840,6 +857,7 @@ async function main(): Promise<void> {
       { id: 'liquidations', name: t('Liquidations'), about: t('Forced closes as they happen, marked on the candles.'), group: 'chart', on: () => store.state.liquidations.on, set: on => store.set({ liquidations: { ...store.state.liquidations, on } }) },
       { id: 'keywalls', name: t('Key walls'), about: t('Tags on the biggest resting bids and asks near the price.'), group: 'chart', on: () => store.state.keyWalls.on, set: on => store.set({ keyWalls: { on } }) },
       { id: 'absorption', name: t('Absorption'), about: t('Where heavy market orders hit resting size and price did not move.'), group: 'chart', on: () => store.state.absorption.on, set: on => store.set({ absorption: { ...store.state.absorption, on } }) },
+      ...(switchedOff('bigabsorb') ? [] : [{ id: 'bigabsorb', name: t('Big absorption levels'), about: t('Lines from the largest absorptions until a candle closes through them.'), group: 'chart' as const, on: () => store.state.absorption.big, set: (on: boolean) => store.set({ absorption: { ...store.state.absorption, big: on } }) }]),
       { id: 'highlight', name: t('Big trades'), about: t('Large single trades highlighted on the chart.'), group: 'chart', on: () => store.state.highlight.on, set: on => store.set({ highlight: { ...store.state.highlight, on } }) },
       { id: 'signals', name: t('Order-flow signals'), about: t('Labels on the candles where buying and selling did something unusual: absorption, exhaustion, divergence, trapped traders. Patterns, not predictions.'), group: 'flow', on: signalsOn, set: setSignals },
       { id: 'gex', name: t('GEX levels'), about: t('Call walls, put walls and the gamma flip of BTC options on Deribit.'), group: 'flow', on: () => gexSettings().on && !switchedOff('gex'), set: on => setGex({ on }) },
@@ -850,6 +868,9 @@ async function main(): Promise<void> {
       { id: 'vwap', name: t('Session VWAP'), about: t('The day\'s volume-weighted average price, with its bands, and anchored VWAPs.'), group: 'studies', on: () => store.state.vwap.on, set: on => store.set({ vwap: { ...store.state.vwap, on } }) },
       { id: 'tpo', name: t('TPO'), about: t('Time at each price for the session: the value area and the point of control.'), group: 'studies', on: () => store.state.tpo.on, set: on => store.set({ tpo: { ...store.state.tpo, on } }) },
       { id: 'keylevels', name: t('Key levels'), about: t('The previous day\'s, week\'s and month\'s highs, lows and opens.'), group: 'studies', on: () => store.state.keyLevels.on, set: on => store.set({ keyLevels: { ...store.state.keyLevels, on } }) },
+      ...(switchedOff('nodes') ? [] : [{ id: 'nodes', name: t('HVN / LVN'), about: t('High and low volume nodes of the chart\'s volume profile, as lines.'), group: 'studies' as const,
+        on: () => store.state.show.traded && store.state.traded.nodes.on,
+        set: (on: boolean) => store.set({ traded: { ...store.state.traded, nodes: { ...store.state.traded.nodes, on } }, ...(on && !store.state.show.traded ? { show: { ...store.state.show, traded: true } } : {}) }) }]),
       showRow('profile', t('Volume profile'), t('Volume traded at each price over the chart\'s window.'), 'studies', 'profile'),
       showRow('delta', t('Delta'), t('Market buying minus selling per candle, and its running total (CVD).'), 'panels', 'delta'),
       showRow('oi', t('Open interest'), t('Open positions in futures, per candle.'), 'panels', 'oi'),
@@ -890,7 +911,7 @@ async function main(): Promise<void> {
       chartType: () => store.state.chartType, setChartType: c => store.set({ chartType: c, show: { ...store.state.show, candles: true } }),
       openCoin: () => document.querySelector<HTMLElement>('.coin-btn')?.click(), togglePen: () => setPenArmed(!penArmed()), penOn: penArmed,
       openDraw: () => drawBar.toggle(true), openSettings: () => document.querySelector<HTMLElement>('.more-btn')?.click(),
-      goTo: () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'g', bubbles: true })),
+      goTo: () => toolbar.openGoTo(), replay: () => toolbar.openGoTo(true),
       screenshot: () => void import('./screenshot/editor.ts').then(x => x.startScreenshot()), recenter: () => heat.fit(),
       clearDrawings: () => { draw.removeAll(); clearPen(currentCoin().coin); heat.invalidate(); },
       clearIndicators: () => window.dispatchEvent(new Event('ryuu-remove-indicators')),

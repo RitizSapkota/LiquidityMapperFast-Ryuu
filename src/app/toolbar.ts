@@ -1,4 +1,7 @@
 import { switchedOff } from './guide/announce.ts';
+import { REPLAY_SPEEDS, type ReplaySpeed } from './replay/clock.ts';
+/** The speed a replay from the Go to panel starts at: the last one chosen there (this page only). */
+let replaySpeed: ReplaySpeed = 10;
 import { freeDelayMinutes } from './delayed.ts';
 import { TIMEFRAMES } from './hub.ts';
 import { readLevelPreset } from './levels/detect.ts';
@@ -44,7 +47,7 @@ import { toggleNews } from './news/panel.ts';
 import { newsSeen } from './news/seen.ts';
 import type { BuildAnswer } from './update-check.ts';
 import { clampGoTo, formatDateTime, parseDateTime } from './price-line.ts';
-import { ABSORPTION_LIMITS, type AbsorptionSettings } from './absorption.ts';
+import { ABSORPTION_LIMITS, bigOff, type AbsorptionSettings } from './absorption.ts';
 import { BUBBLE_LIMITS, BUBBLE_MINIMUMS, type BubbleSettings } from './prints.ts';
 import { LIQUIDATION_LIMITS, LIQUIDATION_MINIMUMS, coverageLines, type LiquidationSettings } from './liquidations.ts';
 import { buildKeyLevelPanel } from './keylevels/panel.ts';
@@ -498,8 +501,10 @@ export class Toolbar {
   #mapTools = el('div', { class: 'map-tools' });
   /** Go to a date and time (the map's corner, beside Select; G). */
   #goto = el('button', { type: 'button', class: 'map-goto', textContent: t('Go to'), tip: t('Go to a date and time'), onclick: () => this.openGoTo() });
+  /** Ryuu (2026-12-20): Replay on its own button (the Go to panel, opened on its replay choices); hidden while the Office switches it off. */
+  #replayBtn = el('button', { type: 'button', class: 'map-goto map-replay', textContent: t('Replay'), tip: t('Replay a past moment bar by bar or at 1× to 300×, with practice trades'), onclick: () => this.openGoTo(true) });
   /** What Go to moves and reads (set by main). */
-  goTo: { centre(): number; earliest(): { depth: number | null; candles: number | null; plus: number | null }; go(t: number): void; live(): void; replay(t: number): void } | null = null;
+  goTo: { centre(): number; earliest(): { depth: number | null; candles: number | null; plus: number | null }; go(t: number): void; live(): void; replay(t: number, speed?: ReplaySpeed): void } | null = null;
   /**
    * The Range button on the page as it is laid out, which a Range panel with no selection to stand beside opens by: the map corner's Select on
    * a desktop (the toolbar's Range is then left out of the bar), else the toolbar's (a phone's sheet).
@@ -1032,10 +1037,15 @@ export class Toolbar {
    * The Go to panel: a date and time on the page's clock, the map centred on it at its zoom. It says how far back the depth and the candles
    * reach (the chart holds its last 500 candles), goes to the start of them for an earlier moment and to the live edge for one to come.
    */
-  openGoTo(): void {
-    const host = this.goTo; if (!host || !this.#goto.isConnected) return;
+  openGoTo(forReplay = false): void {
+    const anchor = forReplay && this.#replayBtn.isConnected && !this.#replayBtn.hidden ? this.#replayBtn : this.#goto;
+    const host = this.goTo; if (!host) return;
+    // Ryuu (2026-12-20): a phone has no Go to button (its Analysis hub opens this), so there the panel is a sheet.
+    const asSheet = !anchor.isConnected;
+    if (asSheet && !compactBar()) return;
+    const pro = !switchedOff('replaypro');
     const zone = this.store.state.timeZone;
-    let message = '';
+    let message = '', pendingFrom: number | null = null;
     const build = (_tools: HTMLElement, body: HTMLElement): void => {
       const input = el('input', { type: 'datetime-local', class: 'goto-time', value: formatDateTime(host.centre(), zone), ariaLabel: t('Date and time') });
       const go = (): void => {
@@ -1050,21 +1060,44 @@ export class Toolbar {
       };
       input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
       // Replay from the moment chosen: the same clamp as Go, and nothing to replay from now or later.
-      const replay = (): void => {
-        const asked = parseDateTime(input.value, zone);
-        if (asked === null) { message = t('Choose a date and a time.'); panel?.render(build); return; }
+      const replayFrom = (asked: number): void => {
         const { depth, candles } = host.earliest(), earliest = [depth, candles].filter((v): v is number => v !== null).reduce<number | null>((a, b) => a === null ? b : Math.min(a, b), null);
         const where = clampGoTo(asked, earliest, Date.now());
         if (where.clamped === 'live') { message = t('That is still to come: there is nothing to replay yet.'); panel?.render(build); return; }
-        host.replay(where.t); panel?.close();
+        // Ryuu (2026-12-20, Tester): never start quietly somewhere else: when that far back is not held (yet), say so and wait for a yes.
+        if (where.clamped === 'before' && (asked - where.t) < -60_000) {
+          message = t('Nothing is held that far back yet: the earliest is {time}.', { time: clock(where.t, true) });
+          pendingFrom = where.t; panel?.render(build); return;
+        }
+        host.replay(where.t, pro ? replaySpeed : undefined); panel?.close();
+      };
+      const replay = (): void => {
+        const asked = parseDateTime(input.value, zone);
+        if (asked === null) { message = t('Choose a date and a time.'); panel?.render(build); return; }
+        replayFrom(asked);
       };
       body.append(el('div', { class: 'goto-row' }, input, button(t('Go'), go, t('Centre the map on this moment')), button(t('Replay from here'), replay, t('Play what was recorded back from this moment, as if it were live'))));
+      // Ryuu (2026-12-20): the replay's speed to start at, and one-press starts an hour, four hours and a day back.
+      if (pro) {
+        const speed = el('select', { class: 'goto-speed', ariaLabel: t('Speed') });
+        for (const v of REPLAY_SPEEDS) speed.append(new Option(`${v}×`, String(v)));
+        speed.value = String(replaySpeed);
+        speed.onchange = () => { replaySpeed = Number(speed.value) as ReplaySpeed; };
+        const ago = (label: string, ms: number): HTMLButtonElement => button(label, () => replayFrom(Date.now() - ms), t('Replay from {label}', { label }));
+        body.append(el('div', { class: 'goto-row goto-replay' }, el('span', { class: 'goto-label', textContent: t('Replay at') }), speed, ago(t('1h ago'), 3_600_000), ago(t('4h ago'), 4 * 3_600_000), ago(t('24h ago'), 24 * 3_600_000)));
+      }
       if (message) body.append(el('p', { class: 'panel-note goto-message', textContent: message }));
+      if (pendingFrom !== null) { const at = pendingFrom; pendingFrom = null; body.append(el('div', { class: 'goto-row' }, button(t('Replay from {label}', { label: clock(at, true) }), () => { host.replay(at, pro ? replaySpeed : undefined); panel?.close(); }))); }
       const { depth, candles } = host.earliest();
       body.append(note([depth !== null ? t('Depth is recorded from {time}.', { time: clock(depth, true) }) : '', candles !== null ? t('Candles at this timeframe reach back to {time}.', { time: clock(candles, true) }) : ''].filter(Boolean).join(' ')));
       requestAnimationFrame(() => input.focus());
     };
-    const panel = togglePanel(this.#goto, { title: t('Go to'), width: 340, align: 'right', stays: true }, build);
+    const title = forReplay ? t('Replay') : t('Go to');
+    let sheet: Sheet | null = null;
+    const panel: { render(b: typeof build): void; close(): void } | null = asSheet
+      ? { render: b => { if (sheet) { sheet.body.replaceChildren(); b(el('div'), sheet.body); } }, close: () => sheet?.close() }
+      : togglePanel(anchor, { title, width: 360, align: 'right', stays: true }, build);
+    if (asSheet) sheet = openSheet(title, body => build(el('div'), body));
   }
 
   #openLayouts(anchor: HTMLElement): void {
@@ -1267,7 +1300,7 @@ export class Toolbar {
       const inCorner = this.#mapHost !== null;
       // Ryuu (2026-12-15, owner): on the full bar the map's tools sit in a Tools deck of the bar, not over the chart; the map then keeps no corner row.
       const toolsInBar = inCorner && PLUS_FREE && !isPhone();
-      if (inCorner) { this.#mapTools.replaceChildren(this.#layoutCorner, this.#goto, this.#rangeCorner, ...(this.#drawCorner ? [this.#drawCorner] : []), this.#recenter, this.#mapMax); if (!toolsInBar) this.#mapHost!.prepend(this.#mapTools); }
+      if (inCorner) { this.#replayBtn.hidden = switchedOff('replaypro'); this.#mapTools.replaceChildren(this.#layoutCorner, this.#goto, this.#replayBtn, this.#rangeCorner, ...(this.#drawCorner ? [this.#drawCorner] : []), this.#recenter, this.#mapMax); if (!toolsInBar) this.#mapHost!.prepend(this.#mapTools); }
       const host = this.#statusHost;
       // With a status bar the connection state and the language and theme buttons live there.
       host?.replaceChildren(...this.#statusLeads, this.#data, this.#whatsNew, this.#keys, this.#tab, this.#zone, this.#units, this.#language, this.#theme);
@@ -1968,6 +2001,13 @@ export class Toolbar {
     );
     else body.append(numberRow(t('Size (USD)'), t('A window sum at one price must reach this to be marked, on every venue.'), { min: scaledUsd(L.fixedUsd.min), step: scaledUsd(25_000), value: scaledUsd(a.fixedUsd) }, fixedUsd => set({ fixedUsd: unscaledUsd(fixedUsd) })));
     body.append(switchRow(t('Write the volume beside each mark'), t('The USD taken at that level, added up over the marks drawn as one.'), a.volume, volume => set({ volume })));
+    if (!bigOff()) {
+      body.append(switchRow(t('Big absorption levels'), t('A line from each of the largest absorptions on the chart, at its price, until a candle closes through it (then it ends with a cross). Drawn with the marks off too.'), a.big, big => set({ big }, true)));
+      if (a.big) body.append(
+        rangeRow(t('Big means at least'), t('How many times its venue\'s threshold an absorption must be to get a level.'), { min: L.bigX.min, max: L.bigX.max, step: L.bigX.step, value: a.bigX, format: v => `×${v}` }, bigX => set({ bigX })),
+        numberRow(t('Most levels'), t('How many levels that still hold are drawn at most, the largest first. As many that broke are drawn faintly up to where they broke.'), { min: L.bigMax.min, max: L.bigMax.max, step: 1, value: a.bigMax }, bigMax => set({ bigMax: Math.round(bigMax) })),
+      );
+    }
     const now = this.absorptionInfo();
     body.append(note(now ? t('Thresholds now: {list}', { list: now }) : t('The thresholds appear once a minute of trading has been recorded.')));
     body.append(note(t('The threshold that applies now judges every mark on the map, so changing it, or the market moving it, redraws the history. Each venue is judged at its own threshold. A mark says what traded, not what price did next.')));

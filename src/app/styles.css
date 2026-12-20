@@ -1870,6 +1870,83 @@ html[data-layout^="phone"] .script-row-tool > button { width: 26px; height: 22px
 .pane.heat .replay-bar { position: absolute; z-index: 3; left: calc(var(--gutter-left, 0px) + 8px); bottom: 30px; display: flex; align-items: center; gap: 8px; padding: 4px 8px; font-size: 11px; color: var(--text); background: var(--face, var(--panel)); border-radius: var(--radius); box-shadow: inset 1px 1px 0 var(--hi, transparent), inset -1px -1px 0 var(--lo, transparent), 2px 2px 0 var(--shadow); }
 .pane.heat .replay-bar[hidden] { display: none; }
 .replay-bar .replay-time { font-variant-numeric: tabular-nums; min-width: 9.5em; }
+/* Ryuu (2026-12-20): the replay's badge, steps, jump field and practice row; a frame round the map while a replay is on (replay/bar.ts). */
+.pane.heat .replay-bar { flex-direction: column; align-items: stretch; gap: 4px; max-width: calc(100% - var(--gutter-left, 0px) - 16px - var(--axis-w, 64px)); }
+.replay-bar .replay-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.replay-bar .replay-row[hidden] { display: none; }
+.replay-bar .replay-badge { display: inline-flex; align-items: center; gap: 5px; padding: 2px 7px; border-radius: var(--radius); background: var(--accent); color: var(--bg); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
+.replay-bar .replay-badge::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: replay-pulse 1.2s ease-in-out infinite; }
+.replay-bar.paused .replay-badge::before { animation: none; opacity: .55; }
+@keyframes replay-pulse { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .replay-bar .replay-badge::before { animation: none; } }
+.replay-bar .replay-step { width: 24px; height: 22px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.replay-bar .replay-step[hidden] { display: none; }
+.replay-bar .replay-step::before { content: ""; width: 12px; height: 12px; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 4h3v16H4zM9 12l11-8v16z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 4h3v16H4zM9 12l11-8v16z'/%3E%3C/svg%3E") center / contain no-repeat; }
+.replay-bar .replay-step.fwd::before { -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M17 4h3v16h-3zM4 4l11 8-11 8z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M17 4h3v16h-3zM4 4l11 8-11 8z'/%3E%3C/svg%3E") center / contain no-repeat; }
+.replay-bar button.replay-time { padding: 0 6px; height: 22px; background: transparent; border: 1px dashed var(--line); color: var(--text); font: inherit; font-variant-numeric: tabular-nums; cursor: pointer; }
+.replay-bar button.replay-time:disabled { border-color: transparent; cursor: default; }
+.replay-bar button.replay-time[hidden], .replay-bar .replay-jump[hidden] { display: none; }
+.replay-bar .replay-jump { height: 22px; font: inherit; font-size: 11px; }
+.replay-bar .replay-practice-btn.on { background: var(--accent); color: var(--bg); }
+.replay-bar .replay-practice-btn[hidden] { display: none; }
+.replay-bar .replay-field { display: inline-flex; align-items: center; gap: 3px; color: var(--muted); }
+.replay-bar .replay-size { width: 76px; height: 22px; font: inherit; font-size: 11px; }
+.replay-bar .replay-fee { width: 52px; height: 22px; font: inherit; font-size: 11px; }
+.replay-bar .replay-buy { background: var(--bid); color: var(--bg); border-color: var(--bid); font-weight: 600; }
+.replay-bar .replay-sell { background: var(--ask); color: var(--bg); border-color: var(--ask); font-weight: 600; }
+.replay-bar .replay-sheet { flex: 1 0 100%; font-variant-numeric: tabular-nums; color: var(--muted); }
+.replay-bar .replay-sheet.up { color: var(--bid); }
+.replay-bar .replay-sheet.down { color: var(--ask); }
+/* Ryuu (2026-12-20): where an older moment's footprint and CVD come from (replay/files.ts): Binance's daily files, being read, or none. */
+.replay-bar .replay-note { font-size: 10.5px; line-height: 1.3; color: var(--muted); max-width: 60ch; }
+.replay-bar .replay-note[hidden] { display: none; }
+.replay-bar .replay-note[data-state="missing"], .replay-bar .replay-note[data-state="none"], .replay-bar .replay-note[data-state="failed"] { color: var(--caution, #e8b84a); }
+:root[data-ryuu-off~="replayfiles"] .replay-bar .replay-note { display: none; }
+html[data-layout^="phone"] .replay-bar .replay-note { font-size: 10px; max-width: none; }
+/* Ryuu (2026-12-20): what the chart shows at the replay's moment (chips), the words on the map where part of it is blank, and the explainer. */
+.replay-bar .replay-avail { display: flex; flex-wrap: wrap; gap: 4px; font-size: 10.5px; line-height: 1.2; }
+.replay-bar .replay-chip { padding: 1px 6px; border-radius: var(--radius); border: 1px solid color-mix(in srgb, var(--muted) 45%, transparent); color: var(--text); white-space: nowrap; }
+.replay-bar .replay-chip[data-state="ok"] { border-color: color-mix(in srgb, var(--up, #3fb950) 60%, transparent); }
+.replay-bar .replay-chip[data-state="warn"] { color: var(--caution, #e8b84a); border-color: color-mix(in srgb, var(--caution, #e8b84a) 55%, transparent); }
+.replay-bar .replay-chip[data-state="off"] { color: var(--muted); border-style: dashed; }
+.replay-bar .replay-info { min-width: 22px; padding: 0 4px; }
+.pane.heat .replay-gap { position: absolute; z-index: 3; top: 44px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 140px); padding: 3px 10px; border-radius: var(--radius); font-size: 11px; text-align: center; color: var(--caution, #e8b84a); background: color-mix(in srgb, var(--face, var(--panel)) 88%, transparent); border: 1px dashed color-mix(in srgb, var(--caution, #e8b84a) 60%, transparent); pointer-events: none; }
+.pane.heat .replay-gap[hidden] { display: none; }
+dialog.replay-intro { max-width: min(520px, 92vw); padding: 14px 16px; color: var(--text); background: var(--face, var(--panel)); border: 1px solid var(--line, var(--muted)); border-radius: var(--radius); font-size: 12.5px; line-height: 1.45; }
+dialog.replay-intro::backdrop { background: rgb(0 0 0 / .45); }
+dialog.replay-intro h3 { margin: 0 0 8px; font-size: 14px; }
+dialog.replay-intro ul { margin: 0 0 10px; padding-left: 18px; display: grid; gap: 5px; }
+dialog.replay-intro .replay-intro-foot { margin: 0 0 10px; color: var(--muted); font-size: 11.5px; }
+dialog.replay-intro .replay-intro-ok { float: right; min-width: 80px; }
+html[data-layout^="phone"] .replay-bar .replay-avail { font-size: 10px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+/* On a phone the chips are one row that scrolls sideways (Tester, 2026-12-20: four rows of chips took 170 px of the map). */
+html[data-layout^="phone"] .replay-bar .replay-avail::-webkit-scrollbar { display: none; }
+/* Clear of the legend's rows on a narrow map: a third of the way down. */
+@media (max-width: 899px) { .pane.heat .replay-gap { top: 34%; } }
+html[data-layout^="phone"] .pane.heat .replay-gap { top: 34%; max-width: calc(100% - 80px); font-size: 10.5px; }
+.replay-bar .replay-controls { display: contents; }
+/* Tester (2026-12-20): on a phone the open practice row covered the price; its controls keep to one line that slides sideways. */
+html[data-layout^="phone"] .replay-bar .replay-controls { display: flex; align-items: center; gap: 5px; flex: 1 0 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+html[data-layout^="phone"] .replay-bar .replay-controls::-webkit-scrollbar { display: none; }
+html[data-layout^="phone"] .replay-bar .replay-controls > * { flex: none; }
+html[data-layout^="phone"] .replay-bar .replay-sheet { font-size: 10px; line-height: 1.25; }
+html[data-layout^="phone"] .replay-bar .replay-size { width: 64px; }
+html[data-layout^="phone"] .pane.heat .replay-bar { gap: 3px; padding: 3px 6px; }
+.replay-bar.ended :is(.replay-step, .replay-practice-btn, .replay-badge), .replay-bar.ended .replay-practice { display: none; }
+:root.is-replay .pane.heat { position: relative; }
+/* Clear of the drawing tools' rail on the map's left edge while it is out (desktop; a phone's rail is a row along the bottom). */
+.pane.heat:has(> .draw-rail:not([hidden]):not(.phone)) .replay-bar { left: calc(var(--gutter-left, 0px) + 50px); }
+:root.is-replay .pane.heat::after { content: ""; position: absolute; inset: 0; border: 3px solid var(--accent); pointer-events: none; z-index: 7; }
+/* A finger's size on a touch screen (the bar's 22 px controls are for a mouse). */
+@media (pointer: coarse) {
+  .replay-bar :is(button, select, input) { min-height: 32px; }
+  .replay-bar :is(.replay-step, .replay-play) { min-width: 34px; }
+  .pane.heat .replay-bar { bottom: 22px; }
+}
+.goto-replay { align-items: center; margin-top: 6px; }
+.goto-replay .goto-label { color: var(--muted); font-size: 11px; }
+.pane.heat .map-replay[hidden], .toolbar .deck-maptools .map-replay[hidden] { display: none; }
+
 .replay-bar.ended .replay-play, .replay-bar.ended select, .replay-bar.ended .replay-live { display: none; }
 .replay-bar .replay-play { width: 24px; height: 22px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 .replay-bar .replay-play::before { content: ""; width: 12px; height: 12px; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 4h4v16H6zM14 4h4v16h-4z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 4h4v16H6zM14 4h4v16h-4z'/%3E%3C/svg%3E") center / contain no-repeat; }
@@ -2556,7 +2633,7 @@ html[data-layout^="phone"] .ry-announce button { min-width: 44px; min-height: 44
 /* Ryuu (2026-12-09, directive 22 §3.3): split view, pop-out and drag on the workspace tabs, the Auto-Build entry, streamer mode. */
 html.ws-split .ws-view.ws-left { right: 50%; border-right: 1px solid var(--line); }
 html.ws-split .ws-view.ws-right { left: 50%; }
-html.ws-split-term #app { width: 50vw; }
+html:not([data-layout^="phone"]).ws-split-term #app { width: var(--ws-desk-w, 50vw); }
 .ws-tab .ws-out { font-style: normal; font-size: 11px; opacity: 0; color: var(--muted); padding: 0 2px; }
 .ws-tab:hover .ws-out, .ws-tab.on .ws-out { opacity: .8; }
 .ws-tab .ws-out:hover { color: var(--accent); opacity: 1; }
@@ -3230,7 +3307,12 @@ html[data-layout="desktop"] .pane.ladder > .pane-head > .fit-cells:not(.fit-meas
 
 /* Ryuu (2026-12-17, owner): the Pulse box (guide/pulse.ts) in the toolbar's free room: four live readings and a mood needle, theme variables only. */
 .deck-pulse { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 10px; overflow: hidden; }
-.deck-pulse .pl-strip { display: grid; grid-template-columns: repeat(2, minmax(0, max-content)); gap: 3px 12px; font: 600 12px/1.3 var(--mono); }
+.deck-pulse .pl-strip { flex: none; display: grid; grid-template-columns: repeat(2, max-content); gap: 3px 12px; font: 600 12px/1.3 var(--mono); }
+/* Owner (2026-12-20, "this is messed up"): with the Radar in the same box, a box narrower than the four readings, the Radar and the needle
+   (about 535 px; 440 px at a 1760 px window) squeezed the readings' columns to 60 px and their values drew over each other. They keep their
+   width, and step aside when the box cannot hold them: the same OFI and VPIN stay in the status chips at the bottom right. */
+.deck-pulse { container-type: inline-size; }
+@container (max-width: 539px) { .deck-pulse .pl-strip { display: none; } }
 .pl-cell { display: inline-flex; gap: 5px; align-items: baseline; padding: 1px 5px; border-radius: 2px; white-space: nowrap; transition: background .4s; }
 .pl-cell i { font-style: normal; color: var(--muted); letter-spacing: .04em; }
 .pl-cell[data-state="up"] .pl-val { color: var(--bid); } .pl-cell[data-state="down"] .pl-val { color: var(--ask); }
@@ -3264,6 +3346,8 @@ html[data-layout^="phone"].xs-tabs :is(.dm-tab, .ct-tab, .tw-tab, .wl-tab).on { 
 
 /* Ryuu (2026-12-18): GEX levels (src/app/gex/layer.ts): lines over the plot, a chip with the net gamma, the sheet's tabs and tables. */
 :root[data-ryuu-off~="gex"] :is(.ryuu-flag-gex, .gex-layer) { display: none !important; }
+/* 2026-12-20: Replay Pro off in the Office: no Replay button on the map (the flags arrive after the toolbar is built). */
+:root[data-ryuu-off~="replaypro"] .map-replay { display: none !important; }
 .gex-layer { position: fixed; z-index: 6; pointer-events: none; }
 .gex-layer[hidden] { display: none; }
 .gex-lines { position: absolute; inset: 0; }
@@ -3327,3 +3411,38 @@ html[data-layout^="phone"].xs-tabs :is(.dm-tab, .ct-tab, .tw-tab, .wl-tab).on { 
 .toolbar .deck.deck-pulse { flex-direction: row; align-items: center; }
 /* The Pulse box takes the room the other decks leave, never asks for its own: what it holds never wraps the bar (toolbar.ts #fit). */
 .toolbar .deck.deck-pulse { contain: inline-size; }
+/* Ryuu (2026-12-20): the Replay button's own icon, after the Go to button's (it shares that button's look). */
+.pane.heat .map-replay::before, .toolbar .deck-maptools .map-replay::before { -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 1 0 3-6.7'/%3E%3Cpath d='M3 4v5h5'/%3E%3Cpath d='M10 9l5 3-5 3z' fill='black'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 1 0 3-6.7'/%3E%3Cpath d='M3 4v5h5'/%3E%3Cpath d='M10 9l5 3-5 3z' fill='black'/%3E%3C/svg%3E") center / contain no-repeat; }
+
+/* Ryuu (2026-12-20, owner: "multiple windows / workspaces"): up to four tabs on the screen (workspace-tabs.ts places each cell), the
+   focused cell outlined, and the Layouts and workspaces menu (workspace-menu.ts). */
+.ws-view.ws-cell { overflow: hidden; }
+.ws-view.ws-focus::after { content: ""; position: absolute; inset: 0; border: 2px solid var(--accent); pointer-events: none; z-index: 3; }
+html:not([data-layout^="phone"]).ws-desk-focus body::after { content: ""; position: fixed; left: 0; top: var(--ws-top, 30px); width: var(--ws-desk-w, 50vw); bottom: 0; border: 2px solid var(--accent); pointer-events: none; z-index: 44; box-sizing: border-box; }
+html:not([data-layout^="phone"]).ws-split.ws-app body::before { content: ""; position: fixed; left: 0; right: 0; top: var(--ws-top, 30px); bottom: 0; background: var(--line); z-index: 44; }
+html:not([data-layout^="phone"]).ws-split.ws-split-term body::before { content: ""; position: fixed; left: var(--ws-desk-w, 50vw); right: 0; top: var(--ws-top, 30px); bottom: 0; background: var(--line); z-index: 44; }
+.ws-tab.shown:not(.on) { box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--accent) 45%, transparent); }
+.wsm { width: 320px; padding: 8px 10px 10px; display: grid; gap: 6px; max-height: calc(100vh - 60px); overflow: auto; }
+.wsm h4 { margin: 2px 0 0; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.wsm-layouts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.wsm-layout { display: grid; justify-items: center; gap: 3px; padding: 5px 2px; font: inherit; font-size: 10px; line-height: 1.15; color: var(--text); background: transparent; border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; }
+.wsm-layout:hover { border-color: var(--ui); }
+.wsm-layout.wsm-narrow { opacity: 0.55; }
+.wsm-layout[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.wsm-icon { position: relative; width: 32px; height: 22px; }
+.wsm-icon i { position: absolute; box-sizing: border-box; border: 1.5px solid currentColor; border-radius: 1px; margin: 0 -0.75px -0.75px 0; }
+.wsm-hint { margin: 0; font-size: 11px; line-height: 1.35; color: var(--muted); }
+.wsm-note { margin: 0; font-size: 11.5px; color: var(--accent); }
+.wsm-row { display: flex; align-items: stretch; gap: 4px; }
+.wsm-open { flex: 1; display: grid; gap: 1px; padding: 5px 8px; text-align: left; font: inherit; color: var(--text); background: transparent; border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; min-width: 0; }
+.wsm-open:hover { background: var(--row-on); }
+.wsm-open b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wsm-open span { font-size: 11px; color: var(--muted); }
+.wsm-del { min-width: 28px; padding: 0 6px; font: inherit; color: var(--muted); background: transparent; border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; }
+.wsm-del:hover, .wsm-del.sure { color: var(--bg); background: var(--ask); border-color: var(--ask); }
+.wsm-saverow { display: flex; gap: 4px; }
+.wsm-name { flex: 1; min-width: 0; height: 28px; padding: 0 8px; font: inherit; color: var(--text); background: var(--field, var(--panel)); border: 1px solid var(--line); border-radius: var(--radius); }
+.wsm-save { height: 28px; padding: 0 12px; font: inherit; font-weight: 700; color: var(--bg); background: var(--accent); border: 0; border-radius: var(--radius); cursor: pointer; }
+.wsm-save:disabled, .wsm-name:disabled { opacity: .5; cursor: not-allowed; }
+.wsm-default { justify-self: start; padding: 2px 0; font: inherit; font-size: 11.5px; color: var(--muted); background: transparent; border: 0; text-decoration: underline; cursor: pointer; }
+.wsm-default:hover { color: var(--accent); }
