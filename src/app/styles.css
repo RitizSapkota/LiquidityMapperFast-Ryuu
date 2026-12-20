@@ -3272,7 +3272,12 @@ html[data-layout="desktop"] .pane.ladder > .pane-head > .fit-cells:not(.fit-meas
 
 /* Ryuu (2026-12-17, owner): the Pulse box (guide/pulse.ts) in the toolbar's free room: four live readings and a mood needle, theme variables only. */
 .deck-pulse { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 10px; overflow: hidden; }
-.deck-pulse .pl-strip { display: grid; grid-template-columns: repeat(2, minmax(0, max-content)); gap: 3px 12px; font: 600 12px/1.3 var(--mono); }
+.deck-pulse .pl-strip { flex: none; display: grid; grid-template-columns: repeat(2, max-content); gap: 3px 12px; font: 600 12px/1.3 var(--mono); }
+/* Owner (2026-12-20, "this is messed up"): with the Radar in the same box, a box narrower than the four readings, the Radar and the needle
+   (about 535 px; 440 px at a 1760 px window) squeezed the readings' columns to 60 px and their values drew over each other. They keep their
+   width, and step aside when the box cannot hold them: the same OFI and VPIN stay in the status chips at the bottom right. */
+.deck-pulse { container-type: inline-size; }
+@container (max-width: 539px) { .deck-pulse .pl-strip { display: none; } }
 .pl-cell { display: inline-flex; gap: 5px; align-items: baseline; padding: 1px 5px; border-radius: 2px; white-space: nowrap; transition: background .4s; }
 .pl-cell i { font-style: normal; color: var(--muted); letter-spacing: .04em; }
 .pl-cell[data-state="up"] .pl-val { color: var(--bid); } .pl-cell[data-state="down"] .pl-val { color: var(--ask); }
