@@ -186,7 +186,9 @@ function notePopped(id: string): void {
 }
 /** Remove the settings of Chart tabs no longer open (their copies live on in the saved workspaces). */
 function pruneSlots(): void {
-  if (!state) return;
+  // Not for a visitor: the slots in this browser may be a member's (a signed-out member on the free chart), and a visitor's own Chart tabs
+  // are new each visit, their frames writing nothing (ryuu-extras.ts keeps a visitor's chart settings in memory), and closing one takes its keys.
+  if (!state || visitor()) return;
   readPopped();
   const inUse = new Set([...popped, ...state.tabs.filter(t => t.own).map(t => t.id)]);
   try { const keys: string[] = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k) keys.push(k); } staleSlotKeys(keys, inUse).forEach(k => localStorage.removeItem(k)); } catch { /* storage off */ }
@@ -226,7 +228,12 @@ function viewOf(tab: WsTab): HTMLElement {
       url.searchParams.set('embed', '1');
       const f = el('iframe', { className: 'ws-frame', src: url.pathname + url.search, title: info.name });
       f.setAttribute('allow', 'clipboard-write; fullscreen');
-      f.addEventListener('load', () => tellFrame(f));
+      f.addEventListener('load', () => {
+        tellFrame(f);
+        // A press inside the frame focuses its cell (Tester, 2026-12-20: the top page's blur fires only when the focus leaves it, so moving
+        // from one chart cell to another did not move the outline). The frames are this site's own pages; added again at each load.
+        try { f.contentWindow?.addEventListener('pointerdown', () => focusCell(tab.id), true); } catch { /* not reachable */ }
+      });
       frames.add(f);
       v.append(f);
     } else if (DESK_SCREEN[tab.kind]) {
@@ -258,6 +265,8 @@ function cells(): { id: string; left: number; top: number; width: number; height
   const panes = layout === g.layout ? g.panes : [...new Set([...g.panes.slice(0, 2), state.active])].slice(-2);
   return cellRects(layout, w, h).map((r, i) => ({ id: panes[i]!, ...r, top: r.top + top }));
 }
+/** In a layout, put the focus (the outline, where a clicked tab goes) on the cell of tab `id`, when it is on the screen. */
+function focusCell(id: string | undefined): void { if (id && state?.grid && state.active !== id && state.grid.panes.includes(id)) { state = { ...state, active: id }; show(); } }
 /** The tabs on the screen at the last `show`, in cell order. */
 let drawnCells = '';
 function show(): void {
@@ -456,7 +465,6 @@ export function mountWorkspaceTabs(app: HTMLElement): void {
   app.prepend(bar);
   document.documentElement.classList.add('ws-on');
   // 2026-12-20: in a layout, a click inside a cell focuses it (a frame takes the page's focus; the Desk and the desk screens take the click).
-  const focusCell = (id: string | undefined): void => { if (id && state?.grid && state.active !== id && state.grid.panes.includes(id)) { state = { ...state, active: id }; show(); } };
   addEventListener('blur', () => setTimeout(() => { const f = document.activeElement; if (f instanceof HTMLIFrameElement) focusCell((f.closest('.ws-view') as HTMLElement | null)?.dataset.tab); }, 0));
   addEventListener('mousedown', e => {
     const target = e.target as Element | null, view = target?.closest?.('.ws-view') as HTMLElement | null;

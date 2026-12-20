@@ -6,7 +6,7 @@
  */
 import { isSlotKey } from './workspace-grid.ts';
 
-const KEYS = ['hlm-app-v2', 'hlm-scripts-v1', 'hlm-drawings-v1', 'ryuu-pen-v1', 'ryuu-c2:hlm-app-v2', 'ryuu-c2:hlm-scripts-v1', 'ryuu-c2:hlm-drawings-v1', 'ryuu-chartnews-v1', 'ryuu-keystrip'];
+const KEYS = ['hlm-app-v2', 'hlm-scripts-v1', 'hlm-drawings-v1', 'ryuu-pen-v1', 'ryuu-c2:hlm-app-v2', 'ryuu-c2:hlm-scripts-v1', 'ryuu-c2:hlm-drawings-v1', 'ryuu-c2:lmf.coin', 'ryuu-c2:lmf.coin.saved', 'ryuu-chartnews-v1', 'ryuu-keystrip'];
 const STAMP = 'ryuu-charts-sync-at', APPLIED = 'ryuu-charts-applied', LIMIT = 440_000;
 interface Saved { at: number; data: Record<string, string> }
 /** 2026-12-20: the listed keys, and every Chart tab's own settings, indicators and drawings (slots, workspace-grid.ts). */
