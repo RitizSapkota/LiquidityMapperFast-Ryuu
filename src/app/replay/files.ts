@@ -37,6 +37,8 @@ export interface ReplayFilesOptions {
   unitOf(id: string): number;
   /** Where the older history (a membership's) begins, or null: the files never answer from there on. */
   olderFirst(): number | null;
+  /** Whether a market is shown now (its venue on, inside the Spot / Perp filter); all are when absent. */
+  shown?(id: string): boolean;
   /** The worker; tests and an environment without workers pass none (nothing is read then). */
   worker?: () => Worker | null;
 }
@@ -57,7 +59,20 @@ export class ReplayFiles {
   #from: number | null = null;
   /** The markets the chart asks about (the last footprint or flow question), of those the files hold. */
   #insts = new Map<string, VisionInstrument>();
-  #others = false;
+  /**
+   * Every market the panes asked about in this replay, Binance or not. The line says what is there from those still shown (their venue on,
+   * inside the Spot / Perp filter: `options.shown`), so a market switched off since no longer counts (Tester, 2026-12-20).
+   */
+  #seen = new Set<string>();
+  #shown(id: string): boolean { return this.options.shown ? this.options.shown(id) : true; }
+  /** Whether the markets shown include some the files do not hold (other venues). */
+  #others(): boolean { for (const id of this.#seen) if (!this.#insts.has(id) && this.#shown(id)) return true; return false; }
+  /** The Binance markets asked about and shown. */
+  #live(): Map<string, VisionInstrument> {
+    const out = new Map<string, VisionInstrument>();
+    for (const [id, inst] of this.#insts) if (this.#shown(id)) out.set(id, inst);
+    return out;
+  }
   #split: { at: number; hour: Promise<number>; value: number } | null = null;
   #wanted = { from: 0, to: 0, markets: '' };
   #changeAt = 0; #changeTimer = 0; #changeSpan: [number, number] | null = null;
@@ -99,23 +114,27 @@ export class ReplayFiles {
       if (this.#own.flowMinutes) this.source.flowMinutes = this.#own.flowMinutes; else delete this.source.flowMinutes;
       this.#flowInstalled = false;
     }
-    this.#post({ t: 'reset' }); this.#days = []; this.#insts.clear();
+    this.#post({ t: 'reset' }); this.#days = []; this.#insts.clear(); this.#seen.clear();
     this.onChange(-Infinity, Infinity, true);
   }
 
   /** The replay's moment moved (called a few times a second while it plays): the files are read on ahead of it. */
   tick(now: number, speed: number): void {
-    if (this.#from === null || !this.#insts.size) return;
+    if (this.#from === null) return;
+    // Where the recording begins is worked out from whatever the panes ask about, Binance or not, so the line can say there is nothing.
+    const asked = this.#seen.size;
     const split = this.#split?.value ?? -Infinity;
-    if (!(split > -Infinity)) { void this.#splitAt(); return; }
+    if (!(split > -Infinity)) { if (asked) void this.#splitAt(); return; }
+    const live = this.#live();
+    if (!live.size) return;
     const from = Math.floor((this.#from - BEFORE_MS) / HOUR) * HOUR;
     const to = Math.min(split, Math.ceil((now + AHEAD_MS * (speed >= 60 ? 2 : 1)) / HOUR) * HOUR);
     if (!(to > from)) return;
     // A market the chart asks about since (the flow's ids come after the footprint's) is read too.
-    const markets = [...this.#insts.keys()].sort().join(',');
+    const markets = [...live.keys()].sort().join(',');
     if (from === this.#wanted.from && to <= this.#wanted.to && markets === this.#wanted.markets) return;
-    this.#wanted = { from, to: Math.max(to, this.#wanted.to), markets };
-    this.#post({ t: 'want', insts: [...this.#insts.values()], from, to: this.#wanted.to });
+    this.#wanted = { from, to: markets === this.#wanted.markets ? Math.max(to, this.#wanted.to) : to, markets };
+    this.#post({ t: 'want', insts: [...live.values()], from, to: this.#wanted.to });
   }
 
   /** What the replay bar says of the footprint and CVD at `now`, or null when the source's own recording answers there. */
@@ -124,20 +143,38 @@ export class ReplayFiles {
     const split = this.#split?.value;
     if (split === undefined || now >= split) return null;
     const tip = t('Binance publishes each day\'s trades the next morning (UTC). A day is read from its start up to the replay\'s moment: for BTC about 1.4 MB an hour of the day for the perpetual and 0.9 MB for spot.');
-    if (!this.#insts.size) return { state: 'none', tip, text: t('No footprint or CVD this far back: only Binance publishes trade files, and no Binance market is on.') };
+    const live = this.#live();
+    if (!live.size) return { state: 'none', tip, text: t('No footprint or CVD this far back: only Binance publishes trade files, and no Binance market is on.') };
     const day = Math.floor(now / DAY_MS) * DAY_MS, date = new Date(day).toISOString().slice(0, 10);
-    const today = this.#days.filter(d => d.day === day && this.#insts.has(d.id));
-    if (today.some(d => d.state === 'missing')) return { state: 'missing', tip, text: t('Binance has not published {date} yet: no footprint or CVD for that day.', { date }) };
+    const today = this.#days.filter(d => d.day === day && live.has(d.id));
+    // A day's file comes out the next morning: a missing file for a day ended less than a day and a half ago is not out yet; an older one does
+    // not exist for that market (a pair Binance did not list then).
+    if (today.some(d => d.state === 'missing')) return { state: 'missing', tip, text: Date.now() < day + DAY_MS * 2.5 ? t('Binance has not published {date} yet: no footprint or CVD for that day.', { date }) : t('Binance has no trade file for {date} for this market: no footprint or CVD for that day.', { date }) };
     if (today.some(d => d.state === 'failed')) return { state: 'failed', tip, text: t('Binance\'s trade file for {date} could not be read; trying again.', { date }) };
     const behind = today.filter(d => d.state !== 'done' && d.reached < now);
-    if (behind.length || today.length < this.#insts.size) {
+    if (behind.length || today.length < live.size) {
       // How far the slowest market has read towards the moment shown.
       const slow = behind.length ? Math.min(...behind.map(d => d.reached)) : day;
       const pct = Math.max(0, Math.min(99, Math.floor((slow - day) / Math.max(1, now - day) * 100)));
       const mb = (today.reduce((s, d) => s + d.bytes, 0) / 1e6).toFixed(1);
       return { state: 'reading', tip, text: t('Reading Binance\'s trades for {date}: {pct}% of the way ({mb} MB)', { date, pct: String(pct), mb }) };
     }
-    return { state: 'ready', tip, text: this.#others ? t('Footprint and CVD: Binance only here (its daily files); other venues publish none.') : t('Footprint and CVD from Binance\'s daily trade files.') };
+    return { state: 'ready', tip, text: this.#others() ? t('Footprint and CVD: Binance only here (its daily files); other venues publish none.') : t('Footprint and CVD from Binance\'s daily trade files.') };
+  }
+
+  /**
+   * The footprint and CVD at `now`, for the replay bar's line: the source's own recording ('recorded'), Binance's files for every market on
+   * ('files') or for the Binance ones only ('some'), still being read ('reading'), none ('none'); null while not known (no replay, or where
+   * the recording begins not worked out yet).
+   */
+  flowAt(now: number): 'recorded' | 'files' | 'some' | 'reading' | 'none' | null {
+    if (this.#from === null) return null;
+    const split = this.#split?.value;
+    if (split === undefined) return null;
+    if (now >= split) return 'recorded';
+    const n = this.note(now);
+    if (!n) return 'recorded';
+    return n.state === 'ready' ? (this.#others() ? 'some' : 'files') : n.state === 'reading' ? 'reading' : 'none';
   }
 
   // ---- The worker -----------------------------------------------------------------------------------------------------------------
@@ -188,7 +225,7 @@ export class ReplayFiles {
   #splitAt(): Promise<number> {
     const now = Date.now();
     if (!this.#split || now - this.#split.at >= SPLIT_MS) {
-      const from = Math.floor((now - REACH_MS) / HOUR) * HOUR, ids = [...new Set([...this.#insts.keys()])].join(',');
+      const from = Math.floor((now - REACH_MS) / HOUR) * HOUR, ids = [...this.#seen].join(',');
       const hour = this.#own.footprint(ids, '1h', from, Math.ceil(now / HOUR) * HOUR, SUMS_STEP, [], undefined, false, true, 'high').then(answer => {
         const held = new Set(answer.bars.filter(b => (b.minutes ?? 0) >= WHOLE).map(b => b.t));
         if (!held.size) return Math.floor(now / HOUR) * HOUR;
@@ -204,15 +241,14 @@ export class ReplayFiles {
     return this.#split.hour;
   }
 
-  /** The chart's markets the files hold (from the question's ids), and whether it asks about others too. */
+  /** The chart's markets the files hold (from the question's ids); every id asked is remembered for the line. */
   #note(ids: readonly string[]): string[] {
+    for (const id of ids) this.#seen.add(id);
     const mine: string[] = [];
-    let others = false;
     for (const id of ids) {
       const inst = visionInstrument(id, this.options.unitOf(id));
-      if (inst) { mine.push(id); if (!this.#insts.has(id)) this.#insts.set(id, inst); } else others = true;
+      if (inst) { mine.push(id); if (!this.#insts.has(id)) this.#insts.set(id, inst); }
     }
-    this.#others = others;
     return mine;
   }
 

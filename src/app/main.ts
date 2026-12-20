@@ -60,6 +60,7 @@ import { DEPTH_PANES_MAX, canAddDepth, closeDepth, columnPanes, copyNumber, dept
 import { copyDepthSetup, depthSetupOf } from './depth-setup.ts';
 import { coinHas, dataBase, mayDownload } from './data/access.ts';
 import { ChartHistory } from './archive/chart-history.ts';
+import { tradeShown } from './cvd/ids.ts';
 import { ReplayFiles } from './replay/files.ts';
 import { HEAL_URL, HealMember, serverSays, isLoopbackOrigin } from './archive/heal-member.ts';
 import { TileGapHealer } from './archive/tile-healer.ts';
@@ -248,7 +249,7 @@ async function main(): Promise<void> {
   // A membership's older history: the source answers from weeks back (archive/chart-history.ts).
   const older = hub.older = plusTiers() && choice.coin.coin === 'BTC' && dataBase('BTC') ? new ChartHistory(source, { base: dataBase('BTC'), pass: () => plusEnt() >= PLUS_ENT ? plus().pass() : null, gone: () => plusEnt() < PLUS_ENT && plus().state !== 'checking', phone: memoryClass(isHandheldPhone(), isTablet()) !== 'desktop' }) : null;
   // Ryuu (2026-12-20): a replay older than the source's recording reads its footprint, CVD and delta from Binance's daily trade files (replay/files.ts).
-  const replayFiles = new ReplayFiles(source, { unitOf: id => (currentCoin().markets as Record<string, { unit: number } | undefined>)[id.slice(0, id.indexOf(':'))]?.unit ?? 1, olderFirst: () => hub.older?.first ?? null });
+  const replayFiles = new ReplayFiles(source, { unitOf: id => (currentCoin().markets as Record<string, { unit: number } | undefined>)[id.slice(0, id.indexOf(':'))]?.unit ?? 1, olderFirst: () => hub.older?.first ?? null, shown: id => tradeShown(store.state)(id) });
   // The flow keeps its coins beside its dollars while the page writes sizes in coins (units.ts).
   hub.flow.setCoins(store.state.units === 'coin');
   const wake = new ScreenWake(); wake.set(store.state.keepAwake);
@@ -750,9 +751,9 @@ async function main(): Promise<void> {
   const replayBar = new ReplayBar(store, {
     redraw: () => heat.invalidate(), placeAt: t => heat.placeAt(t), live: () => toolbar.onRecenter(),
     tf: () => TIMEFRAMES[store.state.timeframe] ?? 3_600_000, floor: heldFrom, price: () => heat.replayPrice(), coin: () => currentCoin().coin,
-    files: replayFiles,
+    files: replayFiles, avail: { depthAt: t => hub.depthAt(t), flowSince: () => hub.recordedSince },
   });
-  heat.root.append(replayBar.root);
+  heat.root.append(replayBar.root, replayBar.gap);
   // Ryuu (2026-12-20): the practice trades on the map while the practice row is open (replay/paint.ts).
   heat.practiceOver = (ctx, pw, ph) => { const book = replayBar.book; if (book && book.fills.length) paintPractice(ctx, book, heat.view, pw, ph, paletteOf(store.state.theme), pageNow(), heat.replayPrice()); };
   // The free chart: its notice, and the map drawn on as the delayed edge moves (live, new data draws it; delayed, the clock does).

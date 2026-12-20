@@ -43,6 +43,7 @@ import { TapeRing, tapeCapacity } from './tape/ring.ts';
 import { isPhone } from './device.ts';
 import type { SumRow } from '../shared/print-sums.ts';
 import { ChartPriceHistory } from './price-history.ts';
+import { DepthCover } from './replay/depth-cover.ts';
 import { ColumnHolds, columnReach, columnStepFor, overviewStep, settledBefore, type ColumnDrop } from './column-holds.ts';
 import { barStart } from '../shared/series.ts';
 /** How many VWAP histories are kept before those not asked for in five minutes are let go (one market's lines use up to nine). */
@@ -2108,6 +2109,7 @@ export class Hub {
       if (frame.fillOnly) this.#columns.noteGrid(stepMs, same);
       const buffers = new Set<ArrayBuffer>();
       for (const set of same) for (const array of [set.bins, set.bid, set.ask, set.lt]) if (array?.buffer instanceof ArrayBuffer) buffers.add(array.buffer);
+      for (const set of same) this.#depthCover.note(set, stepMs);
       this.#post({ type: 'columnsRange', stepMs, from: group.from, to: group.to, instruments: same, ...(frame.fillOnly ? { fillOnly: true } : {}) }, [...buffers]);
       if (stepMs === this.#columnsDrawn) this.#columnsChanged();
     }
@@ -2181,6 +2183,7 @@ export class Hub {
 
   /** Hand columns to the worker. The instruments are views onto a few fetch buffers that nothing on this thread reads again: hand the buffers over instead of copying tens of MB. */
   #postColumns(message: Extract<WorkerIn, { type: 'columns' | 'columnsTail' }>, stepMs: number): void {
+    for (const set of message.instruments) this.#depthCover.note(set, stepMs);
     const buffers = new Set<ArrayBuffer>();
     for (const set of message.instruments) for (const array of [set.bins, set.bid, set.ask]) if (array.buffer instanceof ArrayBuffer) buffers.add(array.buffer);
     this.#post(message, [...buffers]);
@@ -2239,6 +2242,22 @@ export class Hub {
 
   /** New minutes may have been recorded: the next `loadColumns` asks again for the windows that could have changed. */
   invalidateColumns(): void { this.#columnsStale = true; }
+  /** Ryuu (2026-12-20): which minutes the map's columns hold depth for (replay/depth-cover.ts). */
+  readonly #depthCover = new DepthCover();
+  /**
+   * The heatmap at `t`, for the replay bar: 'yes' where a book's column holds it; 'before' where it lies before the recorded depth begins;
+   * 'gap' where the columns over it were asked for and none held a book; null while that is not known yet.
+   */
+  depthAt(t: number): 'yes' | 'before' | 'gap' | null {
+    const since = this.depthSince();
+    if (since > 0 && t < since) return 'before';
+    const ids = [...new Set([...(this.store.state.levels?.books.map(book => book.id) ?? []), ...bookIds(this.store.state)])];
+    if (!ids.length) return null;
+    if (this.#depthCover.has(ids, t)) return 'yes';
+    if (since <= 0) return null;
+    const asked = { t0: t - 10 * MINUTE, t1: t, p0: 0, p1: 1 };
+    return this.#columns.covers(ids, asked, this.#columnsDrawn) ? 'gap' : null;
+  }
 
   /**
    * Ask the worker for a grid covering `bounds`, in coins with `coins` (app/units.ts), coloured by `scale` (Classic without). Returns false

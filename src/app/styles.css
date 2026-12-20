@@ -1903,6 +1903,25 @@ html[data-layout^="phone"] .script-row-tool > button { width: 26px; height: 22px
 .replay-bar .replay-note[data-state="missing"], .replay-bar .replay-note[data-state="none"], .replay-bar .replay-note[data-state="failed"] { color: var(--caution, #e8b84a); }
 :root[data-ryuu-off~="replayfiles"] .replay-bar .replay-note { display: none; }
 html[data-layout^="phone"] .replay-bar .replay-note { font-size: 10px; max-width: none; }
+/* Ryuu (2026-12-20): what the chart shows at the replay's moment (chips), the words on the map where part of it is blank, and the explainer. */
+.replay-bar .replay-avail { display: flex; flex-wrap: wrap; gap: 4px; font-size: 10.5px; line-height: 1.2; }
+.replay-bar .replay-chip { padding: 1px 6px; border-radius: var(--radius); border: 1px solid color-mix(in srgb, var(--muted) 45%, transparent); color: var(--text); white-space: nowrap; }
+.replay-bar .replay-chip[data-state="ok"] { border-color: color-mix(in srgb, var(--up, #3fb950) 60%, transparent); }
+.replay-bar .replay-chip[data-state="warn"] { color: var(--caution, #e8b84a); border-color: color-mix(in srgb, var(--caution, #e8b84a) 55%, transparent); }
+.replay-bar .replay-chip[data-state="off"] { color: var(--muted); border-style: dashed; }
+.replay-bar .replay-info { min-width: 22px; padding: 0 4px; }
+.pane.heat .replay-gap { position: absolute; z-index: 3; top: 44px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 140px); padding: 3px 10px; border-radius: var(--radius); font-size: 11px; text-align: center; color: var(--caution, #e8b84a); background: color-mix(in srgb, var(--face, var(--panel)) 88%, transparent); border: 1px dashed color-mix(in srgb, var(--caution, #e8b84a) 60%, transparent); pointer-events: none; }
+.pane.heat .replay-gap[hidden] { display: none; }
+dialog.replay-intro { max-width: min(520px, 92vw); padding: 14px 16px; color: var(--text); background: var(--face, var(--panel)); border: 1px solid var(--line, var(--muted)); border-radius: var(--radius); font-size: 12.5px; line-height: 1.45; }
+dialog.replay-intro::backdrop { background: rgb(0 0 0 / .45); }
+dialog.replay-intro h3 { margin: 0 0 8px; font-size: 14px; }
+dialog.replay-intro ul { margin: 0 0 10px; padding-left: 18px; display: grid; gap: 5px; }
+dialog.replay-intro .replay-intro-foot { margin: 0 0 10px; color: var(--muted); font-size: 11.5px; }
+dialog.replay-intro .replay-intro-ok { float: right; min-width: 80px; }
+html[data-layout^="phone"] .replay-bar .replay-avail { font-size: 10px; }
+/* Clear of the legend's rows on a narrow map: a third of the way down. */
+@media (max-width: 899px) { .pane.heat .replay-gap { top: 34%; } }
+html[data-layout^="phone"] .pane.heat .replay-gap { top: 34%; max-width: calc(100% - 80px); font-size: 10.5px; }
 .replay-bar .replay-controls { display: contents; }
 /* Tester (2026-12-20): on a phone the open practice row covered the price; its controls keep to one line that slides sideways. */
 html[data-layout^="phone"] .replay-bar .replay-controls { display: flex; align-items: center; gap: 5px; flex: 1 0 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; }
