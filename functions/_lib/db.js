@@ -102,6 +102,7 @@ export const DEFAULTS = {
   flag_gex: 'everyone',
   // Ryuu (2026-12-20, owner): replay steps (bar by bar, ← →), jump to a moment, the Replay button, practice trades and drawings in a replay (src/app/replay/).
   flag_replaypro: 'everyone',
+  flag_replayfiles: 'everyone',
   flag_workspaces: 'everyone',
   flag_nodes: 'everyone',
   flag_bigabsorb: 'everyone',

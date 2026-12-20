@@ -5026,5 +5026,13 @@
  "Smallest node (% of the busiest row)": "최소 노드(가장 많은 행 대비 %)",
  "How far a peak must stand above its surroundings, or a valley sink below the lower of its two peaks, to be drawn.": "그려지려면 봉우리가 주변보다 얼마나 솟아야 하는지, 골짜기가 두 봉우리 중 낮은 쪽보다 얼마나 꺼져야 하는지.",
  "Read from the same rows as the point of control, so zooming does not move them. A node says where volume traded, not what price will do. Not financial advice.": "POC와 같은 행에서 읽으므로 확대·축소해도 움직이지 않습니다. 노드는 거래량이 거래된 곳을 말할 뿐, 가격이 어떻게 될지는 말하지 않습니다. 투자 조언이 아닙니다.",
- "How many levels that still hold are drawn at most, the largest first. As many that broke are drawn faintly up to where they broke.": "아직 유지되는 레벨을 최대 몇 개 그릴지(큰 것부터). 같은 수만큼 뚫린 레벨을 뚫린 곳까지 흐리게 그립니다."
+ "How many levels that still hold are drawn at most, the largest first. As many that broke are drawn faintly up to where they broke.": "아직 유지되는 레벨을 최대 몇 개 그릴지(큰 것부터). 같은 수만큼 뚫린 레벨을 뚫린 곳까지 흐리게 그립니다.",
+ "Before the hours the page recorded, a replay reads the footprint, CVD and delta of Binance's markets from Binance's free daily trade files (spot and USD-M futures), for the hours being replayed: the trades the live recorder takes, so a candle shows what it would have recorded. Other venues publish no such files, and a day's file comes out the next morning (UTC); the line under the replay's controls says which applies.": "페이지가 기록한 시간 이전에는 리플레이가 바이낸스 마켓의 풋프린트, CVD, 델타를 바이낸스의 무료 일별 체결 파일(현물과 USD-M 선물)에서 재생하는 시간만큼 읽습니다. 실시간 기록기가 받는 바로 그 체결이므로 캔들은 기록되었을 내용을 보여 줍니다. 다른 거래소는 이런 파일을 공개하지 않으며, 하루치 파일은 다음 날 아침(UTC)에 나옵니다. 리플레이 컨트롤 아래 줄이 어느 경우인지 알려 줍니다.",
+ "Binance publishes each day's trades the next morning (UTC). A day is read from its start up to the replay's moment: for BTC about 1.4 MB an hour of the day for the perpetual and 0.9 MB for spot.": "바이낸스는 매일의 체결을 다음 날 아침(UTC)에 공개합니다. 하루는 시작부터 리플레이 시점까지 읽습니다. BTC는 하루 한 시간당 무기한 선물 약 1.4 MB, 현물 0.9 MB입니다.",
+ "No footprint or CVD this far back: only Binance publishes trade files, and no Binance market is on.": "이만큼 과거에는 풋프린트와 CVD가 없습니다. 체결 파일을 공개하는 곳은 바이낸스뿐인데 바이낸스 마켓이 켜져 있지 않습니다.",
+ "Binance has not published {date} yet: no footprint or CVD for that day.": "바이낸스가 {date} 파일을 아직 공개하지 않았습니다. 그날의 풋프린트와 CVD가 없습니다.",
+ "Binance's trade file for {date} could not be read; trying again.": "{date} 바이낸스 체결 파일을 읽지 못했습니다. 다시 시도합니다.",
+ "Reading Binance's trades for {date}: {pct}% of the way ({mb} MB)": "{date} 바이낸스 체결 읽는 중: {pct}% 진행 ({mb} MB)",
+ "Footprint and CVD: Binance only here (its daily files); other venues publish none.": "풋프린트와 CVD: 여기서는 바이낸스만(일별 파일). 다른 거래소는 공개하지 않습니다.",
+ "Footprint and CVD from Binance's daily trade files.": "풋프린트와 CVD는 바이낸스 일별 체결 파일에서 가져옵니다."
 }

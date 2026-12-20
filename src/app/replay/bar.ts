@@ -30,6 +30,13 @@ export interface ReplayHost {
   price(): number;
   /** The coin traded, for the practice sheet's sizes. */
   coin(): string;
+  /** Binance's daily trade files for the footprint and CVD before the source's recording (replay/files.ts). */
+  files?: ReplayFilesHost;
+}
+/** What the bar asks of the replay's files. */
+export interface ReplayFilesHost {
+  start(from: number): void; seek(at: number): void; stop(): void; tick(now: number, speed: number): void;
+  note(now: number): { text: string; tip: string; state: string } | null;
 }
 
 /**
@@ -52,6 +59,9 @@ export class ReplayBar {
   #size = el('input', { type: 'number', class: 'replay-size', min: '10', step: '100', value: '1000', ariaLabel: t('Order size in dollars') });
   #fee = el('input', { type: 'number', class: 'replay-fee', min: '0', max: '1', step: '0.01', value: String(PRACTICE_FEE * 100), ariaLabel: t('Fee per fill, %') });
   #sheet = el('span', { class: 'replay-sheet' });
+  /** Ryuu (2026-12-20): where the footprint and CVD of an older moment come from, or why there are none (replay/files.ts). */
+  #note = el('div', { class: 'replay-note', hidden: true, role: 'status' });
+  #noteTimer = 0;
   #frame = 0;
   #lastDraw = 0;
   #hideTimer = 0;
@@ -92,7 +102,7 @@ export class ReplayBar {
         reset),
       this.#sheet,
     );
-    this.root.append(this.#main, this.#practice);
+    this.root.append(this.#main, this.#note, this.#practice);
     // A hidden tab draws nothing: the replay waits for it, rather than jumping on by the time it was away.
     document.addEventListener('visibilitychange', () => {
       if (!replaying()) return;
@@ -121,6 +131,8 @@ export class ReplayBar {
     // A new replay is a new practice sheet; from inside a replay, the sheet goes back to the new start (later trades taken back).
     this.#book = this.#own() ? rewind(this.#book, from) : emptyBook();
     startReplay(from, speed);
+    this.host.files?.start(from);
+    window.clearInterval(this.#noteTimer); this.#noteTimer = window.setInterval(() => this.#filesTick(), 500);
     this.host.placeAt(from);
     this.root.hidden = false; this.root.classList.remove('ended');
     this.#applyPro();
@@ -132,6 +144,8 @@ export class ReplayBar {
     // The free chart's delay alone (no replay of its own running) is not a replay to leave.
     if (!this.#own()) return;
     stopReplay();
+    this.host.files?.stop();
+    window.clearInterval(this.#noteTimer); this.#noteTimer = 0; this.#note.hidden = true;
     cancelAnimationFrame(this.#frame); this.#frame = 0;
     this.#closeJump();
     // On the free chart a replay ends back on the delayed edge, never live.
@@ -159,6 +173,7 @@ export class ReplayBar {
   seek(at: number): void {
     if (!this.#own()) return;
     seekReplay(Math.max(this.host.floor() ?? -Infinity, at));
+    this.host.files?.seek(pageNow());
     this.#book = rewind(this.#book, pageNow());
     this.host.placeAt(pageNow());
     this.#sync();
@@ -202,6 +217,19 @@ export class ReplayBar {
     const text = `${pos}${open} · ${t('net {pnl}', { pnl: money(s.net) })} (${t('fees {fees}', { fees: money(-s.fees) })})${won}`;
     if (this.#sheet.textContent !== text) this.#sheet.textContent = text;
     this.#sheet.classList.toggle('up', s.net > 0); this.#sheet.classList.toggle('down', s.net < 0);
+  }
+
+  /** The files read on ahead of the moment shown, and the line saying where the footprint and CVD come from (twice a second, paused too: a file reads on). */
+  #filesTick(): void {
+    const files = this.host.files;
+    if (!files || !this.#own()) { this.#note.hidden = true; return; }
+    const now = pageNow();
+    files.tick(now, replayView()?.speed ?? 1);
+    const note = files.note(now);
+    this.#note.hidden = !note;
+    if (!note) return;
+    if (this.#note.textContent !== note.text) this.#note.textContent = note.text;
+    this.#note.dataset.state = note.state; this.#note.dataset.tip = note.tip;
   }
 
   /** The new controls follow the Office switch, checked each time a replay starts (it can change while the page is open). */

@@ -5026,5 +5026,13 @@
  "Smallest node (% of the busiest row)": "最小节点（最活跃行的 %）",
  "How far a peak must stand above its surroundings, or a valley sink below the lower of its two peaks, to be drawn.": "峰需高出周围多少，或谷需低于两峰中较低者多少，才会绘制。",
  "Read from the same rows as the point of control, so zooming does not move them. A node says where volume traded, not what price will do. Not financial advice.": "与控制点读取同样的行，缩放不会移动它们。节点说明成交量在哪里成交，而不是价格将如何走。不构成投资建议。",
- "How many levels that still hold are drawn at most, the largest first. As many that broke are drawn faintly up to where they broke.": "最多绘制多少条仍然有效的水平，从最大的开始。同样数量的已被突破的水平会淡淡地画到突破处。"
+ "How many levels that still hold are drawn at most, the largest first. As many that broke are drawn faintly up to where they broke.": "最多绘制多少条仍然有效的水平，从最大的开始。同样数量的已被突破的水平会淡淡地画到突破处。",
+ "Before the hours the page recorded, a replay reads the footprint, CVD and delta of Binance's markets from Binance's free daily trade files (spot and USD-M futures), for the hours being replayed: the trades the live recorder takes, so a candle shows what it would have recorded. Other venues publish no such files, and a day's file comes out the next morning (UTC); the line under the replay's controls says which applies.": "在页面记录的时段之前，回放会从币安免费的每日成交文件（现货和 USD-M 合约）读取币安市场在回放时段内的足迹图、CVD 和 Delta：与实时记录器接收的成交相同，因此 K 线显示的就是它本会记录的内容。其他交易所不发布此类文件，而某一天的文件在次日早晨（UTC）发布；回放控件下方的一行会说明属于哪种情况。",
+ "Binance publishes each day's trades the next morning (UTC). A day is read from its start up to the replay's moment: for BTC about 1.4 MB an hour of the day for the perpetual and 0.9 MB for spot.": "币安在次日早晨（UTC）发布每天的成交。一天的数据从当天开始读到回放的时刻：BTC 每小时约 1.4 MB（永续合约）和 0.9 MB（现货）。",
+ "No footprint or CVD this far back: only Binance publishes trade files, and no Binance market is on.": "这么久以前没有足迹图和 CVD：只有币安发布成交文件，而没有开启任何币安市场。",
+ "Binance has not published {date} yet: no footprint or CVD for that day.": "币安尚未发布 {date} 的文件：当天没有足迹图和 CVD。",
+ "Binance's trade file for {date} could not be read; trying again.": "无法读取币安 {date} 的成交文件；正在重试。",
+ "Reading Binance's trades for {date}: {pct}% of the way ({mb} MB)": "正在读取币安 {date} 的成交：已完成 {pct}%（{mb} MB）",
+ "Footprint and CVD: Binance only here (its daily files); other venues publish none.": "足迹图和 CVD：此处仅币安（其每日文件）；其他交易所不发布。",
+ "Footprint and CVD from Binance's daily trade files.": "足迹图和 CVD 来自币安的每日成交文件。"
 }

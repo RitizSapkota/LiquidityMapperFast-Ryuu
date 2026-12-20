@@ -5026,5 +5026,13 @@
  "Smallest node (% of the busiest row)": "最小ノード（最多行に対する%）",
  "How far a peak must stand above its surroundings, or a valley sink below the lower of its two peaks, to be drawn.": "描画されるために、山が周囲からどれだけ突き出るか、谷が低い方の山からどれだけ沈む必要があるか。",
  "Read from the same rows as the point of control, so zooming does not move them. A node says where volume traded, not what price will do. Not financial advice.": "POC と同じ行から読むので、ズームしても動きません。ノードは出来高が取引された場所を示すもので、価格の動きを示すものではありません。投資助言ではありません。",
- "How many levels that still hold are drawn at most, the largest first. As many that broke are drawn faintly up to where they broke.": "まだ保たれているレベルを最大いくつ描くか（大きい順）。同じ数だけ、抜けたレベルを抜けた所まで薄く描きます。"
+ "How many levels that still hold are drawn at most, the largest first. As many that broke are drawn faintly up to where they broke.": "まだ保たれているレベルを最大いくつ描くか（大きい順）。同じ数だけ、抜けたレベルを抜けた所まで薄く描きます。",
+ "Before the hours the page recorded, a replay reads the footprint, CVD and delta of Binance's markets from Binance's free daily trade files (spot and USD-M futures), for the hours being replayed: the trades the live recorder takes, so a candle shows what it would have recorded. Other venues publish no such files, and a day's file comes out the next morning (UTC); the line under the replay's controls says which applies.": "ページが記録した時間より前は、リプレイが Binance の市場のフットプリント、CVD、デルタを Binance の無料の日次取引ファイル（現物と USD-M 先物）から、再生する時間の分だけ読み込みます。ライブ記録と同じ取引なので、ローソク足は記録されていたはずの内容を示します。他の取引所はこうしたファイルを公開しておらず、1日分のファイルは翌朝（UTC）に公開されます。リプレイ操作の下の行がどちらに当たるかを示します。",
+ "Binance publishes each day's trades the next morning (UTC). A day is read from its start up to the replay's moment: for BTC about 1.4 MB an hour of the day for the perpetual and 0.9 MB for spot.": "Binance は各日の取引を翌朝（UTC）に公開します。1日分はその始まりからリプレイの時点まで読み込みます。BTC では1日の1時間あたり、無期限先物で約 1.4 MB、現物で 0.9 MB です。",
+ "No footprint or CVD this far back: only Binance publishes trade files, and no Binance market is on.": "ここまで遡るとフットプリントも CVD もありません。取引ファイルを公開しているのは Binance だけで、Binance の市場がオンになっていません。",
+ "Binance has not published {date} yet: no footprint or CVD for that day.": "Binance は {date} をまだ公開していません。その日のフットプリントと CVD はありません。",
+ "Binance's trade file for {date} could not be read; trying again.": "{date} の Binance 取引ファイルを読み込めませんでした。再試行します。",
+ "Reading Binance's trades for {date}: {pct}% of the way ({mb} MB)": "{date} の Binance の取引を読み込み中：{pct}%（{mb} MB）",
+ "Footprint and CVD: Binance only here (its daily files); other venues publish none.": "フットプリントと CVD：ここは Binance のみ（日次ファイル）。他の取引所は公開していません。",
+ "Footprint and CVD from Binance's daily trade files.": "フットプリントと CVD は Binance の日次取引ファイルから。"
 }

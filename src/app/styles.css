@@ -1897,6 +1897,12 @@ html[data-layout^="phone"] .script-row-tool > button { width: 26px; height: 22px
 .replay-bar .replay-sheet { flex: 1 0 100%; font-variant-numeric: tabular-nums; color: var(--muted); }
 .replay-bar .replay-sheet.up { color: var(--bid); }
 .replay-bar .replay-sheet.down { color: var(--ask); }
+/* Ryuu (2026-12-20): where an older moment's footprint and CVD come from (replay/files.ts): Binance's daily files, being read, or none. */
+.replay-bar .replay-note { font-size: 10.5px; line-height: 1.3; color: var(--muted); max-width: 60ch; }
+.replay-bar .replay-note[hidden] { display: none; }
+.replay-bar .replay-note[data-state="missing"], .replay-bar .replay-note[data-state="none"], .replay-bar .replay-note[data-state="failed"] { color: var(--caution, #e8b84a); }
+:root[data-ryuu-off~="replayfiles"] .replay-bar .replay-note { display: none; }
+html[data-layout^="phone"] .replay-bar .replay-note { font-size: 10px; max-width: none; }
 .replay-bar .replay-controls { display: contents; }
 /* Tester (2026-12-20): on a phone the open practice row covered the price; its controls keep to one line that slides sideways. */
 html[data-layout^="phone"] .replay-bar .replay-controls { display: flex; align-items: center; gap: 5px; flex: 1 0 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; }
