@@ -5197,8 +5197,10 @@ export class HeatPane {
       }
       const color = node.kind === 'hvn' ? hvnColor : lvnColor, alpha = 0.45 + 0.5 * Math.min(1, node.strength * 2), dash = node.kind === 'hvn' ? [] : [5, 4];
       ctx.globalAlpha = alpha; ctx.setLineDash(dash);
-      ctx.strokeStyle = halo; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(pw, y); ctx.stroke();
-      ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(pw, y); ctx.stroke();
+      // Only where no name already on its row is (a wall's, a value line's, another node's): it stops short of each (Tester, 2026-12-20).
+      const runs = this.#labels.gaps(y, x0, pw), stroke = (): void => { ctx.beginPath(); for (const [a, b] of runs) { ctx.moveTo(a, y); ctx.lineTo(b, y); } ctx.stroke(); };
+      ctx.strokeStyle = halo; ctx.lineWidth = 3; stroke();
+      ctx.strokeStyle = color; ctx.lineWidth = 1; stroke();
       ctx.setLineDash([]);
       const word = node.kind === 'hvn' ? t('HVN') : t('LVN'), text = `${estimate ? '≈ ' : ''}${word} ${fmtPrice(node.price, step)}`;
       if (n.labels && pw - x0 > 90) {
