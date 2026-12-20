@@ -2450,8 +2450,11 @@ export class HeatPane {
     this.#paintPen(ctx, pw, ph); // the pen's freehand strokes (draw/pen.ts)
     this.#paintKeyWalls(ctx, state, pw, ph); // their names claim the board before the other lines' do: they are the most current
     // The Volume profile's, the key levels' and the VWAP's names at the lines' right ends share one board, so none is printed over another.
+    this.#valueYs = [];
     this.#valueTags = this.#paintValueLines(ctx, state, pw, ph);
     this.#valueTags.push(...this.#paintNodes(ctx, state, pw, ph));
+    // Big absorption levels over the candles and the profile's lines, so neither hides a break's cross or a level's name (Tester, 2026-12-20).
+    this.#paintBigLevels(ctx, state, pw, ph);
     this.#keyTags = state.keyLevels.on ? paintKeyLevels(ctx, this.#keyLevelLines(state), v, pw, ph, p, state.keyLevels, pageNow(), this.#keyLevelContext(state).zone, this.#labels) : [];
     this.#vwapTags = state.vwap.on ? paintVwap(ctx, this.#vwapLines(state), v, pw, ph, p, state.vwap, this.#labels, state.vwap.anchors[currentCoin().coin] ?? []) : [];
     this.scriptLayer?.(ctx, pw, ph);
@@ -5098,6 +5101,7 @@ export class HeatPane {
     const halo = p.dark ? 'rgba(0,0,0,0.55)' : 'rgba(255,255,255,0.75)';
     const line = (x0: number, x1: number, price: number, width: number, dash: number[]): void => {
       const y = Math.round(v.yOf(price, ph)) + 0.5; if (y < -2 || y > ph + 2 || x1 <= x0) return;
+      this.#valueYs.push(y);
       ctx.setLineDash(dash);
       ctx.strokeStyle = halo; ctx.lineWidth = width + 2; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
       ctx.strokeStyle = p.poc; ctx.lineWidth = width; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
@@ -5157,6 +5161,8 @@ export class HeatPane {
     return tags;
   }
 
+  /** The heights of the point-of-control and value-area lines drawn this frame (`#paintValueLines`), for the nodes to give way to. */
+  #valueYs: number[] = [];
   /** The nodes last read, kept until the answer, the rows or the settings change (`traded/nodes.ts`). */
   #nodesMemo: { answer: ProfileAnswer; step: number; key: string; nodes: VolumeNodes } | null = null;
   /**
@@ -5178,8 +5184,17 @@ export class HeatPane {
     const tags: KeyTag[] = [], halo = p.dark ? 'rgba(0,0,0,0.55)' : 'rgba(255,255,255,0.75)', hvnColor = p.poc, lvnColor = p.dark ? '#8fa3b8' : '#5b6b7c';
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, pw, ph); ctx.clip();
     ctx.font = '600 10px ui-sans-serif, system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    // A node within a row (or 4 px) of a point-of-control or value-area line is that line: no second line over or beside it, and its word
+    // goes on that line's axis tag ("POC HVN"), so an HVN on the POC still shows (Tester, 2026-12-20: hidden in the POC's colour).
+    const rowPx = Math.abs(v.yOf(0, ph) - v.yOf(step, ph)), near = Math.max(4, rowPx * 1.01), valueTags = this.#valueTags;
     for (const node of list.sort((a, b) => b.strength - a.strength)) {
       const y = Math.round(v.yOf(node.price, ph)) + 0.5; if (y < -2 || y > ph + 2) continue;
+      const word0 = node.kind === 'hvn' ? t('HVN') : t('LVN');
+      if (this.#valueYs.some(vy => Math.abs(vy - y) <= near)) {
+        const own = valueTags.filter(g => Math.abs(g.y - y) <= near).sort((a, b) => Math.abs(a.y - y) - Math.abs(b.y - y))[0];
+        if (own && !own.text.includes(word0)) own.text = `${own.text} ${word0}`;
+        continue;
+      }
       const color = node.kind === 'hvn' ? hvnColor : lvnColor, alpha = 0.45 + 0.5 * Math.min(1, node.strength * 2), dash = node.kind === 'hvn' ? [] : [5, 4];
       ctx.globalAlpha = alpha; ctx.setLineDash(dash);
       ctx.strokeStyle = halo; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(pw, y); ctx.stroke();
@@ -5187,8 +5202,12 @@ export class HeatPane {
       ctx.setLineDash([]);
       const word = node.kind === 'hvn' ? t('HVN') : t('LVN'), text = `${estimate ? '≈ ' : ''}${word} ${fmtPrice(node.price, step)}`;
       if (n.labels && pw - x0 > 90) {
-        const w = ctx.measureText(text).width + 8, right = pw - 2, box = { x0: right - w, x1: right, y0: y - 7, y1: y + 7 };
-        if (this.#labels.claim(box)) { ctx.globalAlpha = 0.85; ctx.fillStyle = p.panel; ctx.fillRect(box.x0, box.y0, w, 14); ctx.globalAlpha = 1; ctx.fillStyle = color; ctx.fillText(text, right - 4, y); }
+        // At the right end, or where that is taken (a value-area name beside it), further in along its own line.
+        const w = ctx.measureText(text).width + 8;
+        for (const right of [pw - 2, pw - 2 - 140, pw - 2 - 280]) {
+          const box = { x0: right - w, x1: right, y0: y - 7, y1: y + 7 }; if (box.x0 < x0 + 4) break;
+          if (this.#labels.claim(box)) { ctx.globalAlpha = 0.85; ctx.fillStyle = p.panel; ctx.fillRect(box.x0, box.y0, w, 14); ctx.globalAlpha = 1; ctx.fillStyle = color; ctx.fillText(text, right - 4, y); break; }
+        }
       }
       if (s.tags) tags.push({ key: `node|${node.kind}|${node.price}`, y: v.yOf(node.price, ph), rank: 4 + (1 - node.strength), text: word, older: node.kind === 'lvn', color });
     }
@@ -6801,7 +6820,6 @@ export class HeatPane {
       }
     }
     const { shown } = layout, dx = (layout.t0 - v.t0) / pixelMs;
-    if (big) this.#paintBigAbsorption(ctx, state, layout.marks, pw, ph);
     if (s.on && shown.length) {
       ctx.save(); ctx.beginPath(); ctx.rect(0, 0, pw, ph); ctx.clip();
       const edge = p.dark ? '#f2f2f2' : '#14171c', largest = shown[0]!.usd, back = this.#dim;
@@ -6852,9 +6870,15 @@ export class HeatPane {
    * passive side's colour, running right until a candle of the chart closes through it (`brokenAt`), where it ends with a cross, or to the right
    * edge while it holds; named with its size where there is room. A level says where size was absorbed, not that it will hold.
    */
+  #paintBigLevels(ctx: CanvasRenderingContext2D, state: AppState, pw: number, ph: number): void {
+    const layout = this.#absorptionLayout;
+    if (state.absorption.big && !bigOff() && layout) this.#paintBigAbsorption(ctx, state, layout.marks, pw, ph);
+  }
   #paintBigAbsorption(ctx: CanvasRenderingContext2D, state: AppState, marks: readonly AbsorptionMark[], pw: number, ph: number): void {
     const s = state.absorption, v = this.view, candidates = bigMarks(marks, s.bigX, s.bigMax * 8, m => v.yOf(m.price, ph)); if (!candidates.length) return;
-    const p = this.#palette, candles = state.candles, barMs = TIMEFRAMES[state.timeframe] ?? 3_600_000, closed = { by: pageNow(), barMs };
+    // Judged on the candles drawn: the longer ones while zoomed out (Tester, 2026-12-20: a 5m close broke a level no 15m candle on screen did).
+    const zoomed = this.#zoomedShown(state), barMs = zoomed ? this.drawnTf(state) : TIMEFRAMES[state.timeframe] ?? 3_600_000;
+    const p = this.#palette, candles = zoomed ? this.zoomedRows(state, barMs) : this.candlesDrawn(state), closed = { by: pageNow(), barMs };
     // The levels that still hold (or whose candles do not reach back to tell) are what the count is for, the largest first; as many broken
     // ones again are drawn faint up to where they broke, so a level that gave way still shows where size had been (live, 2026-12-20: the five
     // largest in view had all been closed through, and the count drew nothing that still mattered).
@@ -6873,17 +6897,25 @@ export class HeatPane {
       const price = mark.price, x = v.xOf((mark.t0 + mark.t1) / 2, pw);
       const passiveBuyers = mark.side === 'sell', color = passiveBuyers ? p.bid : p.ask, y = Math.round(v.yOf(price, ph)) + 0.5;
       if (y < -2 || y > ph + 2) continue;
-      const x0 = Math.max(0, x), x1 = typeof broke === 'number' ? Math.min(pw, v.xOf(broke + barMs / 2, pw)) : pw;
+      const x0 = Math.max(0, x), x1 = typeof broke === 'number' ? Math.min(pw, v.xOf(broke, pw) - 1) : pw;
       if (x1 <= x0) continue;
       ctx.globalAlpha = (typeof broke === 'number' ? 0.55 : 0.95) * back;
       ctx.setLineDash(broke === undefined ? [4, 3] : []);
       ctx.strokeStyle = halo; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
       ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
       ctx.setLineDash([]);
-      if (typeof broke === 'number' && x1 < pw) { ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x1 - 4, y - 4); ctx.lineTo(x1 + 4, y + 4); ctx.moveTo(x1 + 4, y - 4); ctx.lineTo(x1 - 4, y + 4); ctx.stroke(); }
+      // The cross at the left edge of the candle that closed through it, in the gap before its body, haloed (Tester, 2026-12-20: at the
+      // candle's middle a big body covered it).
+      if (typeof broke === 'number' && x1 < pw) {
+        const c = x1 - 4, cross = (): void => { ctx.beginPath(); ctx.moveTo(c - 4, y - 4); ctx.lineTo(c + 4, y + 4); ctx.moveTo(c + 4, y - 4); ctx.lineTo(c - 4, y + 4); ctx.stroke(); };
+        ctx.globalAlpha = 0.95 * back; ctx.strokeStyle = halo; ctx.lineWidth = 4; cross(); ctx.strokeStyle = color; ctx.lineWidth = 2; cross();
+      }
       const text = `${t('Big absorption')} ${amount(inCoins() ? marksCoins([mark]) : mark.usd)}`, w = ctx.measureText(text).width + 8;
-      const right = Math.min(pw - 2, x1 - 6), box = { x0: right - w, x1: right, y0: y - 7, y1: y + 7 };
-      if (back === 1 && right - w > x0 + 4 && this.#labels.claim(box)) { ctx.globalAlpha = 0.85 * back; ctx.fillStyle = p.panel; ctx.fillRect(box.x0, box.y0, w, 14); ctx.globalAlpha = back; ctx.fillStyle = color; ctx.fillText(text, right - 4, y); }
+      // Near the line's end, or further in where another name has that place (drawn last, a name on the board is never printed over).
+      for (const right of back === 1 ? [Math.min(pw - 2, x1 - 12), Math.min(pw - 2, x1 - 12) - 150] : []) {
+        const box = { x0: right - w, x1: right, y0: y - 7, y1: y + 7 }; if (box.x0 < x0 + 4) break;
+        if (this.#labels.claim(box)) { ctx.globalAlpha = 0.85 * back; ctx.fillStyle = p.panel; ctx.fillRect(box.x0, box.y0, w, 14); ctx.globalAlpha = back; ctx.fillStyle = color; ctx.fillText(text, right - 4, y); break; }
+      }
     }
     ctx.restore();
   }

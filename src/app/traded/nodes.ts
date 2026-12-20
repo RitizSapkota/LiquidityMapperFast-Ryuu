@@ -58,20 +58,37 @@ export function smoothRows(v: ArrayLike<number>, r: number): Float64Array {
   return out;
 }
 
-/** Each peak's row and prominence (see the module comment), in row order. A plateau is one peak, at its middle. */
+/**
+ * Each peak's row and prominence (see the module comment), in row order. A plateau is one peak, at its middle. Each side's base: the lowest
+ * row before a higher one (to the left, a strictly higher one; to the right, one at least as high, so of two equal tops one is the higher and
+ * the other is measured against it), or before the profile's end. A side with no rows at all (the peak is the first or last row) has no base
+ * and is left out; with neither, the peak stands its whole height. The higher rows are found with a stack and the lowest between with a
+ * table of minimums, so a long jagged profile costs n log n, not n² (Tester, 2026-12-20: 200,000 rising zig-zag rows took 10 s scanning out).
+ */
 export function peaks(s: ArrayLike<number>): { row: number; prominence: number }[] {
   const n = s.length, out: { row: number; prominence: number }[] = [];
+  if (!n) return out;
+  // Nearest strictly higher row to the left of each row, and nearest at least as high to the right (-1 / n for none).
+  const left = new Int32Array(n), right = new Int32Array(n), stack: number[] = [];
+  for (let i = 0; i < n; i++) { while (stack.length && s[stack[stack.length - 1]!]! <= s[i]!) stack.pop(); left[i] = stack.length ? stack[stack.length - 1]! : -1; stack.push(i); }
+  stack.length = 0;
+  for (let i = n - 1; i >= 0; i--) { while (stack.length && s[stack[stack.length - 1]!]! < s[i]!) stack.pop(); right[i] = stack.length ? stack[stack.length - 1]! : n; stack.push(i); }
+  // Minimum of rows a..b (inclusive) from a sparse table.
+  const levels: Float64Array[] = [Float64Array.from({ length: n }, (_, i) => s[i]!)];
+  for (let k = 1; (1 << k) <= n; k++) {
+    const prev = levels[k - 1]!, half = 1 << (k - 1), row = new Float64Array(n - (1 << k) + 1);
+    for (let i = 0; i < row.length; i++) row[i] = Math.min(prev[i]!, prev[i + half]!);
+    levels.push(row);
+  }
+  const minOf = (a: number, b: number): number => { if (a > b) return Infinity; const k = 31 - Math.clz32(b - a + 1), t = levels[k]!; return Math.min(t[a]!, t[b - (1 << k) + 1]!); };
   for (let i = 0; i < n; i++) {
     const h = s[i]!;
     if (!(h > 0) || (i > 0 && s[i - 1]! >= h)) continue;
     let end = i; while (end + 1 < n && s[end + 1] === h) end++;
     if (end + 1 < n && s[end + 1]! > h) { i = end; continue; }
-    // Each side's base: the lowest row before a higher one (to the left, a strictly higher one; to the right, one at least as high, so of two
-    // equal tops one is the higher and the other is measured against it), or before the profile's end. A side with no rows at all (the peak
-    // is the first or last row) has no base and is left out; with neither, the peak stands its whole height.
-    let leftMin = Infinity; for (let j = i - 1; j >= 0 && s[j]! <= h; j--) leftMin = Math.min(leftMin, s[j]!);
-    const rightMin = (() => { let m = Infinity; for (let j = end + 1; j < n && s[j]! < h; j++) m = Math.min(m, s[j]!); return m; })();
-    const sides = [i > 0 ? leftMin : null, end + 1 < n ? rightMin : null].filter((x): x is number => x !== null);
+    const sides: number[] = [];
+    if (i > 0) sides.push(minOf(left[i]! + 1, i - 1));
+    if (end + 1 < n) sides.push(minOf(end + 1, right[end]! - 1));
     const base = sides.length ? Math.max(...sides) : 0;
     out.push({ row: Math.floor((i + end) / 2), prominence: h - base });
     i = end;
@@ -81,7 +98,9 @@ export function peaks(s: ArrayLike<number>): { row: number; prominence: number }
 
 /** The nodes of volumes on consecutive rows (index 0 the lowest price); `priceOf` gives a row's middle price. */
 export function nodesOf(volumes: ArrayLike<number>, priceOf: (row: number) => number, o: NodeOptions = NODE_DEFAULTS): VolumeNodes {
-  const s = smoothRows(volumes, o.smooth);
+  // A row that is not a volume (not a number, below 0) counts as none, so one bad row does not blank the profile's nodes.
+  const clean = Float64Array.from({ length: volumes.length }, (_, i) => { const x = volumes[i]!; return Number.isFinite(x) && x > 0 ? x : 0; });
+  const s = smoothRows(clean, o.smooth);
   let top = 0; for (let i = 0; i < s.length; i++) if (s[i]! > top) top = s[i]!;
   if (!(top > 0)) return { hvn: [], lvn: [] };
   const floor = top * Math.max(0, o.minShare), max = Math.max(0, Math.floor(o.max));

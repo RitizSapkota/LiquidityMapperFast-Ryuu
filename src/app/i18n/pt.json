@@ -5369,6 +5369,6 @@
  "How many rows each way are averaged before peaks are looked for: more finds fewer, broader nodes. 0 reads the rows as they are.": "Quantas linhas de cada lado são médias antes de procurar picos: mais encontra menos nós, mais largos. 0 lê as linhas como estão.",
  "Smallest node (% of the busiest row)": "Menor nó (% da linha mais ativa)",
  "How far a peak must stand above its surroundings, or a valley sink below the lower of its two peaks, to be drawn.": "Quanto um pico precisa se destacar do entorno, ou um vale afundar abaixo do menor dos seus dois picos, para ser desenhado.",
- "Read from the same rows as the point of control, so zooming does not move them. A node says where volume traded, not what price will do. Not financial advice.": "Lidos das mesmas linhas que o ponto de controle, então o zoom não os move. Um nó diz onde o volume negociou, não o que o preço fará. Não é aconselhamento financeiro.",
- "How many levels that still hold are drawn at most, the largest first. As many that broke are drawn faintly up to where they broke.": "Quantos níveis que ainda seguram são desenhados no máximo, os maiores primeiro. Outros tantos rompidos são desenhados esmaecidos até onde romperam."
+ "How many levels that still hold are drawn at most, the largest first. As many that broke are drawn faintly up to where they broke.": "Quantos níveis que ainda seguram são desenhados no máximo, os maiores primeiro. Outros tantos rompidos são desenhados esmaecidos até onde romperam.",
+ "Read from the same rows as the point of control, so zooming does not move them. A node says where volume traded, not what price will do.": "Lidos das mesmas linhas que o ponto de controle, então o zoom não os move. Um nó diz onde o volume negociou, não o que o preço fará."
 }

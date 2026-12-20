@@ -5462,6 +5462,6 @@
  "How many rows each way are averaged before peaks are looked for: more finds fewer, broader nodes. 0 reads the rows as they are.": "Скільки рядків у кожен бік усереднюється перед пошуком піків: більше — менше й ширші вузли. 0 читає рядки як є.",
  "Smallest node (% of the busiest row)": "Найменший вузол (% найактивнішого рядка)",
  "How far a peak must stand above its surroundings, or a valley sink below the lower of its two peaks, to be drawn.": "Наскільки пік має підніматися над оточенням, або западина опускатися нижче меншого з двох піків, щоб малюватися.",
- "Read from the same rows as the point of control, so zooming does not move them. A node says where volume traded, not what price will do. Not financial advice.": "Читаються з тих самих рядків, що й точка контролю, тож масштаб їх не зсуває. Вузол каже, де торгувався обсяг, а не що зробить ціна. Не фінансова порада.",
- "How many levels that still hold are drawn at most, the largest first. As many that broke are drawn faintly up to where they broke.": "Скільки ще чинних рівнів малюється щонайбільше, починаючи з найбільших. Стільки ж пробитих малюються блідо до місця пробою."
+ "How many levels that still hold are drawn at most, the largest first. As many that broke are drawn faintly up to where they broke.": "Скільки ще чинних рівнів малюється щонайбільше, починаючи з найбільших. Стільки ж пробитих малюються блідо до місця пробою.",
+ "Read from the same rows as the point of control, so zooming does not move them. A node says where volume traded, not what price will do.": "Читаються з тих самих рядків, що й точка контролю, тож масштаб їх не зсуває. Вузол каже, де торгувався обсяг, а не що зробить ціна."
 }

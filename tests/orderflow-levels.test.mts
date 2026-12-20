@@ -123,3 +123,40 @@ test('big absorption settings: off on a first visit, each field checked', () => 
   const old = readAbsorption({ on: true, mode: 'fixed', fixedUsd: 500_000 });
   assert.deepEqual([old.big, old.bigX, old.bigMax], [false, 3, 5], 'a save from before keeps the defaults');
 });
+
+/** The first version's scan out from each peak, kept as the reference the fast one must equal. */
+function slowPeaks(s: ArrayLike<number>): { row: number; prominence: number }[] {
+  const n = s.length, out: { row: number; prominence: number }[] = [];
+  for (let i = 0; i < n; i++) {
+    const h = s[i]!;
+    if (!(h > 0) || (i > 0 && s[i - 1]! >= h)) continue;
+    let end = i; while (end + 1 < n && s[end + 1] === h) end++;
+    if (end + 1 < n && s[end + 1]! > h) { i = end; continue; }
+    let leftMin = Infinity; for (let j = i - 1; j >= 0 && s[j]! <= h; j--) leftMin = Math.min(leftMin, s[j]!);
+    let rightMin = Infinity; for (let j = end + 1; j < n && s[j]! < h; j++) rightMin = Math.min(rightMin, s[j]!);
+    const sides = [i > 0 ? leftMin : null, end + 1 < n ? rightMin : null].filter((x): x is number => x !== null);
+    out.push({ row: Math.floor((i + end) / 2), prominence: h - (sides.length ? Math.max(...sides) : 0) });
+    i = end;
+  }
+  return out;
+}
+
+test('peaks are what scanning out from each peak gives, on 2,000 random profiles with ties, plateaus and empty rows', () => {
+  let seed = 7; const rnd = (): number => (seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648) / 2_147_483_648;
+  for (let k = 0; k < 2000; k++) {
+    const n = 1 + Math.floor(rnd() * 40), levels = 1 + Math.floor(rnd() * 6);
+    const s = Array.from({ length: n }, () => Math.floor(rnd() * levels));
+    assert.deepEqual(peaks(s), slowPeaks(s), JSON.stringify(s));
+  }
+});
+
+test('a long jagged rising profile is quick, and a row that is not a volume blanks nothing', () => {
+  const n = 200_000, s = new Float64Array(n);
+  for (let i = 0; i < n; i++) s[i] = i + (i % 2 ? 0 : 0.5 * i);
+  const t0 = performance.now(); const found = peaks(s); const ms = performance.now() - t0;
+  assert.ok(found.length > 0 && ms < 1500, `${ms.toFixed(0)} ms`);
+  const rows = [0, 5, 1, NaN, 1, 8, -3, 0];
+  const nodes = nodesOf(rows, r => r, { smooth: 0, minShare: 0.1, max: 4 });
+  // NaN and -3 count as 0: rows [0,5,1,0,1,8,0,0]. HVNs at rows 5 (8, the top) and 1 (5 above 0 on both sides); the LVN at row 3 (0).
+  assert.deepEqual(nodes, { hvn: [{ price: 5, strength: 1 }, { price: 1, strength: 0.625 }], lvn: [{ price: 3, strength: 0.625 }] });
+});

@@ -5025,6 +5025,6 @@
  "How many rows each way are averaged before peaks are looked for: more finds fewer, broader nodes. 0 reads the rows as they are.": "山を探す前に上下それぞれ何行を平均するか。多いほど少なく広いノードになります。0 は行をそのまま読みます。",
  "Smallest node (% of the busiest row)": "最小ノード（最多行に対する%）",
  "How far a peak must stand above its surroundings, or a valley sink below the lower of its two peaks, to be drawn.": "描画されるために、山が周囲からどれだけ突き出るか、谷が低い方の山からどれだけ沈む必要があるか。",
- "Read from the same rows as the point of control, so zooming does not move them. A node says where volume traded, not what price will do. Not financial advice.": "POC と同じ行から読むので、ズームしても動きません。ノードは出来高が取引された場所を示すもので、価格の動きを示すものではありません。投資助言ではありません。",
- "How many levels that still hold are drawn at most, the largest first. As many that broke are drawn faintly up to where they broke.": "まだ保たれているレベルを最大いくつ描くか（大きい順）。同じ数だけ、抜けたレベルを抜けた所まで薄く描きます。"
+ "How many levels that still hold are drawn at most, the largest first. As many that broke are drawn faintly up to where they broke.": "まだ保たれているレベルを最大いくつ描くか（大きい順）。同じ数だけ、抜けたレベルを抜けた所まで薄く描きます。",
+ "Read from the same rows as the point of control, so zooming does not move them. A node says where volume traded, not what price will do.": "POC と同じ行から読むので、ズームしても動きません。ノードは出来高が取引された場所を示すもので、価格の動きを示すものではありません。"
 }

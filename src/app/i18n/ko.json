@@ -5025,6 +5025,6 @@
  "How many rows each way are averaged before peaks are looked for: more finds fewer, broader nodes. 0 reads the rows as they are.": "봉우리를 찾기 전에 위아래로 몇 행씩 평균할지. 많을수록 더 적고 넓은 노드를 찾습니다. 0은 행을 그대로 읽습니다.",
  "Smallest node (% of the busiest row)": "최소 노드(가장 많은 행 대비 %)",
  "How far a peak must stand above its surroundings, or a valley sink below the lower of its two peaks, to be drawn.": "그려지려면 봉우리가 주변보다 얼마나 솟아야 하는지, 골짜기가 두 봉우리 중 낮은 쪽보다 얼마나 꺼져야 하는지.",
- "Read from the same rows as the point of control, so zooming does not move them. A node says where volume traded, not what price will do. Not financial advice.": "POC와 같은 행에서 읽으므로 확대·축소해도 움직이지 않습니다. 노드는 거래량이 거래된 곳을 말할 뿐, 가격이 어떻게 될지는 말하지 않습니다. 투자 조언이 아닙니다.",
- "How many levels that still hold are drawn at most, the largest first. As many that broke are drawn faintly up to where they broke.": "아직 유지되는 레벨을 최대 몇 개 그릴지(큰 것부터). 같은 수만큼 뚫린 레벨을 뚫린 곳까지 흐리게 그립니다."
+ "How many levels that still hold are drawn at most, the largest first. As many that broke are drawn faintly up to where they broke.": "아직 유지되는 레벨을 최대 몇 개 그릴지(큰 것부터). 같은 수만큼 뚫린 레벨을 뚫린 곳까지 흐리게 그립니다.",
+ "Read from the same rows as the point of control, so zooming does not move them. A node says where volume traded, not what price will do.": "POC와 같은 행에서 읽으므로 확대·축소해도 움직이지 않습니다. 노드는 거래량이 거래된 곳을 말할 뿐, 가격이 어떻게 될지는 말하지 않습니다."
 }
