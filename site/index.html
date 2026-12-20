@@ -1,29 +1,30 @@
 <!doctype html>
-<html lang="en" data-frame="editor">
+<html lang="en" data-frame="editor" data-default-theme="desk">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Ryuu Capital · Institutional-grade crypto analytics</title>
-  <meta name="description" content="Institutional-grade crypto analytics for individual traders: order books from 11 markets on 7 exchanges on one live heatmap, liquidation levels, order flow and a live news wire. Plus a members' desk chat and an academy.">
+  <title>Ryuu Capital · Institutional-grade crypto order flow</title>
+  <meta name="description" content="Ryuu Terminal: the order books of 11 markets on 7 exchanges on one live heatmap, with liquidation levels, options gamma levels, footprint, order-flow signals, a DOM ladder and a live news wire. In your browser, on desktop and phone.">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Ryuu Capital · Institutional-grade crypto analytics for individual traders">
-  <meta property="og:description" content="Order flow, liquidity, liquidations and live news from 11 markets on 7 exchanges, in one terminal in your browser.">
+  <meta property="og:title" content="Ryuu Capital · Institutional-grade crypto order flow for individual traders">
+  <meta property="og:description" content="Order flow, liquidity, liquidations, gamma levels and live news from 11 markets on 7 exchanges, in one terminal in your browser.">
   <meta property="og:image" content="https://ryuucapital.xyz/assets/og-image.jpg">
   <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="https://ryuucapital.xyz/assets/og-image.jpg">
-  <meta name="theme-color" content="#07090e">
+  <meta name="theme-color" content="#000000">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
   <link rel="alternate icon" href="/favicon.ico" sizes="any">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600;700&family=Space+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/site.css">
   <link rel="stylesheet" href="assets/integrations.css">
+  <link rel="stylesheet" href="assets/home.css">
 </head>
-<body data-products>
+<body data-products class="hm">
   <div class="backdrop" aria-hidden="true"></div>
 
   <header class="nav">
@@ -33,9 +34,10 @@
         <span class="brand-text"><span class="brand-name">RYUU</span><span class="brand-sub">CAPITAL</span></span>
       </a>
       <nav class="nav-links" aria-label="Sections">
+        <a href="#features">Features</a>
+        <a href="#venues">Exchanges</a>
         <a href="/chart" data-auth-show="out">Free chart</a>
         <a href="#desk">Free desk</a>
-        <a href="#membership" data-auth-show="out">Membership</a>
         <a href="#pricing" data-auth-show="out">Pricing</a>
         <a href="#faq" data-auth-show="out">FAQ</a>
       </nav>
@@ -51,49 +53,135 @@
   </header>
 
   <main id="top">
-    <!-- 1. Hero and the narrated 2-minute terminal tour -->
-    <section class="hero">
-      <div class="wrap hero-grid">
-        <div class="reveal">
-          <span class="eyebrow">Institutional-grade crypto analytics</span>
-          <h1 data-hero-title>The institutional view, <span class="glow">for every trader.</span></h1>
-          <p class="lead" data-hero-lead>The order books of 11 markets on 7 exchanges on one live heatmap, with liquidation levels, order flow and a live news wire, in one terminal in your browser. Plus a members' desk chat and an academy that teaches you to read it.</p>
-          <div class="hero-cta">
-            <a class="btn btn-primary" href="#pricing" data-auth-show="out">Become a Member</a>
-            <a class="btn btn-ghost" href="/chart" data-auth-show="out">Open the free chart</a>
-            <a class="btn btn-primary" href="/terminal/" data-auth-show="in" hidden>Open Terminal</a>
-            <a class="btn btn-ghost" href="/members" data-auth-show="in" hidden>Member Area</a>
-          </div>
-          <p class="hero-note">BTC <span class="price-chip"><b data-hero-price>—</b> USDT</span> &nbsp;Runs in your browser. Nothing to install.</p>
-        </div>
-        <figure class="showcase reveal" data-showcase data-flag="tour">
-          <video playsinline muted preload="metadata" poster="media/ryuu-launch-poster.jpg" aria-label="The Ryuu Terminal launch film" data-src="/media/ryuu-launch-16x9.mp4" data-fallback="/media/terminal-tour.mp4"></video>
-          <button type="button" class="sc-big" data-sc-big><span class="sc-big-icon" aria-hidden="true"></span>Play the launch film<small>55 s · with sound</small></button>
-          <figcaption class="sc-ctl">
-            <input type="range" min="0" max="1000" value="0" step="1" aria-label="Seek" data-sc-seek>
-            <div class="sc-row">
-              <button type="button" class="hv-btn" data-sc-play>Play</button>
-              <span class="sc-time" data-sc-time>0:00</span>
-              <button type="button" class="hv-btn" data-sc-sound>Tap for sound</button>
-              <button type="button" class="hv-btn" data-sc-full>Fullscreen</button>
-            </div>
-          </figcaption>
-        </figure>
-      </div>
-    </section>
-
-    <!-- Directive 25 §3: the venues the terminal reads, each checked live from the visitor's browser. Public market data only: no partnership is claimed. -->
-    <section class="venues-strip" aria-labelledby="venues-h">
+    <!-- 1. Hero: the promise, the two ways in, and the launch film in a terminal frame (Office: Site tab sets the film, poster, headline and line). -->
+    <section class="hm-hero">
       <div class="wrap">
-        <div class="vs-head"><h2 id="venues-h">Connected Live Venues &amp; Institutional Data Feeds</h2><p class="vs-count"><span class="live-dot" data-vs-dot></span>7 Exchanges · 11 Live Markets · Real-Time Feeds</p></div>
-        <ul class="vs-list" data-venues>
-          <li data-v="binance"><i></i>BINANCE</li><li data-v="bybit"><i></i>BYBIT</li><li data-v="okx"><i></i>OKX</li><li data-v="coinbase"><i></i>COINBASE</li><li data-v="bitget"><i></i>BITGET</li><li data-v="hyperliquid"><i></i>HYPERLIQUID</li><li data-v="deribit"><i></i>DERIBIT</li>
-        </ul>
-        <p class="vs-fine">Public market data read directly from each venue, perpetual and spot. A green light means the venue answered from your connection just now. Ryuu Capital is independent: not affiliated with or endorsed by these exchanges.</p>
+        <div class="hm-hero-copy reveal">
+          <span class="eyebrow">Ryuu Terminal · crypto order flow</span>
+          <h1 data-hero-title>See the orders <span class="glow">behind every move.</span></h1>
+          <p class="lead" data-hero-lead>The order books of 11 markets on 7 exchanges on one live heatmap, with liquidation levels, options gamma levels, footprint and order-flow signals. In your browser, on your desk or your phone.</p>
+          <div class="hero-cta">
+            <a class="btn btn-primary btn-lg" href="#pricing" data-auth-show="out">Become a Member</a>
+            <a class="btn btn-ghost btn-lg" href="/chart" data-auth-show="out">Open the free chart</a>
+            <a class="btn btn-primary btn-lg" href="/terminal/" data-auth-show="in" hidden>Open Terminal</a>
+            <a class="btn btn-ghost btn-lg" href="/members" data-auth-show="in" hidden>Member Area</a>
+          </div>
+          <p class="hm-hero-note"><span class="price-chip">BTC <b data-hero-price>—</b> USDT</span><span>Runs in your browser</span><span>Nothing to install</span><span>Not financial advice</span></p>
+        </div>
+        <div class="hm-film reveal">
+          <div class="hm-frame-bar" aria-hidden="true"><span class="hm-frame-dots"><i></i><i></i><i></i></span><span class="hm-frame-title">RYUU TERMINAL</span><span class="hm-frame-live"><span class="live-dot" data-dot></span><span data-state>LIVE</span></span></div>
+          <figure class="showcase" data-showcase data-flag="tour">
+            <video playsinline muted preload="metadata" poster="media/ryuu-launch-poster.jpg" aria-label="The Ryuu Terminal launch film" data-src="/media/ryuu-launch-16x9.mp4" data-fallback="/media/terminal-tour.mp4"></video>
+            <button type="button" class="sc-big" data-sc-big><span class="sc-big-icon" aria-hidden="true"></span>Play the launch film<small>55 s · with sound</small></button>
+            <figcaption class="sc-ctl">
+              <input type="range" min="0" max="1000" value="0" step="1" aria-label="Seek" data-sc-seek>
+              <div class="sc-row">
+                <button type="button" class="hv-btn" data-sc-play>Play</button>
+                <span class="sc-time" data-sc-time>0:00</span>
+                <button type="button" class="hv-btn" data-sc-sound>Tap for sound</button>
+                <button type="button" class="hv-btn" data-sc-full>Fullscreen</button>
+              </div>
+            </figcaption>
+          </figure>
+        </div>
+        <dl class="hm-stats reveal">
+          <div><dt>Exchanges</dt><dd>7</dd></div>
+          <div><dt>Live markets</dt><dd>11<small>6 perpetual · 5 spot</small></dd></div>
+          <div><dt>Coins</dt><dd>~150</dd></div>
+          <div><dt>Terminal languages</dt><dd>11</dd></div>
+        </dl>
       </div>
     </section>
 
-    <!-- 2. The free live desk: markets, money flow, whales and the free tools, one tab at a time -->
+    <!-- 2. The exchanges the terminal reads (the terminal's own market list: src/app/archive/gap-plan.ts), each light checked live from the
+         visitor's browser (site.js venues()). Our own monogram marks, no exchange logos; public market data only, no partnership claimed. -->
+    <section class="hm-venues" id="venues" aria-labelledby="venues-h" data-flag="home_venues">
+      <div class="wrap">
+        <div class="hm-venues-head">
+          <h2 id="venues-h">Live from the exchanges that move crypto</h2>
+          <p class="vs-count"><span class="live-dot" data-vs-dot></span>7 exchanges · 11 markets · read live in your browser</p>
+        </div>
+        <ul class="hm-vlist" data-venues>
+          <li data-v="binance"><span class="hm-mark" aria-hidden="true">BN</span><span class="hm-vname">Binance<small>Perp · Spot</small></span><i></i></li>
+          <li data-v="bybit"><span class="hm-mark" aria-hidden="true">BY</span><span class="hm-vname">Bybit<small>Perp · Spot</small></span><i></i></li>
+          <li data-v="okx"><span class="hm-mark" aria-hidden="true">OK</span><span class="hm-vname">OKX<small>Perp · Spot</small></span><i></i></li>
+          <li data-v="bitget"><span class="hm-mark" aria-hidden="true">BG</span><span class="hm-vname">Bitget<small>Perp · Spot</small></span><i></i></li>
+          <li data-v="coinbase"><span class="hm-mark" aria-hidden="true">CB</span><span class="hm-vname">Coinbase<small>Spot</small></span><i></i></li>
+          <li data-v="hyperliquid"><span class="hm-mark" aria-hidden="true">HL</span><span class="hm-vname">Hyperliquid<small>Perp · Wallets</small></span><i></i></li>
+          <li data-v="deribit"><span class="hm-mark" aria-hidden="true">DB</span><span class="hm-vname">Deribit<small>Perp · Options</small></span><i></i></li>
+        </ul>
+        <p class="vs-fine">Public market data read directly from each exchange. A lit dot means the exchange answered from your connection just now. Ryuu Capital is independent: not affiliated with or endorsed by these exchanges.</p>
+      </div>
+    </section>
+
+    <!-- 3. Every key feature: its name, one line on what it gives you, and a short loop of it in the real terminal. Until a clip is in
+         site/media/features/ (data-mp4 empty), the stage shows a real screenshot of the feature. One clip loads at a time, only on screen. -->
+    <section class="block hm-features" id="features" data-flag="home_features">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <span class="eyebrow">Inside Ryuu Terminal</span>
+          <h2>Every edge the pros watch. On one screen.</h2>
+          <p>Thirteen tools that read the market's plumbing: where the orders rest, where traders are forced out, and who is pushing price right now. Pick one to see it.</p>
+        </div>
+        <div class="hm-spot" data-spot>
+          <div class="hm-list" role="tablist" aria-label="Terminal features" aria-orientation="vertical">
+            <p class="hm-group" aria-hidden="true">See the liquidity</p>
+            <button type="button" role="tab" id="ft-heatmap" aria-controls="ft-stage" aria-selected="true" data-poster="media/features/heatmap.jpg" data-mp4="" data-webm="" data-group="See the liquidity" data-where="Ryuu Desk and Chart tabs · Show menu" data-alt="The Ryuu Terminal order-book heatmap on BTCUSDT with resting bid and ask walls"><b>Order-book heatmap</b><span>Every resting order of 11 markets on one live map: walls light up, pulled orders vanish.</span><i class="hm-prog" aria-hidden="true"></i></button>
+            <button type="button" role="tab" id="ft-liquidation-levels" aria-controls="ft-stage" aria-selected="false" tabindex="-1" data-poster="media/features/liquidation-levels.jpg" data-mp4="" data-webm="" data-group="See the liquidity" data-where="Indicators · Liq levels (BTC, ETH, HYPE, SOL)" data-alt="Liquidation levels drawn on the chart with the dollars waiting at each price"><b>Liquidation levels</b><span>Where leveraged traders would be forced out, with the dollars waiting at each price.</span><i class="hm-prog" aria-hidden="true"></i></button>
+            <button type="button" role="tab" id="ft-gex-levels" aria-controls="ft-stage" aria-selected="false" tabindex="-1" data-poster="media/features/gex-levels.jpg" data-mp4="" data-webm="" data-group="See the liquidity" data-where="Indicators · GEX levels (from Deribit BTC options)" data-alt="Call walls, put walls and the gamma flip from BTC options drawn on the Ryuu Terminal chart"><b>GEX levels</b><span>Call walls, put walls and the gamma flip from BTC options, right on your chart.</span><i class="hm-prog" aria-hidden="true"></i></button>
+            <button type="button" role="tab" id="ft-if-price-gets-here" aria-controls="ft-stage" aria-selected="false" tabindex="-1" data-poster="media/features/if-price-gets-here.jpg" data-mp4="" data-webm="" data-group="See the liquidity" data-where="Indicators · If price gets here" data-alt="If price gets here: the liquidations, stops and take-profits waiting at a chosen price"><b>If price gets here</b><span>Point at a price and see the liquidations, stops and take-profits waiting there.</span><i class="hm-prog" aria-hidden="true"></i></button>
+            <p class="hm-group" aria-hidden="true">Read the flow</p>
+            <button type="button" role="tab" id="ft-footprint" aria-controls="ft-stage" aria-selected="false" tabindex="-1" data-poster="media/features/footprint.jpg" data-mp4="" data-webm="" data-group="Read the flow" data-where="Chart type · Footprint" data-alt="Footprint candles with bid and ask volume at every price in the Ryuu Terminal"><b>Footprint</b><span>Bid and ask volume at every price inside each candle, with absorption and imbalances labelled.</span><i class="hm-prog" aria-hidden="true"></i></button>
+            <button type="button" role="tab" id="ft-orderflow-signals" aria-controls="ft-stage" aria-selected="false" tabindex="-1" data-poster="media/features/orderflow-signals.jpg" data-mp4="" data-webm="" data-group="Read the flow" data-where="Indicators · Flow signals" data-alt="Order-flow signals marked on candles: absorption, exhaustion and delta divergence"><b>Order-flow signals</b><span>Absorption, exhaustion and delta divergence marked where they happen. Order flow, not candle patterns.</span><i class="hm-prog" aria-hidden="true"></i></button>
+            <button type="button" role="tab" id="ft-dom-ladder" aria-controls="ft-stage" aria-selected="false" tabindex="-1" data-poster="media/features/dom-ladder.jpg" data-mp4="" data-webm="" data-group="Read the flow" data-where="DOM tab on the right edge (read only)" data-alt="The read-only DOM ladder: sold, bid, price, ask, bought and the five-second change"><b>DOM ladder</b><span>Sold, bid, ask and bought at every tick, with walls, stacks and pulls flashing as they happen.</span><i class="hm-prog" aria-hidden="true"></i></button>
+            <button type="button" role="tab" id="ft-radar" aria-controls="ft-stage" aria-selected="false" tabindex="-1" data-poster="media/features/radar.jpg" data-mp4="" data-webm="" data-group="Read the flow" data-where="Top bar, beside Pulse (wide screens)" data-alt="Radar in the top bar: liquidations and options levels within five percent of the price"><b>Radar</b><span>Everything within 5% of price on one strip: liquidations, gamma walls and the nearest level each way.</span><i class="hm-prog" aria-hidden="true"></i></button>
+            <button type="button" role="tab" id="ft-pulse" aria-controls="ft-stage" aria-selected="false" tabindex="-1" data-poster="media/features/pulse.jpg" data-mp4="" data-webm="" data-group="Read the flow" data-where="Top bar" data-alt="Pulse in the top bar: order-flow imbalance, book share, VPIN, news tone and the mood gauge"><b>Pulse</b><span>Flow imbalance, the book near price and the news tone, read together on one buyers-to-sellers gauge.</span><i class="hm-prog" aria-hidden="true"></i></button>
+            <p class="hm-group" aria-hidden="true">Know the context</p>
+            <button type="button" role="tab" id="ft-wallet-groups" aria-controls="ft-stage" aria-selected="false" tabindex="-1" data-poster="media/features/wallet-groups.jpg" data-mp4="" data-webm="" data-group="Know the context" data-where="Indicators · Cohorts and Wallet bubbles (Hyperliquid)" data-alt="Wallet bubbles: tracked Hyperliquid traders' positions at their entry prices on the chart"><b>Wallet groups</b><span>What the most and least profitable Hyperliquid traders hold, at their entry prices on your chart.</span><i class="hm-prog" aria-hidden="true"></i></button>
+            <button type="button" role="tab" id="ft-news" aria-controls="ft-stage" aria-selected="false" tabindex="-1" data-poster="media/features/news.jpg" data-mp4="" data-webm="" data-group="Know the context" data-where="Indicators · News on chart, Breaking strip, News tab" data-alt="Headlines marked on the chart at the minute they broke, with the live news wire"><b>News on chart</b><span>Headlines marked at the minute they broke, a breaking strip and a live wire with bull or bear tone.</span><i class="hm-prog" aria-hidden="true"></i></button>
+            <button type="button" role="tab" id="ft-ai-analyst" aria-controls="ft-stage" aria-selected="false" tabindex="-1" data-poster="media/features/ai-analyst.jpg" data-mp4="" data-webm="" data-group="Know the context" data-where="AI key · Astraeus" data-alt="Astraeus, the AI analyst, reading the chart in plain English"><b>AI analyst</b><span>Astraeus reads the chart in front of you in plain English. Data synthesis, never trade calls.</span><i class="hm-prog" aria-hidden="true"></i></button>
+            <button type="button" role="tab" id="ft-phone-mode" aria-controls="ft-stage" aria-selected="false" tabindex="-1" data-poster="media/features/phone-mode.jpg" data-mp4="" data-webm="" data-group="Know the context" data-where="Any phone browser · add it to your home screen" data-alt="Ryuu Terminal on a phone: the chart bar, the tools sheet and the order book"><b>Phone mode</b><span>The full chart on your phone: chart bar, grouped tools, drawings and the order book a tap away.</span><i class="hm-prog" aria-hidden="true"></i></button>
+          </div>
+          <div class="hm-stage" role="tabpanel" id="ft-stage" aria-labelledby="ft-heatmap">
+            <div class="hm-media">
+              <img src="media/features/heatmap.jpg" alt="The Ryuu Terminal order-book heatmap on BTCUSDT with resting bid and ask walls" width="1280" height="720" loading="lazy" decoding="async" data-stage-img>
+              <video muted playsinline preload="none" aria-hidden="true" tabindex="-1" data-stage-video hidden></video>
+              <span class="hm-tag" data-stage-tag>Real terminal · live data</span>
+            </div>
+            <div class="hm-cap" aria-live="polite">
+              <span class="hm-kicker" data-stage-kicker>01 / 13 · See the liquidity</span>
+              <h3 data-stage-name>Order-book heatmap</h3>
+              <p data-stage-line>Every resting order of 11 markets on one live map: walls light up, pulled orders vanish.</p>
+              <p class="hm-where"><span>Where</span> <b data-stage-where>Ryuu Desk and Chart tabs · Show menu</b></p>
+            </div>
+          </div>
+        </div>
+        <div class="hm-more reveal">
+          <span class="hm-more-h">Also in the terminal</span>
+          <ul>
+            <li>TPO chart</li><li>Volume profile &amp; VWAP bands</li><li>Book check</li><li>Replay up to 300×</li><li>Alerts</li><li>Watchlist</li><li>Screener &amp; movers</li><li>Economic calendar</li><li>Scripts</li><li>Charts saved to your account</li><li>Themes &amp; colour editor</li><li>Members' desk chat</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Why trust it: things a visitor can check, never testimonials we don't have. -->
+    <section class="block hm-proof" id="proof" data-flag="home_trust">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <span class="eyebrow">Built to be checked</span>
+          <h2>Data you can verify. No promises you can't.</h2>
+        </div>
+        <div class="hm-proof-grid">
+          <article class="hm-proof-card reveal"><span class="hm-proof-k">01</span><h3>Book check, live</h3><p>The terminal compares its heatmap with each exchange's own order book while you watch, and shows how closely they agree.</p></article>
+          <article class="hm-proof-card reveal"><span class="hm-proof-k">02</span><h3>Straight from the exchanges</h3><p>Your browser reads the exchanges' public feeds itself. The lights above are your own connection answering, right now.</p></article>
+          <article class="hm-proof-card reveal"><span class="hm-proof-k">03</span><h3>Descriptions, not predictions</h3><p>Every reading says what the market is doing, never what it will do. No trade calls, no profit promises. Not financial advice.</p></article>
+          <article class="hm-proof-card reveal"><span class="hm-proof-k">04</span><h3>Try before you pay</h3><p>The free chart, the live desk and nine free tools need no account. When you join, you can cancel from your account page.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. The free live desk: markets, money flow, whales and the free tools, one tab at a time -->
     <section class="block" id="desk" data-flag="home_desk">
       <div class="wrap">
         <div class="section-head reveal">
@@ -121,7 +209,7 @@
             <div class="term-bar">
               <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
               <span class="term-title"><span class="term-prompt">RYUU&gt;</span> BTCUSDT</span>
-              <span class="term-live"><span class="live-dot" data-dot></span><span data-state>LIVE</span></span>
+              <span class="term-live"><span class="live-dot"></span><span>LIVE</span></span>
             </div>
             <div class="desk">
               <canvas data-livemap></canvas>
@@ -154,69 +242,24 @@
       </div>
     </section>
 
-    <!-- 3. Inside the membership: the terminal's four tabs, the desk chat, the Academy, three themes, the venues -->
+    <!-- 6. What the membership holds beyond the terminal: the desk chat, the Academy and the themes -->
     <section class="block" id="membership" data-flag="home_membership">
       <div class="wrap">
         <div class="section-head reveal">
           <span class="eyebrow">Inside the membership</span>
           <h2>A terminal, a desk and a classroom.</h2>
         </div>
-        <div class="fx" data-fx>
-          <div class="fx-tabs" role="tablist" aria-label="Terminal features">
-            <button type="button" role="tab" id="fx-t1" aria-controls="fx-p1" aria-selected="true">Liquidity &amp; Liquidations</button>
-            <button type="button" role="tab" id="fx-t2" aria-controls="fx-p2" aria-selected="false" tabindex="-1">Footprint, Absorption &amp; TPO</button>
-            <button type="button" role="tab" id="fx-t3" aria-controls="fx-p3" aria-selected="false" tabindex="-1">Smart Money &amp; ETFs</button>
-            <button type="button" role="tab" id="fx-t4" aria-controls="fx-p4" aria-selected="false" tabindex="-1">Astraeus AI &amp; Scripts</button>
-          </div>
-          <div class="fx-panel" role="tabpanel" id="fx-p1" aria-labelledby="fx-t1">
-            <div><h3>See the walls before price gets there.</h3>
-              <ul><li>The order books of 11 markets on 7 exchanges, spot and perpetual, on one heatmap. Walls light up; pulled orders vanish.</li>
-                <li>Pick the venues and isolate one on hover; switch between dollars and coins.</li>
-                <li>Key bands: the walls that keep holding, drawn as clean straight levels with how long each has held.</li>
-                <li>Book check: our heatmap against each exchange's own order book, live, with an agreement score. Your proof the map is right.</li>
-                <li>News on chart: headlines marked at the minute they broke, switchable on and off.</li>
-                <li>Liquidation levels: where leveraged positions would be force-closed, with the dollars at each price.</li>
-                <li>Alerts to your phone or Discord; replay any recorded moment at up to 300×.</li></ul></div>
-            <img src="media/feat-liquidity.jpg" alt="The Ryuu Terminal heatmap on BTCUSDT with resting walls and liquidation levels" loading="lazy" width="1280" height="720">
-          </div>
-          <div class="fx-panel" role="tabpanel" id="fx-p2" aria-labelledby="fx-t2" hidden>
-            <div><h3>Inside every candle.</h3>
-              <ul><li>Footprint: bid and ask volume at every price, aggregated or split by exchange, with imbalances.</li>
-                <li>Absorption: where resting orders swallowed market orders.</li>
-                <li>Flow signals: delta divergence and exhaustion marked on the candles where they happen.</li>
-                <li>Session TPO, volume profiles with value areas, VWAPs with bands.</li>
-                <li>If Price Gets Here: the liquidations, stops and take-profits waiting at each level.</li></ul></div>
-            <img src="media/feat-footprint.jpg" alt="Footprint candles with bid and ask volume on the Ryuu Pro Clean Chart" loading="lazy" width="1280" height="720">
-          </div>
-          <div class="fx-panel" role="tabpanel" id="fx-p3" aria-labelledby="fx-t3" hidden>
-            <div><h3>Follow the big money.</h3>
-              <ul><li>Smart Money &amp; Cohorts (members): what the most and least profitable Hyperliquid traders hold, and where their stops and liquidations sit.</li>
-                <li>Wallet bubbles: every tracked wallet's position on the chart at its entry price, by profit tier, one click from its wallet page.</li>
-                <li>Liquidation clusters: where losing traders' liquidations bunch up, boxed on the chart with the dollars at stake.</li>
-                <li>Winners against rekt: who is buying and selling, minute by minute.</li>
-                <li>Spot ETF flows for BTC, ETH and SOL, by fund and by day.</li>
-                <li>Track your own wallets and see every position change.</li></ul></div>
-            <img src="media/feat-smartmoney.jpg" alt="Smart Money and Cohorts: Hyperliquid positioning by trader group" loading="lazy" width="1280" height="720">
-          </div>
-          <div class="fx-panel" role="tabpanel" id="fx-p4" aria-labelledby="fx-t4" hidden>
-            <div><h3>Ask the chart.</h3>
-              <ul><li>Astraeus reads the chart in front of you in plain English: data synthesis, never trade calls.</li>
-                <li>Plain-English screener: "coins with funding above 20% and rising OI".</li>
-                <li>A sandboxed script language that reads candles, flow, liquidations and the book.</li>
-                <li>Log Setup: snapshot a chart with its numbers into your Trade Journal.</li></ul></div>
-            <img src="media/feat-astraeus.jpg" alt="Astraeus AI reading a chart in the Ryuu Terminal" loading="lazy" width="1280" height="720">
-          </div>
-        </div>
-        <div class="mb-row">
-          <div class="pillar reveal"><span class="num">DESK CHAT</span><h3>The members' desk</h3><p class="muted">Our own members-only chat: desk briefings, order flow channels and chart reviews, in the terminal and the member area.</p></div>
-          <div class="pillar reveal"><span class="num">RYUU ACADEMY</span><h3>From heatmap to plan</h3><p class="muted">20 plain-English lessons: reading the terminal, liquidations, order flow, risk and execution.</p></div>
+        <div class="mb-row hm-mb">
+          <div class="pillar reveal"><span class="num">RYUU TERMINAL</span><h3>Every feature, every coin</h3><p class="muted">Everything above on every timeframe, with your charts and drawings saved to your account.</p></div>
+          <div class="pillar reveal"><span class="num">DESK CHAT</span><h3>The members' desk</h3><p class="muted">Our own members-only chat: desk briefings, order-flow channels and chart reviews, in the terminal and the member area.</p></div>
+          <div class="pillar reveal"><span class="num">RYUU ACADEMY</span><h3>From heatmap to plan</h3><p class="muted">Plain-English lessons: reading the terminal, liquidations, order flow, risk and execution.</p></div>
           <div class="pillar reveal" id="themes"><span class="num">THEMES</span><h3>Make the screen yours</h3><div class="theme-pills" data-theme-pills></div><p class="fine" style="margin:8px 0 0">Every theme, and a full colour editor, is inside the terminal.</p></div>
         </div>
-        <div class="status-strip" aria-live="polite"><span class="live-dot" data-dot></span><b>7 venues</b><span>·</span><b>11 markets</b><span>·</span><span data-state>Live</span><a href="/integrations">Integrations →</a></div>
+        <div class="status-strip" aria-live="polite"><span class="live-dot"></span><b>7 exchanges</b><span>·</span><b>11 markets</b><span>·</span><span>Live</span><a href="/integrations">Integrations →</a></div>
       </div>
     </section>
 
-    <!-- 4. Pricing beside the questions -->
+    <!-- 7. Pricing beside the questions -->
     <section class="block" id="pricing">
       <div class="wrap">
         <div class="section-head reveal">
@@ -236,7 +279,8 @@
             <p class="muted" style="margin:0" data-plan-show="life" hidden>The terminal, the desk chat and the Academy. Pay once: no subscription, nothing renews and nothing to cancel.</p>
             <ul>
               <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12l5 5L20 7"/></svg>Ryuu Terminal: every feature, coin and timeframe</li>
-              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12l5 5L20 7"/></svg>Smart Money &amp; Cohorts, wallet bubbles and Astraeus AI</li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12l5 5L20 7"/></svg>Heatmap, footprint, liquidation and GEX levels, DOM</li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12l5 5L20 7"/></svg>Wallet groups, wallet bubbles and the Astraeus AI analyst</li>
               <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12l5 5L20 7"/></svg>Members' desk chat: briefings, levels and chart reviews</li>
               <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12l5 5L20 7"/></svg>Ryuu Academy: lessons from basics to execution</li>
             </ul>
@@ -246,7 +290,7 @@
           <div class="faq reveal" id="faq" data-flag="home_faq">
             <h3 class="faq-h">Questions</h3>
             <details><summary>What do I need?</summary><p>A browser. The terminal is made for a desktop screen and also works on a phone and a tablet. There is nothing to install.</p></details>
-            <details><summary>Which coins and exchanges?</summary><p>BTC and about 150 other coins, across seven of the largest spot and perpetual exchanges. The liquidation levels cover BTC, ETH, HYPE and SOL.</p></details>
+            <details><summary>Which coins and exchanges?</summary><p>BTC and about 150 other coins, across seven of the largest spot and perpetual exchanges. The liquidation levels cover BTC, ETH, HYPE and SOL; the GEX levels come from BTC options.</p></details>
             <details><summary>Where does the data come from?</summary><p>Your browser reads the exchanges' public feeds itself, live. Liquidation levels and recorded history come from position and market-data providers, named on the chart where their data appears.</p></details>
             <details><summary>Is there a members' chat?</summary><p>Yes: our own desk chat, inside the member area and in the terminal's Chat tab. There is nothing else to install or join, and it closes when your membership ends.</p></details>
             <details><summary>How do I cancel?</summary><p>Cancel from your account page. Your access runs to the end of the month you paid for, and then the terminal and the desk chat close.</p></details>
@@ -255,19 +299,39 @@
         </div>
       </div>
     </section>
+
+    <!-- 8. The last word: the two ways in, once more -->
+    <section class="hm-cta">
+      <div class="wrap hm-cta-in reveal">
+        <div>
+          <h2>Trade with the order book in view.</h2>
+          <p>Open the free chart now, or join for the full terminal, the desk chat and the Academy.</p>
+        </div>
+        <div class="hero-cta">
+          <a class="btn btn-primary btn-lg" href="/join" data-auth-show="out">Become a Member</a>
+          <a class="btn btn-ghost btn-lg" href="/chart" data-auth-show="out">Open the free chart</a>
+          <a class="btn btn-primary btn-lg" href="/terminal/" data-auth-show="in" hidden>Open Terminal</a>
+        </div>
+      </div>
+    </section>
   </main>
 
-  <footer>
+  <footer class="hm-foot">
     <div class="wrap">
-      <a class="brand" href="#top" aria-label="Ryuu Capital">
-        <img src="assets/logo-mark.svg" alt="">
-        <span class="brand-text"><span class="brand-name">RYUU</span><span class="brand-sub">CAPITAL</span></span>
-      </a>
-      <div class="foot-grid foot-4">
-        <div><h4>Membership</h4><ul><li><a href="#membership">Ryuu Terminal</a> <span class="tag-m">Members</span></li><li><a href="/intelligence/cohorts">Smart Money &amp; Cohorts</a> <span class="tag-m">Members</span></li><li><a href="/screener">Market Screener</a> <span class="tag-m">Members</span></li><li><a href="/academy">Ryuu Academy</a> <span class="tag-m">Members</span></li><li><a href="/chat">Desk Chat</a> <span class="tag-m">Members</span></li><li><a href="#pricing">Pricing</a></li></ul></div>
-        <div><h4>Free Tools</h4><ul><li><a href="/markets">Markets Overview</a></li><li><a href="/flows">Live Money Flow</a></li><li><a href="/whales">Whale Tracker</a></li><li><a href="/calendar">Economic Calendar</a></li><li><a href="/tools">Position Calculator</a></li><li><a href="/returns">Historical Returns</a></li><li><a href="/etf">Spot ETF Flows</a></li><li><a href="/heatmap">Market Heatmap</a></li><li><a href="/compare">Asset Compare</a></li></ul></div>
-        <div><h4>Account</h4><ul><li><a href="/signin">Member sign in</a></li><li><a href="/join">Become a Member</a></li><li><a href="/integrations">Integrations</a></li><li><a href="#faq">Questions</a></li></ul></div>
-        <div data-legal><h4>Legal</h4><ul><li><a href="/terms">Terms of Service</a></li><li><a href="/privacy">Privacy Policy</a></li><li><a href="/refunds">Cancellation &amp; Refunds</a></li><li><a href="/disclaimer">Risk Disclaimer</a></li><li><a data-auth-show="in" href="/licenses">Licences</a></li><li><a href="mailto:support@ryuucapital.xyz">support@ryuucapital.xyz</a></li><li><a href="#" data-cookie-settings>Cookie settings</a></li></ul></div>
+      <div class="hm-foot-top">
+        <div class="hm-foot-brand">
+          <a class="brand" href="#top" aria-label="Ryuu Capital">
+            <img src="assets/logo-mark.svg" alt="">
+            <span class="brand-text"><span class="brand-name">RYUU</span><span class="brand-sub">CAPITAL</span></span>
+          </a>
+          <p>Ryuu Capital makes market-data tools and education for crypto traders. We do not give investment advice and we are not a broker or an exchange. Trading can lose all the money you put in. <a href="/disclaimer">Risk disclaimer</a></p>
+        </div>
+        <div class="foot-grid hm-foot-grid">
+          <div><h4>Membership</h4><ul><li><a href="#features">Ryuu Terminal</a></li><li><a href="/intelligence/cohorts">Smart Money &amp; Cohorts</a></li><li><a href="/screener">Market Screener</a></li><li><a href="/academy">Ryuu Academy</a></li><li><a href="/chat">Desk Chat</a></li><li><a href="#pricing">Pricing</a></li></ul></div>
+          <div><h4>Free Tools</h4><ul><li><a href="/chart">Free Chart</a></li><li><a href="/markets">Markets Overview</a></li><li><a href="/flows">Live Money Flow</a></li><li><a href="/whales">Whale Tracker</a></li><li><a href="/calendar">Economic Calendar</a></li><li><a href="/tools">Position Calculator</a></li><li><a href="/returns">Historical Returns</a></li><li><a href="/etf">Spot ETF Flows</a></li><li><a href="/heatmap">Market Heatmap</a></li><li><a href="/compare">Asset Compare</a></li></ul></div>
+          <div><h4>Account</h4><ul><li><a href="/signin">Member sign in</a></li><li><a href="/join">Become a Member</a></li><li><a href="/integrations">Integrations</a></li><li><a href="#faq">Questions</a></li><li><a href="mailto:support@ryuucapital.xyz">support@ryuucapital.xyz</a></li></ul></div>
+          <div data-legal><h4>Legal</h4><ul><li><a href="/terms">Terms of Service</a></li><li><a href="/privacy">Privacy Policy</a></li><li><a href="/refunds">Cancellation &amp; Refunds</a></li><li><a href="/disclaimer">Risk Disclaimer</a></li><li><a data-auth-show="in" href="/licenses">Licences</a></li><li><a href="#" data-cookie-settings>Cookie settings</a></li></ul></div>
+        </div>
       </div>
       <div class="credits">© <span data-year>2026</span> Ryuu Capital. Market data, tools and education only: not financial advice. Cryptoassets are high risk.</div>
       <div class="lf-id" data-no-email>Ryuu Capital · United Kingdom</div>
@@ -278,5 +342,6 @@
   <script src="assets/home-widgets.js" defer></script>
   <script src="assets/markets.js" defer></script>
   <script src="assets/site.js" defer></script>
+  <script src="assets/home.js" defer></script>
 </body>
 </html>

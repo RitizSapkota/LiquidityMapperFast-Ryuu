@@ -10,7 +10,8 @@
     midnight: { label: 'Midnight', note: 'Tokyo night', frame: 'editor', bg: '#1a1b26', panel: '#16161e', panel2: '#1f2030', text: '#c0caf5', muted: '#8089b3', line: '#292e42', accent: '#7aa2f7', ui: '#73daca', up: '#9ece6a', down: '#f7768e', gold: '#e6d36a' },
     velvet:   { label: 'Velvet', note: 'Violet night', frame: 'editor', bg: '#282a36', panel: '#21222c', panel2: '#2c2e3b', text: '#f8f8f2', muted: '#8491b6', line: '#44475a', accent: '#bd93f9', ui: '#8be9fd', up: '#50fa7b', down: '#ff5555', gold: '#f1fa8c' },
     amber:    { label: 'Amber', note: 'Amber phosphor', frame: 'textmode', bg: '#000000', panel: '#0a0700', panel2: '#120c00', text: '#ffa800', muted: '#b27600', line: '#5c3c00', accent: '#ffa800', ui: '#ffd080', up: '#ffd080', down: '#c25e00', gold: '#ffe9b8' },
-    desk:     { label: 'Wall St', note: 'Institutional desk', frame: 'editor', bg: '#000000', panel: '#0a0c0e', panel2: '#101214', text: '#e6e9ed', muted: '#8f98a6', line: '#262c34', accent: '#ff9900', ui: '#38bdf8', up: '#00e676', down: '#ff3b30', gold: '#ffd166' },
+    desk:     { label: 'Wall St', note: 'Institutional desk', frame: 'editor', bg: '#000000', panel: '#0a0c0e', panel2: '#101214', text: '#e6e9ed', muted: '#8f98a6', line: '#262c34', accent: '#ff9900', ui: '#38bdf8', up: '#00e676', down: '#ff3b30', gold: '#ffd166',
+              radius: '4px', btnRadius: '3px', fontDisplay: "'Space Grotesk', system-ui, -apple-system, Segoe UI, sans-serif", primary: 'var(--accent)', primaryInk: '#000', glow: 'none' },
     jade:     { label: '90s', note: '1990s desktop', frame: 'editor', light: true, bg: '#fbfbf8', panel: '#f3f5f2', panel2: '#eceff0', text: '#0d1b1c', muted: '#46575a', line: '#dfe3e2', accent: '#0b6b55', ui: '#0b4a3e', up: '#17794f', down: '#b0224c', gold: '#9a5a00' },
     daylight: { label: 'Daylight', note: 'Light, colour-blind safe', frame: 'editor', light: true, bg: '#ffffff', panel: '#f6f8fa', panel2: '#eef1f5', text: '#1f2328', muted: '#59636e', line: '#d1d9e0', accent: '#0969da', ui: '#1b7c83', up: '#0969da', down: '#bc4c00', gold: '#9a6700' },
   };
@@ -23,9 +24,14 @@
     const r = document.documentElement.style;
     const map = { bg: '--bg', panel: '--panel', panel2: '--panel-2', text: '--text', muted: '--muted', line: '--line', accent: '--accent', ui: '--ui', up: '--up', down: '--down', gold: '--gold' };
     for (const [k, v] of Object.entries(map)) if (t[k]) r.setProperty(v, t[k]);
+    // A theme's shape and type (Wall St: square corners, a plain headline face, a solid accent button). A theme without them leaves the
+    // stylesheet's own values (and the text-mode frames' fonts) in place.
+    const extra = { radius: '--radius', btnRadius: '--btn-radius', fontDisplay: '--font-display', primary: '--primary-bg', primaryInk: '--primary-ink', glow: '--glow' };
+    for (const [k, v] of Object.entries(extra)) { if (t[k]) r.setProperty(v, t[k]); else r.removeProperty(v); }
     r.setProperty('--bid', t.up); r.setProperty('--ask', t.down);
     document.documentElement.dataset.frame = t.frame || 'editor';
     document.documentElement.dataset.light = t.light ? '1' : '0';
+    document.documentElement.dataset.themeApplied = '1';
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t.bg);
     document.querySelectorAll('[data-theme-id]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themeId === t.id)));
     window.dispatchEvent(new CustomEvent('ryuu-theme'));
@@ -72,7 +78,9 @@
   function initialTheme() {
     const saved = store.get(KEY);
     if (saved === 'custom') { const c = loadCustom(); if (c) return { ...THEMES.obsidian, ...c, id: 'custom', label: 'Your theme' }; }
-    return THEMES[saved] ? withId(saved) : withId('obsidian');
+    // A page may name its own first theme (the front page: Wall St, <html data-default-theme="desk">); a visitor's own choice still wins.
+    const first = document.documentElement.dataset.defaultTheme;
+    return THEMES[saved] ? withId(saved) : withId(THEMES[first] ? first : 'obsidian');
   }
 
   function buildSwatches() {
