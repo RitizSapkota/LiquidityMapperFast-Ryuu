@@ -1,0 +1,68 @@
+/* Ryuu Capital (2026-12-20): the back office's Algo tab (office-algo.js). Terminal look on site.css's colours. */
+.alg { --alg-line: color-mix(in srgb, var(--accent) 18%, var(--line)); }
+.alg-hero { position: relative; overflow: hidden; border: 1px solid var(--alg-line); border-radius: 12px; padding: 18px 20px; margin-bottom: 16px;
+  background: radial-gradient(1200px 200px at 0% 0%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 60%),
+              repeating-linear-gradient(0deg, transparent 0 23px, color-mix(in srgb, var(--accent) 5%, transparent) 23px 24px),
+              repeating-linear-gradient(90deg, transparent 0 23px, color-mix(in srgb, var(--accent) 5%, transparent) 23px 24px), var(--panel); }
+.alg-hero::after { content: ''; position: absolute; left: 0; right: 0; height: 40px; top: -40px; background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--accent) 12%, transparent), transparent); animation: alg-scan 6s linear infinite; pointer-events: none; }
+@keyframes alg-scan { to { top: 110%; } }
+.alg-hero h1 { font: 700 22px/1.2 var(--font-display); margin: 0 0 6px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.alg-hero p { margin: 0; color: var(--muted); font-size: 13px; max-width: 900px; }
+.alg-clock { font: 600 12px var(--font-mono); color: var(--accent); letter-spacing: .08em; margin-left: auto; }
+.alg-live { display: inline-flex; align-items: center; gap: 7px; font: 700 10.5px var(--font-mono); letter-spacing: .12em; text-transform: uppercase; padding: 3px 9px; border-radius: 4px; border: 1px solid currentColor; }
+.alg-live i, .alg-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; display: inline-block; box-shadow: 0 0 10px currentColor; }
+.alg-live.good, .alg-dot.good { color: var(--accent); } .alg-live.warn, .alg-dot.warn { color: var(--gold); } .alg-live.bad, .alg-dot.bad { color: var(--ask); }
+.alg-live.good i, .alg-dot.good { animation: alg-pulse 1.6s ease-in-out infinite; }
+@keyframes alg-pulse { 50% { opacity: .35; } }
+.alg-sec { font: 600 11px var(--font-mono); letter-spacing: .16em; text-transform: uppercase; color: var(--muted); margin: 22px 0 10px; display: flex; align-items: center; gap: 10px; }
+.alg-sec::before { content: '//'; color: var(--accent); }
+.alg-sec::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, var(--alg-line), transparent); }
+.alg-procs { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+.alg-proc { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font-size: 12.5px; }
+.alg-proc b { font: 600 13px var(--font-mono); display: flex; align-items: center; gap: 8px; }
+.alg-proc small { display: block; color: var(--muted); margin-top: 3px; }
+.alg-proc code { display: block; margin-top: 8px; font: 11px var(--font-mono); color: var(--ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.alg-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+.alg-kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.alg-kpi span { font: 500 10.5px var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.alg-kpi b { display: block; font: 700 22px/1.2 var(--font-mono); font-variant-numeric: tabular-nums; margin: 4px 0; }
+.alg-kpi small { color: var(--muted); font-size: 11.5px; }
+.alg-kpi.up b { color: var(--up); } .alg-kpi.down b { color: var(--down); } .alg-kpi.gold b { color: var(--gold); }
+.alg-meter { position: relative; height: 8px; border-radius: 4px; background: var(--panel-2); margin: 8px 0 4px; overflow: visible; }
+.alg-meter .band { position: absolute; top: -2px; bottom: -2px; background: color-mix(in srgb, var(--accent) 22%, transparent); border: 1px dashed color-mix(in srgb, var(--accent) 60%, transparent); border-radius: 3px; }
+.alg-meter .zero { position: absolute; top: -4px; bottom: -4px; width: 1px; background: var(--muted); }
+.alg-meter .now { position: absolute; top: -5px; width: 3px; height: 18px; border-radius: 2px; background: var(--text); box-shadow: 0 0 8px var(--text); transform: translateX(-1px); }
+.alg-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px; }
+.alg-card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+.alg-card h2 { font: 600 11px var(--font-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.alg-card h2 .k { margin-left: auto; display: flex; gap: 10px; letter-spacing: .06em; }
+.alg-chart { width: 100%; height: 230px; display: block; }
+.alg-pipe { display: grid; grid-template-columns: repeat(5, minmax(150px, 1fr)); gap: 8px; overflow-x: auto; }
+.alg-col { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px; min-height: 120px; }
+.alg-col > b { display: block; font: 600 10.5px var(--font-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+.alg-col > b em { font-style: normal; color: var(--accent); }
+.alg-chip { display: block; font: 500 11.5px/1.35 var(--font-body); padding: 6px 8px; border-radius: 6px; margin-bottom: 6px; border: 1px solid var(--line); background: var(--panel-2); }
+.alg-chip.pass, .alg-chip.paper { border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
+.alg-chip.weak, .alg-chip.shadow { border-color: color-mix(in srgb, var(--gold) 45%, transparent); }
+.alg-chip.fail { opacity: .55; text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--ask) 70%, transparent); }
+.alg-badge { font: 700 9.5px var(--font-mono); letter-spacing: .1em; text-transform: uppercase; padding: 2px 6px; border-radius: 3px; border: 1px solid currentColor; white-space: nowrap; }
+.alg-badge.pass, .alg-badge.paper { color: var(--accent); } .alg-badge.weak, .alg-badge.shadow { color: var(--gold); } .alg-badge.fail { color: var(--ask); }
+.alg-tests td.n { white-space: normal; min-width: 320px; color: var(--muted); font-size: 12px; }
+.alg-tests td.t { white-space: normal; min-width: 220px; font-weight: 600; }
+.alg-heat { display: grid; gap: 2px; font: 11px var(--font-mono); overflow-x: auto; }
+.alg-heat .h { color: var(--muted); font-size: 10px; letter-spacing: .06em; text-align: center; padding: 4px 2px; white-space: nowrap; }
+.alg-heat .r { color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 3px 6px 3px 0; }
+.alg-heat .c { text-align: center; padding: 3px 2px; border-radius: 2px; font-variant-numeric: tabular-nums; cursor: default; color: #e8edf7; }
+.alg-heat .c.x { color: var(--muted); background: var(--panel-2); }
+.alg-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.alg-seg button { font: 600 10.5px var(--font-mono); letter-spacing: .06em; background: none; color: var(--muted); border: 0; padding: 4px 9px; cursor: pointer; }
+.alg-seg button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+.alg-feed { font: 12px/1.5 var(--font-mono); max-height: 320px; overflow-y: auto; }
+.alg-feed div { display: grid; grid-template-columns: 112px 74px 1fr; gap: 10px; padding: 5px 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
+.alg-feed time { color: var(--muted); } .alg-feed .s { font-weight: 700; } .alg-feed .s.long { color: var(--up); } .alg-feed .s.short { color: var(--down); } .alg-feed .s.info { color: var(--ui); }
+.alg-term { background: #04060a; border: 1px solid var(--alg-line); border-radius: 8px; padding: 10px 12px; font: 11.5px/1.55 var(--font-mono); color: var(--accent); white-space: pre-wrap; max-height: 220px; overflow: auto; }
+.alg-term .dim { color: var(--muted); }
+.alg-term::after { content: '▌'; animation: alg-pulse 1s steps(1) infinite; }
+.alg-fine { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
+.alg-empty { color: var(--muted); font: 12px var(--font-mono); padding: 14px 0; }
+@media (max-width: 640px) { .alg-grid2 { grid-template-columns: 1fr; } .alg-feed div { grid-template-columns: 1fr; gap: 0; } .alg-chart { height: 190px; } }

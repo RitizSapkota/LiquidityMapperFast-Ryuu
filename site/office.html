@@ -15,6 +15,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600;700&family=Space+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/site.css">
   <link rel="stylesheet" href="assets/office.css">
+  <link rel="stylesheet" href="assets/office-algo.css">
 </head>
 <body class="bo">
   <header class="bo-top">
@@ -31,6 +32,7 @@
       <button role="tab" data-tab="site">Site</button>
       <button role="tab" data-tab="activity">Activity</button>
       <button role="tab" data-tab="bot">Bot</button>
+      <button role="tab" data-tab="algo">Algo</button>
       <button role="tab" data-tab="chat">Chat</button>
     </nav>
     <div class="bo-right"><a class="bo-ghost" href="/members">Member page</a><a class="bo-ghost" href="/terminal/">Terminal</a><a class="bo-ghost" href="/api/signout">Sign out</a></div>
@@ -349,6 +351,46 @@
       </details>
     </section>
 
+    <!-- 2026-12-20: the Algo desk (assets/office-algo.js): paper bots, the tests being run and every result. -->
+    <section data-pane="algo" class="alg" hidden>
+      <div class="alg-hero">
+        <h1>Algo desk <span class="alg-live warn" id="alg-live"><i></i>Loading</span><span class="alg-clock" id="alg-clock"></span></h1>
+        <p id="alg-when">Loading…</p>
+      </div>
+      <div id="alg-body" hidden>
+        <div class="alg-sec">Systems</div>
+        <div class="alg-procs" id="alg-procs"></div>
+        <div class="alg-sec">Paper accounts vs target</div>
+        <div class="alg-kpis" id="alg-kpis"></div>
+        <div class="alg-sec">Equity</div>
+        <div class="alg-grid2">
+          <div class="alg-card"><h2>Live paper equity <span class="k" id="alg-eq-key"></span></h2><canvas class="alg-chart" id="alg-eq"></canvas></div>
+          <div class="alg-card"><h2>Bot v2 backtest 2023-26 vs holding BTC <span class="k"><span class="alg-seg" id="alg-bt-mode"><button type="button" data-v="eq" aria-pressed="true">Equity</button><button type="button" data-v="dd" aria-pressed="false">Drawdown</button></span></span></h2><canvas class="alg-chart" id="alg-bt"></canvas></div>
+        </div>
+        <div class="alg-card" style="margin-top:16px"><h2>Portfolios tested (backtest, partly hindsight)</h2>
+          <div class="bo-tablewrap"><table class="bo-table" id="alg-stepb"><thead><tr><th>Portfolio</th><th>CAGR</th><th>Max DD</th><th>Avg month</th><th>Months ≥ 5%</th><th>Worst day</th></tr></thead><tbody></tbody></table></div></div>
+        <div class="alg-sec">Strategy pipeline</div>
+        <div class="alg-pipe" id="alg-pipe"></div>
+        <div class="alg-grid2" style="margin-top:16px">
+          <div class="alg-card"><h2>Running now</h2><div id="alg-run"></div></div>
+          <div class="alg-card"><h2>Signal feed</h2><div class="alg-feed" id="alg-feed"></div></div>
+        </div>
+        <div class="alg-sec">Research log</div>
+        <div class="alg-card"><div class="bo-tablewrap"><table class="bo-table alg-tests" id="alg-tests"><thead><tr><th>Test</th><th>Type</th><th>Verdict</th><th>Result</th><th>File</th><th>Updated (UTC)</th></tr></thead><tbody></tbody></table></div></div>
+        <div class="alg-sec">Indicator scoreboard</div>
+        <div class="alg-card"><h2>Average R per trade, BTC perp <span class="k"><span class="alg-seg" id="alg-heat-mode"><button type="button" data-v="oos" aria-pressed="true">2025-26 (out of sample)</button><button type="button" data-v="is" aria-pressed="false">2023-24 (in sample)</button></span></span></h2>
+          <div class="alg-heat" id="alg-heat"></div><p class="alg-fine" id="alg-heat-note"></p></div>
+        <p class="alg-fine">Paper trading and backtests only. A backtest is a hypothesis, not a forecast. Not financial advice.</p>
+      </div>
+      <details class="alg-card" id="alg-setup" style="margin-top:16px"><summary><b>Connect the research PC</b></summary>
+        <ol class="bo-fine">
+          <li>This uses the same secret as the Bot tab: <code>BOT_WEBHOOK_SECRET</code> in Cloudflare Pages.</li>
+          <li>On the research PC set the same text as the user environment variable <code>RYUU_BOT_SECRET</code>, then sign out and back in (or restart).</li>
+          <li>The report starts with the bots at Windows login (task RyuuPaperBots), or by hand: <code>python qb/algo_report.py</code> in <code>F:\Ryuu Capital\quant-bot</code>. It reports every 60 seconds.</li>
+        </ol>
+      </details>
+    </section>
+
     <section data-pane="chat" hidden>
       <div class="bo-head"><h1>Member Desk Chat</h1><button class="bo-ghost" id="chat-refresh">Refresh</button></div>
       <p class="bo-fine">Who can use it: Site &rsaquo; Feature switches &rsaquo; Member Desk Chat. Delete or pin a message from the chat itself (hover a message, then &hellip;). Mute, ban and desk roles are here.</p>
@@ -369,6 +411,7 @@
   <dialog class="bo-dialog" id="dialog"><form method="dialog" id="dialog-form"><h2 id="dialog-title"></h2><p class="bo-fine" id="dialog-text"></p><div id="dialog-fields"></div><menu><button class="bo-ghost" value="cancel" formnovalidate>Cancel</button><button class="bo-btn" value="ok" id="dialog-ok">OK</button></menu></form></dialog>
   <script src="assets/office.js" defer></script>
   <script src="assets/office-chat.js" defer></script>
+  <script src="assets/office-algo.js" defer></script>
   <script src="assets/welcome-wave.js" defer></script>
   <script>addEventListener('load', function () { fetch('/api/account').then(function (r) { return r.json(); }).then(function (a) { if (window.ryuuWelcome) window.ryuuWelcome(a); }).catch(function () {}); });</script>
 </body>

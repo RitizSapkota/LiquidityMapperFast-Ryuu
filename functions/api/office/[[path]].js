@@ -350,6 +350,16 @@ async function botTelemetry(env) {
   return json({ setup: !!env.BOT_WEBHOOK_SECRET, connected: !!last && Date.now() - last.at < 120_000, lastAt: last?.at ?? null, latest: last ? parse(last) : null, series });
 }
 
+// 2026-12-20: the Algo tab: the Algo desk's latest report (functions/api/algo/report.js) and its hourly paper equity, 90 days.
+// connected: a report within the last 3 minutes (the sender reports every 60 s).
+async function algoReport(env) {
+  const d = await db(env); if (!d) return json({ setup: !!env.BOT_WEBHOOK_SECRET, connected: false, latest: null, hist: [] });
+  const r = await d.prepare("SELECT at, value FROM cache WHERE key = 'algo_report'").first().catch(() => null);
+  const hist = ((await d.prepare('SELECT at, v2, r050, r100 FROM algo_hist ORDER BY at').all().catch(() => ({}))).results) ?? [];
+  let latest = null; try { latest = r ? JSON.parse(r.value) : null; } catch { latest = null; }
+  return json({ setup: !!env.BOT_WEBHOOK_SECRET, connected: !!r && Date.now() - r.at < 180_000, lastAt: r?.at ?? null, latest, hist });
+}
+
 // Directive 21 §6.4: the server's half of the full system check: Stripe answers with this key, its webhook secret is set, members with
 // access, the Smart Money & Cohorts cache (last run, accounts held), the review link and the AI key. Timings in ms. Counts only.
 async function systemHealth(env) {
@@ -397,6 +407,7 @@ export async function onRequest({ request, env, params }) {
       return json({ results: out });
     }
     if (route === 'bot' && method === 'GET') return await botTelemetry(env);
+    if (route === 'algo' && method === 'GET') return await algoReport(env);
     if (route === 'health' && method === 'GET') return await systemHealth(env);
     return json({ error: 'Not found.' }, 404);
   } catch (err) {

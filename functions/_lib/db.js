@@ -40,6 +40,8 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS member_data (who TEXT NOT NULL, kind TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL, updated INTEGER NOT NULL, PRIMARY KEY (who, kind, key))',
   // Directive 20 §6 (2026-12-08): the owner's bot telemetry (functions/api/bot/telemetry.js), one JSON report per row, 7 days kept.
   'CREATE TABLE IF NOT EXISTS bot_telemetry (at INTEGER PRIMARY KEY, body TEXT NOT NULL)',
+  // 2026-12-20: the Algo desk's hourly paper equity (functions/api/algo/report.js; the latest full report sits in cache as algo_report).
+  'CREATE TABLE IF NOT EXISTS algo_hist (at INTEGER PRIMARY KEY, v2 REAL, r050 REAL, r100 REAL)',
   // Directive 21 §5.2: the server-side Smart Money & Cohorts cache (functions/_lib/cohorts.js).
   'CREATE TABLE IF NOT EXISTS cohort_pos (a TEXT PRIMARY KEY, at INTEGER NOT NULL, body TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS cohort_ord (a TEXT PRIMARY KEY, at INTEGER NOT NULL, body TEXT NOT NULL)',

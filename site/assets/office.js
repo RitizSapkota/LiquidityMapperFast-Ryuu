@@ -29,7 +29,7 @@
     $$('.bo-tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
     $$('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== tab; });
     history.replaceState(null, '', `#${tab}`);
-    if (!loaded[tab]) { loaded[tab] = true; load[tab]().catch((e) => toast(e.message, true)); }
+    if (!loaded[tab] && load[tab]) { loaded[tab] = true; load[tab]().catch((e) => toast(e.message, true)); }
   }
   $$('.bo-tabs button').forEach((b) => { b.onclick = () => show(b.dataset.tab); });
   $$('[data-refresh]').forEach((b) => { b.onclick = () => load[b.dataset.refresh]().then(() => toast('Updated.')).catch((e) => toast(e.message, true)); });
@@ -740,7 +740,7 @@
     $('#bt-run').disabled = false;
   };
 
-  const TABS = ['overview', 'members', 'engagement', 'astraeus', 'access', 'media', 'academy', 'health', 'site', 'activity', 'bot'];
+  const TABS = ['overview', 'members', 'engagement', 'astraeus', 'access', 'media', 'academy', 'health', 'site', 'activity', 'bot', 'algo'];
   addEventListener('hashchange', () => { if (TABS.includes(location.hash.slice(1))) show(location.hash.slice(1)); });
   show(TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'overview');
 })();
