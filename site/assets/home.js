@@ -15,7 +15,7 @@
   const safe = (u) => /^(\/|media\/|https:\/\/)[^\s"'<>]+$/.test(u || '');
   const webmOk = !!video && video.canPlayType('video/webm; codecs="vp9"') !== '';
   let at = Math.max(0, tabs.findIndex((t) => t.getAttribute('aria-selected') === 'true'));
-  let inView = false, auto = !reduce, timer = 0;
+  let inView = false, auto = !reduce, timer = 0, posterToken = 0;
 
   const clipOf = (t) => {
     const webm = t.dataset.webm, mp4 = t.dataset.mp4;
@@ -58,14 +58,16 @@
     out.name.textContent = t.querySelector('b').textContent;
     out.line.textContent = t.querySelector('span').textContent;
     out.where.textContent = t.dataset.where || '';
-    out.tag.textContent = clipOf(t) ? 'Real terminal · screen recording' : 'Real terminal · live data';
+    out.tag.textContent = clipOf(t) ? 'Real terminal · screen recording' : 'Real terminal · screenshot';
     stopClip();
-    if (safe(t.dataset.poster) && !img.src.endsWith(t.dataset.poster)) {
+    // The newest choice wins: a picture still loading for a tab left behind is dropped when it arrives.
+    const want = safe(t.dataset.poster) ? t.dataset.poster : '', token = ++posterToken;
+    if (want && (!img.src.endsWith(want) || media.classList.contains('swap'))) {
       media.classList.add('swap');
       const next = new Image();
-      next.onload = next.onerror = () => { img.src = t.dataset.poster; img.alt = t.dataset.alt || ''; media.classList.remove('swap'); };
-      next.src = t.dataset.poster;
-    }
+      next.onload = next.onerror = () => { if (token !== posterToken) return; img.src = want; img.alt = t.dataset.alt || ''; media.classList.remove('swap'); };
+      next.src = want;
+    } else if (want) { img.alt = t.dataset.alt || ''; media.classList.remove('swap'); }
     playClip();
     // Restart the progress bar on the newly chosen tab.
     const bar = t.querySelector('.hm-prog'); if (bar) { bar.style.animation = 'none'; void bar.offsetHeight; bar.style.animation = ''; }

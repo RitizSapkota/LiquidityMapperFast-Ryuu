@@ -69,7 +69,7 @@
           <p class="hm-hero-note"><span class="price-chip">BTC <b data-hero-price>—</b> USDT</span><span>Runs in your browser</span><span>Nothing to install</span><span>Not financial advice</span></p>
         </div>
         <div class="hm-film reveal">
-          <div class="hm-frame-bar" aria-hidden="true"><span class="hm-frame-dots"><i></i><i></i><i></i></span><span class="hm-frame-title">RYUU TERMINAL</span><span class="hm-frame-live"><span class="live-dot" data-dot></span><span data-state>LIVE</span></span></div>
+          <div class="hm-frame-bar" aria-hidden="true"><span class="hm-frame-dots"><i></i><i></i><i></i></span><span class="hm-frame-title">RYUU TERMINAL</span><span class="hm-frame-live hm-frame-film">LAUNCH FILM</span></div>
           <figure class="showcase" data-showcase data-flag="tour">
             <video playsinline muted preload="metadata" poster="media/ryuu-launch-poster.jpg" aria-label="The Ryuu Terminal launch film" data-src="/media/ryuu-launch-16x9.mp4" data-fallback="/media/terminal-tour.mp4"></video>
             <button type="button" class="sc-big" data-sc-big><span class="sc-big-icon" aria-hidden="true"></span>Play the launch film<small>55 s · with sound</small></button>
@@ -129,7 +129,7 @@
             <button type="button" role="tab" id="ft-heatmap" aria-controls="ft-stage" aria-selected="true" data-poster="media/features/heatmap.jpg" data-mp4="media/features/heatmap.mp4" data-webm="media/features/heatmap.webm" data-group="See the liquidity" data-where="Ryuu Desk and Chart tabs · Show menu" data-alt="The Ryuu Terminal order-book heatmap on BTCUSDT with resting bid and ask walls"><b>Order-book heatmap</b><span>Every resting order of 11 markets on one live map: walls light up, pulled orders vanish.</span><i class="hm-prog" aria-hidden="true"></i></button>
             <button type="button" role="tab" id="ft-liquidation-levels" aria-controls="ft-stage" aria-selected="false" tabindex="-1" data-poster="media/features/liquidation-levels.jpg" data-mp4="" data-webm="" data-group="See the liquidity" data-where="Indicators · Liq levels (BTC, ETH, HYPE, SOL)" data-alt="Liquidation levels drawn on the chart with the dollars waiting at each price"><b>Liquidation levels</b><span>Where leveraged traders would be forced out, with the dollars waiting at each price.</span><i class="hm-prog" aria-hidden="true"></i></button>
             <button type="button" role="tab" id="ft-gex-levels" aria-controls="ft-stage" aria-selected="false" tabindex="-1" data-poster="media/features/gex-levels.jpg" data-mp4="media/features/gex-levels.mp4" data-webm="media/features/gex-levels.webm" data-group="See the liquidity" data-where="Indicators · GEX levels (from Deribit BTC options)" data-alt="Call walls, put walls and the gamma flip from BTC options drawn on the Ryuu Terminal chart"><b>GEX levels</b><span>Call walls, put walls and the gamma flip from BTC options, right on your chart.</span><i class="hm-prog" aria-hidden="true"></i></button>
-            <button type="button" role="tab" id="ft-if-price-gets-here" aria-controls="ft-stage" aria-selected="false" tabindex="-1" data-poster="media/features/if-price-gets-here.jpg" data-mp4="media/features/if-price-gets-here.mp4" data-webm="media/features/if-price-gets-here.webm" data-group="See the liquidity" data-where="Indicators · If price gets here" data-alt="If price gets here: the liquidations, stops and take-profits waiting at a chosen price"><b>If price gets here</b><span>Point at a price and see the liquidations, stops and take-profits waiting there.</span><i class="hm-prog" aria-hidden="true"></i></button>
+            <button type="button" role="tab" id="ft-if-price-gets-here" aria-controls="ft-stage" aria-selected="false" tabindex="-1" data-poster="media/features/if-price-gets-here.jpg" data-mp4="media/features/if-price-gets-here.mp4" data-webm="media/features/if-price-gets-here.webm" data-group="See the liquidity" data-where="Indicators · If price gets here" data-alt="If price gets here: a table of the liquidations waiting at each level from 1% to 15% above and below price"><b>If price gets here</b><span>Every level from 1% to 15% away: how much would be liquidated there, and which side is overweight.</span><i class="hm-prog" aria-hidden="true"></i></button>
             <p class="hm-group" aria-hidden="true">Read the flow</p>
             <button type="button" role="tab" id="ft-footprint" aria-controls="ft-stage" aria-selected="false" tabindex="-1" data-poster="media/features/footprint.jpg" data-mp4="media/features/footprint.mp4" data-webm="media/features/footprint.webm" data-group="Read the flow" data-where="Chart type · Footprint" data-alt="Footprint candles with bid and ask volume at every price in the Ryuu Terminal"><b>Footprint</b><span>Bid and ask volume at every price inside each candle, with absorption and imbalances labelled.</span><i class="hm-prog" aria-hidden="true"></i></button>
             <button type="button" role="tab" id="ft-orderflow-signals" aria-controls="ft-stage" aria-selected="false" tabindex="-1" data-poster="media/features/orderflow-signals.jpg" data-mp4="media/features/orderflow-signals.mp4" data-webm="media/features/orderflow-signals.webm" data-group="Read the flow" data-where="Indicators · Flow signals" data-alt="Order-flow signals marked on candles: absorption, exhaustion and delta divergence"><b>Order-flow signals</b><span>Absorption, exhaustion and delta divergence marked where they happen. Order flow, not candle patterns.</span><i class="hm-prog" aria-hidden="true"></i></button>
@@ -209,7 +209,7 @@
             <div class="term-bar">
               <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
               <span class="term-title"><span class="term-prompt">RYUU&gt;</span> BTCUSDT</span>
-              <span class="term-live"><span class="live-dot"></span><span>LIVE</span></span>
+              <span class="term-live"><span class="live-dot" data-dot></span><span data-state>LIVE</span></span>
             </div>
             <div class="desk">
               <canvas data-livemap></canvas>
@@ -255,7 +255,7 @@
           <div class="pillar reveal"><span class="num">RYUU ACADEMY</span><h3>From heatmap to plan</h3><p class="muted">Plain-English lessons: reading the terminal, liquidations, order flow, risk and execution.</p></div>
           <div class="pillar reveal" id="themes"><span class="num">THEMES</span><h3>Make the screen yours</h3><div class="theme-pills" data-theme-pills></div><p class="fine" style="margin:8px 0 0">Every theme, and a full colour editor, is inside the terminal.</p></div>
         </div>
-        <div class="status-strip" aria-live="polite"><span class="live-dot"></span><b>7 exchanges</b><span>·</span><b>11 markets</b><span>·</span><span>Live</span><a href="/integrations">Integrations →</a></div>
+        <div class="status-strip" aria-live="polite"><span class="live-dot"></span><b>7 exchanges</b><span>·</span><b>11 markets</b><span>·</span><span>public market data</span><a href="/integrations">Integrations →</a></div>
       </div>
     </section>
 
