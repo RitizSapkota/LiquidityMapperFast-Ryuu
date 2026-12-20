@@ -74,11 +74,11 @@ html[data-frame="textmode"] body::after {
 }
 
 /* Buttons */
-.btn { --b: var(--accent); display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 20px; border-radius: 999px;
+.btn { --b: var(--accent); display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 20px; border-radius: var(--btn-radius, 999px);
   font: 600 14px/1 var(--font-body); text-decoration: none; cursor: pointer; border: 1px solid transparent; transition: transform .15s, box-shadow .2s, background .2s; white-space: nowrap; }
 html[data-frame="textmode"] .btn { border-radius: 3px; }
 .btn:active { transform: translateY(1px); }
-.btn-primary { background: linear-gradient(135deg, var(--accent), var(--ui)); color: #04110c; box-shadow: var(--glow); }
+.btn-primary { background: var(--primary-bg, linear-gradient(135deg, var(--accent), var(--ui))); color: var(--primary-ink, #04110c); box-shadow: var(--glow); }
 .btn-primary:hover { box-shadow: 0 0 36px color-mix(in srgb, var(--accent) 55%, transparent); }
 .btn-ghost { border-color: color-mix(in srgb, var(--text) 18%, transparent); color: var(--text); background: color-mix(in srgb, var(--panel) 60%, transparent); }
 .btn-ghost:hover { border-color: var(--accent); }

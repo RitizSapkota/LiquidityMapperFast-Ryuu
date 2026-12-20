@@ -19,7 +19,7 @@ const keep = (html) => `<div class="gs"><div class="gd">${html}</div></div>`;
 export const longDate = (ms) => new Date(ms).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 /** A branded email: { subject, html, text } from a label, a heading, paragraphs (plain text) and an optional button. */
-export function brandMail({ subject, label, heading, paras, button, origin = SITE, footer = 'Ryuu Capital · Market data, tools and education · Not financial advice' }) {
+export function brandMail({ subject, label, heading, paras, button, origin = SITE, footer = 'Ryuu Capital · Charting and order-flow software for crypto traders' }) {
   const site = esc(origin);
   const p = (t) => `<p style="margin:0 0 14px;font:15.5px/1.6 'Segoe UI',Arial,sans-serif;color:#aeb7c8;">${esc(t).replace(/\*\*(.+?)\*\*/g, '<b style="color:#e8edf7;">$1</b>')}</p>`;
   const btn = button ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px auto 4px;"><tr>

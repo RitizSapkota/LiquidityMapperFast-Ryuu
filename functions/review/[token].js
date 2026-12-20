@@ -53,10 +53,10 @@ ${group('Joining and legal', [
     card('/terms', 'Terms of Service', 'Access, acceptable use, billing, refunds, liability'),
     card('/privacy', 'Privacy Policy', 'UK GDPR: data, processors, retention, rights, cookies'),
     card('/refunds', 'Cancellation and refunds', 'One-step cancellation; access to the renewal date, no refunds once paid'),
-    card('/disclaimer', 'Risk disclaimer', 'Market data and education only: not financial advice'),
+    card('/disclaimer', 'Risk disclaimer', 'What the software does and does not do'),
     card('/licenses', 'Licences', 'Open-source and data credits'),
   ])}
-<p class="fine">Ryuu Capital provides market data, analytical tools and general education only. Nothing here is financial advice. Cryptoassets are high risk.</p>
+<p class="fine">Ryuu Capital develops charting and order-flow software for crypto traders. Trading involves a risk of loss.</p>
 </main></body></html>`;
 }
 

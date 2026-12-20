@@ -273,6 +273,7 @@ async function saveSettingsRoute(env, request) {
   }
   pick('free_chart', (v) => ['on', 'off'].includes(v));
   pick('free_delay', (v) => ['1', '5', '10', '15', '30'].includes(v));
+  pick('free_tools', (v) => ['basic', 'half'].includes(v));
   pick('heat_default', (v) => ['thermal-walls', 'thermal', 'ryuu', 'classic'].includes(v));
   for (const k of Object.keys(DEFAULTS).filter((x) => x.startsWith('flag_'))) pick(k, (v) => ['everyone', 'members', 'owner', 'off'].includes(v));
   if (!Object.keys(patch).length) return json({ error: 'Nothing saved: a value was empty or not allowed (links must start with https:// or /media/, text cannot contain < or >).' }, 400);

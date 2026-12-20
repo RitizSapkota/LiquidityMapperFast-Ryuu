@@ -2974,7 +2974,15 @@ html:is([data-layout^="phone"], [data-bar="compact"]) .toolbar .deck-maptools .m
 .pen-act:hover { border-color: var(--accent); }
 .draw-pen.on { color: var(--accent); }
 /* Ryuu (2026-12-15, owner): the free chart is candles, volume, EMA and SMA: no flow, tape, order book or wallet columns. */
-:root[data-access="delayed"] :is(.edge-tab, .tw-tab, .draw-rail, .pen-bar, .pen-sheet) { display: none !important; }
+:root[data-access="delayed"] :is(.edge-tab, .tw-tab) { display: none !important; }
+/* Ryuu (2026-12-20, owner): the drawing tools are free on the 'half' tier; 'basic' keeps them for members. */
+:root[data-access="delayed"][data-free-tools="basic"] :is(.draw-rail, .pen-bar, .pen-sheet) { display: none !important; }
+/* The members' half of the free chart's Indicators menu: shown, locked, each a way to join. */
+.cc-check.cc-locked { text-decoration: none; color: inherit; opacity: .62; cursor: pointer; }
+.cc-check.cc-locked:hover { opacity: .9; }
+.cc-check.cc-locked .cc-lock { flex: none; width: 13px; height: 13px; margin-top: 2px; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2'%3E%3Crect x='5' y='11' width='14' height='10' rx='2'/%3E%3Cpath d='M8 11V7a4 4 0 0 1 8 0v4'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2'%3E%3Crect x='5' y='11' width='14' height='10' rx='2'/%3E%3Cpath d='M8 11V7a4 4 0 0 1 8 0v4'/%3E%3C/svg%3E") center / contain no-repeat; }
 
 /* Ryuu (2026-12-15, owner): Watchlist, Wallets and Chat tabs drawn like the Order Book's edge tab (chevron over upright vertical words). */
 :is(.wl-tab, .tw-tab, .ct-tab) { writing-mode: horizontal-tb; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 9px 4px; border: 1px solid transparent; border-right: 0; border-radius: 0; background: var(--panel); color: var(--muted); font-family: inherit; font-size: 11px; font-weight: 400; line-height: 1; letter-spacing: normal; }

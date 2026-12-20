@@ -40,7 +40,7 @@
     var hint = function () { tip.replaceChildren(h('small', { textContent: 'Hover or tab to a tile to read it here · click to open it in the terminal' })); };
     var note = status('Loading market data…'), top = h('div', { className: 'pr-tier1' }), box = h('div', { className: 'pr-heat' }), tip = h('div', { className: 'pr-inspect', role: 'status' });
     hint();
-    root.append(bar, legend, note, tip, top, box, h('p', { className: 'in-credit', textContent: 'Tiles: 41 large coins; BTC, ETH, HYPE and SOL always shown on top. Size: 24-hour spot volume (Binance) or open interest (Bybit USDT perpetuals), on a square-root scale so small coins stay readable. Colour: price change over 1h, 4h or 24h (Binance spot), or the current funding rate scaled to 8 hours (Bybit). Click a tile to open it in the terminal. Data: Binance and Bybit public market data, refreshed every minute. Not financial advice.' }));
+    root.append(bar, legend, note, tip, top, box, h('p', { className: 'in-credit', textContent: 'Tiles: 41 large coins; BTC, ETH, HYPE and SOL always shown on top. Size: 24-hour spot volume (Binance) or open interest (Bybit USDT perpetuals), on a square-root scale so small coins stay readable. Colour: price change over 1h, 4h or 24h (Binance spot), or the current funding rate scaled to 8 hours (Bybit). Click a tile to open it in the terminal. Data: Binance and Bybit public market data, refreshed every minute.' }));
     var val = function (it) { return colourBy === 'fund' ? it.f : it['c' + colourBy]; };
     var colour = function (it) { var v = val(it); return v == null ? cssv('--panel', '#1a1f24') : tone(v, colourBy === 'fund' ? 0.0005 : colourBy === '1h' ? 2 : colourBy === '4h' ? 5 : 10); };
     var label = function (it) { var v = val(it); return v == null ? '—' : colourBy === 'fund' ? fund(v) : pct(v, 2); };
@@ -123,7 +123,7 @@
     var statG = h('div', { className: 'in-tabs', role: 'group', ariaLabel: 'Statistic' }), chart = h('div', { className: 'pr-statchart' });
     root.append(h('div', { className: 'pr-ctrls' }, tabs, search, h('span', { className: 'pr-lab', textContent: 'Period' }), viewG, cmp), note, drill, wrap,
       h('div', { className: 'pr-ctrls' }, h('span', { className: 'pr-lab', textContent: 'By ' + 'period' }), statG), chart,
-      h('p', { className: 'in-credit', textContent: 'Each cell: the change from the period\'s first price to its last on Binance spot (USDT pair), so history starts when Binance listed the pair (BTC: August 2017). The running period is marked * and left out of the averages. Drill-down highs, lows and the deepest fall come from Binance daily candles. Past returns say nothing certain about future ones. Not financial advice.' }));
+      h('p', { className: 'in-credit', textContent: 'Each cell: the change from the period\'s first price to its last on Binance spot (USDT pair), so history starts when Binance listed the pair (BTC: August 2017). The running period is marked * and left out of the averages. Drill-down highs, lows and the deepest fall come from Binance daily candles.' }));
     var hintDrill = function () { drill.replaceChildren(h('small', { textContent: 'Hover a cell for its open, close, high and low · click it for the deepest fall inside the period' })); };
     hintDrill();
     var pillsOf = function (g, map, get, set) { g.replaceChildren.apply(g, Object.keys(map).map(function (k) { return h('button', { type: 'button', textContent: map[k], ariaPressed: String(get() === k), onclick: function () { set(k); pillsOf(g, map, get, set); render(); } }); })); };
@@ -526,7 +526,7 @@
     root.append(live, card = h('div', { className: 'in-card pr-flush' }, h('div', { className: 'in-scroll' }, h('table', { className: 'pr-table' },
       h('thead', {}, h.apply(null, ['tr', {}].concat(['#', 'Pair', 'Last', '24h', 'Volume 24h', 'Funding', 'Open interest'].map(function (t) { return h('th', { textContent: t }); })))), tbody))));
     window.ryuuLock(card, { title: 'Unlock the Full Market Screener', text: 'You are seeing the 10 most traded perpetuals. Members get the full market monitor inside the Ryuu Terminal: every perp with price, change, volume, open interest and funding, top movers and funding extremes, the crypto calendar, and one click to the chart.', cols: 7, first: 'XXXUSDT', cell: '$0.00' });
-    root.append(h('p', { className: 'in-credit', textContent: 'Data: Bybit public market data (Binance when Bybit is not reachable from your connection), read live in your browser every 30 seconds. Market data, not financial advice.' }));
+    root.append(h('p', { className: 'in-credit', textContent: 'Data: Bybit public market data (Binance when Bybit is not reachable from your connection), read live in your browser every 30 seconds.' }));
     var paint = function (list, src) {
       list.sort(function (a, b) { return b.vol - a.vol; });
       tbody.replaceChildren.apply(tbody, list.slice(0, 10).map(function (r, i) {
