@@ -5025,6 +5025,6 @@
  "How many rows each way are averaged before peaks are looked for: more finds fewer, broader nodes. 0 reads the rows as they are.": "找峰之前向上下各平均多少行：越多，节点越少越宽。0 按原样读取。",
  "Smallest node (% of the busiest row)": "最小节点（最活跃行的 %）",
  "How far a peak must stand above its surroundings, or a valley sink below the lower of its two peaks, to be drawn.": "峰需高出周围多少，或谷需低于两峰中较低者多少，才会绘制。",
- "How many levels that still hold are drawn at most, the largest first. As many that broke are drawn faintly up to where they broke.": "最多绘制多少条仍然有效的水平，从最大的开始。同样数量的已被突破的水平会淡淡地画到突破处。",
- "Read from the same rows as the point of control, so zooming does not move them. A node says where volume traded, not what price will do.": "与控制点读取同样的行，缩放不会移动它们。节点说明成交量在哪里成交，而不是价格将如何走。"
+ "Read from the same rows as the point of control, so zooming does not move them. A node says where volume traded, not what price will do. Not financial advice.": "与控制点读取同样的行，缩放不会移动它们。节点说明成交量在哪里成交，而不是价格将如何走。不构成投资建议。",
+ "How many levels that still hold are drawn at most, the largest first. As many that broke are drawn faintly up to where they broke.": "最多绘制多少条仍然有效的水平，从最大的开始。同样数量的已被突破的水平会淡淡地画到突破处。"
 }

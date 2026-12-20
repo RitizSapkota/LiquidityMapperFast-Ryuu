@@ -164,7 +164,7 @@ function nodeRows(n: NodeSettings, put: (nodes: NodeSettings) => void): HTMLElem
     numberRow(t('Smoothing (rows)'), t('How many rows each way are averaged before peaks are looked for: more finds fewer, broader nodes. 0 reads the rows as they are.'), { min: L.smooth.min, max: L.smooth.max, step: 1, value: n.smooth }, smooth => set({ smooth: Math.round(smooth) })),
     numberRow(t('Smallest node (% of the busiest row)'), t('How far a peak must stand above its surroundings, or a valley sink below the lower of its two peaks, to be drawn.'), { min: L.minPct.min, max: L.minPct.max, step: 1, value: n.minPct }, minPct => set({ minPct: Math.round(minPct) })),
     switchRow(t('Labels'), t('Each line\'s name and price at its right end, where there is room.'), n.labels, labels => set({ labels })),
-    note(t('Read from the same rows as the point of control, so zooming does not move them. A node says where volume traded, not what price will do.')),
+    note(t('Read from the same rows as the point of control, so zooming does not move them. A node says where volume traded, not what price will do. Not financial advice.')),
   );
   return rows;
 }

@@ -5457,6 +5457,6 @@
  "How many rows each way are averaged before peaks are looked for: more finds fewer, broader nodes. 0 reads the rows as they are.": "Сколько строк в каждую сторону усредняется перед поиском пиков: больше — меньше и шире узлы. 0 читает строки как есть.",
  "Smallest node (% of the busiest row)": "Наименьший узел (% самой активной строки)",
  "How far a peak must stand above its surroundings, or a valley sink below the lower of its two peaks, to be drawn.": "Насколько пик должен возвышаться над окружением, или впадина опускаться ниже меньшего из двух пиков, чтобы рисоваться.",
- "How many levels that still hold are drawn at most, the largest first. As many that broke are drawn faintly up to where they broke.": "Сколько ещё держащихся уровней рисуется самое большее, начиная с крупнейших. Столько же пробитых рисуются бледно до места пробоя.",
- "Read from the same rows as the point of control, so zooming does not move them. A node says where volume traded, not what price will do.": "Читаются из тех же строк, что и точка контроля, поэтому масштаб их не сдвигает. Узел говорит, где торговался объём, а не что сделает цена."
+ "Read from the same rows as the point of control, so zooming does not move them. A node says where volume traded, not what price will do. Not financial advice.": "Читаются из тех же строк, что и точка контроля, поэтому масштаб их не сдвигает. Узел говорит, где торговался объём, а не что сделает цена. Не финансовый совет.",
+ "How many levels that still hold are drawn at most, the largest first. As many that broke are drawn faintly up to where they broke.": "Сколько ещё держащихся уровней рисуется самое большее, начиная с крупнейших. Столько же пробитых рисуются бледно до места пробоя."
 }
