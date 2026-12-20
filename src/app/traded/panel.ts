@@ -8,6 +8,7 @@ import { ruleKey, ruleName, type Anchor } from '../anchors/anchors.ts';
 import { anchorWhen, dateField, lineSwatch, periodZoneName, ruleGrid } from '../anchors/controls.ts';
 import { t } from '../i18n.ts';
 import { yearlyOff } from './settings.ts';
+import { NODE_LIMITS, nodesOff, type NodeSettings } from './nodes.ts';
 import { LINE_KINDS, MAX_SESSIONS, ROW_MULTIPLES, SESSION_PRESETS, SHARES, ZONES, chartKinds, linesSource, mostCount, newSessionId, profileAnchorOf, recordedCount, restoreProfileAnchor, withProfileAnchor, type KindSettings, type LineKind, type TradedColors, type TradedSettings } from './settings.ts';
 import { ANCHOR_BAR_MS, ANCHOR_EVERY, PROFILE_ANCHOR_REACH_MS, type AnchorSnapshot, type ProfileAnchorStart } from './anchor.ts';
 import type { SessionDef } from './sessions.ts';
@@ -142,6 +143,30 @@ export function buildTradedPanel(store: Store, tools: HTMLElement, body: HTMLEle
     switchRow(t('Labels'), t('Each line\'s name and price at its right end, where there is room.'), s.labels, labels => set({ labels })),
     switchRow(t('Tags on the price axis'), t('The name of each line that reaches the right edge, beside its price.'), s.tags, tags => set({ tags })),
   );
+  if (!nodesOff()) body.append(...nodeRows(s.nodes, nodes => set({ nodes }, true)));
+}
+
+/**
+ * Ryuu Capital (2026-12-20): the high and low volume nodes (traded/nodes.ts), read from what is on the chart: whether they show, which, how
+ * many, how much the rows are smoothed and how prominent a node must be.
+ */
+function nodeRows(n: NodeSettings, put: (nodes: NodeSettings) => void): HTMLElement[] {
+  const set = (change: Partial<NodeSettings>): void => put({ ...n, ...change }), L = NODE_LIMITS;
+  const rows: HTMLElement[] = [
+    heading(t('High and low volume nodes')),
+    switchRow(t('Show HVN and LVN'), t('Peaks of the profile of what is on the chart (high volume nodes, solid), where price spent time, and the valleys between them (low volume nodes, dashed), which price tends to cross quickly.'), n.on, on => set({ on })),
+  ];
+  if (!n.on) return rows;
+  rows.push(
+    switchRow(t('High volume nodes'), t('Prices that traded much more than those around them.'), n.hvn, hvn => set({ hvn })),
+    switchRow(t('Low volume nodes'), t('The thinnest price between two high volume nodes.'), n.lvn, lvn => set({ lvn })),
+    numberRow(t('Most of each'), t('How many of each kind are drawn at most: the most prominent first.'), { min: L.max.min, max: L.max.max, step: 1, value: n.max }, max => set({ max: Math.round(max) })),
+    numberRow(t('Smoothing (rows)'), t('How many rows each way are averaged before peaks are looked for: more finds fewer, broader nodes. 0 reads the rows as they are.'), { min: L.smooth.min, max: L.smooth.max, step: 1, value: n.smooth }, smooth => set({ smooth: Math.round(smooth) })),
+    numberRow(t('Smallest node (% of the busiest row)'), t('How far a peak must stand above its surroundings, or a valley sink below the lower of its two peaks, to be drawn.'), { min: L.minPct.min, max: L.minPct.max, step: 1, value: n.minPct }, minPct => set({ minPct: Math.round(minPct) })),
+    switchRow(t('Labels'), t('Each line\'s name and price at its right end, where there is room.'), n.labels, labels => set({ labels })),
+    note(t('Read from the same rows as the point of control, so zooming does not move them. A node says where volume traded, not what price will do. Not financial advice.')),
+  );
+  return rows;
 }
 
 /**

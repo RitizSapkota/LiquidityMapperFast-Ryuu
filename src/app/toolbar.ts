@@ -47,7 +47,7 @@ import { toggleNews } from './news/panel.ts';
 import { newsSeen } from './news/seen.ts';
 import type { BuildAnswer } from './update-check.ts';
 import { clampGoTo, formatDateTime, parseDateTime } from './price-line.ts';
-import { ABSORPTION_LIMITS, type AbsorptionSettings } from './absorption.ts';
+import { ABSORPTION_LIMITS, bigOff, type AbsorptionSettings } from './absorption.ts';
 import { BUBBLE_LIMITS, BUBBLE_MINIMUMS, type BubbleSettings } from './prints.ts';
 import { LIQUIDATION_LIMITS, LIQUIDATION_MINIMUMS, coverageLines, type LiquidationSettings } from './liquidations.ts';
 import { buildKeyLevelPanel } from './keylevels/panel.ts';
@@ -2001,6 +2001,13 @@ export class Toolbar {
     );
     else body.append(numberRow(t('Size (USD)'), t('A window sum at one price must reach this to be marked, on every venue.'), { min: scaledUsd(L.fixedUsd.min), step: scaledUsd(25_000), value: scaledUsd(a.fixedUsd) }, fixedUsd => set({ fixedUsd: unscaledUsd(fixedUsd) })));
     body.append(switchRow(t('Write the volume beside each mark'), t('The USD taken at that level, added up over the marks drawn as one.'), a.volume, volume => set({ volume })));
+    if (!bigOff()) {
+      body.append(switchRow(t('Big absorption levels'), t('A line from each of the largest absorptions on the chart, at its price, until a candle closes through it (then it ends with a cross). Drawn with the marks off too.'), a.big, big => set({ big }, true)));
+      if (a.big) body.append(
+        rangeRow(t('Big means at least'), t('How many times its venue\'s threshold an absorption must be to get a level.'), { min: L.bigX.min, max: L.bigX.max, step: L.bigX.step, value: a.bigX, format: v => `×${v}` }, bigX => set({ bigX })),
+        numberRow(t('Most levels'), t('How many levels that still hold are drawn at most, the largest first. As many that broke are drawn faintly up to where they broke.'), { min: L.bigMax.min, max: L.bigMax.max, step: 1, value: a.bigMax }, bigMax => set({ bigMax: Math.round(bigMax) })),
+      );
+    }
     const now = this.absorptionInfo();
     body.append(note(now ? t('Thresholds now: {list}', { list: now }) : t('The thresholds appear once a minute of trading has been recorded.')));
     body.append(note(t('The threshold that applies now judges every mark on the map, so changing it, or the market moving it, redraws the history. Each venue is judged at its own threshold. A mark says what traded, not what price did next.')));

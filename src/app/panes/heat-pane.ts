@@ -18,6 +18,7 @@ import { gridStepFor } from '../../shared/grid.ts';
 import { chartLook, crossDash } from '../chart-look.ts';
 import { MAX_PROFILE_INSTRUMENTS, type ProfileAnswer } from '../../shared/footprint.ts';
 import type { ValueLevels } from '../../shared/profile.ts';
+import { answerNodes, nodeOptions, nodesOff, type VolumeNodes } from '../traded/nodes.ts';
 import { DRAWN_SHARE, answerLevels, candleAnswer, candleBarMs, candleLevels, gatedCarries, LinesCalendar, loadedColumnWanted, mergeCandleProfiles, periodWindows, recordedWindowLevels, recordedWindows, recordingStart, requestStep, touchedAt, windowKind, windowLabel, windowZone } from '../traded/levels.ts';
 import { LABEL_FLOOR, ageAlpha, ageRanks, carriedLines, runPieces, type CarriedLine, type Carry } from '../traded/carry.ts';
 import { LabelBoard } from '../labels.ts';
@@ -53,7 +54,7 @@ import { MAX_BANDS, arrangeProfiles, arrangeSides, columnHit, type Arranged, typ
 import { flowIds, flowLoadIds, instrumentShown, liquidationIds, mapVenues, oiFlowIds, shownKey } from '../cvd/ids.ts';
 import { aggregateIds } from '../cvd/model.ts';
 import { resolvePicks } from '../market-choice.ts';
-import { iconsOf, markLines, markSize, marksCoins, sameMarks, type AbsorptionMark, type MarkIcon } from '../absorption.ts';
+import { bigMarks, bigOff, brokenAt, iconsOf, markLines, markSize, marksCoins, sameMarks, type AbsorptionMark, type MarkIcon } from '../absorption.ts';
 import { diamondRadius, liquidationCoins, liquidationHidden, liquidationLines, type Liquidation } from '../liquidations.ts';
 import { venueLabel } from '../venues.ts';
 import { CellSlot, cellKey, describeSources, type CellAnswer } from '../cell-sources.ts';
@@ -471,6 +472,8 @@ type Side = 'right' | 'left';
 export function priceQuestions(state: AppState): ProfileMetric[] {
   const s = state.traded, sides = sideColumns(state), asked = new Set([...sides.right, ...sides.left].map(p => p.metric));
   if (s.windowLines && (s.poc || s.va)) asked.add(lineMetric(s.placements));
+  // The high and low volume nodes are read from the traded-volume answer of what is on the chart.
+  if (s.nodes.on && !nodesOff()) asked.add('volume');
   // The periods judge which venues the recording holds by the traded-volume answer (`#recordedIds`): asked for them, columns or none.
   if (chartKinds(s).length) asked.add('volume');
   return [...asked];
@@ -2161,7 +2164,7 @@ export class HeatPane {
     this.#arranged = this.#arrange(state);
     const hiddenKey = this.#arranged.hidden.map(p => p.id).join(',');
     if (hiddenKey !== this.#hiddenKey) { this.#hiddenKey = hiddenKey; queueMicrotask(() => this.onArrangedChange()); }
-    const set = state.traded.placements, column = state.show.traded && MEASURES.some(m => m.judgedByMarks && onPriceAxis(set, m.id)), marked = state.absorption.on || topMarks(state, this.#arranged.top);
+    const set = state.traded.placements, column = state.show.traded && MEASURES.some(m => m.judgedByMarks && onPriceAxis(set, m.id)), marked = state.absorption.on || (state.absorption.big && !bigOff()) || topMarks(state, this.#arranged.top);
     if (marked || (column && state.absorption.mode === 'auto')) { const { ids, thresholds } = this.#absorptionContext(state); this.hub.ensureAbsorption(ids, ids.map(id => thresholds.get(id) ?? null), this.view, state.absorption.sdMinutes, !marked); }
     this.#stepFootprint(state);
     // Under a dominant footprint the heatmap is gone altogether, so there is nothing to draw.
@@ -2448,6 +2451,7 @@ export class HeatPane {
     this.#paintKeyWalls(ctx, state, pw, ph); // their names claim the board before the other lines' do: they are the most current
     // The Volume profile's, the key levels' and the VWAP's names at the lines' right ends share one board, so none is printed over another.
     this.#valueTags = this.#paintValueLines(ctx, state, pw, ph);
+    this.#valueTags.push(...this.#paintNodes(ctx, state, pw, ph));
     this.#keyTags = state.keyLevels.on ? paintKeyLevels(ctx, this.#keyLevelLines(state), v, pw, ph, p, state.keyLevels, pageNow(), this.#keyLevelContext(state).zone, this.#labels) : [];
     this.#vwapTags = state.vwap.on ? paintVwap(ctx, this.#vwapLines(state), v, pw, ph, p, state.vwap, this.#labels, state.vwap.anchors[currentCoin().coin] ?? []) : [];
     this.scriptLayer?.(ctx, pw, ph);
@@ -4275,7 +4279,7 @@ export class HeatPane {
   /** Whether anything on the chart is drawn from the traded-volume column's numbers: a volume column at a side, or the chart window's lines read from volume. */
   #loadedServes(state: AppState): boolean {
     const sides = sideColumns(state), s = state.traded;
-    return [...sides.right, ...sides.left].some(c => c.metric === 'volume') || (s.windowLines && (s.poc || s.va) && lineMetric(s.placements) === 'volume');
+    return [...sides.right, ...sides.left].some(c => c.metric === 'volume') || (s.windowLines && (s.poc || s.va) && lineMetric(s.placements) === 'volume') || (s.nodes.on && !nodesOff());
   }
   /** Ask for the candles the column's estimate is read from, only while the recording holds too little of the window to be the column. */
   #ensureLoadedColumn(state: AppState): void {
@@ -5148,6 +5152,45 @@ export class HeatPane {
       if (!this.#labels.claim(box)) continue;
       ctx.globalAlpha = l.alpha * 0.85; ctx.fillStyle = p.panel; ctx.fillRect(box.x0, box.y0, w, 14);
       ctx.globalAlpha = l.alpha; ctx.fillStyle = p.poc; ctx.fillText(l.text, right - 4, l.y);
+    }
+    ctx.restore(); ctx.globalAlpha = 1; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.font = '11px ui-sans-serif, system-ui, sans-serif';
+    return tags;
+  }
+
+  /** The nodes last read, kept until the answer, the rows or the settings change (`traded/nodes.ts`). */
+  #nodesMemo: { answer: ProfileAnswer; step: number; key: string; nodes: VolumeNodes } | null = null;
+  /**
+   * Ryuu Capital (2026-12-20): the high and low volume nodes of what is on the chart, read from the traded-volume answer on the level rows
+   * (as the point of control is), drawn across the part of the chart the answer adds up: an HVN solid, an LVN dashed, the stronger the more
+   * prominent, each named at its right end and tagged on the price axis. Not while the back office has them off (`flag_nodes`).
+   */
+  #paintNodes(ctx: CanvasRenderingContext2D, state: AppState, pw: number, ph: number): KeyTag[] {
+    const s = state.traded, n = s.nodes;
+    if (!state.show.traded || !n.on || nodesOff() || (!n.hvn && !n.lvn)) return [];
+    const answer = this.#columnAnswer('volume'); if (!answer) return [];
+    const step = this.#levelStep(), key = `${n.max}|${n.smooth}|${n.minPct}`;
+    let memo = this.#nodesMemo;
+    if (!memo || memo.answer !== answer || memo.step !== step || memo.key !== key) memo = this.#nodesMemo = { answer, step, key, nodes: answerNodes(answer, step, nodeOptions(n)) };
+    const v = this.view, p = this.#tradedPalette(state), start = this.#columnCovers('volume') ?? this.anchoredWindow()?.from ?? null;
+    const x0 = start === null ? 0 : Math.max(0, v.xOf(start, pw)), estimate = !!this.#loadedColumn('volume');
+    const list = [...(n.hvn ? memo.nodes.hvn.map(x => ({ ...x, kind: 'hvn' as const })) : []), ...(n.lvn ? memo.nodes.lvn.map(x => ({ ...x, kind: 'lvn' as const })) : [])];
+    if (!list.length || x0 >= pw) return [];
+    const tags: KeyTag[] = [], halo = p.dark ? 'rgba(0,0,0,0.55)' : 'rgba(255,255,255,0.75)', hvnColor = p.poc, lvnColor = p.dark ? '#8fa3b8' : '#5b6b7c';
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, pw, ph); ctx.clip();
+    ctx.font = '600 10px ui-sans-serif, system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    for (const node of list.sort((a, b) => b.strength - a.strength)) {
+      const y = Math.round(v.yOf(node.price, ph)) + 0.5; if (y < -2 || y > ph + 2) continue;
+      const color = node.kind === 'hvn' ? hvnColor : lvnColor, alpha = 0.45 + 0.5 * Math.min(1, node.strength * 2), dash = node.kind === 'hvn' ? [] : [5, 4];
+      ctx.globalAlpha = alpha; ctx.setLineDash(dash);
+      ctx.strokeStyle = halo; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(pw, y); ctx.stroke();
+      ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(pw, y); ctx.stroke();
+      ctx.setLineDash([]);
+      const word = node.kind === 'hvn' ? t('HVN') : t('LVN'), text = `${estimate ? '≈ ' : ''}${word} ${fmtPrice(node.price, step)}`;
+      if (n.labels && pw - x0 > 90) {
+        const w = ctx.measureText(text).width + 8, right = pw - 2, box = { x0: right - w, x1: right, y0: y - 7, y1: y + 7 };
+        if (this.#labels.claim(box)) { ctx.globalAlpha = 0.85; ctx.fillStyle = p.panel; ctx.fillRect(box.x0, box.y0, w, 14); ctx.globalAlpha = 1; ctx.fillStyle = color; ctx.fillText(text, right - 4, y); }
+      }
+      if (s.tags) tags.push({ key: `node|${node.kind}|${node.price}`, y: v.yOf(node.price, ph), rank: 4 + (1 - node.strength), text: word, older: node.kind === 'lvn', color });
     }
     ctx.restore(); ctx.globalAlpha = 1; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.font = '11px ui-sans-serif, system-ui, sans-serif';
     return tags;
@@ -6738,7 +6781,7 @@ export class HeatPane {
 
   #paintAbsorption(ctx: CanvasRenderingContext2D, state: AppState, pw: number, ph: number): void {
     this.#absorptionIcons = [];
-    const s = state.absorption; if (!s.on) return;
+    const s = state.absorption, big = s.big && !bigOff(); if (!s.on && !big) return;
     const v = this.view, p = this.#palette, { ids, thresholds } = this.#absorptionContext(state);
     const OFFSET = 20, span = v.t1 - v.t0, pixelMs = span / pw;
     // The squares are worked out again only when the marks, the scale or the plot change, or the map has moved by a whole pixel: a frame that
@@ -6758,7 +6801,8 @@ export class HeatPane {
       }
     }
     const { shown } = layout, dx = (layout.t0 - v.t0) / pixelMs;
-    if (shown.length) {
+    if (big) this.#paintBigAbsorption(ctx, state, layout.marks, pw, ph);
+    if (s.on && shown.length) {
       ctx.save(); ctx.beginPath(); ctx.rect(0, 0, pw, ph); ctx.clip();
       const edge = p.dark ? '#f2f2f2' : '#14171c', largest = shown[0]!.usd, back = this.#dim;
       ctx.font = '600 10px ui-sans-serif, system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
@@ -6800,6 +6844,48 @@ export class HeatPane {
       notes.forEach((text, i) => { const y = ph - bandH - 10 - (notes.length - 1 - i) * 14; ctx.lineWidth = 3; ctx.strokeStyle = p.dark ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255,0.85)'; ctx.strokeText(text, 8, y); ctx.fillStyle = '#e6a700'; ctx.fillText(text, 8, y); });
       ctx.restore();
     }
+  }
+
+  /**
+   * Ryuu Capital (2026-12-20): big absorption levels. From each of the largest absorptions in view (`bigMarks`: a single mark at least
+   * the chosen multiple of its venue's threshold), a line at its price in the
+   * passive side's colour, running right until a candle of the chart closes through it (`brokenAt`), where it ends with a cross, or to the right
+   * edge while it holds; named with its size where there is room. A level says where size was absorbed, not that it will hold.
+   */
+  #paintBigAbsorption(ctx: CanvasRenderingContext2D, state: AppState, marks: readonly AbsorptionMark[], pw: number, ph: number): void {
+    const s = state.absorption, v = this.view, candidates = bigMarks(marks, s.bigX, s.bigMax * 8, m => v.yOf(m.price, ph)); if (!candidates.length) return;
+    const p = this.#palette, candles = state.candles, barMs = TIMEFRAMES[state.timeframe] ?? 3_600_000, closed = { by: pageNow(), barMs };
+    // The levels that still hold (or whose candles do not reach back to tell) are what the count is for, the largest first; as many broken
+    // ones again are drawn faint up to where they broke, so a level that gave way still shows where size had been (live, 2026-12-20: the five
+    // largest in view had all been closed through, and the count drew nothing that still mattered).
+    const held: { mark: AbsorptionMark; broke: number | null | undefined }[] = [], gone: typeof held = [];
+    for (const mark of candidates) {
+      const broke = brokenAt(mark.price, mark.side, Math.floor(mark.t1 / barMs) * barMs + barMs, candles, closed);
+      if (typeof broke === 'number') { if (gone.length < s.bigMax) gone.push({ mark, broke }); } else if (held.length < s.bigMax) held.push({ mark, broke });
+      if (held.length >= s.bigMax && gone.length >= s.bigMax) break;
+    }
+    const list = [...gone, ...held];
+    // Steps back with the squares while circles are lit (`#dim`), and its figure is left out then, as theirs are.
+    const halo = p.dark ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255,0.8)', back = this.#dim;
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, pw, ph); ctx.clip();
+    ctx.font = '600 10px ui-sans-serif, system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'right';
+    for (const { mark, broke } of list) {
+      const price = mark.price, x = v.xOf((mark.t0 + mark.t1) / 2, pw);
+      const passiveBuyers = mark.side === 'sell', color = passiveBuyers ? p.bid : p.ask, y = Math.round(v.yOf(price, ph)) + 0.5;
+      if (y < -2 || y > ph + 2) continue;
+      const x0 = Math.max(0, x), x1 = typeof broke === 'number' ? Math.min(pw, v.xOf(broke + barMs / 2, pw)) : pw;
+      if (x1 <= x0) continue;
+      ctx.globalAlpha = (typeof broke === 'number' ? 0.55 : 0.95) * back;
+      ctx.setLineDash(broke === undefined ? [4, 3] : []);
+      ctx.strokeStyle = halo; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
+      ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
+      ctx.setLineDash([]);
+      if (typeof broke === 'number' && x1 < pw) { ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x1 - 4, y - 4); ctx.lineTo(x1 + 4, y + 4); ctx.moveTo(x1 + 4, y - 4); ctx.lineTo(x1 - 4, y + 4); ctx.stroke(); }
+      const text = `${t('Big absorption')} ${amount(inCoins() ? marksCoins([mark]) : mark.usd)}`, w = ctx.measureText(text).width + 8;
+      const right = Math.min(pw - 2, x1 - 6), box = { x0: right - w, x1: right, y0: y - 7, y1: y + 7 };
+      if (back === 1 && right - w > x0 + 4 && this.#labels.claim(box)) { ctx.globalAlpha = 0.85 * back; ctx.fillStyle = p.panel; ctx.fillRect(box.x0, box.y0, w, 14); ctx.globalAlpha = back; ctx.fillStyle = color; ctx.fillText(text, right - 4, y); }
+    }
+    ctx.restore();
   }
 
   /** The threshold each venue is judged at now, in words for the settings panel ("Binance $774K · Bybit $472K"); empty before any is known. */

@@ -22,9 +22,14 @@ export interface AbsorptionSettings {
   k: number; sdMinutes: number; fixedUsd: number;
   /** Write the volume beside each mark. */
   volume: boolean;
+  /**
+   * Ryuu Capital (2026-12-20): big absorption levels, a line from each of the largest absorptions in view (at least `bigX` times its venue's
+   * threshold, the `bigMax` largest) that runs right until a candle closes through it (`brokenAt`). Drawn with the marks off too.
+   */
+  big: boolean; bigX: number; bigMax: number;
 }
-export const ABSORPTION_DEFAULTS: Readonly<AbsorptionSettings> = { on: false, mode: 'auto', k: 10, sdMinutes: 30, fixedUsd: 250_000, volume: true };
-export const ABSORPTION_LIMITS = { k: { min: 1.5, max: 50, step: 0.5 }, sdMinutes: { min: 1, max: 1_440 }, fixedUsd: { min: GROUP_FLOOR_USD, max: 1e9 } } as const;
+export const ABSORPTION_DEFAULTS: Readonly<AbsorptionSettings> = { on: false, mode: 'auto', k: 10, sdMinutes: 30, fixedUsd: 250_000, volume: true, big: false, bigX: 3, bigMax: 5 };
+export const ABSORPTION_LIMITS = { k: { min: 1.5, max: 50, step: 0.5 }, sdMinutes: { min: 1, max: 1_440 }, fixedUsd: { min: GROUP_FLOOR_USD, max: 1e9 }, bigX: { min: 1, max: 20, step: 0.5 }, bigMax: { min: 1, max: 20 } } as const;
 
 const clamp = (v: unknown, lo: number, hi: number, fallback: number): number => typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : fallback;
 /** Saved settings, each field checked (anything else is the default). */
@@ -37,7 +42,48 @@ export function readAbsorption(saved: unknown): AbsorptionSettings {
     sdMinutes: Math.round(clamp(s.sdMinutes, L.sdMinutes.min, L.sdMinutes.max, d.sdMinutes)),
     fixedUsd: clamp(s.fixedUsd, L.fixedUsd.min, L.fixedUsd.max, d.fixedUsd),
     volume: typeof s.volume === 'boolean' ? s.volume : d.volume,
+    big: typeof s.big === 'boolean' ? s.big : d.big,
+    bigX: Math.round(clamp(s.bigX, L.bigX.min, L.bigX.max, d.bigX) / L.bigX.step) * L.bigX.step,
+    bigMax: Math.round(clamp(s.bigMax, L.bigMax.min, L.bigMax.max, d.bigMax)),
   };
+}
+
+/** Whether the back office has the big absorption levels off (`flag_bigabsorb`, `data-ryuu-off~="bigabsorb"`); never outside a page. */
+export const bigOff = (): boolean => typeof document !== 'undefined' && (document.documentElement.dataset.ryuuOff ?? '').split(' ').includes('bigabsorb');
+
+/**
+ * The big absorptions among `marks` (the largest first, as the book gives them): a mark whose own dollars reach `multiple` times the threshold
+ * it was judged at, the `max` largest, one of a side within `nearPx` of another's height (`yOf`) left out as the same level. Judged mark by
+ * mark, not on the squares drawn: a square adds up the marks within 12 px, so zoomed out it would add up hours and call any of them big.
+ */
+export function bigMarks<T extends { usd: number; threshold: number; side: 'buy' | 'sell' }>(marks: readonly T[], multiple: number, max: number, yOf: (m: T) => number, nearPx = 4): T[] {
+  const out: T[] = [], ys: number[] = [];
+  for (const m of marks) {
+    if (out.length >= max) break;
+    if (!(m.threshold > 0) || m.usd < multiple * m.threshold) continue;
+    const y = yOf(m);
+    if (out.some((o, k) => o.side === m.side && Math.abs(ys[k]! - y) < nearPx)) continue;
+    out.push(m); ys.push(y);
+  }
+  return out;
+}
+
+/**
+ * When a big absorption's level was first closed through: passive buyers took market sells there (`side` 'sell', a floor), so a candle
+ * closing below it; passive sellers took market buys (`side` 'buy', a ceiling), so a candle closing above it. Only candles that start at or
+ * after `after` count (the candle the absorption printed in does not), and only candles over by `closed.by` (a forming candle's close is not
+ * one yet; in a replay, the moment shown). The start of the candle that closed through; null when none has as far as the candles go;
+ * undefined when the candles begin after `after` (a break before them could not be seen).
+ */
+export function brokenAt(price: number, side: 'buy' | 'sell', after: number, candles: readonly (readonly (number | undefined)[])[], closed: { by: number; barMs: number }): number | null | undefined {
+  if (!candles.length || candles[0]![0]! > after) return undefined;
+  for (const c of candles) {
+    if (c[0]! < after) continue;
+    if (c[0]! + closed.barMs > closed.by) break;
+    const close = c[4]!;
+    if (side === 'sell' ? close < price : close > price) return c[0]!;
+  }
+  return null;
 }
 
 /** The side of the largest absorption square in view, and of the smallest any square is drawn at, in px. */
