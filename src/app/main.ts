@@ -79,7 +79,9 @@ import { KEYS_KEY, keyCaps, keysFromStorage, shortcuts } from './keys.ts';
 import { SEEN_KEY } from './news/news.ts';
 import { newsSeen } from './news/seen.ts';
 import { ReplayBar } from './replay/bar.ts';
-import { delayed, pageNow, replaying, replayView, startDelay } from './replay/clock.ts';
+import { delayed, pageNow, replayPace, replaying, replayView, startDelay } from './replay/clock.ts';
+// Ryuu (2026-12-20, owner): drawings lock during a replay, not on the free chart's fixed delay (its drawing tools are free and stay usable).
+const drawLocked = (): boolean => replayPace() !== null;
 import { delayNotice, freeDelayMinutes } from './delayed.ts';
 import { mountPen, setPenArmed, penArmed, clearPen } from './draw/pen.ts';
 import { DrawController } from './draw/controller.ts';
@@ -785,7 +787,7 @@ async function main(): Promise<void> {
   const draw = new DrawController({
     view: heat.view, plotW: () => heat.plotW, plotH: () => heat.plotH,
     candleAt: x => heat.candleAt(x), closesOnly: () => store.state.chartType === 'line', wallsAt: x => heat.wallsAt(x), restingAt: price => heat.restingAt(price),
-    mark: () => store.state.mark.price, coin: () => currentCoin().coin, now: pageNow, replaying, settings: () => store.state.draw,
+    mark: () => store.state.mark.price, coin: () => currentCoin().coin, now: pageNow, replaying: drawLocked, settings: () => store.state.draw,
     reveal: () => store.set({ draw: { ...store.state.draw, shown: true } }),
     disarmOthers: () => { if (store.state.rangeTool) range.stop(); if (store.state.vwapAnchoring) store.set({ vwapAnchoring: false }); if (store.state.profileAnchoring) store.set({ profileAnchoring: false }); },
     focus: box => heat.focusOn(box),
@@ -816,7 +818,7 @@ async function main(): Promise<void> {
     heat.invalidate(); });
   const drawBar = new DrawBar(draw, {
     settings: () => store.state.draw, setSettings: patch => store.set({ draw: { ...store.state.draw, ...patch } }),
-    palette: () => paletteOf(store.state.theme), mark: () => store.state.mark.price, restingAt: price => heat.restingAt(price), replaying, redraw: () => heat.invalidate(),
+    palette: () => paletteOf(store.state.theme), mark: () => store.state.mark.price, restingAt: price => delayed() ? null : heat.restingAt(price), replaying: drawLocked, redraw: () => heat.invalidate(),
   });
   heat.root.append(drawBar.rail, drawBar.editor, drawBar.say, drawBar.phoneButton);
   heat.onDrawFrame = f => drawBar.place(f);

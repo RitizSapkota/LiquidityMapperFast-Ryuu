@@ -66,7 +66,7 @@ export async function onRequest(context) {
     .on('html', { element: (el) => {
       el.setAttribute('data-auth', who); if (access) el.setAttribute('data-access', access);
       // The free chart (Ryuu, 2026-12-14): how far behind it runs and the price of going live, for its notice (src/app/delayed.ts).
-      if (access === 'delayed') { el.setAttribute('data-delay', /^\d{1,2}$/.test(s.free_delay || '') ? s.free_delay : DEFAULTS.free_delay); el.setAttribute('data-price', price); }
+      if (access === 'delayed') { el.setAttribute('data-delay', /^\d{1,2}$/.test(s.free_delay || '') ? s.free_delay : DEFAULTS.free_delay); el.setAttribute('data-price', price); el.setAttribute('data-free-tools', ['basic', 'half'].includes(s.free_tools) ? s.free_tools : DEFAULTS.free_tools); }
     } })
     .on('[data-auth-show]', { element: show })
     .on('[data-member-price]', { element: (el) => el.setInnerContent(price) })

@@ -13,7 +13,7 @@ import { CHART_TYPES, type ChartType } from '../chart-type.ts';
 import { CROSS_STYLES, chartLook, setChartLook, type CrossStyle } from '../chart-look.ts';
 import { mountCohortLayers, PARTS } from './cohort-layers.ts';
 import { mountWalletBubbles, bubblesMenuWords } from '../wallets/bubbles.ts';
-import { freeDelayMinutes } from '../delayed.ts';
+import { freeDelayMinutes, freeIndicators, freeTools } from '../delayed.ts';
 import { setSignals } from '../signals/state.ts';
 import { setChartNews } from '../signals/news.ts';
 
@@ -93,9 +93,10 @@ export function mountCleanChart(app: HTMLElement, host: CleanHost): void {
     setHeatOff(true);
   }
   liquidationKey(store);
-  // Ryuu (2026-12-15, owner): the free chart is candles, volume, EMA and SMA only: no order flow, overlays, cohorts or drawing tools.
-  const free = freeDelayMinutes() > 0;
-  if (free) freeChartOnly(store, host);
+  // Ryuu (2026-12-15, owner): the free chart has no order flow, overlays or cohorts. 2026-12-20 (owner): about half of the tools are free
+  // ('half': averages, oscillators, volume profile, key levels, the heatmap, drawing); 'basic' keeps the old candles, volume, EMA and SMA.
+  const free = freeDelayMinutes() > 0, half = free && freeTools() === 'half';
+  if (free) freeChartOnly(store, host, freeIndicators(freeTools()));
   const bar = h('header', { class: 'cc-bar', role: 'toolbar', ariaLabel: 'Chart' });
 
   // The market (2026-12-09, as on the terminal's own bar): the coin, the market (venue, pair, spot or perp), Both / Spot / Perp for the
@@ -124,9 +125,31 @@ export function mountCleanChart(app: HTMLElement, host: CleanHost): void {
       return check(i.name, i.about, on.has(indicatorId(key)), v => setIndicator(key, v));
     };
     const cat = (title: string, ...rows: HTMLElement[]): HTMLElement => h('section', { class: 'cc-cat' }, h('h5', {}, title), ...rows);
-    if (free) {
+    if (free && !half) {
       box.append(h('div', { class: 'cc-head' }, 'Indicators'), ind('ema'), ind('sma'),
         h('p', { class: 'cc-note' }, 'Members get every indicator, order flow, the heatmap and the drawing tools, live.'));
+      return;
+    }
+    if (half) {
+      // The free half, then the members' half shown but locked, each with the way to it.
+      const locked = (label: string, sub: string): HTMLElement => h('a', { class: 'cc-check cc-locked', href: '/join' }, h('i', { class: 'cc-lock', ariaHidden: 'true' }), h('span', {}, h('b', {}, label), h('small', {}, sub)));
+      box.classList.add('cc-wide', 'cc-picker');
+      box.append(h('div', { class: 'cc-head' }, 'Indicators'), h('div', { class: 'cc-cats' },
+        cat('Averages', ind('ema'), ind('sma'), ind('vwap'), ind('rvwap'), ind('bb'), ind('amtvwap'), ind('hull')),
+        h('div', {}, cat('Oscillators', ind('rsi'), ind('stochrsi'), ind('macd')),
+        cat('Levels',
+          check('Key levels', 'Previous day, week and month highs and lows, the day\'s open: the dotted lines across the chart.', s.keyLevels.on, flipState(() => ({ keyLevels: { ...store.state.keyLevels, on: !store.state.keyLevels.on } }))))),
+        h('div', {}, cat('Volume',
+          check('Volume', 'Volume bars under the candles.', s.show.volume, showOn('volume')),
+          check('Volume Profile', 'Volume traded at each price, beside the price scale.', s.show.profile, showOn('profile')),
+          check('Orderbook Heatmap', 'Resting orders across the venues, behind the candles.', !heatOff(), v => { setHeatOff(!v); host.redraw(); paintCounts(); })),
+        cat('Members',
+          locked('CVD and delta', 'Taker buying and selling on every exchange.'),
+          locked('Order-flow signals', 'Absorption, exhaustion and stacked imbalances, marked.'),
+          locked('Footprint and TPO', 'Bid × ask inside each candle; market profile by session.'),
+          locked('Liquidations', 'Prints and liquidation levels on the chart.'),
+          locked('Open interest and funding', 'Derivatives panes under the chart.')))));
+      box.append(h('p', { class: 'cc-note' }, `Free chart: ${freeDelayMinutes()} minutes behind the market. Members get every tool, live.`));
       return;
     }
     box.classList.add('cc-wide', 'cc-picker');
@@ -402,13 +425,13 @@ export function mountCleanChart(app: HTMLElement, host: CleanHost): void {
   const sep = host.rail.querySelector('.draw-sep');
   host.rail.prepend(cross);
   host.rail.insertBefore(measure, sep); host.rail.insertBefore(risk, sep); host.rail.insertBefore(clear, sep);
-  if (free) host.rail.remove(); else host.openDraw();
+  if (free && !half) host.rail.remove(); else host.openDraw();
   host.fit();
 }
 
-/** The free chart's state, set at every opening: candles and volume, EMA and SMA kept if chosen, everything else off. */
-function freeChartOnly(store: Store, host: CleanHost): void {
-  const keep = new Set([indicatorId('ema'), indicatorId('sma')]);
+/** The free chart's state, set at every opening: candles and volume, the free indicators kept if chosen, everything else off. */
+function freeChartOnly(store: Store, host: CleanHost, allowed: readonly string[]): void {
+  const keep = new Set(allowed.map(k => indicatorId(k)));
   host.scripts.setRecords(host.scripts.records.filter(r => !r.id.startsWith('ryuu-ind-') || keep.has(r.id)).map(r => keep.has(r.id) ? r : { ...r, on: false }));
   const s = store.state, off = Object.fromEntries(Object.keys(s.show).map(k => [k, false])) as unknown as Store['state']['show'];
   store.set({

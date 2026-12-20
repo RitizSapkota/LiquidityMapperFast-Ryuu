@@ -115,7 +115,9 @@ export const DEFAULTS = {
   flag_chatnotify: 'members',
   // Ryuu (2026-12-14, owner): the free public chart (/chart) for anyone who is not a member, its data held back by free_delay minutes, with a
   // notice and the upgrade to live. 'off': /chart is members-only like the rest of the terminal.
-  free_chart: 'on', free_delay: '5',
+  // Ryuu (2026-12-20, owner): delayed 15 minutes, and about half of the chart's tools free ('half': every average and oscillator, volume
+  // profile, key levels, the order-book heatmap and the drawing tools; 'basic': candles, volume, EMA and SMA only). src/app/guide/clean-chart.ts.
+  free_chart: 'on', free_delay: '15', free_tools: 'half',
   // Directive 21 §6.1: the access switch per product (everyone, members, hidden), read by functions/_middleware.js.
   // Directive 21 §6.2-6.3: the homepage's media and text, its section switches, and the Academy editor (lesson id -> {title, note, video, vtt, status}).
   tour_poster: '', hero_title: '', hero_lead: '', academy_cms: '{}', bot_control: '{}', flag_home_desk: 'everyone', flag_home_membership: 'everyone', flag_home_faq: 'everyone',
