@@ -174,7 +174,8 @@ export class ReplayFiles {
     if (now >= split) return 'recorded';
     const n = this.note(now);
     if (!n) return 'recorded';
-    return n.state === 'ready' ? (this.#others() ? 'some' : 'files') : n.state === 'reading' ? 'reading' : 'none';
+    // A read that failed is tried again (the line says so): the chip says it is being read, not that there is none (Tester, 2026-12-20).
+    return n.state === 'ready' ? (this.#others() ? 'some' : 'files') : n.state === 'reading' || n.state === 'failed' ? 'reading' : 'none';
   }
 
   // ---- The worker -----------------------------------------------------------------------------------------------------------------
@@ -214,7 +215,9 @@ export class ReplayFiles {
   #changed(from: number, to: number): void {
     this.#changeSpan = this.#changeSpan ? [Math.min(this.#changeSpan[0], from), Math.max(this.#changeSpan[1], to)] : [from, to];
     const wait = CHANGE_MS - (Date.now() - this.#changeAt);
-    if (wait > 0) { if (!this.#changeTimer) this.#changeTimer = window.setTimeout(() => { this.#changeTimer = 0; this.#changed(...this.#changeSpan!); }, wait); return; }
+    if (wait > 0) { if (!this.#changeTimer) this.#changeTimer = window.setTimeout(() => { this.#changeTimer = 0; const span = this.#changeSpan; if (span) this.#changed(span[0], span[1]); }, wait); return; }
+    // The span is told now: a timer still set for it has nothing left to tell (it spread null: Tester, 2026-12-20).
+    if (this.#changeTimer) { clearTimeout(this.#changeTimer); this.#changeTimer = 0; }
     const [a, b] = this.#changeSpan; this.#changeSpan = null; this.#changeAt = Date.now();
     if (this.#from !== null) this.onChange(a, b, false);
   }

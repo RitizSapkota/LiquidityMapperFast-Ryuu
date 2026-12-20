@@ -1311,7 +1311,10 @@ export class CvdPane {
   /** The notice above the rows: written again only when what it says changes (a node is not touched otherwise). */
   #updateNotice(model: CvdModel, s: AppState): void {
     const flow = this.hub.flow, withFlow = flow.ids.filter(id => flow.get(id)?.empty === false), winStart = model.nowSec - model.rankSec + 1;
-    const missing = explainMissing(s, withFlow, new Set(model.rows.map(r => r.key)), id => flow.get(id)?.gross(winStart, model.nowSec) ?? 0);
+    // A replay before the flow recording begins reads its flow elsewhere (Binance's files): the recording's own volume says nothing about who
+    // traded then, so "no trades in this window" is not said there (the replay bar's chips say what there is; Tester, 2026-12-20).
+    const before = replaying() && this.hub.recordedSince > 0 && pageNow() < this.hub.recordedSince;
+    const missing = explainMissing(s, withFlow, new Set(model.rows.map(r => r.key)), id => flow.get(id)?.gross(winStart, model.nowSec) ?? 0).filter(m => !(before && m.why === 'quiet'));
     const rows = noticeRows(missing, venueLabel, s.scope === 'spot' ? 'spot' : 'perp');
     const key = rows.map(r => `${r.text}\u0001${r.action?.label ?? ''}`).join('\u0002');
     if (key === this.#noticeKey) return;

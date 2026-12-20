@@ -1918,7 +1918,9 @@ dialog.replay-intro h3 { margin: 0 0 8px; font-size: 14px; }
 dialog.replay-intro ul { margin: 0 0 10px; padding-left: 18px; display: grid; gap: 5px; }
 dialog.replay-intro .replay-intro-foot { margin: 0 0 10px; color: var(--muted); font-size: 11.5px; }
 dialog.replay-intro .replay-intro-ok { float: right; min-width: 80px; }
-html[data-layout^="phone"] .replay-bar .replay-avail { font-size: 10px; }
+html[data-layout^="phone"] .replay-bar .replay-avail { font-size: 10px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+/* On a phone the chips are one row that scrolls sideways (Tester, 2026-12-20: four rows of chips took 170 px of the map). */
+html[data-layout^="phone"] .replay-bar .replay-avail::-webkit-scrollbar { display: none; }
 /* Clear of the legend's rows on a narrow map: a third of the way down. */
 @media (max-width: 899px) { .pane.heat .replay-gap { top: 34%; } }
 html[data-layout^="phone"] .pane.heat .replay-gap { top: 34%; max-width: calc(100% - 80px); font-size: 10.5px; }

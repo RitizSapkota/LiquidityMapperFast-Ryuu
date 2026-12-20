@@ -1,4 +1,3 @@
-/// <reference lib="webworker" />
 /**
  * Ryuu (2026-12-20): Binance's daily trade files read for a replay (shared/vision.ts), off the page's thread: a day's file is some 3 million
  * rows. Each market's days are read in order, from the start of the day, only as far as the page asks (`want`), and the reading stays open
@@ -15,7 +14,7 @@ const RETRY_MS = 20_000;
 let abort = new AbortController();
 let generation = 0;
 
-const post = (m: FilesOut, transfer: Transferable[] = []): void => { (self as unknown as DedicatedWorkerGlobalScope).postMessage(m, transfer); };
+const post = (m: FilesOut, transfer: Transferable[] = []): void => { (self as unknown as { postMessage(message: FilesOut, transfer: Transferable[]): void }).postMessage(m, transfer); };
 
 /** How the days are going, at most every 400 ms while rows come in (a day's reading posts every text piece otherwise). */
 let lastPost = 0, postTimer = 0;
