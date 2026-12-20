@@ -5311,5 +5311,36 @@
  "24h ago": "il y a 24 h",
  "Flatten": "Clôturer",
  "No position": "Aucune position",
- "Nothing is held that far back yet: the earliest is {time}.": "Rien n'est encore disponible aussi loin : le plus ancien est {time}."
+ "Nothing is held that far back yet: the earliest is {time}.": "Rien n'est encore disponible aussi loin : le plus ancien est {time}.",
+ "Layouts and workspaces": "Dispositions et espaces de travail",
+ "One": "Un",
+ "Two side by side": "Deux côte à côte",
+ "Two stacked": "Deux empilés",
+ "Three": "Trois",
+ "Four": "Quatre",
+ "Chart and app tabs only: the Desk shares the side-by-side layouts": "Onglets graphique et application seulement : le Desk ne partage que les dispositions côte à côte",
+ "Layout": "Disposition",
+ "{n} tabs": {
+  "one": "{n} onglet",
+  "other": "{n} onglets",
+  "many": "{n} onglets"
+ },
+ "{n} charts": {
+  "one": "{n} graphique",
+  "other": "{n} graphiques",
+  "many": "{n} graphiques"
+ },
+ "Delete?": "Supprimer ?",
+ "Delete {name}": "Supprimer {name}",
+ "Name, e.g. Scalp BTC": "Nom, p. ex. Scalp BTC",
+ "Workspace name": "Nom de l'espace de travail",
+ "Saved \"{name}\".": "« {name} » enregistré.",
+ "Too large to keep: delete a saved workspace first.": "Trop volumineux : supprimez d'abord un espace enregistré.",
+ "Give it a name first.": "Donnez-lui d'abord un nom.",
+ "Click a tab to show it in the outlined cell. Empty cells get new Chart tabs, each with its own coin, timeframe and indicators.": "Cliquez sur un onglet pour l'afficher dans la case encadrée. Les cases vides reçoivent de nouveaux onglets graphique, chacun avec sa crypto, son unité de temps et ses indicateurs.",
+ "Workspaces": "Espaces de travail",
+ "No saved workspaces yet.": "Aucun espace enregistré pour l'instant.",
+ "Members can save workspaces to their account.": "Les membres peuvent enregistrer des espaces de travail dans leur compte.",
+ "Saves the open tabs, the layout and each chart's settings, indicators and drawings. Kept in your account.": "Enregistre les onglets ouverts, la disposition et les réglages, indicateurs et dessins de chaque graphique. Gardé dans votre compte.",
+ "Back to the default (the Desk alone)": "Revenir au défaut (le Desk seul)"
 }

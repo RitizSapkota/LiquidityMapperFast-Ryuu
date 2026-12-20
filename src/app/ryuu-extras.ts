@@ -1,4 +1,5 @@
 import type { Store } from './store.ts';
+import { cleanSlot, slotPrefix } from './guide/workspace-grid.ts';
 
 /**
  * Ryuu Capital (2026-12-05): three small switches around the chart.
@@ -14,7 +15,12 @@ import type { Store } from './store.ts';
 export const SECOND_CHART = typeof location !== 'undefined' && new URLSearchParams(location.search).get('chart') === '2';
 /** Directive 15 §2.1: this page is a tab inside the terminal (a frame of workspace-tabs.ts): no tab bar of its own, no way back out. */
 export const EMBEDDED = typeof window !== 'undefined' && window.top !== window.self && new URLSearchParams(location.search).get('embed') === '1';
-const PREFIX = 'ryuu-c2:';
+/**
+ * 2026-12-20 (owner: "each window its own coin, timeframe, chart type and indicators"): a Chart tab opened with `&slot=<its tab id>` keeps
+ * its keys under a prefix of its own (`ryuu-c2@<slot>:`); without a slot, the old shared prefix (the first Chart tab, and /chart).
+ */
+const SLOT = typeof location !== 'undefined' && SECOND_CHART ? cleanSlot(new URLSearchParams(location.search).get('slot')) : null;
+const PREFIX = slotPrefix(SLOT);
 const SHARED = new Set(['hlm-lang', 'hlm-layouts-v1', 'hlm-themes-v1', 'hlm-tour-v1', 'hlm-restore-pending', 'hlm-restore-result', 'hlm-restored-at', 'hlm-stale', 'hlm-stale-reload']);
 const HEAT_OFF = 'hlm-ryuu-heat-off', SIMPLE = 'hlm-ryuu-simple', STARTED = 'hlm-ryuu-started', ALL_TOOLS = 'hlm-ryuu-all-tools';
 /** Read once and kept: the heatmap asks every frame. */
@@ -110,7 +116,7 @@ function venueChoice(text: string | null): VenueChoice | null {
 }
 export function syncVenues(store: Store): void {
   if (EMBEDDED && !SECOND_CHART) return;
-  const other = SECOND_CHART ? DESK_KEY : CHART_KEY;
+  const fromOther = (key: string | null): boolean => SECOND_CHART ? key === DESK_KEY : key === CHART_KEY || /^ryuu-c2@[A-Za-z0-9-]{1,40}:hlm-app-v2$/.test(key ?? '');
   const apply = (c: VenueChoice | null): void => {
     if (!c) return;
     const s = store.state, same = s.scope === c.scope && s.disabledVenues.length === c.disabledVenues.length && s.disabledVenues.every(v => c.disabledVenues.includes(v));
@@ -118,5 +124,5 @@ export function syncVenues(store: Store): void {
   };
   // The Chart tab opens on the Desk's choice; storage reads the raw key (the second chart's own reads are prefixed).
   if (SECOND_CHART && rawGet) { try { apply(venueChoice(rawGet(DESK_KEY))); } catch { /* storage off */ } }
-  addEventListener('storage', e => { if (e.key === other) apply(venueChoice(e.newValue)); });
+  addEventListener('storage', e => { if (fromOther(e.key)) apply(venueChoice(e.newValue)); });
 }

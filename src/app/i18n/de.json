@@ -5215,5 +5215,34 @@
  "24h ago": "vor 24 Std.",
  "Flatten": "Glattstellen",
  "No position": "Keine Position",
- "Nothing is held that far back yet: the earliest is {time}.": "So weit zurück ist noch nichts vorhanden: das Früheste ist {time}."
+ "Nothing is held that far back yet: the earliest is {time}.": "So weit zurück ist noch nichts vorhanden: das Früheste ist {time}.",
+ "Layouts and workspaces": "Layouts und Arbeitsbereiche",
+ "One": "Eins",
+ "Two side by side": "Zwei nebeneinander",
+ "Two stacked": "Zwei übereinander",
+ "Three": "Drei",
+ "Four": "Vier",
+ "Chart and app tabs only: the Desk shares the side-by-side layouts": "Nur Chart- und App-Tabs: der Desk teilt sich nur die Layouts nebeneinander",
+ "Layout": "Layout",
+ "{n} tabs": {
+  "one": "{n} Tab",
+  "other": "{n} Tabs"
+ },
+ "{n} charts": {
+  "one": "{n} Chart",
+  "other": "{n} Charts"
+ },
+ "Delete?": "Löschen?",
+ "Delete {name}": "{name} löschen",
+ "Name, e.g. Scalp BTC": "Name, z. B. Scalp BTC",
+ "Workspace name": "Name des Arbeitsbereichs",
+ "Saved \"{name}\".": "„{name}“ gespeichert.",
+ "Too large to keep: delete a saved workspace first.": "Zu groß zum Speichern: lösche zuerst einen gespeicherten Arbeitsbereich.",
+ "Give it a name first.": "Gib zuerst einen Namen ein.",
+ "Click a tab to show it in the outlined cell. Empty cells get new Chart tabs, each with its own coin, timeframe and indicators.": "Klicke auf einen Tab, um ihn im umrandeten Feld zu zeigen. Leere Felder bekommen neue Chart-Tabs, jeder mit eigener Coin, eigenem Zeitrahmen und eigenen Indikatoren.",
+ "Workspaces": "Arbeitsbereiche",
+ "No saved workspaces yet.": "Noch keine gespeicherten Arbeitsbereiche.",
+ "Members can save workspaces to their account.": "Mitglieder können Arbeitsbereiche in ihrem Konto speichern.",
+ "Saves the open tabs, the layout and each chart's settings, indicators and drawings. Kept in your account.": "Speichert die offenen Tabs, das Layout sowie Einstellungen, Indikatoren und Zeichnungen jedes Charts. In deinem Konto gespeichert.",
+ "Back to the default (the Desk alone)": "Zurück zum Standard (nur der Desk)"
 }

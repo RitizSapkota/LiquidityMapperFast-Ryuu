@@ -5402,5 +5402,38 @@
  "24h ago": "24 год тому",
  "Flatten": "Закрити позицію",
  "No position": "Немає позиції",
- "Nothing is held that far back yet: the earliest is {time}.": "Так далеко поки нічого немає: найраніше — {time}."
+ "Nothing is held that far back yet: the earliest is {time}.": "Так далеко поки нічого немає: найраніше — {time}.",
+ "Layouts and workspaces": "Розкладки й робочі області",
+ "One": "Одна",
+ "Two side by side": "Дві поруч",
+ "Two stacked": "Дві одна над одною",
+ "Three": "Три",
+ "Four": "Чотири",
+ "Chart and app tabs only: the Desk shares the side-by-side layouts": "Лише вкладки графіків і застосунків: Desk ділить екран лише в розкладках «поруч»",
+ "Layout": "Розкладка",
+ "{n} tabs": {
+  "one": "{n} вкладка",
+  "few": "{n} вкладки",
+  "many": "{n} вкладок",
+  "other": "{n} вкладки"
+ },
+ "{n} charts": {
+  "one": "{n} графік",
+  "few": "{n} графіки",
+  "many": "{n} графіків",
+  "other": "{n} графіка"
+ },
+ "Delete?": "Видалити?",
+ "Delete {name}": "Видалити {name}",
+ "Name, e.g. Scalp BTC": "Назва, наприклад Scalp BTC",
+ "Workspace name": "Назва робочої області",
+ "Saved \"{name}\".": "«{name}» збережено.",
+ "Too large to keep: delete a saved workspace first.": "Завелика: спершу видаліть збережену робочу область.",
+ "Give it a name first.": "Спершу дайте назву.",
+ "Click a tab to show it in the outlined cell. Empty cells get new Chart tabs, each with its own coin, timeframe and indicators.": "Натисніть на вкладку, щоб показати її у виділеній клітинці. Порожні клітинки отримують нові вкладки графіків, кожна зі своєю монетою, таймфреймом та індикаторами.",
+ "Workspaces": "Робочі області",
+ "No saved workspaces yet.": "Збережених робочих областей ще немає.",
+ "Members can save workspaces to their account.": "Учасники можуть зберігати робочі області у своєму акаунті.",
+ "Saves the open tabs, the layout and each chart's settings, indicators and drawings. Kept in your account.": "Зберігає відкриті вкладки, розкладку, налаштування, індикатори й малюнки кожного графіка. Зберігається у вашому акаунті.",
+ "Back to the default (the Desk alone)": "Повернути типове (лише Desk)"
 }

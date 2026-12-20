@@ -5397,5 +5397,38 @@
  "24h ago": "24 ч назад",
  "Flatten": "Закрыть позицию",
  "No position": "Нет позиции",
- "Nothing is held that far back yet: the earliest is {time}.": "Так далеко пока ничего нет: самое раннее — {time}."
+ "Nothing is held that far back yet: the earliest is {time}.": "Так далеко пока ничего нет: самое раннее — {time}.",
+ "Layouts and workspaces": "Раскладки и рабочие области",
+ "One": "Одна",
+ "Two side by side": "Две рядом",
+ "Two stacked": "Две друг над другом",
+ "Three": "Три",
+ "Four": "Четыре",
+ "Chart and app tabs only: the Desk shares the side-by-side layouts": "Только вкладки графиков и приложений: Desk делит экран только в раскладках «рядом»",
+ "Layout": "Раскладка",
+ "{n} tabs": {
+  "one": "{n} вкладка",
+  "few": "{n} вкладки",
+  "many": "{n} вкладок",
+  "other": "{n} вкладки"
+ },
+ "{n} charts": {
+  "one": "{n} график",
+  "few": "{n} графика",
+  "many": "{n} графиков",
+  "other": "{n} графика"
+ },
+ "Delete?": "Удалить?",
+ "Delete {name}": "Удалить {name}",
+ "Name, e.g. Scalp BTC": "Название, например Scalp BTC",
+ "Workspace name": "Название рабочей области",
+ "Saved \"{name}\".": "«{name}» сохранена.",
+ "Too large to keep: delete a saved workspace first.": "Слишком большая: сначала удалите сохранённую рабочую область.",
+ "Give it a name first.": "Сначала дайте название.",
+ "Click a tab to show it in the outlined cell. Empty cells get new Chart tabs, each with its own coin, timeframe and indicators.": "Нажмите на вкладку, чтобы показать её в выделенной ячейке. Пустые ячейки получают новые вкладки графиков, у каждой своя монета, таймфрейм и индикаторы.",
+ "Workspaces": "Рабочие области",
+ "No saved workspaces yet.": "Сохранённых рабочих областей пока нет.",
+ "Members can save workspaces to their account.": "Участники могут сохранять рабочие области в своём аккаунте.",
+ "Saves the open tabs, the layout and each chart's settings, indicators and drawings. Kept in your account.": "Сохраняет открытые вкладки, раскладку, настройки, индикаторы и рисунки каждого графика. Хранится в вашем аккаунте.",
+ "Back to the default (the Desk alone)": "Вернуть по умолчанию (только Desk)"
 }

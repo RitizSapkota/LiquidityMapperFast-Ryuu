@@ -10,7 +10,8 @@ import { resolveThemeId } from '../theme.ts';
  */
 
 const STAMP = 'ryuu-ws-sync-at';
-interface Saved { at: number; tabs: unknown; theme: string; candleColors: unknown }
+/** `named` (2026-12-20): the member's named workspaces (workspace-menu.ts). */
+interface Saved { at: number; tabs: unknown; theme: string; candleColors: unknown; named?: unknown }
 
 export async function syncWorkspace(store: Store): Promise<void> {
   if (document.documentElement.dataset.preview) return;
@@ -23,7 +24,7 @@ export async function syncWorkspace(store: Store): Promise<void> {
     timer = window.setTimeout(() => {
       const tabs = ws.wsNow();
       if (!tabs) return;   // the tab bar is not up: nothing whole to save
-      const value: Saved = { at: Date.now(), tabs, theme: store.state.theme, candleColors: store.state.candleColors };
+      const value: Saved = { at: Date.now(), tabs, theme: store.state.theme, candleColors: store.state.candleColors, named: ws.namedNow() };
       try { localStorage.setItem(STAMP, String(value.at)); } catch { /* storage off */ }
       void fetch('/api/me/workspace', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: 'main', value }) }).catch(() => {});
     }, 3000);
@@ -41,6 +42,7 @@ export async function syncWorkspace(store: Store): Promise<void> {
   try {
     const tabs = (saved.tabs as { tabs?: unknown[] } | null)?.tabs;
     if (Array.isArray(tabs) && tabs.length) ws.restoreWs(saved.tabs);   // never an empty copy over the member's tabs
+    if (Array.isArray(saved.named)) ws.restoreNamed(saved.named);
     const patch: Parameters<Store['set']>[0] = {};
     if (typeof saved.theme === 'string' && resolveThemeId(saved.theme) === saved.theme && saved.theme !== store.state.theme)   // a theme of one's own not on this device is skipped
       Object.assign(patch, themeChange(store.state, saved.theme, true));

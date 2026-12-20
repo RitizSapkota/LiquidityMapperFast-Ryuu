@@ -5311,5 +5311,36 @@
  "24h ago": "há 24 h",
  "Flatten": "Zerar posição",
  "No position": "Sem posição",
- "Nothing is held that far back yet: the earliest is {time}.": "Ainda não há nada tão atrás: o mais antigo é {time}."
+ "Nothing is held that far back yet: the earliest is {time}.": "Ainda não há nada tão atrás: o mais antigo é {time}.",
+ "Layouts and workspaces": "Layouts e espaços de trabalho",
+ "One": "Um",
+ "Two side by side": "Dois lado a lado",
+ "Two stacked": "Dois empilhados",
+ "Three": "Três",
+ "Four": "Quatro",
+ "Chart and app tabs only: the Desk shares the side-by-side layouts": "Apenas abas de gráfico e de apps: o Desk só divide os layouts lado a lado",
+ "Layout": "Layout",
+ "{n} tabs": {
+  "one": "{n} aba",
+  "other": "{n} abas",
+  "many": "{n} abas"
+ },
+ "{n} charts": {
+  "one": "{n} gráfico",
+  "other": "{n} gráficos",
+  "many": "{n} gráficos"
+ },
+ "Delete?": "Excluir?",
+ "Delete {name}": "Excluir {name}",
+ "Name, e.g. Scalp BTC": "Nome, ex.: Scalp BTC",
+ "Workspace name": "Nome do espaço de trabalho",
+ "Saved \"{name}\".": "\"{name}\" salvo.",
+ "Too large to keep: delete a saved workspace first.": "Grande demais para salvar: exclua primeiro um espaço salvo.",
+ "Give it a name first.": "Dê um nome primeiro.",
+ "Click a tab to show it in the outlined cell. Empty cells get new Chart tabs, each with its own coin, timeframe and indicators.": "Clique numa aba para mostrá-la na célula destacada. Células vazias recebem novas abas de gráfico, cada uma com sua moeda, tempo gráfico e indicadores.",
+ "Workspaces": "Espaços de trabalho",
+ "No saved workspaces yet.": "Ainda não há espaços salvos.",
+ "Members can save workspaces to their account.": "Membros podem salvar espaços de trabalho na conta.",
+ "Saves the open tabs, the layout and each chart's settings, indicators and drawings. Kept in your account.": "Salva as abas abertas, o layout e as configurações, indicadores e desenhos de cada gráfico. Guardado na sua conta.",
+ "Back to the default (the Desk alone)": "Voltar ao padrão (só o Desk)"
 }

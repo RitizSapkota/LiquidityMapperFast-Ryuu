@@ -5311,5 +5311,36 @@
  "24h ago": "24 h fa",
  "Flatten": "Chiudi posizione",
  "No position": "Nessuna posizione",
- "Nothing is held that far back yet: the earliest is {time}.": "Non c'è ancora niente così indietro: il primo disponibile è {time}."
+ "Nothing is held that far back yet: the earliest is {time}.": "Non c'è ancora niente così indietro: il primo disponibile è {time}.",
+ "Layouts and workspaces": "Layout e spazi di lavoro",
+ "One": "Uno",
+ "Two side by side": "Due affiancati",
+ "Two stacked": "Due sovrapposti",
+ "Three": "Tre",
+ "Four": "Quattro",
+ "Chart and app tabs only: the Desk shares the side-by-side layouts": "Solo schede grafico e app: il Desk condivide solo i layout affiancati",
+ "Layout": "Layout",
+ "{n} tabs": {
+  "one": "{n} scheda",
+  "other": "{n} schede",
+  "many": "{n} schede"
+ },
+ "{n} charts": {
+  "one": "{n} grafico",
+  "other": "{n} grafici",
+  "many": "{n} grafici"
+ },
+ "Delete?": "Eliminare?",
+ "Delete {name}": "Elimina {name}",
+ "Name, e.g. Scalp BTC": "Nome, ad es. Scalp BTC",
+ "Workspace name": "Nome dello spazio di lavoro",
+ "Saved \"{name}\".": "«{name}» salvato.",
+ "Too large to keep: delete a saved workspace first.": "Troppo grande da salvare: elimina prima uno spazio salvato.",
+ "Give it a name first.": "Prima dagli un nome.",
+ "Click a tab to show it in the outlined cell. Empty cells get new Chart tabs, each with its own coin, timeframe and indicators.": "Fai clic su una scheda per mostrarla nella cella evidenziata. Le celle vuote ricevono nuove schede grafico, ognuna con la propria moneta, il proprio timeframe e i propri indicatori.",
+ "Workspaces": "Spazi di lavoro",
+ "No saved workspaces yet.": "Ancora nessuno spazio salvato.",
+ "Members can save workspaces to their account.": "I membri possono salvare gli spazi di lavoro nel proprio account.",
+ "Saves the open tabs, the layout and each chart's settings, indicators and drawings. Kept in your account.": "Salva le schede aperte, il layout e impostazioni, indicatori e disegni di ogni grafico. Conservato nel tuo account.",
+ "Back to the default (the Desk alone)": "Torna al predefinito (solo il Desk)"
 }
