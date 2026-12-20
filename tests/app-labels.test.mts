@@ -14,3 +14,15 @@ test('the names at the lines\' right ends share one board: a name that would cov
   board.clear();
   assert.equal(board.claim(pocAndPreviousLow), true, 'a new frame starts empty');
 });
+
+test('a line drawn after the names runs only where no name on its row is: it stops short of each, widened by the pad', () => {
+  const board = new LabelBoard();
+  board.claim({ x0: 100, x1: 160, y0: 43, y1: 57 });
+  board.claim({ x0: 300, x1: 380, y0: 44, y1: 56 });
+  board.claim({ x0: 200, x1: 260, y0: 80, y1: 94 });   // another row
+  assert.deepEqual(board.gaps(50, 0, 500), [[0, 97], [163, 297], [383, 500]]);
+  assert.deepEqual(board.gaps(50, 0, 500, 0), [[0, 100], [160, 300], [380, 500]]);
+  assert.deepEqual(board.gaps(70, 0, 500), [[0, 500]], 'a row clear of every name: the whole line');
+  assert.deepEqual(board.gaps(50, 120, 330), [[163, 297]], 'starting and ending inside names');
+  assert.deepEqual(board.gaps(50, 110, 150), [], 'all inside one name: nothing');
+});

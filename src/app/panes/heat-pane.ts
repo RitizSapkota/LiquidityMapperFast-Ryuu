@@ -6901,8 +6901,10 @@ export class HeatPane {
       if (x1 <= x0) continue;
       ctx.globalAlpha = (typeof broke === 'number' ? 0.55 : 0.95) * back;
       ctx.setLineDash(broke === undefined ? [4, 3] : []);
-      ctx.strokeStyle = halo; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
-      ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
+      // Drawn last, so only in the stretches no name already holds: it stops short of a wall's or a value line's name on its row.
+      const runs = this.#labels.gaps(y, x0, x1), stroke = (): void => { ctx.beginPath(); for (const [a, b] of runs) { ctx.moveTo(a, y); ctx.lineTo(b, y); } ctx.stroke(); };
+      ctx.strokeStyle = halo; ctx.lineWidth = 4; stroke();
+      ctx.strokeStyle = color; ctx.lineWidth = 2; stroke();
       ctx.setLineDash([]);
       // The cross at the left edge of the candle that closed through it, in the gap before its body, haloed (Tester, 2026-12-20: at the
       // candle's middle a big body covered it).
