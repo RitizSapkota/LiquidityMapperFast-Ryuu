@@ -72,10 +72,28 @@ const MIN_LISTS = 6, MAX_LOSS = 0.3;
  * funds (SPY, QQQ), which trade at another price, or a contract of the same name that hardly trades, and neither is added to these.
  */
 export const XYZ_DEX = 'xyz';
-export const SINGLE_MARKETS: Readonly<Record<string, { venue: CoinVenue; symbol: string }>> = {
-  SP500: { venue: 'hyperliquid', symbol: `${XYZ_DEX}:SP500` },
-  XYZ100: { venue: 'hyperliquid', symbol: `${XYZ_DEX}:XYZ100` },
+/** What a single market follows: a stock index, one company's shares or a commodity. */
+export type TradfiKind = 'index' | 'stock' | 'commodity';
+/**
+ * Ryuu (2026-12-20, owner: "Build TradFi next"): trade[XYZ]'s perpetuals on three companies' shares, gold, silver and two oils join the two
+ * indexes, with Hyperliquid's listing alone as before. Each pays half the funding base like the indexes (0.00000625 an hour, the rate of
+ * 166 to 409 of each one's last 480 hours, read 2026-12-20). WTI keeps Hyperliquid's name, CL (the futures' ticker).
+ */
+export const SINGLE_MARKETS: Readonly<Record<string, { venue: CoinVenue; symbol: string; kind: TradfiKind }>> = {
+  SP500: { venue: 'hyperliquid', symbol: `${XYZ_DEX}:SP500`, kind: 'index' },
+  XYZ100: { venue: 'hyperliquid', symbol: `${XYZ_DEX}:XYZ100`, kind: 'index' },
+  NVDA: { venue: 'hyperliquid', symbol: `${XYZ_DEX}:NVDA`, kind: 'stock' },
+  AAPL: { venue: 'hyperliquid', symbol: `${XYZ_DEX}:AAPL`, kind: 'stock' },
+  TSLA: { venue: 'hyperliquid', symbol: `${XYZ_DEX}:TSLA`, kind: 'stock' },
+  GOLD: { venue: 'hyperliquid', symbol: `${XYZ_DEX}:GOLD`, kind: 'commodity' },
+  SILVER: { venue: 'hyperliquid', symbol: `${XYZ_DEX}:SILVER`, kind: 'commodity' },
+  CL: { venue: 'hyperliquid', symbol: `${XYZ_DEX}:CL`, kind: 'commodity' },
+  BRENTOIL: { venue: 'hyperliquid', symbol: `${XYZ_DEX}:BRENTOIL`, kind: 'commodity' },
 };
+/** The markets the Office switch `flag_tradfi` adds (the two indexes were there before it and stay whatever it says). */
+export const TRADFI_ADDED: readonly string[] = ['NVDA', 'AAPL', 'TSLA', 'GOLD', 'SILVER', 'CL', 'BRENTOIL'];
+/** What a listed name follows, or null for a coin. */
+export const tradfiKind = (coin: string): TradfiKind | null => Object.hasOwn(SINGLE_MARKETS, coin) ? SINGLE_MARKETS[coin]!.kind : null;
 /** Whether a listed name is one of `SINGLE_MARKETS` (an own key: a name from a list can be anything). */
 export const isSingleMarket = (coin: string): boolean => Object.hasOwn(SINGLE_MARKETS, coin);
 /** The exchange on Hyperliquid a market's name belongs to (`xyz` for `xyz:SP500`), or null for Hyperliquid's own. */

@@ -13,7 +13,8 @@ test('the coin picker says it above the list and names the levels on BTC\'s row,
   const dialog = read('src/app/coin-dialog.ts'), toolbar = read('src/app/toolbar.ts');
   assert.match(dialog, /export async function openCoinDialog\(opts: \{ liq\?: boolean; positions\?: boolean \} = \{\}\): Promise<void>/);
   assert.match(dialog, /const btcNote = opts\.liq && opts\.positions \? t\('Liquidation levels and \+PnL positions are for BTC only for now\.'\) : opts\.liq \? t\('Liquidation levels are for BTC only for now\.'\)\s+: opts\.positions \? t\('\+PnL positions are for BTC only for now\.'\) : '';/);
-  assert.match(dialog, /dialog\.replaceChildren\(el\('h3', \{ textContent: t\('Coin'\) \}\), \.\.\.\(btcNote \? \[el\('p', \{ class: 'coin-liq-note', textContent: btcNote \}\)\] : \[\]\), search, rows,/, 'above the search and the list, not under sixty rows');
+  // With the markets list on (flag_tradfi), the list sits beside the kinds of market and exchanges: the note is still above both.
+  assert.match(dialog, /dialog\.replaceChildren\(el\('h3', \{ textContent: tradfi \? t\('Markets'\) : t\('Coin'\) \}\), \.\.\.\(btcNote \? \[el\('p', \{ class: 'coin-liq-note', textContent: btcNote \}\)\] : \[\]\), search,\s+tradfi \? el\('div', \{ class: 'coin-browse' \}, side, rows\) : rows,/, 'above the search and the list, not under sixty rows');
   assert.match(dialog, /const btcOnly = \[\.\.\.\(opts\.liq \? \[t\('Liq levels'\)\] : \[\]\), \.\.\.\(opts\.positions \? \[t\('\+PnL positions'\)\] : \[\]\)\];/);
   assert.match(dialog, /coin === 'BTC' \? btcOnly : isSingleMarket\(coin\)/);
   assert.match(dialog, /tags\(c\.coin\)\.map\(textContent => el\('span', \{ class: 'coin-tag', textContent \}\)\)/);

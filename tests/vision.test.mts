@@ -149,3 +149,9 @@ test('replay files: the Office switch (on for everyone)', async () => {
   assert.equal(db.DEFAULTS.flag_replayfiles, 'everyone');
   assert.match(fs.readFileSync('site/office.html', 'utf8'), /name="flag_replayfiles"/);
 });
+
+test('TradFi: the Office switch (on for everyone)', async () => {
+  const db = await import(pathToFileURL(path.resolve('functions/_lib/db.js')).href);
+  assert.equal(db.DEFAULTS.flag_tradfi, 'everyone');
+  assert.match(fs.readFileSync('site/office.html', 'utf8'), /name="flag_tradfi"/);
+});

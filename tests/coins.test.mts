@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { BTC, COIN_VENUES, KEEP_MARKETS, MARKET_LISTS, MIN_MARKETS, ONLY_BTC, buildCatalogue, fetchLists, hyperliquidContexts, hyperliquidDex, instrumentIdFor, isSingleMarket, parseCatalogue, scaleOf, steadyTier, tierFor, unitOf, type Catalogue, type CoinVenue, type ListRow } from '../src/shared/coins.ts';
+import { BTC, COIN_VENUES, KEEP_MARKETS, MARKET_LISTS, MIN_MARKETS, ONLY_BTC, buildCatalogue, fetchLists, hyperliquidContexts, hyperliquidDex, instrumentIdFor, isSingleMarket, parseCatalogue, SINGLE_MARKETS, TRADFI_ADDED, tradfiKind, scaleOf, steadyTier, tierFor, unitOf, type Catalogue, type CoinVenue, type ListRow } from '../src/shared/coins.ts';
 import { CoinList } from '../src/server/v2/coin-list.mts';
 
 const NOW = Date.UTC(2026, 9, 7, 12);
@@ -104,10 +104,10 @@ test('the tier follows the coin\'s volume against BTC\'s, and does not flip at t
 });
 
 test('the stock-index markets are offered from Hyperliquid alone, and a failed read of their list keeps them', async () => {
-  const xyz = [{ universe: [{ name: 'xyz:XYZ100' }, { name: 'xyz:TSLA' }, { name: 'xyz:SP500' }] }, [{ markPx: '26100', dayNtlVlm: '4.8e8' }, { markPx: '400', dayNtlVlm: '1e8' }, { markPx: '6940', dayNtlVlm: '5.2e8' }]];
+  const xyz = [{ universe: [{ name: 'xyz:XYZ100' }, { name: 'xyz:GOOGL' }, { name: 'xyz:SP500' }] }, [{ markPx: '26100', dayNtlVlm: '4.8e8' }, { markPx: '286', dayNtlVlm: '1.6e7' }, { markPx: '6940', dayNtlVlm: '5.2e8' }]];
   const own = [{ universe: [{ name: 'BTC' }] }, [{ markPx: '80000', dayNtlVlm: '1e9' }]];
   const rows = MARKET_LISTS.hyperliquid.read([own, xyz], NOW);
-  assert.deepEqual(rows.map(r => [r.coin, r.listing.symbol, r.price]), [['BTC', 'BTC', 80_000], ['XYZ100', 'xyz:XYZ100', 26_100], ['SP500', 'xyz:SP500', 6_940]], 'only the two named, never the exchange\'s other markets');
+  assert.deepEqual(rows.map(r => [r.coin, r.listing.symbol, r.price]), [['BTC', 'BTC', 80_000], ['XYZ100', 'xyz:XYZ100', 26_100], ['SP500', 'xyz:SP500', 6_940]], 'only those named, never the exchange\'s other markets');
   // Another exchange's contract of the same name, at the same price, is not added to it.
   const day = lists({}); day.hyperliquid!.push(...rows.slice(1)); day.bitget!.push(row('SP500', 6_945, 1.2e6));
   const first = buildCatalogue(day, null, NOW).catalogue, sp = coinOf(first, 'SP500')!;
@@ -124,6 +124,22 @@ test('the stock-index markets are offered from Hyperliquid alone, and a failed r
   assert.equal((await fetchLists(async (url, init) => init?.body.includes('"dex"') ? xyz : url.includes('hyperliquid') ? {} : [], NOW)).hyperliquid, null);
   assert.deepEqual([hyperliquidDex('xyz:SP500'), hyperliquidDex('kPEPE')], ['xyz', null]);
   assert.deepEqual([hyperliquidContexts('xyz:SP500'), hyperliquidContexts('BTC')], [{ type: 'metaAndAssetCtxs', dex: 'xyz' }, { type: 'metaAndAssetCtxs' }]);
+});
+
+test('TradFi (owner, 2026-12-20): stocks, gold, silver and oil from Hyperliquid alone, each with what it follows', () => {
+  const xyz = [{ universe: [{ name: 'xyz:NVDA' }, { name: 'xyz:GOLD' }, { name: 'xyz:CL' }, { name: 'xyz:BRENTOIL' }, { name: 'xyz:ANT' }] },
+    [{ markPx: '140.19', dayNtlVlm: '2.49e7' }, { markPx: '3658.1', dayNtlVlm: '3.29e6' }, { markPx: '80.821', dayNtlVlm: '4.75e6' }, { markPx: '87.819', dayNtlVlm: '4.6e6' }, { markPx: '150.66', dayNtlVlm: '9.7e7' }]];
+  const own = [{ universe: [{ name: 'BTC' }] }, [{ markPx: '80000', dayNtlVlm: '1e9' }]];
+  const rows = MARKET_LISTS.hyperliquid.read([own, xyz], NOW);
+  assert.deepEqual(rows.map(r => [r.coin, r.listing.symbol]), [['BTC', 'BTC'], ['NVDA', 'xyz:NVDA'], ['GOLD', 'xyz:GOLD'], ['CL', 'xyz:CL'], ['BRENTOIL', 'xyz:BRENTOIL']], 'ANT is not one of ours');
+  // A token of the same name elsewhere (Bitget lists stock futures) is another contract: not added.
+  const day = lists({}); day.hyperliquid!.push(...rows.slice(1)); day.bitget!.push(row('NVDA', 140.3, 3e6));
+  const nvda = coinOf(buildCatalogue(day, null, NOW).catalogue, 'NVDA')!;
+  assert.deepEqual(nvda.markets, { hyperliquid: { symbol: 'xyz:NVDA', unit: 1 } });
+  assert.equal(instrumentIdFor('hyperliquid', nvda), 'hyperliquid:xyz:NVDA-PERP');
+  assert.deepEqual(['SP500', 'NVDA', 'GOLD', 'CL', 'BTC'].map(tradfiKind), ['index', 'stock', 'commodity', 'commodity', null]);
+  assert.deepEqual([...TRADFI_ADDED].sort(), Object.keys(SINGLE_MARKETS).filter(c => c !== 'SP500' && c !== 'XYZ100').sort(), 'the switch adds the seven, never the indexes');
+  for (const coin of TRADFI_ADDED) assert.equal(hyperliquidDex(SINGLE_MARKETS[coin]!.symbol), 'xyz', coin);
 });
 
 test('a list read from JSON drops what it cannot use and keeps the rest', () => {
@@ -155,7 +171,7 @@ test('the shipped coin list is a list, BTC first, every coin on nine markets or 
   assert.equal(shipped.coins[0]!.coin, 'BTC');
   assert.ok(shipped.coins.length > 100, `${shipped.coins.length} coins`);
   for (const c of shipped.coins.slice(1)) assert.ok(isSingleMarket(c.coin) || Object.keys(c.markets).length >= KEEP_MARKETS, c.coin);
-  for (const coin of ['SP500', 'XYZ100']) assert.deepEqual(Object.keys(shipped.coins.find(c => c.coin === coin)?.markets ?? {}), ['hyperliquid'], coin);
+  for (const coin of Object.keys(SINGLE_MARKETS)) assert.deepEqual(Object.keys(shipped.coins.find(c => c.coin === coin)?.markets ?? {}), ['hyperliquid'], coin);
   assert.equal(instrumentIdFor('hyperliquid', BTC), 'hyperliquid:BTC-PERP');
   assert.equal(instrumentIdFor('binance', shipped.coins.find(c => c.coin === 'PEPE')!), 'binance:1000PEPEUSDT');
 });
