@@ -4974,5 +4974,6 @@
  "4h ago": "4 小时前",
  "24h ago": "24 小时前",
  "Flatten": "平仓",
- "No position": "无持仓"
+ "No position": "无持仓",
+ "Nothing is held that far back yet: the earliest is {time}.": "尚无那么早的数据：最早为 {time}。"
 }

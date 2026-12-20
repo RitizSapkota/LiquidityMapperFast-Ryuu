@@ -5208,5 +5208,6 @@
  "4h ago": "4 sa önce",
  "24h ago": "24 sa önce",
  "Flatten": "Pozisyonu kapat",
- "No position": "Pozisyon yok"
+ "No position": "Pozisyon yok",
+ "Nothing is held that far back yet: the earliest is {time}.": "Henüz o kadar geriye ait veri yok: en eskisi {time}."
 }

@@ -5310,5 +5310,6 @@
  "4h ago": "há 4 h",
  "24h ago": "há 24 h",
  "Flatten": "Zerar posição",
- "No position": "Sem posição"
+ "No position": "Sem posição",
+ "Nothing is held that far back yet: the earliest is {time}.": "Ainda não há nada tão atrás: o mais antigo é {time}."
 }

@@ -4974,5 +4974,6 @@
  "4h ago": "4時間前",
  "24h ago": "24時間前",
  "Flatten": "決済",
- "No position": "ポジションなし"
+ "No position": "ポジションなし",
+ "Nothing is held that far back yet: the earliest is {time}.": "そこまで遡るデータはまだありません。最も古いのは {time} です。"
 }

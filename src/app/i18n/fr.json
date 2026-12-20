@@ -5310,5 +5310,6 @@
  "4h ago": "il y a 4 h",
  "24h ago": "il y a 24 h",
  "Flatten": "Clôturer",
- "No position": "Aucune position"
+ "No position": "Aucune position",
+ "Nothing is held that far back yet: the earliest is {time}.": "Rien n'est encore disponible aussi loin : le plus ancien est {time}."
 }

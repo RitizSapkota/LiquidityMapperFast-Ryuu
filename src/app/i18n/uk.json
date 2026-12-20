@@ -5401,5 +5401,6 @@
  "4h ago": "4 год тому",
  "24h ago": "24 год тому",
  "Flatten": "Закрити позицію",
- "No position": "Немає позиції"
+ "No position": "Немає позиції",
+ "Nothing is held that far back yet: the earliest is {time}.": "Так далеко поки нічого немає: найраніше — {time}."
 }

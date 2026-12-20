@@ -1897,6 +1897,14 @@ html[data-layout^="phone"] .script-row-tool > button { width: 26px; height: 22px
 .replay-bar .replay-sheet { flex: 1 0 100%; font-variant-numeric: tabular-nums; color: var(--muted); }
 .replay-bar .replay-sheet.up { color: var(--bid); }
 .replay-bar .replay-sheet.down { color: var(--ask); }
+.replay-bar .replay-controls { display: contents; }
+/* Tester (2026-12-20): on a phone the open practice row covered the price; its controls keep to one line that slides sideways. */
+html[data-layout^="phone"] .replay-bar .replay-controls { display: flex; align-items: center; gap: 5px; flex: 1 0 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+html[data-layout^="phone"] .replay-bar .replay-controls::-webkit-scrollbar { display: none; }
+html[data-layout^="phone"] .replay-bar .replay-controls > * { flex: none; }
+html[data-layout^="phone"] .replay-bar .replay-sheet { font-size: 10px; line-height: 1.25; }
+html[data-layout^="phone"] .replay-bar .replay-size { width: 64px; }
+html[data-layout^="phone"] .pane.heat .replay-bar { gap: 3px; padding: 3px 6px; }
 .replay-bar.ended :is(.replay-step, .replay-practice-btn, .replay-badge), .replay-bar.ended .replay-practice { display: none; }
 :root.is-replay .pane.heat { position: relative; }
 /* Clear of the drawing tools' rail on the map's left edge while it is out (desktop; a phone's rail is a row along the bottom). */
@@ -3298,6 +3306,8 @@ html[data-layout^="phone"].xs-tabs :is(.dm-tab, .ct-tab, .tw-tab, .wl-tab).on { 
 
 /* Ryuu (2026-12-18): GEX levels (src/app/gex/layer.ts): lines over the plot, a chip with the net gamma, the sheet's tabs and tables. */
 :root[data-ryuu-off~="gex"] :is(.ryuu-flag-gex, .gex-layer) { display: none !important; }
+/* 2026-12-20: Replay Pro off in the Office: no Replay button on the map (the flags arrive after the toolbar is built). */
+:root[data-ryuu-off~="replaypro"] .map-replay { display: none !important; }
 .gex-layer { position: fixed; z-index: 6; pointer-events: none; }
 .gex-layer[hidden] { display: none; }
 .gex-lines { position: absolute; inset: 0; }

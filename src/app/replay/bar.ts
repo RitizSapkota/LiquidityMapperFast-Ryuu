@@ -83,11 +83,14 @@ export class ReplayBar {
     buy.onclick = () => this.#order(1); sell.onclick = () => this.#order(-1);
     flat.onclick = () => { const p = this.host.price(); if (p > 0) { this.#book = flatten(this.#book, p, pageNow(), this.#feeRate()); this.#changed(); } };
     reset.onclick = () => { this.#book = emptyBook(); this.#changed(); };
+    // The controls in a group of their own: one line that slides sideways on a phone, the sheet under it (styles.css).
     this.#practice.append(
-      el('label', { class: 'replay-field' }, el('span', { textContent: '$' }), this.#size),
-      buy, sell, flat,
-      el('label', { class: 'replay-field', tip: t('Fee per fill, %') }, el('span', { textContent: t('Fee %') }), this.#fee),
-      reset, this.#sheet,
+      el('span', { class: 'replay-controls' },
+        el('label', { class: 'replay-field' }, el('span', { textContent: '$' }), this.#size),
+        buy, sell, flat,
+        el('label', { class: 'replay-field', tip: t('Fee per fill, %') }, el('span', { textContent: t('Fee %') }), this.#fee),
+        reset),
+      this.#sheet,
     );
     this.root.append(this.#main, this.#practice);
     // A hidden tab draws nothing: the replay waits for it, rather than jumping on by the time it was away.
@@ -115,8 +118,8 @@ export class ReplayBar {
   /** Replay from `from` (already within what is held): the map's live edge becomes that moment and moves on at the chosen speed. */
   start(from: number, speed: ReplaySpeed = 10): void {
     window.clearTimeout(this.#hideTimer);
-    // A new replay is a new practice sheet (its trades were at other moments).
-    if (!this.#own()) this.#book = emptyBook();
+    // A new replay is a new practice sheet; from inside a replay, the sheet goes back to the new start (later trades taken back).
+    this.#book = this.#own() ? rewind(this.#book, from) : emptyBook();
     startReplay(from, speed);
     this.host.placeAt(from);
     this.root.hidden = false; this.root.classList.remove('ended');
@@ -178,16 +181,19 @@ export class ReplayBar {
   #feeRate(): number { const v = Number(this.#fee.value); return this.#fee.value !== '' && Number.isFinite(v) && v >= 0 ? Math.min(v, 1) / 100 : PRACTICE_FEE; }
   #order(side: PracticeSide): void {
     const p = this.host.price(), usd = Number(this.#size.value);
-    if (!(p > 0)) { this.#sheet.textContent = t('No price at this moment yet.'); return; }
-    if (!(usd > 0)) { this.#sheet.textContent = t('Type an order size in dollars.'); return; }
+    if (!(p > 0)) { this.#say(t('No price at this moment yet.')); return; }
+    if (!(usd > 0)) { this.#say(t('Type an order size in dollars.')); return; }
     this.#book = trade(this.#book, side, usd, p, pageNow(), this.#feeRate());
     this.#changed();
   }
-  #changed(): void { this.#renderSheet(); this.host.redraw(); }
+  #changed(): void { this.#sayUntil = 0; this.#renderSheet(); this.host.redraw(); }
+  /** A word in place of the sheet, kept for four seconds (the sheet redraws many times a second while playing). */
+  #sayUntil = 0;
+  #say(text: string): void { this.#sayUntil = Date.now() + 4_000; this.#sheet.textContent = text; this.#sheet.classList.remove('up', 'down'); }
 
   /** The practice sheet: the position, its entry and open result, and the closed round trips after fees. */
   #renderSheet(): void {
-    if (this.#practice.hidden) return;
+    if (this.#practice.hidden || Date.now() < this.#sayUntil) return;
     const s = summary(this.#book, this.host.price()), coin = this.host.coin();
     const qty = s.qty.toPrecision(4).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, ''), at = fmtPrice(s.entry);
     const pos = s.side === 'flat' ? t('No position') : s.side === 'long' ? t('Long {qty} {coin} at {price}', { qty, coin, price: at }) : t('Short {qty} {coin} at {price}', { qty, coin, price: at });

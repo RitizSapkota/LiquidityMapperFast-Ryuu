@@ -62,10 +62,16 @@ export function applyFill(book: PracticeBook, f: PracticeFill): PracticeBook {
   return { pos: 0, avg: 0, realized, fees, fills, trades, open: null };
 }
 
-/** A market order of `usd` at `price` at the moment `t`, paying `feeRate` of its value. */
+/**
+ * A market order of `usd` at `price` at the moment `t`, paying `feeRate` of its value. An order against the position is counted at the
+ * position's entry price up to its size (selling the $1,000 bought closes it whole, whatever the price did since); dollars beyond that
+ * open the other way at `price`.
+ */
 export function trade(book: PracticeBook, side: PracticeSide, usd: number, price: number, t: number, feeRate = PRACTICE_FEE): PracticeBook {
   if (!(usd > 0) || !(price > 0)) return book;
-  const qty = usd / price;
+  const held = Math.abs(book.pos), against = held > 0 && Math.sign(book.pos) !== side;
+  const heldUsd = against ? held * book.avg : 0;
+  const qty = !against ? usd / price : usd <= heldUsd * (1 + EPS) ? Math.min(held, usd / book.avg) : held + (usd - heldUsd) / price;
   return applyFill(book, { t, side, qty, price, fee: qty * price * Math.max(0, feeRate) });
 }
 

@@ -4974,5 +4974,6 @@
  "4h ago": "4시간 전",
  "24h ago": "24시간 전",
  "Flatten": "청산",
- "No position": "포지션 없음"
+ "No position": "포지션 없음",
+ "Nothing is held that far back yet: the earliest is {time}.": "아직 그만큼 이전의 데이터가 없습니다. 가장 이른 시점은 {time}입니다."
 }

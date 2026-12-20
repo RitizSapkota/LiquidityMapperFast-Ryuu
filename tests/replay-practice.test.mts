@@ -73,7 +73,7 @@ test('practice: adding averages the entry; a short makes money when price falls'
 
 test('practice: a fill bigger than the position closes it and opens the other way, splitting the fee', () => {
   let b = trade(emptyBook(), 1, 1_000, 100, T, 0.001);           // long 10 @100, fee 1
-  b = trade(b, -1, 2_200, 110, T + MIN, 0.001);                    // sell 20 @110, fee 2.2: closes 10, opens short 10
+  b = trade(b, -1, 2_100, 110, T + MIN, 0.001);                    // $1,000 at entry closes 10, $1,100 more opens short 10 @110: fee 2.2
   close(b.pos, -10); assert.equal(b.avg, 110);
   assert.equal(b.trades.length, 1);
   close(b.trades[0]!.gross, 100); close(b.trades[0]!.fees, 1 + 1.1); close(b.trades[0]!.net, 97.9);
@@ -89,10 +89,21 @@ test('practice: a fill bigger than the position closes it and opens the other wa
 
 test('practice: a partial close keeps the entry and the round trip open', () => {
   let b = trade(emptyBook(), 1, 1_000, 100, T, 0);
-  b = trade(b, -1, 440, 110, T + 1, 0);                             // sell 4 of 10
+  b = trade(b, -1, 400, 110, T + 1, 0);                             // sell $400 of the $1,000 entry: 4 of 10
   close(b.pos, 6); assert.equal(b.avg, 100); close(b.realized, 40); assert.equal(b.trades.length, 0);
   b = flatten(b, 90, T + 2, 0);
   assert.equal(b.trades.length, 1); close(b.trades[0]!.gross, 40 - 60); close(b.trades[0]!.exit, (4 * 110 + 6 * 90) / 10);
+});
+
+test('practice: selling the dollars bought closes the position whole, whatever the price did (Tester, 2026-12-20)', () => {
+  let b = trade(emptyBook(), 1, 1_000, 47_101.7, T);
+  b = trade(b, -1, 1_000, 47_158.2, T + 2 * MIN);
+  assert.equal(b.pos, 0); assert.equal(b.trades.length, 1);
+  close(b.trades[0]!.gross, (47_158.2 - 47_101.7) * 1_000 / 47_101.7);
+  close(b.trades[0]!.fees, 0.5 + 1_000 / 47_101.7 * 47_158.2 * PRACTICE_FEE);
+  let s = trade(emptyBook(), -1, 500, 50, T);                     // short 10 @50
+  s = trade(s, 1, 500, 40, T + MIN);                                // buy back $500 at entry: 10, at 40
+  assert.equal(s.pos, 0); close(s.trades[0]!.gross, 100);
 });
 
 test('practice: going back in the replay takes back the fills made after the moment', () => {

@@ -1045,7 +1045,7 @@ export class Toolbar {
     if (asSheet && !compactBar()) return;
     const pro = !switchedOff('replaypro');
     const zone = this.store.state.timeZone;
-    let message = '';
+    let message = '', pendingFrom: number | null = null;
     const build = (_tools: HTMLElement, body: HTMLElement): void => {
       const input = el('input', { type: 'datetime-local', class: 'goto-time', value: formatDateTime(host.centre(), zone), ariaLabel: t('Date and time') });
       const go = (): void => {
@@ -1064,6 +1064,11 @@ export class Toolbar {
         const { depth, candles } = host.earliest(), earliest = [depth, candles].filter((v): v is number => v !== null).reduce<number | null>((a, b) => a === null ? b : Math.min(a, b), null);
         const where = clampGoTo(asked, earliest, Date.now());
         if (where.clamped === 'live') { message = t('That is still to come: there is nothing to replay yet.'); panel?.render(build); return; }
+        // Ryuu (2026-12-20, Tester): never start quietly somewhere else: when that far back is not held (yet), say so and wait for a yes.
+        if (where.clamped === 'before' && (asked - where.t) < -60_000) {
+          message = t('Nothing is held that far back yet: the earliest is {time}.', { time: clock(where.t, true) });
+          pendingFrom = where.t; panel?.render(build); return;
+        }
         host.replay(where.t, pro ? replaySpeed : undefined); panel?.close();
       };
       const replay = (): void => {
@@ -1082,6 +1087,7 @@ export class Toolbar {
         body.append(el('div', { class: 'goto-row goto-replay' }, el('span', { class: 'goto-label', textContent: t('Replay at') }), speed, ago(t('1h ago'), 3_600_000), ago(t('4h ago'), 4 * 3_600_000), ago(t('24h ago'), 24 * 3_600_000)));
       }
       if (message) body.append(el('p', { class: 'panel-note goto-message', textContent: message }));
+      if (pendingFrom !== null) { const at = pendingFrom; pendingFrom = null; body.append(el('div', { class: 'goto-row' }, button(t('Replay from {label}', { label: clock(at, true) }), () => { host.replay(at, pro ? replaySpeed : undefined); panel?.close(); }))); }
       const { depth, candles } = host.earliest();
       body.append(note([depth !== null ? t('Depth is recorded from {time}.', { time: clock(depth, true) }) : '', candles !== null ? t('Candles at this timeframe reach back to {time}.', { time: clock(candles, true) }) : ''].filter(Boolean).join(' ')));
       requestAnimationFrame(() => input.focus());

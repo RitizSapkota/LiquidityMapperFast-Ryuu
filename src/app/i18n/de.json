@@ -5214,5 +5214,6 @@
  "4h ago": "vor 4 Std.",
  "24h ago": "vor 24 Std.",
  "Flatten": "Glattstellen",
- "No position": "Keine Position"
+ "No position": "Keine Position",
+ "Nothing is held that far back yet: the earliest is {time}.": "So weit zurück ist noch nichts vorhanden: das Früheste ist {time}."
 }

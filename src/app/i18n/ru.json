@@ -5396,5 +5396,6 @@
  "4h ago": "4 ч назад",
  "24h ago": "24 ч назад",
  "Flatten": "Закрыть позицию",
- "No position": "Нет позиции"
+ "No position": "Нет позиции",
+ "Nothing is held that far back yet: the earliest is {time}.": "Так далеко пока ничего нет: самое раннее — {time}."
 }

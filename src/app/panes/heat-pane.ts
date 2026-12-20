@@ -2033,15 +2033,15 @@ export class HeatPane {
   placeAt(t: number): void {
     this.#demo = null; this.#stopFling();
     const v = this.view, span = v.t1 - v.t0, margin = span * 0.08;
-    let lo = Infinity, hi = -Infinity;
+    let lo = Infinity, hi = -Infinity, n = 0;
     const tf = TIMEFRAMES[this.store.state.timeframe] ?? 3_600_000;
     // Ryuu (2026-12-20): the exchange's candles too (`candlesDrawn`), where the chart's own 500 do not reach back to the moment.
     const shown = this.store.state;
-    for (const c of this.candlesDrawn({ ...shown, candles: candlesAt(shown.candles, tf, t, null) })) if (c[0] + 1 > t - span && c[0] + tf <= t) { lo = Math.min(lo, c[3]); hi = Math.max(hi, c[2]); }
+    for (const c of this.candlesDrawn({ ...shown, candles: candlesAt(shown.candles, tf, t, null) })) if (c[0] + 1 > t - span && c[0] + tf <= t) { lo = Math.min(lo, c[3]); hi = Math.max(hi, c[2]); n++; }
     const pad = (hi - lo) * 0.18;
     v.set({ t0: t + margin - span, t1: t + margin, p0: hi > lo ? lo - pad : v.p0, p1: hi > lo ? hi + pad : v.p1 });
-    // No candles held there yet (the exchange's are on their way): fitted to them when they are drawn (`#render`).
-    this.#replayFit = !(hi > lo);
+    // Few or no candles held there yet (the exchange's are on their way): fitted again as they are drawn (`#render`).
+    this.#replayFit = !(hi > lo) || n < 0.5 * (span - margin) / tf;
     this.#liveMargin = margin; this.#priceHeld = false; this.#panDx = 0; this.#panDy = 0; this.#settlePending = false; this.#followPaused = false; this.#handled = false; this.store.set({ followLive: true }); this.#rasteredKey = ''; this.#atCandles = null; this.onView(); this.invalidate();
   }
 
@@ -2098,11 +2098,16 @@ export class HeatPane {
     const state = this.#displayState();
     if (this.#paneW <= 1 || this.#h <= 1) return;
     if (this.#replayFit) {
-      // Fitted once, unless the price was moved by hand meanwhile or the replay ended.
+      // Fitted to the candles as they arrive, until they fill half the window, unless the price was moved by hand or the replay ended.
       if (!replaying() || this.#priceHeld) this.#replayFit = false;
       else {
-        const tf = TIMEFRAMES[state.timeframe] ?? 3_600_000, range = candlePriceRange(this.candlesDrawn(state), tf, this.view.t0, pageNow());
-        if (range) { const pad = (range.hi - range.lo) * 0.18; this.view.p0 = range.lo - pad; this.view.p1 = range.hi + pad; this.#replayFit = false; this.#rasteredKey = ''; }
+        const tf = TIMEFRAMES[state.timeframe] ?? 3_600_000, now = pageNow(), drawn = this.candlesDrawn(state), range = candlePriceRange(drawn, tf, this.view.t0, now);
+        if (range) {
+          const pad = (range.hi - range.lo) * 0.18, p0 = range.lo - pad, p1 = range.hi + pad;
+          if (p0 !== this.view.p0 || p1 !== this.view.p1) { this.view.p0 = p0; this.view.p1 = p1; this.#rasteredKey = ''; }
+          let n = 0; for (const c of drawn) if (c[0] + tf > this.view.t0 && c[0] < now) n++;
+          if (n >= 0.5 * (now - this.view.t0) / tf) this.#replayFit = false;
+        }
       }
     }
     if (!(this.view.t1 > this.view.t0) && (state.candles.length || state.mark.price)) this.fit();
