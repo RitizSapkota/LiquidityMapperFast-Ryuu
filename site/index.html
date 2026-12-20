@@ -53,11 +53,14 @@
   </header>
 
   <main id="top">
-    <!-- 1. Hero: the promise, the two ways in, and the launch film in a terminal frame (Office: Site tab sets the film, poster, headline and line). -->
+    <!-- 1. Hero: the promise and the two ways in, beside a tilted terminal screen (the real heatmap, recorded) with tags read live from
+         Binance's BTCUSDT book (site.js liveMap sends each read as a ryuu-book event; home-fx.js places the tags). Behind it, a moving grid
+         (home-fx.js field(): decoration only, paused off screen and for reduced motion). Office: Site tab sets the headline and line. -->
     <section class="hm-hero">
-      <div class="wrap">
+      <canvas class="hm-field" data-field aria-hidden="true"></canvas>
+      <div class="wrap hm-hero-grid">
         <div class="hm-hero-copy reveal">
-          <span class="eyebrow">Ryuu Terminal · crypto order flow</span>
+          <span class="eyebrow" data-scramble>Ryuu Terminal · crypto order flow</span>
           <h1 data-hero-title>See the orders <span class="glow">behind every move.</span></h1>
           <p class="lead" data-hero-lead>The order books of 11 markets on 7 exchanges on one live heatmap, with liquidation levels, options gamma levels, footprint and order-flow signals. In your browser, on your desk or your phone.</p>
           <div class="hero-cta">
@@ -66,29 +69,30 @@
             <a class="btn btn-primary btn-lg" href="/terminal/" data-auth-show="in" hidden>Open Terminal</a>
             <a class="btn btn-ghost btn-lg" href="/members" data-auth-show="in" hidden>Member Area</a>
           </div>
-          <p class="hm-hero-note"><span class="price-chip">BTC <b data-hero-price>—</b> USDT</span><span>Runs in your browser</span><span>Nothing to install</span><span>Not financial advice</span></p>
+          <p class="hm-hero-note"><span class="price-chip">BTC <b data-hero-price>—</b> USDT</span><span>Runs in your browser</span><span>Nothing to install</span></p>
         </div>
-        <div class="hm-film reveal">
-          <div class="hm-frame-bar" aria-hidden="true"><span class="hm-frame-dots"><i></i><i></i><i></i></span><span class="hm-frame-title">RYUU TERMINAL</span><span class="hm-frame-live hm-frame-film">LAUNCH FILM</span></div>
-          <figure class="showcase" data-showcase data-flag="tour">
-            <video playsinline muted preload="metadata" poster="media/ryuu-launch-poster.jpg" aria-label="The Ryuu Terminal launch film" data-src="/media/ryuu-launch-16x9.mp4" data-fallback="/media/terminal-tour.mp4"></video>
-            <button type="button" class="sc-big" data-sc-big><span class="sc-big-icon" aria-hidden="true"></span>Play the launch film<small>55 s · with sound</small></button>
-            <figcaption class="sc-ctl">
-              <input type="range" min="0" max="1000" value="0" step="1" aria-label="Seek" data-sc-seek>
-              <div class="sc-row">
-                <button type="button" class="hv-btn" data-sc-play>Play</button>
-                <span class="sc-time" data-sc-time>0:00</span>
-                <button type="button" class="hv-btn" data-sc-sound>Tap for sound</button>
-                <button type="button" class="hv-btn" data-sc-full>Fullscreen</button>
-              </div>
-            </figcaption>
-          </figure>
+        <div class="hm-rig" data-rig aria-hidden="true">
+          <div class="hm-screen">
+            <div class="hm-screen-bar"><span class="hm-frame-dots"><i></i><i></i><i></i></span><span>RYUU TERMINAL</span><span class="hm-screen-sym">BTCUSDT · HEATMAP</span><span class="hm-screen-clock" data-rig-clock>--:--:-- UTC</span></div>
+            <div class="hm-screen-view">
+              <video muted loop playsinline preload="none" poster="media/features/heatmap.jpg" data-rig-video data-mp4="media/features/heatmap.mp4" data-webm="media/features/heatmap.webm"></video>
+              <span class="hm-sweep"></span>
+            </div>
+          </div>
+          <div class="hm-tag-live hm-tl-ask" data-rig-tag="ask"><small>Ask wall</small><b>—</b><em>Binance BTCUSDT</em></div>
+          <div class="hm-tag-live hm-tl-bid" data-rig-tag="bid"><small>Bid wall</small><b>—</b><em>Binance BTCUSDT</em></div>
+          <div class="hm-tag-live hm-tl-imb" data-rig-tag="imb"><small>Book depth</small><b>—</b><em>bids vs asks</em></div>
+          <div class="hm-tag-live hm-tl-mid" data-rig-tag="mid"><small>Mid</small><b>—</b><em>live</em></div>
+          <span class="hm-floor"></span>
         </div>
+      </div>
+      <div class="hm-tape" data-tape hidden><div class="hm-tape-track" data-tape-track></div></div>
+      <div class="wrap">
         <dl class="hm-stats reveal">
-          <div><dt>Exchanges</dt><dd>7</dd></div>
-          <div><dt>Live markets</dt><dd>11<small>6 perpetual · 5 spot</small></dd></div>
-          <div><dt>Coins</dt><dd>~150</dd></div>
-          <div><dt>Terminal languages</dt><dd>11</dd></div>
+          <div><dt>Exchanges</dt><dd><span data-count="7">7</span></dd></div>
+          <div><dt>Live markets</dt><dd><span data-count="11">11</span><small>6 perpetual · 5 spot</small></dd></div>
+          <div><dt>Coins</dt><dd><span data-count="150" data-prefix="~">~150</span></dd></div>
+          <div><dt>Terminal languages</dt><dd><span data-count="11">11</span></dd></div>
         </dl>
       </div>
     </section>
@@ -165,17 +169,40 @@
       </div>
     </section>
 
+    <!-- The launch film (Office: Site tab sets the film and poster; site.js showcase() loads it only when near). -->
+    <section class="block hm-filmsec" id="film" data-flag="tour">
+      <div class="wrap">
+        <div class="section-head reveal"><span class="eyebrow" data-scramble>The tour</span><h2>Fifty-five seconds inside the terminal.</h2></div>
+        <div class="hm-film reveal">
+          <div class="hm-frame-bar" aria-hidden="true"><span class="hm-frame-dots"><i></i><i></i><i></i></span><span class="hm-frame-title">RYUU TERMINAL</span><span class="hm-frame-live hm-frame-film">LAUNCH FILM</span></div>
+          <figure class="showcase" data-showcase data-flag="tour">
+            <video playsinline muted preload="metadata" poster="media/ryuu-launch-poster.jpg" aria-label="The Ryuu Terminal launch film" data-src="/media/ryuu-launch-16x9.mp4" data-fallback="/media/terminal-tour.mp4"></video>
+            <button type="button" class="sc-big" data-sc-big><span class="sc-big-icon" aria-hidden="true"></span>Play the launch film<small>55 s · with sound</small></button>
+            <figcaption class="sc-ctl">
+              <input type="range" min="0" max="1000" value="0" step="1" aria-label="Seek" data-sc-seek>
+              <div class="sc-row">
+                <button type="button" class="hv-btn" data-sc-play>Play</button>
+                <span class="sc-time" data-sc-time>0:00</span>
+                <button type="button" class="hv-btn" data-sc-sound>Tap for sound</button>
+                <button type="button" class="hv-btn" data-sc-full>Fullscreen</button>
+              </div>
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
     <!-- 4. Why trust it: things a visitor can check, never testimonials we don't have. -->
     <section class="block hm-proof" id="proof" data-flag="home_trust">
       <div class="wrap">
         <div class="section-head reveal">
           <span class="eyebrow">Built to be checked</span>
-          <h2>Data you can verify. No promises you can't.</h2>
+          <h2>Straight from the source. Checked while you watch.</h2>
         </div>
         <div class="hm-proof-grid">
           <article class="hm-proof-card reveal"><span class="hm-proof-k">01</span><h3>Book check, live</h3><p>The terminal compares its heatmap with each exchange's own order book while you watch, and shows how closely they agree.</p></article>
           <article class="hm-proof-card reveal"><span class="hm-proof-k">02</span><h3>Straight from the exchanges</h3><p>Your browser reads the exchanges' public feeds itself. The lights above are your own connection answering, right now.</p></article>
-          <article class="hm-proof-card reveal"><span class="hm-proof-k">03</span><h3>Descriptions, not predictions</h3><p>Every reading says what the market is doing, never what it will do. No trade calls, no profit promises. Not financial advice.</p></article>
+          <article class="hm-proof-card reveal"><span class="hm-proof-k">03</span><h3>Your desk, on every screen</h3><p>Charts, drawings and layouts are saved to your account and open the same on your desk, your laptop or your phone.</p></article>
           <article class="hm-proof-card reveal"><span class="hm-proof-k">04</span><h3>Try before you pay</h3><p>The free chart, the live desk and nine free tools need no account. When you join, you can cancel from your account page.</p></article>
         </div>
       </div>
@@ -197,12 +224,12 @@
         <div class="dk-panel" role="tabpanel" id="dk-p1" aria-labelledby="dk-t1">
           <div class="hp-strip" id="hp-stress" aria-live="polite"><div class="hp-tile"><span>Market stress</span><b>…</b><small>Loading</small></div></div>
           <div id="mk" data-mode="home"></div>
-          <p class="fine">Liquidations: OKX perpetual swaps (USDT) public liquidation orders. Open interest and funding: Binance and Bybit public market data. Market data, not financial advice. <a href="/markets">Open Markets Overview →</a></p>
+          <p class="fine">Liquidations: OKX perpetual swaps (USDT) public liquidation orders. Open interest and funding: Binance and Bybit public market data. <a href="/markets">Open Markets Overview →</a></p>
         </div>
         <div class="dk-panel" role="tabpanel" id="dk-p2" aria-labelledby="dk-t2" hidden>
           <p class="dk-lead">Every market buy and sell on BTC, ETH, HYPE, SOL and the other big coins, spot and perpetuals, across Binance, Coinbase, Bybit, OKX and Hyperliquid, as it happens. Running now, not a recording.</p>
           <div class="ryuu-flow" data-window="300" data-flag="flows"></div>
-          <p class="fine">Live taker trades from the public feeds of Binance, Coinbase, Bybit, OKX and Hyperliquid. Not all of crypto. Market data, not financial advice. <a href="/flows">Open full screen →</a></p>
+          <p class="fine">Live taker trades from the public feeds of Binance, Coinbase, Bybit, OKX and Hyperliquid. Not all of crypto. <a href="/flows">Open full screen →</a></p>
         </div>
         <div class="dk-panel" role="tabpanel" id="dk-p3" aria-labelledby="dk-t3" hidden>
           <div class="term" role="figure" aria-label="A live Bitcoin order-book heatmap and the news wire">
@@ -285,7 +312,7 @@
               <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12l5 5L20 7"/></svg>Ryuu Academy: lessons from basics to execution</li>
             </ul>
             <a class="btn btn-primary" href="/join" data-plan-href>Join Ryuu Capital</a>
-            <p class="fine">Secure checkout. Nothing on this site is financial advice.</p>
+            <p class="fine">Secure checkout by Stripe.</p>
           </div>
           <div class="faq reveal" id="faq" data-flag="home_faq">
             <h3 class="faq-h">Questions</h3>
@@ -294,7 +321,7 @@
             <details><summary>Where does the data come from?</summary><p>Your browser reads the exchanges' public feeds itself, live. Liquidation levels and recorded history come from position and market-data providers, named on the chart where their data appears.</p></details>
             <details><summary>Is there a members' chat?</summary><p>Yes: our own desk chat, inside the member area and in the terminal's Chat tab. There is nothing else to install or join, and it closes when your membership ends.</p></details>
             <details><summary>How do I cancel?</summary><p>Cancel from your account page. Your access runs to the end of the month you paid for, and then the terminal and the desk chat close.</p></details>
-            <details><summary>Is this trading advice?</summary><p>No. The terminal shows data and estimates, and some of them can be wrong or late. Trading can lose all the money you put in. What you do is your own decision.</p></details>
+            <details><summary>Does it work on my phone?</summary><p>Yes. The terminal has its own phone mode, with the chart, drawings and tools sized for touch, and it can be added to your home screen like an app. Nothing to install from a store.</p></details>
           </div>
         </div>
       </div>
@@ -324,7 +351,7 @@
             <img src="assets/logo-mark.svg" alt="">
             <span class="brand-text"><span class="brand-name">RYUU</span><span class="brand-sub">CAPITAL</span></span>
           </a>
-          <p>Ryuu Capital makes market-data tools and education for crypto traders. We do not give investment advice and we are not a broker or an exchange. Trading can lose all the money you put in. <a href="/disclaimer">Risk disclaimer</a></p>
+          <p>Ryuu Capital develops charting and order-flow software that shows crypto market structure in detail. We do not provide investment services and we are not a broker or an exchange. Trading involves a risk of loss. See the <a href="/disclaimer">Disclaimer</a>.</p>
         </div>
         <div class="foot-grid hm-foot-grid">
           <div><h4>Membership</h4><ul><li><a href="#features">Ryuu Terminal</a></li><li><a href="/intelligence/cohorts">Smart Money &amp; Cohorts</a></li><li><a href="/screener">Market Screener</a></li><li><a href="/academy">Ryuu Academy</a></li><li><a href="/chat">Desk Chat</a></li><li><a href="#pricing">Pricing</a></li></ul></div>
@@ -333,7 +360,7 @@
           <div data-legal><h4>Legal</h4><ul><li><a href="/terms">Terms of Service</a></li><li><a href="/privacy">Privacy Policy</a></li><li><a href="/refunds">Cancellation &amp; Refunds</a></li><li><a href="/disclaimer">Risk Disclaimer</a></li><li><a data-auth-show="in" href="/licenses">Licences</a></li><li><a href="#" data-cookie-settings>Cookie settings</a></li></ul></div>
         </div>
       </div>
-      <div class="credits">© <span data-year>2026</span> Ryuu Capital. Market data, tools and education only: not financial advice. Cryptoassets are high risk.</div>
+      <div class="credits">© <span data-year>2026</span> Ryuu Capital. All rights reserved.</div>
       <div class="lf-id" data-no-email>Ryuu Capital · United Kingdom</div>
     </div>
   </footer>
@@ -343,5 +370,6 @@
   <script src="assets/markets.js" defer></script>
   <script src="assets/site.js" defer></script>
   <script src="assets/home.js" defer></script>
+  <script src="assets/home-fx.js" defer></script>
 </body>
 </html>

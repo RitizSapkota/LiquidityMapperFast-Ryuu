@@ -73,9 +73,21 @@ test('the front page opens in Wall St, styled through theme tokens', () => {
   assert.doesNotMatch(body, /#[0-9a-f]{3,8}\b/i, 'home.css uses theme variables only');
 });
 
-test('nothing on the front page names a brand Ryuu must not show, or promises profit', () => {
-  const visible = [html, fs.readFileSync('site/assets/home.js', 'utf8'), fs.readFileSync('site/assets/home.css', 'utf8')].join('\n');
+test('nothing on the front page names a brand Ryuu must not show; it reads as a charting platform, not a signal group', () => {
+  const visible = [html, fs.readFileSync('site/assets/home.js', 'utf8'), fs.readFileSync('site/assets/home-fx.js', 'utf8'), fs.readFileSync('site/assets/home.css', 'utf8')].join('\n');
   for (const w of ['HyperTracker', 'MarketLens', 'CoinGlass', 'Karl', 'LiquidityMapper', 'LMF', 'Marmot', 'Bloomberg', 'spoof', 'guaranteed'])
     assert.doesNotMatch(visible, new RegExp(`\\b${w}`, 'i'), w);
-  assert.match(html, /Not financial advice/);
+  // The owner, 2026-12-20: no "not financial advice" or "no promises" lines; one company statement in the footer, as software makers write it.
+  assert.doesNotMatch(html, /financial advice|profit promise|no promises|not predictions/i);
+  assert.match(html, /develops charting and order-flow software[\s\S]*not a broker or an exchange[\s\S]*risk of loss[\s\S]*href="\/disclaimer"/);
+});
+
+test('the hero tags show only real book reads: site.js sends no book in demo mode, and the hero price stays a dash there', () => {
+  const site = fs.readFileSync('site/assets/site.js', 'utf8'), fx = fs.readFileSync('site/assets/home-fx.js', 'utf8');
+  assert.match(site, /if \(!demo\) window\.dispatchEvent\(new CustomEvent\('ryuu-book'/);
+  assert.match(site, /heroPrice\.textContent = demo \? '—'/);
+  assert.match(fx, /addEventListener\('ryuu-book'/);
+  for (const k of ['ask', 'bid', 'imb', 'mid']) assert.match(html, new RegExp(`data-rig-tag="${k}"`));
+  // The rig plays a clip that exists, under the size cap.
+  for (const ext of ['mp4', 'webm']) assert.ok(fs.statSync(`site/media/features/heatmap.${ext}`).size < 8 * 1024 * 1024);
 });

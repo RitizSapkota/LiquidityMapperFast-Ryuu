@@ -3,7 +3,7 @@
 // market pulse (macro, top gainers, open-interest change, top traders' long/short) and the asset table with its filters.
 // Everything is free public data read by the visitor's own browser (Bybit, OKX, Hyperliquid, Binance, CoinGecko, alternative.me,
 // Frankfurter/ECB), each figure named with its source on the page. Visitors see the first 20 rows; the rest and the advanced filters are
-// for signed-in members. Market data, not financial advice.
+// for signed-in members.
 (function () {
   const root = document.getElementById('mk');
   if (!root) return;
@@ -345,7 +345,7 @@
   }
 
   noteBox.textContent = 'Prices, funding (shown per 8 hours), volume and open interest: Bybit USDT perpetuals; open interest adds OKX and Hyperliquid. Market cap: CoinGecko. '
-    + 'Changes over 5m, 30m, 4h and the RSI: Bybit 5-minute candles of the busiest coins; OI 1h and 24h: Bybit open-interest history. Liquidations: OKX, tracked for BTC, ETH, HYPE and SOL. Market data, not financial advice.';
+    + 'Changes over 5m, 30m, 4h and the RSI: Bybit 5-minute candles of the busiest coins; OI 1h and 24h: Bybit open-interest history. Liquidations: OKX, tracked for BTC, ETH, HYPE and SOL.';
 
   // ---------- run ----------
   // Ryuu (2026-12-10): a "Live · updated 12s ago" line, so the page shows it is moving (prices every 30 s, changes and OI every minute).

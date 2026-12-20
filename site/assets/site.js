@@ -172,7 +172,9 @@
       if (!first) first = mid; last = mid;
       const pct = (mid / first - 1) * 100, fmt = (n) => n.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
       if (ui.price) ui.price.textContent = fmt(mid);
-      if (ui.heroPrice) ui.heroPrice.textContent = fmt(mid);
+      // The hero shows only real prices: in demo mode its chip keeps a dash and its tags stay empty.
+      if (ui.heroPrice) ui.heroPrice.textContent = demo ? '—' : fmt(mid);
+      if (!demo) window.dispatchEvent(new CustomEvent('ryuu-book', { detail: { bids, asks, mid } }));
       if (ui.chg) { ui.chg.textContent = `${pct >= 0 ? '+' : ''}${pct.toFixed(3)}% since you opened`; ui.chg.className = pct >= 0 ? 'up' : 'down'; }
       if (ui.bids) ui.bids.textContent = money(b); if (ui.asks) ui.asks.textContent = money(a);
       draw();
@@ -656,7 +658,7 @@
       LEGAL.forEach(([t, href]) => { const a = document.createElement('a'); a.href = href; a.textContent = t; links.append(a); });
       links.append(cookieLink());
       const id = document.createElement('p'); id.className = 'lf-id'; identity(b, id);
-      const nfa = document.createElement('p'); nfa.className = 'lf-nfa'; nfa.textContent = `© ${new Date().getFullYear()} Ryuu Capital. Market data, tools and education only: not financial advice. Cryptoassets are high risk.`;
+      const nfa = document.createElement('p'); nfa.className = 'lf-nfa'; nfa.textContent = `© ${new Date().getFullYear()} Ryuu Capital. Charting and market-data software for crypto traders. Trading involves a risk of loss.`;
       f.append(links, id, nfa);
       (document.querySelector('.app .main') || document.body).append(f);
     }
