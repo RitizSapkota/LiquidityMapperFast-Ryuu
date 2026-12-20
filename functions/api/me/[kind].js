@@ -13,7 +13,7 @@ const KINDS = {
   wallets: { max: 10, size: 400, key: /^0x[0-9a-f]{40}$/ },
   journal: { max: 500, size: 450_000, key: /^[A-Za-z0-9_-]{6,40}$/ },
   // 2026-12-20: the workspace also carries the member's named workspaces (tabs, layout, each chart's settings and indicators).
-  workspace: { max: 1, size: 220_000, key: /^main$/ },
+  workspace: { max: 1, size: 330_000, key: /^main$/ },
   // Ryuu (2026-12-16, owner): the charts' own settings, indicators, drawings and pen strokes (guide/chart-sync.ts).
   charts: { max: 1, size: 450_000, key: /^main$/ },
 };

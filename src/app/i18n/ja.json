@@ -4998,5 +4998,7 @@
  "No saved workspaces yet.": "保存済みのワークスペースはまだありません。",
  "Members can save workspaces to their account.": "メンバーはワークスペースをアカウントに保存できます。",
  "Saves the open tabs, the layout and each chart's settings, indicators and drawings. Kept in your account.": "開いているタブ、レイアウト、各チャートの設定・インジケーター・描画を保存します。アカウントに保存されます。",
- "Back to the default (the Desk alone)": "初期状態に戻す（Deskのみ）"
+ "Back to the default (the Desk alone)": "初期状態に戻す（Deskのみ）",
+ "Shown as two side by side on a screen narrower than {px} px": "幅 {px} px 未満の画面では左右2分割で表示",
+ "{n} workspaces are kept at most: delete one first.": "保存できるワークスペースは最大 {n} 件です。先に1件削除してください。"
 }

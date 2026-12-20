@@ -3387,6 +3387,7 @@ html:not([data-layout^="phone"]).ws-split.ws-split-term body::before { content: 
 .wsm-layouts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
 .wsm-layout { display: grid; justify-items: center; gap: 3px; padding: 5px 2px; font: inherit; font-size: 10px; line-height: 1.15; color: var(--text); background: transparent; border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; }
 .wsm-layout:hover { border-color: var(--ui); }
+.wsm-layout.wsm-narrow { opacity: 0.55; }
 .wsm-layout[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 .wsm-icon { position: relative; width: 32px; height: 22px; }
 .wsm-icon i { position: absolute; box-sizing: border-box; border: 1.5px solid currentColor; border-radius: 1px; margin: 0 -0.75px -0.75px 0; }

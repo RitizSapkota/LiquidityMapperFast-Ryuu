@@ -1,7 +1,7 @@
 import { el } from '../dom.ts';
 import { t } from '../i18n.ts';
 import { switchedOff } from './announce.ts';
-import { arrangePanes, cellRects, isLayout, placeInPane, slotPrefix, readNamed, saveNamed, dropNamed, cleanWsName, staleSlotKeys, PRESET_KEYS, GRID_LAYOUTS, DESK_LAYOUTS, type GridLayout, type NamedWs } from './workspace-grid.ts';
+import { arrangePanes, cellRects, isLayout, placeInPane, slotPrefix, readNamed, saveNamed, packCharts, chartsOf, dropNamed, cleanWsName, staleSlotKeys, fitLayout, MAX_NAMED, PRESET_KEYS, GRID_LAYOUTS, DESK_LAYOUTS, type GridLayout, type NamedWs, type ChartSettings } from './workspace-grid.ts';
 
 /**
  * Ryuu Capital (directive 15 §2.1, 2026-12-08): the terminal's own tab bar. The Clean Chart, the Screener and the intelligence apps (Money
@@ -138,34 +138,56 @@ function rawGet(key: string): string | null { try { return localStorage.getItem(
 function rawSet(key: string, value: string): void { try { localStorage.setItem(key, value); } catch { /* storage off */ } }
 const slotOf = (tab: WsTab): string => tab.own ? tab.id : '';
 /** Save the open tabs, the layout and each chart's settings and indicators under `name` (replacing one of the same name). */
-export function saveWorkspace(name: string): 'saved' | 'name' | 'full' {
+export async function saveWorkspace(name: string): Promise<'saved' | 'name' | 'full' | 'many'> {
   if (!state || !cleanWsName(name)) return 'name';
-  const charts: NamedWs['charts'] = {};
-  for (const tab of state.tabs) if (tab.kind === 'chart') {
-    const pre = slotPrefix(slotOf(tab) || null), keep: NamedWs['charts'][string] = {};
+  const key = cleanWsName(name)!.toLowerCase();
+  if (named.length >= MAX_NAMED && !named.some(x => x.name.toLowerCase() === key)) return 'many';
+  const charts: ChartSettings = {}, ws = state;
+  for (const tab of ws.tabs) if (tab.kind === 'chart') {
+    const pre = slotPrefix(slotOf(tab) || null), keep: ChartSettings[string] = {};
     for (const k of PRESET_KEYS) { const v = rawGet(pre + k); if (v !== null) keep[k] = v; }
     charts[slotOf(tab)] = keep;
   }
-  const next = saveNamed(named, { name, at: Date.now(), ws: state, charts });
+  // Packed (several times smaller), or as they are where the browser cannot pack.
+  const z = await packCharts(charts);
+  const next = saveNamed(named, z ? { name, at: Date.now(), ws, z } : { name, at: Date.now(), ws, charts });
   if (!next) return 'full';
   named = next; store(NAMED_KEY, named); changed?.();
   return 'saved';
 }
 /** Open a named workspace: its charts' settings go back under their slots, then its tabs and layout (chart frames load afresh). */
-export function loadWorkspace(name: string): void {
+export async function loadWorkspace(name: string): Promise<void> {
   const w = named.find(x => x.name.toLowerCase() === name.toLowerCase());
   if (!w || !state) return;
-  if (!visitor()) for (const [slot, keys] of Object.entries(w.charts)) for (const [k, v] of Object.entries(keys)) if (typeof v === 'string') rawSet(slotPrefix(slot || null) + k, v);
+  const charts = await chartsOf(w);
+  if (!state) return;
+  if (!visitor()) for (const [slot, keys] of Object.entries(charts)) for (const [k, v] of Object.entries(keys)) if (typeof v === 'string') rawSet(slotPrefix(slot || null) + k, v);
   for (const [id, v] of views) if (id !== 'terminal') { v.querySelectorAll('iframe').forEach(f => frames.delete(f)); v.remove(); views.delete(id); }
   state = readWs(w.ws);
   pruneSlots();
   show();
 }
 /** Charts moved to windows of their own this visit: their slots stay in use. */
+/**
+ * Charts moved to windows of their own: their slots stay in use. Kept in the browser for a week (Tester, 2026-12-20: kept for the visit only,
+ * a window opened on an earlier visit lost its settings at the next "Back to the default"), so a window still open keeps them.
+ */
+const POPPED_KEY = 'ryuu-ws-popped', POPPED_MS = 7 * 86_400_000;
 const popped = new Set<string>();
+function readPopped(): void {
+  try {
+    const saved = JSON.parse(localStorage.getItem(POPPED_KEY) ?? '{}') as Record<string, number>, now = Date.now();
+    for (const [id, at] of Object.entries(saved)) if (typeof at === 'number' && now - at < POPPED_MS) popped.add(id);
+  } catch { /* none */ }
+}
+function notePopped(id: string): void {
+  popped.add(id);
+  try { const saved = JSON.parse(localStorage.getItem(POPPED_KEY) ?? '{}') as Record<string, number>, now = Date.now(), keep: Record<string, number> = {}; for (const [k, at] of Object.entries(saved)) if (typeof at === 'number' && now - at < POPPED_MS) keep[k] = at; keep[id] = now; localStorage.setItem(POPPED_KEY, JSON.stringify(keep)); } catch { /* storage off */ }
+}
 /** Remove the settings of Chart tabs no longer open (their copies live on in the saved workspaces). */
 function pruneSlots(): void {
-  if (!state || visitor()) return;
+  if (!state) return;
+  readPopped();
   const inUse = new Set([...popped, ...state.tabs.filter(t => t.own).map(t => t.id)]);
   try { const keys: string[] = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k) keys.push(k); } staleSlotKeys(keys, inUse).forEach(k => localStorage.removeItem(k)); } catch { /* storage off */ }
 }
@@ -227,15 +249,23 @@ function dropView(id: string): void {
 function cells(): { id: string; left: number; top: number; width: number; height: number }[] {
   if (!state) return [];
   const top = Math.round(bar?.getBoundingClientRect().bottom ?? 30), w = innerWidth, h = Math.max(0, innerHeight - top);
-  const g = state.grid;
-  if (!g) return [{ id: state.active, left: 0, top, width: w, height: h }];
-  return cellRects(g.layout, w, h).map((r, i) => ({ id: g.panes[i]!, ...r, top: r.top + top }));
+  const phone = (document.documentElement.dataset.layout ?? '').startsWith('phone');
+  // A phone shows the Desk alone (no tab bar): no other tab's frame is made, so none loads hidden in the background (Tester, 2026-12-20).
+  if (phone) return [{ id: 'terminal', left: 0, top, width: w, height: h }];
+  const g = state.grid, layout = g ? fitLayout(g.layout, w, phone) : '1';
+  if (!g || layout === '1') return [{ id: state.active, left: 0, top, width: w, height: h }];
+  // Drawn with fewer cells than chosen (a narrow screen): the focused tab stays on it.
+  const panes = layout === g.layout ? g.panes : [...new Set([...g.panes.slice(0, 2), state.active])].slice(-2);
+  return cellRects(layout, w, h).map((r, i) => ({ id: panes[i]!, ...r, top: r.top + top }));
 }
+/** The tabs on the screen at the last `show`, in cell order. */
+let drawnCells = '';
 function show(): void {
   if (!state || !list) return;
   if (state.grid || state.split) state = readWs(state);
   const active = state.tabs.find(t => t.id === state!.active) ?? state.tabs[0]!;
   const shown = cells(), on = new Set(shown.map(c => c.id)), multi = shown.length > 1;
+  drawnCells = shown.map(c => c.id).join(',');
   for (const t of state.tabs) if (t.kind !== 'terminal') {
     const v = on.has(t.id) ? viewOf(t) : views.get(t.id);
     if (!v) continue;
@@ -302,7 +332,7 @@ export function popOutUrl(kind: AppKind | 'terminal', slot?: string): string {
 }
 function popOut(t: WsTab): void {
   const w = open(popOutUrl(t.kind, t.own ? t.id : undefined), `ryuu-${t.id}`, 'popup,width=1400,height=860');
-  if (w && t.own) popped.add(t.id);
+  if (w && t.own) notePopped(t.id);
   if (w && t.kind !== 'terminal') close(t.id, true);
 }
 /** Split view: the active tab on the left half and `id` (an app tab, or the next one with '') on the right; null to go back to one. */
@@ -357,6 +387,8 @@ export function showTerminal(): void { activate('terminal'); }
 function activate(id: string): void {
   if (!state || state.active === id) return;
   const g = state.grid;
+  // The Desk in a layout that cannot show it (two stacked, four): beside the chart that had the focus, side by side (Tester, 2026-12-20).
+  if (g && id === 'terminal' && !DESK_LAYOUTS.includes(g.layout)) { state = readWs({ tabs: state.tabs, active: id, grid: { layout: '2v', panes: ['terminal', state.active] } }); show(); return; }
   state = g && !g.panes.includes(id) ? readWs({ tabs: state.tabs, active: id, grid: { layout: g.layout, panes: placeInPane(g.panes, state.active, id) } }) : { ...state, active: id };
   show();
 }
@@ -365,7 +397,7 @@ function close(id: string, keep = false): void {
   if (!state) return;
   dropView(id);
   const tab = state.tabs.find(t => t.id === id);
-  if (tab?.own && !keep && !visitor()) {
+  if (tab?.own && !keep) {
     const pre = slotPrefix(id), gone: string[] = [];
     try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k?.startsWith(pre)) gone.push(k); } gone.forEach(k => localStorage.removeItem(k)); } catch { /* storage off */ }
   }
@@ -431,7 +463,8 @@ export function mountWorkspaceTabs(app: HTMLElement): void {
     if (view) focusCell(view.dataset.tab); else if (target && app.contains(target) && !bar!.contains(target)) focusCell('terminal');
   }, true);
   new ResizeObserver(placeViews).observe(bar);
-  addEventListener('resize', placeViews);
+  // A width that crosses NARROW_PX, or the phone layout, changes which tabs are on the screen: drawn again then, else only moved.
+  addEventListener('resize', () => { if (cells().map(c => c.id).join(',') !== drawnCells) show(); else placeViews(); });
   // The frames follow the theme as it changes.
   new MutationObserver(tellFrames).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-palette', 'data-frame', 'data-theme'] });
   show();

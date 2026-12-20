@@ -5244,5 +5244,7 @@
  "No saved workspaces yet.": "Noch keine gespeicherten Arbeitsbereiche.",
  "Members can save workspaces to their account.": "Mitglieder können Arbeitsbereiche in ihrem Konto speichern.",
  "Saves the open tabs, the layout and each chart's settings, indicators and drawings. Kept in your account.": "Speichert die offenen Tabs, das Layout sowie Einstellungen, Indikatoren und Zeichnungen jedes Charts. In deinem Konto gespeichert.",
- "Back to the default (the Desk alone)": "Zurück zum Standard (nur der Desk)"
+ "Back to the default (the Desk alone)": "Zurück zum Standard (nur der Desk)",
+ "Shown as two side by side on a screen narrower than {px} px": "Auf einem Bildschirm schmaler als {px} px als zwei nebeneinander gezeigt",
+ "{n} workspaces are kept at most: delete one first.": "Höchstens {n} Arbeitsbereiche werden gespeichert: zuerst einen löschen."
 }

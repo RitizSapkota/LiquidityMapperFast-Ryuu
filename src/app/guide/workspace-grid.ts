@@ -52,6 +52,16 @@ export function layoutFor(layout: GridLayout, count: number): GridLayout {
 }
 /** The layouts the Desk (the terminal's own tab, whose page holds the tab bar) can share: it takes the left column, full height. */
 export const DESK_LAYOUTS: readonly GridLayout[] = ['1', '2v', '3'];
+/** Below this width (px) a layout of three or four cells is drawn as two side by side: each cell would be narrower than a phone's chart. */
+export const NARROW_PX = 1024;
+/**
+ * The layout drawn at a width (Tester, 2026-12-20): on a phone one tab (no cells, so no hidden charts load in the background), below
+ * NARROW_PX at most two side by side, else the layout chosen. The layout chosen is kept, and comes back on a wider screen.
+ */
+export function fitLayout(layout: GridLayout, width: number, phone: boolean): GridLayout {
+  if (phone) return '1';
+  return width < NARROW_PX && GRID_LAYOUTS[layout].length > 2 ? '2v' : layout;
+}
 /**
  * The cells of a layout for the open tabs: `fillPanes`, with the Desk kept to the first cell of a layout it can share and left out of the
  * others (where the focused tab, if it is the Desk, gives way to the first other tab). Returns the layout actually used and its tabs.
@@ -83,22 +93,28 @@ export const cleanSlot = (v: unknown): string | null => typeof v === 'string' &&
 /** The storage prefix of a chart's own keys: the old shared one with no slot. */
 export const slotPrefix = (slot: string | null): string => slot ? `ryuu-c2@${slot}:` : 'ryuu-c2:';
 /** The keys of a chart kept in a named workspace: its settings (coin, timeframe, chart type, layers), its indicators and its drawings. */
-export const PRESET_KEYS = ['hlm-app-v2', 'hlm-scripts-v1', 'hlm-drawings-v1'] as const;
+/** A chart's coin and the coin its saved choices were made on: its own in every Chart tab (ryuu-extras.ts `isolateSecondChart`). */
+export const CHART_COIN_KEYS: readonly string[] = ['lmf.coin', 'lmf.coin.saved'];
+export const PRESET_KEYS = ['hlm-app-v2', 'hlm-scripts-v1', 'hlm-drawings-v1', 'lmf.coin', 'lmf.coin.saved'] as const;
 /** The slot a storage key belongs to (null: not a slotted chart's key). */
 export const slotOfKey = (key: string): string | null => /^ryuu-c2@([A-Za-z0-9-]{1,40}):/.exec(key)?.[1] ?? null;
 /** The slotted keys no open Chart tab (nor a chart window of its own) uses any more: to be removed. */
 export const staleSlotKeys = (keys: readonly string[], inUse: ReadonlySet<string>): string[] => keys.filter(k => { const s = slotOfKey(k); return s !== null && !inUse.has(s); });
 /** Whether `key` is one of a slotted chart's settings, indicators or drawings (the keys that follow a member to any browser). */
-export const isSlotKey = (key: string): boolean => /^ryuu-c2@[A-Za-z0-9-]{1,40}:(hlm-app-v2|hlm-scripts-v1|hlm-drawings-v1)$/.test(key);
+export const isSlotKey = (key: string): boolean => /^ryuu-c2@[A-Za-z0-9-]{1,40}:(hlm-app-v2|hlm-scripts-v1|hlm-drawings-v1|lmf\.coin|lmf\.coin\.saved)$/.test(key);
 
 // ---- named workspaces -----------------------------------------------------------------------------------------------------------------------
 
+/** Each chart tab's saved settings by its slot ('' for the old shared one): storage key (without prefix) → value. */
+export type ChartSettings = Record<string, Partial<Record<(typeof PRESET_KEYS)[number], string>>>;
 export interface NamedWs<W = unknown> {
   name: string; at: number; ws: W;
-  /** Each chart tab's saved settings by its slot ('' for the old shared one): storage key (without prefix) → value. */
-  charts: Record<string, Partial<Record<(typeof PRESET_KEYS)[number], string>>>;
+  /** The charts' settings as they are (saves from before 2026-12-20's packing, or where the browser cannot pack). */
+  charts?: ChartSettings;
+  /** The charts' settings packed (`packCharts`): what a save holds. */
+  z?: string;
 }
-export const MAX_NAMED = 20, NAMED_LIMIT = 180_000;
+export const MAX_NAMED = 20, NAMED_LIMIT = 300_000;
 const nameOf = (v: unknown): string | undefined => { const n = typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 32) : ''; return n || undefined; };
 export { nameOf as cleanWsName };
 
@@ -110,22 +126,59 @@ export function readNamed<W>(saved: unknown, readWs: (v: unknown) => W): NamedWs
     const name = nameOf(x.name);
     if (!name || seen.has(name.toLowerCase()) || out.length >= MAX_NAMED) continue;
     seen.add(name.toLowerCase());
-    const charts: NamedWs['charts'] = {};
-    if (x.charts && typeof x.charts === 'object') for (const [slot, v] of Object.entries(x.charts as Record<string, unknown>)) {
-      if (slot !== '' && !cleanSlot(slot) || !v || typeof v !== 'object') continue;
-      const keep: NamedWs['charts'][string] = {};
-      for (const k of PRESET_KEYS) { const s = (v as Record<string, unknown>)[k]; if (typeof s === 'string') keep[k] = s; }
-      charts[slot] = keep;
-    }
-    out.push({ name, at: Number(x.at) || 0, ws: readWs(x.ws), charts });
+    const item: NamedWs<W> = { name, at: Number(x.at) || 0, ws: readWs(x.ws) };
+    if (typeof x.z === 'string' && x.z.startsWith(PACKED) && x.z.length <= NAMED_LIMIT) item.z = x.z;
+    else item.charts = readCharts(x.charts);
+    out.push(item);
   }
   return out;
 }
-/** Save (or replace, by name) a workspace; refused (null) when the list would grow past the size the account keeps. */
+/** Charts' settings as saved, cleaned: slots by name, and only the keys a workspace keeps. */
+export function readCharts(saved: unknown): ChartSettings {
+  const charts: ChartSettings = {};
+  if (saved && typeof saved === 'object') for (const [slot, v] of Object.entries(saved as Record<string, unknown>)) {
+    if (slot !== '' && !cleanSlot(slot) || !v || typeof v !== 'object') continue;
+    const keep: ChartSettings[string] = {};
+    for (const k of PRESET_KEYS) { const s = (v as Record<string, unknown>)[k]; if (typeof s === 'string') keep[k] = s; }
+    charts[slot] = keep;
+  }
+  return charts;
+}
+
+/**
+ * Packing (Ryuu, 2026-12-20, Tester: one four-chart workspace took 111,339 characters, its indicators alone 19,712 a chart, so the 180,000 the
+ * account keeps held one): the charts' settings as JSON, deflated and written in base64 behind a version mark. Settings repeat a great deal (the
+ * same indicator sources in every chart), so they pack many times smaller. Null where the browser has no CompressionStream: kept as they are.
+ */
+const PACKED = 'd1:';
+export async function packCharts(charts: ChartSettings): Promise<string | null> {
+  if (typeof CompressionStream === 'undefined') return null;
+  const bytes = new Uint8Array(await new Response(new Blob([JSON.stringify(charts)]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return PACKED + btoa(bin);
+}
+/** The charts' settings of a packed save; null when it cannot be read (damaged, or a browser with no DecompressionStream). */
+export async function unpackCharts(z: string): Promise<ChartSettings | null> {
+  if (!z.startsWith(PACKED) || typeof DecompressionStream === 'undefined') return null;
+  try {
+    const bin = atob(z.slice(PACKED.length)), bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const text = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'))).text();
+    return readCharts(JSON.parse(text));
+  } catch { return null; }
+}
+/** A named workspace's charts' settings, packed or not. */
+export const chartsOf = async (w: NamedWs): Promise<ChartSettings> => w.z ? await unpackCharts(w.z) ?? {} : w.charts ?? {};
+
+/** Save (or replace, by name) a workspace; refused (null) when the list would grow past the size the account keeps or past MAX_NAMED. */
 export function saveNamed<W>(list: readonly NamedWs<W>[], item: NamedWs<W>): NamedWs<W>[] | null {
   const name = nameOf(item.name);
   if (!name) return null;
-  const next = [{ ...item, name }, ...list.filter(x => x.name.toLowerCase() !== name.toLowerCase())].slice(0, MAX_NAMED);
+  const others = list.filter(x => x.name.toLowerCase() !== name.toLowerCase());
+  // A new name past MAX_NAMED is refused, never pushes the oldest out unasked.
+  if (others.length >= MAX_NAMED) return null;
+  const next = [{ ...item, name }, ...others];
   return JSON.stringify(next).length > NAMED_LIMIT ? null : next;
 }
 export const dropNamed = <W>(list: readonly NamedWs<W>[], name: string): NamedWs<W>[] => list.filter(x => x.name.toLowerCase() !== name.toLowerCase());

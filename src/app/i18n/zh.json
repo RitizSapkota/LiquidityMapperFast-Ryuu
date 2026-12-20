@@ -4998,5 +4998,7 @@
  "No saved workspaces yet.": "还没有保存的工作区。",
  "Members can save workspaces to their account.": "会员可以把工作区保存到账户。",
  "Saves the open tabs, the layout and each chart's settings, indicators and drawings. Kept in your account.": "保存打开的标签、布局以及每个图表的设置、指标和绘图。保存在你的账户中。",
- "Back to the default (the Desk alone)": "恢复默认（仅 Desk）"
+ "Back to the default (the Desk alone)": "恢复默认（仅 Desk）",
+ "Shown as two side by side on a screen narrower than {px} px": "屏幕窄于 {px} px 时显示为左右两格",
+ "{n} workspaces are kept at most: delete one first.": "最多保存 {n} 个工作区：请先删除一个。"
 }

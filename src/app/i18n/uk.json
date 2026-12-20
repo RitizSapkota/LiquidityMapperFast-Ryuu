@@ -5435,5 +5435,7 @@
  "No saved workspaces yet.": "Збережених робочих областей ще немає.",
  "Members can save workspaces to their account.": "Учасники можуть зберігати робочі області у своєму акаунті.",
  "Saves the open tabs, the layout and each chart's settings, indicators and drawings. Kept in your account.": "Зберігає відкриті вкладки, розкладку, налаштування, індикатори й малюнки кожного графіка. Зберігається у вашому акаунті.",
- "Back to the default (the Desk alone)": "Повернути типове (лише Desk)"
+ "Back to the default (the Desk alone)": "Повернути типове (лише Desk)",
+ "Shown as two side by side on a screen narrower than {px} px": "На екрані вужчому за {px} px показується як два поруч",
+ "{n} workspaces are kept at most: delete one first.": "Зберігається не більше {n} робочих просторів: спершу видаліть один."
 }

@@ -1,6 +1,6 @@
 import { el } from '../dom.ts';
 import { t, tn } from '../i18n.ts';
-import { GRID_LAYOUTS, LAYOUT_ORDER, DESK_LAYOUTS, type GridLayout } from './workspace-grid.ts';
+import { GRID_LAYOUTS, LAYOUT_ORDER, DESK_LAYOUTS, NARROW_PX, type GridLayout } from './workspace-grid.ts';
 import { layoutNow, pickLayout, namedNow, saveWorkspace, loadWorkspace, deleteWorkspace, defaultWorkspace, isVisitor } from './workspace-tabs.ts';
 
 /**
@@ -32,12 +32,16 @@ function render(anchor: HTMLElement, note = ''): void {
   for (const k of LAYOUT_ORDER) {
     const b = el('button', { type: 'button', class: 'wsm-layout', onclick: () => { pickLayout(k); render(anchor); } }, icon(k), el('span', { textContent: layoutName(k) }));
     b.setAttribute('aria-pressed', String(k === now));
+    // Three or four cells need a wide screen (workspace-grid.ts `fitLayout`): below it they are drawn as two side by side.
+    const narrow = innerWidth < NARROW_PX && GRID_LAYOUTS[k].length > 2;
+    if (narrow) b.classList.add('wsm-narrow');
     b.title = DESK_LAYOUTS.includes(k) ? layoutName(k) : `${layoutName(k)} · ${t('Chart and app tabs only: the Desk shares the side-by-side layouts')}`;
+    if (narrow) b.title += ` · ${t('Shown as two side by side on a screen narrower than {px} px', { px: NARROW_PX })}`;
     layouts.append(b);
   }
   const rows = list.map(w => {
-    const charts = Object.keys(w.charts).length;
-    const open = el('button', { type: 'button', class: 'wsm-open', onclick: () => { loadWorkspace(w.name); close(); } },
+    const charts = ((w.ws as { tabs?: { kind?: string }[] }).tabs ?? []).filter(x => x.kind === 'chart').length;
+    const open = el('button', { type: 'button', class: 'wsm-open', onclick: () => { void loadWorkspace(w.name); close(); } },
       el('b', { textContent: w.name }), el('span', { textContent: `${tn((w.ws as { tabs?: unknown[] }).tabs?.length ?? 1, '{n} tab', '{n} tabs')} · ${tn(charts, '{n} chart', '{n} charts')}` }));
     const del = el('button', { type: 'button', class: 'wsm-del', textContent: '×', onclick: () => {
       if (del.dataset.sure) { deleteWorkspace(w.name); render(anchor); return; }
@@ -48,12 +52,13 @@ function render(anchor: HTMLElement, note = ''): void {
   });
   const name = el('input', { type: 'text', class: 'wsm-name', maxLength: 32, placeholder: t('Name, e.g. Scalp BTC'), disabled: visitor }) as HTMLInputElement;
   name.setAttribute('aria-label', t('Workspace name'));
-  const save = (): void => {
-    const r = saveWorkspace(name.value);
-    render(anchor, r === 'saved' ? t('Saved "{name}".', { name: name.value.trim() }) : r === 'full' ? t('Too large to keep: delete a saved workspace first.') : t('Give it a name first.'));
+  const save = async (): Promise<void> => {
+    const r = await saveWorkspace(name.value);
+    if (!pop?.isConnected) return;
+    render(anchor, r === 'saved' ? t('Saved "{name}".', { name: name.value.trim() }) : r === 'many' ? t('{n} workspaces are kept at most: delete one first.', { n: 20 }) : r === 'full' ? t('Too large to keep: delete a saved workspace first.') : t('Give it a name first.'));
   };
-  name.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') save(); else if (e.key === 'Escape') close(); });
-  const saveBtn = el('button', { type: 'button', class: 'wsm-save', textContent: t('Save'), disabled: visitor, onclick: save });
+  name.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') void save(); else if (e.key === 'Escape') close(); });
+  const saveBtn = el('button', { type: 'button', class: 'wsm-save', textContent: t('Save'), disabled: visitor, onclick: () => void save() });
   pop.replaceChildren(
     el('h4', { textContent: t('Layout') }), layouts,
     el('p', { class: 'wsm-hint', textContent: t('Click a tab to show it in the outlined cell. Empty cells get new Chart tabs, each with its own coin, timeframe and indicators.') }),

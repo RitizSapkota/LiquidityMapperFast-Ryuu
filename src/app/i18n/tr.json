@@ -5232,5 +5232,7 @@
  "No saved workspaces yet.": "Henüz kayıtlı çalışma alanı yok.",
  "Members can save workspaces to their account.": "Üyeler çalışma alanlarını hesaplarına kaydedebilir.",
  "Saves the open tabs, the layout and each chart's settings, indicators and drawings. Kept in your account.": "Açık sekmeleri, düzeni ve her grafiğin ayarlarını, göstergelerini ve çizimlerini kaydeder. Hesabınızda saklanır.",
- "Back to the default (the Desk alone)": "Varsayılana dön (yalnızca Desk)"
+ "Back to the default (the Desk alone)": "Varsayılana dön (yalnızca Desk)",
+ "Shown as two side by side on a screen narrower than {px} px": "{px} px'den dar ekranlarda yan yana iki olarak gösterilir",
+ "{n} workspaces are kept at most: delete one first.": "En fazla {n} çalışma alanı saklanır: önce birini silin."
 }

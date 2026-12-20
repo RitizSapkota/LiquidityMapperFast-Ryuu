@@ -4998,5 +4998,7 @@
  "No saved workspaces yet.": "저장된 작업 공간이 아직 없습니다.",
  "Members can save workspaces to their account.": "회원은 작업 공간을 계정에 저장할 수 있습니다.",
  "Saves the open tabs, the layout and each chart's settings, indicators and drawings. Kept in your account.": "열린 탭, 레이아웃, 각 차트의 설정·지표·드로잉을 저장합니다. 계정에 보관됩니다.",
- "Back to the default (the Desk alone)": "기본값으로 돌아가기 (Desk만)"
+ "Back to the default (the Desk alone)": "기본값으로 돌아가기 (Desk만)",
+ "Shown as two side by side on a screen narrower than {px} px": "{px} px보다 좁은 화면에서는 좌우 두 칸으로 표시",
+ "{n} workspaces are kept at most: delete one first.": "작업 공간은 최대 {n}개까지 저장됩니다. 먼저 하나를 삭제하세요."
 }

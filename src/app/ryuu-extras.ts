@@ -1,5 +1,5 @@
 import type { Store } from './store.ts';
-import { cleanSlot, slotPrefix } from './guide/workspace-grid.ts';
+import { CHART_COIN_KEYS, cleanSlot, slotPrefix } from './guide/workspace-grid.ts';
 
 /**
  * Ryuu Capital (2026-12-05): three small switches around the chart.
@@ -33,7 +33,8 @@ export function isolateSecondChart(): void {
   if (!SECOND_CHART || typeof Storage === 'undefined') return;
   let ls: Storage;
   try { ls = window.localStorage; } catch { return; }
-  const own = (key: string): string => key.startsWith('hlm-') && !SHARED.has(key) ? PREFIX + key : key;
+  // Ryuu (2026-12-20, Tester): the coin too, so each Chart tab keeps its own after a reload (the coin list and its open times stay shared).
+  const own = (key: string): string => (key.startsWith('hlm-') && !SHARED.has(key)) || CHART_COIN_KEYS.includes(key) ? PREFIX + key : key;
   const proto = Storage.prototype, get = proto.getItem, set = proto.setItem, remove = proto.removeItem;
   // Ryuu (2026-12-15, owner): the free chart (a visitor with no account; the server marks the page `data-access="delayed"`) keeps its
   // settings for this visit only: nothing is written to the browser, so every visit starts from the defaults. Members' pages save as usual.
@@ -55,6 +56,8 @@ export function isolateSecondChart(): void {
     for (const k of gone) remove.call(ls, k);
     set.call(ls, RESET, '1');
   }
+  // A chart that has no coin of its own yet (new, or from before the coin was its own) starts on the Desk's.
+  for (const k of CHART_COIN_KEYS) { const desk = get.call(ls, k); if (get.call(ls, PREFIX + k) === null && desk !== null) set.call(ls, PREFIX + k, desk); }
   proto.getItem = function (this: Storage, key: string) { return get.call(this, this === ls ? own(String(key)) : key); };
   proto.setItem = function (this: Storage, key: string, value: string) { set.call(this, this === ls ? own(String(key)) : key, value); };
   proto.removeItem = function (this: Storage, key: string) { remove.call(this, this === ls ? own(String(key)) : key); };

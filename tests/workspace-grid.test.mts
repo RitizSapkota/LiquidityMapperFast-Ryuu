@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { staleSlotKeys, slotOfKey, GRID_LAYOUTS, LAYOUT_ORDER, cellRects, fillPanes, layoutFor, arrangePanes, placeInPane, cleanSlot, slotPrefix, isSlotKey, readNamed, saveNamed, dropNamed, MAX_NAMED, NAMED_LIMIT } from '../src/app/guide/workspace-grid.ts';
+import { staleSlotKeys, slotOfKey, GRID_LAYOUTS, LAYOUT_ORDER, cellRects, fillPanes, layoutFor, arrangePanes, placeInPane, cleanSlot, slotPrefix, isSlotKey, readNamed, saveNamed, dropNamed, MAX_NAMED, NAMED_LIMIT, fitLayout, NARROW_PX, packCharts, unpackCharts, chartsOf, PRESET_KEYS, type ChartSettings } from '../src/app/guide/workspace-grid.ts';
 
 test('every layout tiles the whole area once: cells cover it exactly, no overlap', () => {
   for (const k of LAYOUT_ORDER) {
@@ -84,4 +84,42 @@ test('named workspaces: cleaned, newest first, unique by name (case aside), at m
   assert.equal(saveNamed(s, { name: '   ', at: 4, ws: 0, charts: {} }), null);
   assert.equal(saveNamed(s, { name: 'Big', at: 4, ws: 0, charts: { '': { 'hlm-app-v2': 'x'.repeat(NAMED_LIMIT) } } }), null, 'too large to keep');
   assert.deepEqual(dropNamed(s, 'b').map(x => x.name), ['a']);
+});
+
+test('narrow screens draw three or four cells as two side by side, phones one tab; the layout chosen is kept', () => {
+  assert.equal(fitLayout('4', 1440, false), '4');
+  assert.equal(fitLayout('3', NARROW_PX, false), '3');
+  assert.equal(fitLayout('3', NARROW_PX - 1, false), '2v');
+  assert.equal(fitLayout('4', 768, false), '2v');
+  assert.equal(fitLayout('2h', 768, false), '2h', 'two cells stay as chosen');
+  for (const k of LAYOUT_ORDER) assert.equal(fitLayout(k, 1440, true), '1', `${k} on a phone`);
+});
+
+test('a chart\'s coin is its own slotted key, and a workspace keeps it', () => {
+  assert.ok(isSlotKey('ryuu-c2@chart-a:lmf.coin'));
+  assert.ok(isSlotKey('ryuu-c2@chart-a:lmf.coin.saved'));
+  assert.ok(!isSlotKey('ryuu-c2@chart-a:lmf.coins'), 'the coin list stays shared');
+  assert.ok(PRESET_KEYS.includes('lmf.coin'));
+});
+
+test('workspaces are packed: four charts with the same indicators fit many times over, and come back exactly', async () => {
+  // Indicator sources repeat in every chart, as on the page (19,712 characters a chart measured by the Tester).
+  const scripts = JSON.stringify(Array.from({ length: 12 }, (_, i) => ({ id: `ryuu-ind-${i}`, on: i < 3, source: `len = option(type=number, default=${10 + i})\nplot(sma($price.close, len), color="#3a7")\n`.repeat(20) })));
+  const charts: ChartSettings = {};
+  for (const [i, tf] of ['1h', '4h', '1d', '5m'].entries()) charts[i ? `chart-${i}` : ''] = { 'hlm-app-v2': JSON.stringify({ timeframe: tf, layer: 'heat', show: { bubbles: true } }), 'hlm-scripts-v1': scripts, 'lmf.coin': i === 2 ? '"ETH"' : '"BTC"' };
+  const raw = JSON.stringify(charts).length, z = (await packCharts(charts))!;
+  assert.ok(z.startsWith('d1:'));
+  assert.ok(z.length * 10 < raw, `packed ${z.length} of ${raw}`);
+  assert.deepEqual(await unpackCharts(z), charts);
+  let list: ReturnType<typeof saveNamed> = [];
+  for (let i = 0; i < MAX_NAMED; i++) list = saveNamed(list!, { name: `W${i}`, at: i, ws: { tabs: [] }, z });
+  assert.equal(list!.length, MAX_NAMED, 'twenty such workspaces fit');
+  assert.equal(saveNamed(list!, { name: 'One more', at: 99, ws: { tabs: [] }, z }), null, 'a twenty-first is refused, not the oldest dropped');
+  assert.equal(saveNamed(list!, { name: 'w3', at: 99, ws: { tabs: [] }, z })![0]!.name, 'w3', 'replacing one by name still works');
+  const back = readNamed(JSON.parse(JSON.stringify(list)), w => w);
+  assert.equal(back[0]!.z, z, 'kept packed');
+  assert.deepEqual(await chartsOf(back[0]!), charts);
+  assert.deepEqual(await chartsOf({ name: 'old', at: 0, ws: null, charts: { '': { 'hlm-app-v2': '{}' } } }), { '': { 'hlm-app-v2': '{}' } }, 'an unpacked save reads as it is');
+  assert.equal(await unpackCharts('d1:not base64!'), null, 'damaged: nothing');
+  assert.deepEqual(readNamed([{ name: 'X', at: 1, ws: null, z: 'zz' }], w => w)[0]!.charts, {}, 'an unknown packing is dropped');
 });
