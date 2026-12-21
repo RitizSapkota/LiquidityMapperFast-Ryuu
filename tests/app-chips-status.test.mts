@@ -50,6 +50,11 @@ test('the status says whether the data flows, how many venues are live, how old 
   assert.match(trouble.mark!.tip, /may be down/);
   assert.equal(trouble.recording, null); assert.equal(trouble.source, 'Server');
   assert.equal(statusInfo({ ...state, mark: { price: 0, asOf: 0 } }, [], 0, 'browser', now).mark, null);
+  // Ryuu (2026-12-21): the page's reader being up is not "live" while no exchange answers.
+  const none = [entry('a', 'error'), entry('b', 'error')];
+  assert.deepEqual(statusInfo(state, none, 0, 'browser', now).connection, { text: 'reconnecting', state: 'down' });
+  assert.deepEqual(statusInfo({ ...state, mark: { price: 0, asOf: 0 } }, none, 0, 'server', now).connection, { text: 'connecting', state: 'down' });
+  assert.equal(statusInfo(state, [entry('a', 'live'), entry('b', 'error')], 0, 'browser', now).connection.state, 'live');
   assert.equal(statusInfo(state, [], 0, 'browser', now).venues, null);
   assert.ok(STALE_PRICE_MS >= 10_000);
 });

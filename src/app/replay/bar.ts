@@ -185,6 +185,7 @@ export class ReplayBar {
         row(t('Footprint, CVD and delta:'), switchedOff('replayfiles') ? t('every venue for the hours we recorded (up to the last 48 hours); none before that.') : t('every venue for the hours we recorded (up to the last 48 hours). For any older date, Binance coins only, from Binance\'s free daily trade files; a day\'s file comes out the next morning (UTC). Other venues have only the hours we recorded.')),
         row(t('Heatmap:'), t('only where our recorder ran. Before that, or in a gap, the map is blank and says so.')),
         row(t('Order book ladder (DOM):'), t('cannot be replayed, nor can the profile column and the dot rows above the flow column.')),
+        row(t('Tape:'), t('does not follow the replay. It always shows live orders.')),
         // Practice is one of the replay tools the Office switch `flag_replaypro` hides: not named where its button is not shown (Tester, 2026-12-20).
         ...(replayPro() ? [row(t('Practice trades:'), t('pretend. A 0.05% fee per fill to start; nothing is sent to an exchange and nothing is saved.'))] : []),
         row(t('Sounds and alerts:'), t('off during a replay.'))),

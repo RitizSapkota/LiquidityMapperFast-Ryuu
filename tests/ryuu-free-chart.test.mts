@@ -69,7 +69,7 @@ test('about half of the tools are free (owner, 2026-12-20): the averages, oscill
   for (const k of ['ema', 'sma', 'vwap', 'bb', 'rsi', 'macd']) assert.ok(half.includes(k), k);
   for (const k of ['ofsig', 'leledc']) assert.ok(!half.includes(k), `${k} (order-flow signals) stays members-only`);
   const cc = fs.readFileSync('src/app/guide/clean-chart.ts', 'utf8'), css = fs.readFileSync('src/app/styles.css', 'utf8');
-  assert.match(cc, /if \(free && !half\) host\.rail\.remove\(\); else host\.openDraw\(\);/, 'the drawing rail on the half tier');
+  assert.match(cc, /if \(free && !half\) host\.rail\.remove\(\); else if \(!isPhone\(\)\) host\.openDraw\(\);/, 'the drawing rail on the half tier, not over a phone\'s chart');
   assert.match(cc, /cat\('Members',/, 'the members\' half shown, locked');
   // Free never gets the order-flow, overlay or cohort menus.
   assert.match(cc, /if \(free\) \{[\s\S]*?bar\.append\(market, h\('span', \{ class: 'cc-sep' \}\), tfs, chartType, h\('span', \{ class: 'cc-sep' \}\), indicators, look,/);

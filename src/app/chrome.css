@@ -747,5 +747,3 @@ html[data-material="glass"] .panel-tools { background: color-mix(in srgb, var(--
 :root[data-palette="jade"] .cc-liqkey { border-color: #b9d3cb; }
 :root[data-palette="jade"] .statusbar .status-conn[data-state="live"]::before { background: #3ddc97; }
 
-/* Ryuu Capital: upstream's Run locally button (an AI-assistant prompt to self-host the recorder) stays hidden. */
-.run-local-btn { display: none !important; }

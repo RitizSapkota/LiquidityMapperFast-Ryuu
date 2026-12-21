@@ -7,12 +7,12 @@ import { language, t } from '../i18n.ts';
 import { FREE_DAYS, PADDLE, PATREON, plusFree, plusOnSale, plusTiers } from './config.ts';
 
 /** The site's own address: buying, the terms and the other pages a seller owes are there, whoever serves the app (a copy served elsewhere too). */
-export const SITE = 'https://liquiditymapper.com/';
+export const SITE = 'https://ryuucapital.xyz/';
 /** The Plus page on the site (Paddle's checkout lives there alone), and the pages a seller owes its buyers. */
 export const SITE_PLUS = `${SITE}plus/`;
 export const SITE_LEGAL = { terms: `${SITE}terms/`, privacy: `${SITE}privacy/`, refunds: `${SITE}refunds/` } as const;
 /** The source code. */
-export const SOURCE = 'https://github.com/Karlheinzniebuhr/LiquidityMapperFast';
+export const SOURCE = `${SITE}terminal/licenses/`;
 
 const money = (usd: number): string => new Intl.NumberFormat(language(), { style: 'currency', currency: 'USD', maximumFractionDigits: Number.isInteger(usd) ? 0 : 2 }).format(usd);
 /**

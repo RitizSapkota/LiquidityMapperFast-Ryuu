@@ -83,7 +83,7 @@ export const offersReceipt = (restore: boolean = PLUS_RESTORE, onSale: () => boo
 /** How many keys a subscription holds at most (the server's limit): a newer one replaces the oldest, and no more are given within a day. */
 export const PLUS_KEYS = 5;
 /** Where a buyer writes about the page itself (billing questions go to Paddle, the seller of record). */
-export const PLUS_CONTACT = 'support@liquiditymapper.com';
+export const PLUS_CONTACT = 'support@ryuucapital.xyz';
 
 /** The page that sells Plus and restores it on another device, beside the app (the only page with a form or another site's script). */
 export const PLUS_PAGE = 'plus/';

@@ -31,11 +31,14 @@ export function sources(root: string = appRoot): Source[] {
 /** The text a call names, when it is a plain string. */
 const literal = (node: ts.Node | undefined): string | null => node && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) ? node.text : null;
 
+/** Ryuu (2026-12-21): the panels main.ts no longer loads. Their files stay for upstream merges; their words are in no pack, so none ships. */
+export const NOT_SHIPPED = /^(run-local\/|ai-connect\/|status-leads\.ts)/;
+
 /** Each text the page translates; for a count that changes the wording, `one` is its English singular (the key is the plural). */
 export function keysInSource(root: string = appRoot): Map<string, { one: string | null; english?: string }> {
   const keys = new Map<string, { one: string | null; english?: string }>();
   for (const { file, rel } of sources(root)) {
-    if (/^(i18n|boot\.ts)/.test(rel)) continue;
+    if (/^(i18n|boot\.ts)/.test(rel) || NOT_SHIPPED.test(rel)) continue;
     const sf = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
     (function visit(node: ts.Node): void {
       if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {

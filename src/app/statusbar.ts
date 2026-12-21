@@ -78,12 +78,22 @@ export interface StatusInfo {
   source: string;
 }
 
+/**
+ * Whether data is flowing. The page's own reader being up is not it: with the network gone it stays up and no exchange answers (Tester,
+ * 2026-12-21: a green "live" beside "0 of 11 venues live").
+ */
+export function connectionWords(state: Pick<AppState, 'status' | 'connected' | 'mark'>, v: { live: number; total: number }): StatusInfo['connection'] {
+  if (!state.connected) return { text: state.status, state: 'down' };
+  if (v.total > 0 && v.live === 0) return { text: state.mark.asOf > 0 ? t('reconnecting') : t('connecting'), state: 'down' };
+  return { text: state.status, state: 'live' };
+}
+
 /** Everything the status bar says, from what the page knows: pure, so the words are tested. */
 export function statusInfo(state: Pick<AppState, 'status' | 'connected' | 'mark' | 'marketId'>, entries: readonly VenueEntry[], recordedSince: number, kind: 'server' | 'browser', now: number, saving: SavingState = 'starting'): StatusInfo {
   const v = venueSummary(entries);
   const mark = state.mark.price > 0 ? (() => { const old = state.mark.asOf > 0 ? now - state.mark.asOf : 0; return { text: `${fmtPrice(state.mark.price)}${old > 5_000 ? ` · ${age(old)}` : ''}`, stale: old > STALE_PRICE_MS, tip: old > STALE_PRICE_MS ? t('The price has not changed for {age}: the feed behind it may be down.', { age: age(old) }) : t('The latest price of the market on screen.') }; })() : null;
   return {
-    connection: { text: state.status, state: state.connected ? 'live' : 'down' },
+    connection: connectionWords(state, v),
     venues: v.total ? { text: t('{live} of {total} venues live', { live: v.live, total: v.total }), tip: [...(v.trouble.length ? [t('Not drawing: {names}', { names: v.trouble.join(', ') })] : []), ...(v.trades.length ? [t('Trades reconnecting: {names}', { names: v.trades.join(', ') })] : [])].join('\n') || t('The venues you chose that are drawing now.'), state: v.live === v.total && !v.trades.length ? 'ok' : v.live ? 'some' : 'none' } : null,
     mark,
     recording: recordedSince > 0 ? t('Recording since {time}', { time: clock(recordedSince, now - recordedSince > 86_400_000) }) : null,
