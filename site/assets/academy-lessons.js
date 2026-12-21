@@ -412,7 +412,7 @@ window.RYUU_LESSONS = [
 <h3>Case A: it holds</h3>
 <ul>
 <li><b>14:02</b> Price taps 99,900. $9M is sold at that row within a minute.</li>
-<li><b>14:03</b> The bid there stays near $4M: it is being refilled. The low is 99,895, five dollars through.</li>
+<li><b>14:03</b> The bid there stays near $4M: it is being refilled. The low is 99,900: price has not traded below it.</li>
 <li><b>14:04</b> Sells on the tape get smaller. The minute closes at 99,950, above 99,940. The footprint shows the heaviest selling in the lowest rows and a close near the top.</li>
 <li><b>Decision:</b> the condition you wrote down is met. The plan is an entry near 99,950 with the stop at 99,780.</li>
 <li><b>After:</b> if price falls back to 99,900 and the bid is gone, the reason for the trade is gone too. You can leave before the stop.</li>
