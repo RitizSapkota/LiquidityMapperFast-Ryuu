@@ -3,6 +3,7 @@
 import { readMember, clearCookie, reviewCookie, sessionHint } from './_lib/member.js';
 import { db, settings, DEFAULTS, gateMode } from './_lib/db.js';
 import { lifeOffered } from './_lib/stripe.js';
+import { rulePath } from './_lib/path.js';
 
 const TERMINAL = /^\/terminal(\/|$)/;
 const PROTECTED = [/^\/licen[cs]es(\.html)?\/?$/, /^\/members(\.html)?\/?$/, /^\/discord(\.html)?\/?$/, /^\/chat(\.html)?\/?$/, /^\/account(\.html)?\/?$/];
@@ -86,26 +87,29 @@ export async function onRequest(context) {
 async function route(context) {
   const { request, env, next } = context;
   const url = new URL(request.url);
+  // Every access rule below tests `path`, never url.pathname: an encoded letter must not get round a lock (2026-12-21).
+  const path = rulePath(url.pathname);
+  if (path === null) return new Response('Bad address.', { status: 400, headers: { 'Cache-Control': 'no-store' } });
   // Ryuu Capital (2026-12-08): the site lives on ryuucapital.xyz only. Cloudflare's own addresses (ryuu-capital.pages.dev and each
   // deployment's <hash>.ryuu-capital.pages.dev) send every page visit there. Only GET and HEAD: a webhook posting to an old address still lands.
   if (url.hostname.endsWith('.pages.dev') && (request.method === 'GET' || request.method === 'HEAD')) {
     return new Response(null, { status: 301, headers: { Location: `https://ryuucapital.xyz${url.pathname}${url.search}`, 'Cache-Control': 'public, max-age=3600' } });
   }
   const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(url.hostname);
-  if (!local && PRIVATE.test(url.pathname) && !EXEMPT.test(url.pathname)) {
+  if (!local && PRIVATE.test(path) && !EXEMPT.test(path)) {
     if (BOTS.test(request.headers.get('User-Agent') || '')) return new Response('Forbidden.', { status: 403, headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
     const origin = request.headers.get('Origin');
-    if (url.pathname.startsWith('/api/') && !['GET', 'HEAD', 'OPTIONS'].includes(request.method) && origin && origin !== url.origin)
+    if (path.startsWith('/api/') && !['GET', 'HEAD', 'OPTIONS'].includes(request.method) && origin && origin !== url.origin)
       return new Response('Cross-site requests are not accepted.', { status: 403, headers: { 'Cache-Control': 'no-store' } });
   }
-  const gate = GATES.find(([, paths]) => paths.some((r) => r.test(url.pathname)));
+  const gate = GATES.find(([, paths]) => paths.some((r) => r.test(path)));
   if (gate) {
     const mode = gateMode(await settings(env), gate[0]);
     // Directive 25 §2: the public preview. Members get everything; anyone else gets the page with <html data-access="preview"> (the
     // page shows its preview and the locked card), the API's preview answer (it checks for itself), and never the full wallet list.
     if (mode === 'preview') {
       const who = await readMember(request, env);
-      if (!who.ok && /^\/data\/cohorts\.json$/.test(url.pathname)) return new Response('Members only.', { status: 401, headers: { 'Cache-Control': 'no-store' } });
+      if (!who.ok && /^\/data\/cohorts\.json$/.test(path)) return new Response('Members only.', { status: 401, headers: { 'Cache-Control': 'no-store' } });
       const served = await next();
       const res = new Response(served.body, served);
       res.headers.set('Cache-Control', 'private, no-store');
@@ -129,11 +133,11 @@ async function route(context) {
       return res;
     }
   }
-  const office = OFFICE.some((r) => r.test(url.pathname));
+  const office = OFFICE.some((r) => r.test(path));
   // The terminal's pages (/terminal/, its second chart and framed pages) are locked; its code files (open source) load for everyone.
-  const termPage = TERMINAL.test(url.pathname) && (/^\/terminal\/?$/.test(url.pathname) || url.pathname.endsWith('.html'));
+  const termPage = TERMINAL.test(path) && (/^\/terminal(\/index)?\/?$/.test(path) || path.endsWith('.html'));
   const terminal = termPage && (env.TERMINAL_PAYWALL === 'on' || (await settings(env)).terminal_paywall !== 'off');
-  const locked = office || terminal || PROTECTED.some((r) => r.test(url.pathname));
+  const locked = office || terminal || PROTECTED.some((r) => r.test(path));
   if (!locked) return next();
 
   let member = await readMember(request, env);
@@ -148,13 +152,13 @@ async function route(context) {
     // Ryuu (2026-12-10): password first. A member page opened by a member with no password yet goes to the account page to set one,
     // then on to where they were going. The ryuu_pw cookie (set once the account page sees a password) keeps this to one look-up.
     const html = request.method === 'GET' && (request.headers.get('Accept') || '').includes('text/html');
-    if (html && !member.owner && !member.review && !/^\/account(\.html)?\/?$/.test(url.pathname) && !/(^|;\s*)ryuu_pw=1/.test(request.headers.get('Cookie') || '')
+    if (html && !member.owner && !member.review && !/^\/account(\.html)?\/?$/.test(path) && !/(^|;\s*)ryuu_pw=1/.test(request.headers.get('Cookie') || '')
       && (await settings(env)).password_first !== 'off' && await noPassword(env, member)) {
       const to = new URL('/account', url.origin); to.searchParams.set('first', '1'); to.searchParams.set('next', url.pathname + url.search);
       return new Response(null, { status: 302, headers: { Location: to.toString(), 'Cache-Control': 'no-store', ...(member.refresh ? { 'Set-Cookie': member.refresh } : {}) } });
     }
     // Ryuu (2026-12-15, owner): a member who opens the free chart (/chart, or signs in from it) goes straight into the live terminal.
-    if (html && url.pathname.startsWith('/terminal') && url.searchParams.get('free') === '1') {
+    if (html && path.startsWith('/terminal') && url.searchParams.get('free') === '1') {
       return new Response(null, { status: 302, headers: { Location: new URL('/terminal/', url.origin).toString(), 'Cache-Control': 'no-store', ...(member.refresh ? { 'Set-Cookie': member.refresh } : {}) } });
     }
     const served = await next();
@@ -167,7 +171,7 @@ async function route(context) {
   const page = request.method === 'GET' && (request.headers.get('Accept') || '').includes('text/html');
   // Ryuu (2026-12-14, owner): the free public chart. The second chart (/chart, /terminal/?chart=2) opens for anyone who is not a member,
   // drawn behind live by the Back Office's delay (<html data-access="delayed">); the terminal itself stays members-only.
-  if (page && !office && /^\/terminal\/?$/.test(url.pathname) && url.searchParams.get('chart') === '2' && (await settings(env)).free_chart !== 'off') {
+  if (page && !office && /^\/terminal\/?$/.test(path) && url.searchParams.get('chart') === '2' && (await settings(env)).free_chart !== 'off') {
     const served = await next();
     const res = new Response(served.body, served);
     res.headers.set('Cache-Control', 'private, no-store');
