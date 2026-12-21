@@ -434,8 +434,9 @@ export function mountCleanChart(app: HTMLElement, host: CleanHost): void {
   host.rail.insertBefore(measure, sep); host.rail.insertBefore(risk, sep); host.rail.insertBefore(clear, sep);
   // On a phone the rail lies over the chart, so it waits for the chart's pencil (review 2026-12-21: it opened over the lower chart, half under the notice).
   if (free && !half) host.rail.remove(); else if (!isPhone()) host.openDraw();
+  // The toolbar's own notice says it on a member's computer; the free chart and a phone do not show that bar, so it is said here.
   const missing = coinChoice().notice;
-  if (missing) toast(missing.reason === 'unreadable' ? t('The coin list could not be read, so only BTC is offered.') : t('{coin} is not on the coin list, so the page is on BTC.', { coin: missing.coin }), { ms: 12_000 });
+  if (missing && (free || isPhone())) toast(missing.reason === 'unreadable' ? t('The coin list could not be read, so only BTC is offered.') : t('{coin} is not on the coin list, so the page is on BTC.', { coin: missing.coin }), { ms: 12_000 });
   host.fit();
 }
 

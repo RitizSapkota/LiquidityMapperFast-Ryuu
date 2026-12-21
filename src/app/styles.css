@@ -2937,6 +2937,7 @@ html[data-layout^="phone"] .wl-pin { display: none; }
 html[data-layout^="phone"] .delay-notice { bottom: 64px; gap: 8px; padding: 5px 6px 5px 10px; }
 /* The open drawing tools stand above the notice, not under it. */
 html[data-layout^="phone"].is-delayed .draw-rail.phone { bottom: 54px; }
+html[data-layout^="phone"].is-delayed .toast { bottom: 112px; }
 html[data-layout^="phone"] .delay-notice .dn-text, html[data-layout^="phone"] .delay-notice .dn-in { display: none; }
 /* The free chart leaves out what shows live prices of its own: the watchlist and the cross-venue strip (delayed.ts). */
 html.is-delayed :is(.wl-tab, .wl-panel, .xstrip-host) { display: none !important; }
@@ -3525,7 +3526,7 @@ html[data-layout^="phone"].xs-tabs :is(.dm-tab, .ct-tab, .tw-tab, .wl-tab).on { 
 /* Radar (guide/radar.ts) in the Pulse box: the ±5 % strip, then the nearest levels and the pull. */
 .deck-pulse .rd { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; height: 40px; overflow: hidden; }
 .deck-pulse .rd-title { height: 38px; writing-mode: vertical-rl; transform: rotate(180deg); font: 700 9px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); text-align: center; }
-.deck-pulse .rd-canvas { flex: 1 50 200px; min-width: 100px; max-width: 520px; width: 200px; height: 38px; display: block; }
+.deck-pulse .rd-canvas { flex: 1 9999 200px; min-width: 88px; max-width: 520px; width: 200px; height: 38px; display: block; }
 .deck-pulse .rd-text { display: grid; align-content: center; gap: 1px; font: 600 11px/1.25 var(--mono); white-space: nowrap; min-width: 0; }
 .deck-pulse .rd-line { overflow: hidden; text-overflow: ellipsis; }
 .deck-pulse .rd-line.up { color: var(--bid, #2ecc71); }
