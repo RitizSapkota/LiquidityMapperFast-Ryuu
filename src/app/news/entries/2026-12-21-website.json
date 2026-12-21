@@ -3,17 +3,17 @@
  "date": "2026-12-21",
  "kind": "new",
  "text": {
-  "en": "The website and member area got a tidy-up. A coin in the market lists now opens that coin's chart, or says it is not in the terminal. Pages fit phones better, every page starts in the Wall St look, and mistyped addresses get a helpful page. Not financial advice.",
-  "de": "Website und Mitgliederbereich wurden aufgeräumt. Ein Coin in den Marktlisten öffnet jetzt genau seinen Chart oder zeigt, dass er nicht im Terminal ist. Seiten passen besser aufs Handy, jede startet im Wall-St-Look, und falsch getippte Adressen führen zu einer Hilfeseite. Keine Finanzberatung.",
-  "es": "La web y el área de miembros están más ordenadas. Una moneda de las listas abre su propio gráfico o indica que no está en el terminal. Las páginas se ajustan mejor al móvil, todas empiezan con el estilo Wall St y las direcciones mal escritas llevan a una página útil. No es asesoramiento financiero.",
-  "fr": "Le site et l'espace membre ont été remis en ordre. Une crypto des listes ouvre son propre graphique, ou indique qu'elle n'est pas dans le terminal. Les pages s'adaptent mieux au téléphone, toutes démarrent dans le style Wall St, et une adresse mal tapée mène à une page utile. Pas un conseil financier.",
-  "it": "Sito e area membri sono stati riordinati. Una moneta nelle liste apre il proprio grafico oppure indica che non è nel terminale. Le pagine si adattano meglio al telefono, tutte partono con lo stile Wall St e gli indirizzi sbagliati portano a una pagina utile. Non è consulenza finanziaria.",
-  "ja": "ウェブサイトとメンバーエリアを整えました。マーケット一覧のコインはそのコインのチャートを開き、ターミナルにない場合はそう表示します。スマホで見やすくなり、全ページが Wall St の見た目で始まり、間違ったアドレスには案内ページが出ます。投資助言ではありません。",
-  "ko": "웹사이트와 회원 영역을 정리했습니다. 마켓 목록의 코인은 해당 코인의 차트를 열고, 터미널에 없으면 그렇게 표시합니다. 휴대폰 화면에 더 잘 맞고, 모든 페이지가 Wall St 테마로 시작하며, 잘못 입력한 주소에는 안내 페이지가 나옵니다. 투자 조언이 아닙니다.",
-  "pt": "O site e a área de membros foram arrumados. Uma moeda nas listas abre o seu próprio gráfico ou indica que não está no terminal. As páginas ajustam-se melhor ao telemóvel, todas começam no estilo Wall St e endereços mal escritos levam a uma página útil. Não é aconselhamento financeiro.",
-  "ru": "Сайт и раздел участника приведены в порядок. Монета в списках рынков открывает свой график или сообщает, что её нет в терминале. Страницы лучше подходят для телефона, все начинаются в стиле Wall St, а неверный адрес ведёт на страницу с подсказками. Не финансовый совет.",
-  "tr": "Web sitesi ve üye alanı düzenlendi. Piyasa listelerindeki bir coin artık kendi grafiğini açıyor ya da terminalde olmadığını söylüyor. Sayfalar telefona daha iyi uyuyor, hepsi Wall St görünümüyle başlıyor, yanlış yazılan adresler yardımcı bir sayfaya gidiyor. Yatırım tavsiyesi değildir.",
-  "uk": "Сайт і розділ учасника впорядковано. Монета у списках ринків відкриває свій графік або повідомляє, що її немає в терміналі. Сторінки краще пасують до телефона, усі починаються у стилі Wall St, а помилкова адреса веде на сторінку з підказками. Не фінансова порада.",
-  "zh": "网站和会员区已整理。市场列表中的币种会打开对应图表，若终端没有该币种则会说明。页面更适合手机，所有页面默认使用 Wall St 外观，输错的网址会显示帮助页面。不构成投资建议。"
+  "en": "The website and member area got a tidy-up. A coin in the market lists now opens that coin's chart, or says it is not in the terminal. Pages fit phones better and mistyped addresses get a helpful page. Not financial advice.",
+  "de": "Website und Mitgliederbereich wurden aufgeräumt. Ein Coin in den Marktlisten öffnet jetzt genau seinen Chart oder zeigt, dass er nicht im Terminal ist. Seiten passen besser aufs Handy und falsch getippte Adressen führen zu einer Hilfeseite. Keine Finanzberatung.",
+  "es": "La web y el área de miembros están más ordenadas. Una moneda de las listas abre su propio gráfico o indica que no está en el terminal. Las páginas se ajustan mejor al móvil y las direcciones mal escritas llevan a una página útil. No es asesoramiento financiero.",
+  "fr": "Le site et l'espace membre ont été remis en ordre. Une crypto des listes ouvre son propre graphique, ou indique qu'elle n'est pas dans le terminal. Les pages s'adaptent mieux au téléphone et une adresse mal tapée mène à une page utile. Pas un conseil financier.",
+  "it": "Sito e area membri sono stati riordinati. Una moneta nelle liste apre il proprio grafico oppure indica che non è nel terminale. Le pagine si adattano meglio al telefono e gli indirizzi sbagliati portano a una pagina utile. Non è consulenza finanziaria.",
+  "ja": "ウェブサイトとメンバーエリアを整えました。マーケット一覧のコインはそのコインのチャートを開き、ターミナルにない場合はそう表示します。スマホで見やすくなり、間違ったアドレスには案内ページが出ます。投資助言ではありません。",
+  "ko": "웹사이트와 회원 영역을 정리했습니다. 마켓 목록의 코인은 해당 코인의 차트를 열고, 터미널에 없으면 그렇게 표시합니다. 휴대폰 화면에 더 잘 맞고, 잘못 입력한 주소에는 안내 페이지가 나옵니다. 투자 조언이 아닙니다.",
+  "pt": "O site e a área de membros foram arrumados. Uma moeda nas listas abre o seu próprio gráfico ou indica que não está no terminal. As páginas ajustam-se melhor ao telemóvel e endereços mal escritos levam a uma página útil. Não é aconselhamento financeiro.",
+  "ru": "Сайт и раздел участника приведены в порядок. Монета в списках рынков открывает свой график или сообщает, что её нет в терминале. Страницы лучше подходят для телефона, а неверный адрес ведёт на страницу с подсказками. Не финансовый совет.",
+  "tr": "Web sitesi ve üye alanı düzenlendi. Piyasa listelerindeki bir coin artık kendi grafiğini açıyor ya da terminalde olmadığını söylüyor. Sayfalar telefona daha iyi uyuyor, yanlış yazılan adresler yardımcı bir sayfaya gidiyor. Yatırım tavsiyesi değildir.",
+  "uk": "Сайт і розділ учасника впорядковано. Монета у списках ринків відкриває свій графік або повідомляє, що її немає в терміналі. Сторінки краще пасують до телефона, а помилкова адреса веде на сторінку з підказками. Не фінансова порада.",
+  "zh": "网站和会员区已整理。市场列表中的币种会打开对应图表，若终端没有该币种则会说明。页面更适合手机，输错的网址会显示帮助页面。不构成投资建议。"
  }
 }

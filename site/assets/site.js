@@ -5,7 +5,7 @@
 
   /* ---------- Themes: tokens mirror the terminal's palettes (src/app/theme.ts) ---------- */
   const THEMES = {
-    obsidian: { label: 'Ryuu Obsidian', note: 'Teal night', frame: 'editor', bg: '#07090e', panel: '#0b0e15', panel2: '#10141d', text: '#e8edf7', muted: '#8f99ad', line: '#1c2230', accent: '#2bffb0', ui: '#3ad8ff', up: '#20e3a2', down: '#ff4d6d', gold: '#ffd166' },
+    obsidian: { label: 'Ryuu Obsidian', note: 'House theme', frame: 'editor', bg: '#07090e', panel: '#0b0e15', panel2: '#10141d', text: '#e8edf7', muted: '#8f99ad', line: '#1c2230', accent: '#2bffb0', ui: '#3ad8ff', up: '#20e3a2', down: '#ff4d6d', gold: '#ffd166' },
     ryuu:     { label: 'Ryuu Phosphor', note: 'Green terminal', frame: 'textmode', bg: '#030805', panel: '#06100a', panel2: '#0a170f', text: '#7dffb4', muted: '#3fbf78', line: '#12402a', accent: '#5cffa3', ui: '#2bff88', up: '#22d97a', down: '#ff7a6b', gold: '#ffe066' },
     midnight: { label: 'Midnight', note: 'Tokyo night', frame: 'editor', bg: '#1a1b26', panel: '#16161e', panel2: '#1f2030', text: '#c0caf5', muted: '#8089b3', line: '#292e42', accent: '#7aa2f7', ui: '#73daca', up: '#9ece6a', down: '#f7768e', gold: '#e6d36a' },
     velvet:   { label: 'Velvet', note: 'Violet night', frame: 'editor', bg: '#282a36', panel: '#21222c', panel2: '#2c2e3b', text: '#f8f8f2', muted: '#8491b6', line: '#44475a', accent: '#bd93f9', ui: '#8be9fd', up: '#50fa7b', down: '#ff5555', gold: '#f1fa8c' },
@@ -18,7 +18,7 @@
   const KEY = 'ryuu-site-theme', CUSTOM_KEY = 'ryuu-site-custom';
   const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
 
-  let current = THEMES.desk;
+  let current = THEMES.obsidian;
   function applyTheme(t) {
     current = t;
     const r = document.documentElement.style;
@@ -78,10 +78,9 @@
   function initialTheme() {
     const saved = store.get(KEY);
     if (saved === 'custom') { const c = loadCustom(); if (c) return { ...THEMES.obsidian, ...c, id: 'custom', label: 'Your theme' }; }
-    // Wall St is the first look of every page, from the front page to checkout (2026-12-21); a page may name another, and a visitor's own
-    // choice still wins.
+    // A page may name its own first theme (the front page: Wall St, <html data-default-theme="desk">); a visitor's own choice still wins.
     const first = document.documentElement.dataset.defaultTheme;
-    return THEMES[saved] ? withId(saved) : withId(THEMES[first] ? first : 'desk');
+    return THEMES[saved] ? withId(saved) : withId(THEMES[first] ? first : 'obsidian');
   }
 
   function buildSwatches() {
@@ -104,7 +103,7 @@
     }
     const dock = document.querySelector('[data-dock]');
     if (dock) {
-      for (const id of ['desk', 'obsidian', 'ryuu', 'midnight', 'daylight']) {
+      for (const id of ['obsidian', 'ryuu', 'midnight', 'amber', 'daylight']) {
         const t = THEMES[id], b = document.createElement('button');
         b.type = 'button'; b.dataset.themeId = id; b.title = t.label; b.setAttribute('aria-label', `Theme: ${t.label}`);
         b.style.background = `linear-gradient(135deg, ${t.bg} 45%, ${t.accent} 46%)`;
@@ -137,7 +136,7 @@
       store.set(CUSTOM_KEY, JSON.stringify(keep)); store.set(KEY, 'custom');
       flash('[data-save-theme]', 'Saved in this browser');
     });
-    document.querySelector('[data-reset-theme]')?.addEventListener('click', () => { applyTheme(withId('desk')); store.set(KEY, 'desk'); syncPickers(); });
+    document.querySelector('[data-reset-theme]')?.addEventListener('click', () => { applyTheme(withId('obsidian')); store.set(KEY, 'obsidian'); syncPickers(); });
     syncPickers();
   }
   function flash(sel, text) { const b = document.querySelector(sel); if (!b) return; const was = b.textContent; b.textContent = text; setTimeout(() => { b.textContent = was; }, 1600); }
@@ -610,8 +609,8 @@
   // Directive 11 §4: the Academy module cards say what each module has: an interactive walkthrough always, and a video once the owner adds one.
   (function moduleBadges() {
     const cards = document.querySelectorAll('a.lesson'); if (!cards.length) return;
-    const KEY = { 'Foundations': 'foundations', 'Reading the terminal': 'terminal', 'Auction theory': 'auction', 'Indicators': 'indicators', 'Risk and process': 'risk', 'Tools and journal': 'tools' };
-    const LESSONS = { foundations: ['market', 'perps', 'liquidations'], terminal: ['heatmap', 'orderflow'], auction: ['profile', 'auction', 'vwap', 'sessions'], indicators: ['indicators'], risk: ['sizing', 'expectancy', 'playbook', 'psychology', 'evidence'], tools: [] };
+    const KEY = { 'Foundations': 'foundations', 'Reading the terminal': 'terminal', 'Auction theory': 'auction', 'Indicators': 'indicators', 'Risk and process': 'risk', 'Setups and playbooks': 'setups', 'Institutional indicators': 'institutional', 'Execution': 'execution', 'Tools and journal': 'tools' };
+    const LESSONS = { setups: ['lob', 'amtvwap', 'sfp', 'sfpfvg', 'structure'], institutional: ['hull', 'leledc', 'confluence'], execution: ['orders', 'microstructure', 'reading'], foundations: ['market', 'perps', 'liquidations'], terminal: ['heatmap', 'orderflow'], auction: ['profile', 'auction', 'vwap', 'sessions'], indicators: ['indicators'], risk: ['sizing', 'expectancy', 'playbook', 'psychology', 'evidence'], tools: [] };
     const paint = (videos) => cards.forEach((c) => {
       const k = KEY[(c.querySelector('h4') || {}).textContent]; if (!k) return;
       const has = !!videos[k] || LESSONS[k].some((id) => videos[id]);

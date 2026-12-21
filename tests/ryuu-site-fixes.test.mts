@@ -34,11 +34,6 @@ test('every page search engines may list has a description, a sharing card and a
   }
 });
 
-test('every page starts in Wall St, before and after the theme script', () => {
-  assert.match(read('assets/site.js'), /THEMES\[first\] \? first : 'desk'/);
-  assert.match(read('assets/site.css'), /html:not\(\[data-theme-applied\]\) \{[^}]*--accent: #ff9900/);
-});
-
 test('a hidden link in the member menu stays hidden', () => {
   assert.match(read('assets/site.css'), /\.side nav a\[hidden\] \{ display: none; \}/);
   assert.match(read('members.html'), /href="\/office" class="owner-only" hidden/);
@@ -55,8 +50,4 @@ test('wording matches what the site and the terminal do', () => {
 test('the Office overview checks the film by its first bytes, never by downloading it', () => {
   assert.match(read('assets/office.js'), /videoCheck\(current\.hero_video \|\| DEFAULT_TOUR, true\)/);
   assert.match(read('assets/office.js'), /const audio = quick \? null :/);
-});
-
-test('every page with the site header loads the house typeface', () => {
-  for (const f of pages) if (/<body[^>]*data-public-nav/.test(read(f))) assert.match(read(f), /family=[^"]*Space\+Grotesk/, f);
 });

@@ -9,13 +9,6 @@
   --font-mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
   color-scheme: dark;
 }
-/* First paint, before site.js applies the visitor's theme: Wall St, the first look of every page. */
-html:not([data-theme-applied]) {
-  --bg: #000000; --panel: #0a0c0e; --panel-2: #101214; --text: #e6e9ed; --muted: #8f98a6; --line: #262c34;
-  --accent: #ff9900; --ui: #38bdf8; --up: #00e676; --down: #ff3b30; --gold: #ffd166; --bid: #00e676; --ask: #ff3b30;
-  --radius: 4px; --btn-radius: 3px; --font-display: 'Space Grotesk', system-ui, -apple-system, Segoe UI, sans-serif;
-  --primary-bg: var(--accent); --primary-ink: #000; --glow: none;
-}
 html[data-frame="textmode"] { --font-display: 'JetBrains Mono', ui-monospace, monospace; --font-body: 'JetBrains Mono', ui-monospace, monospace; --radius: 4px; }
 html[data-light="1"] { color-scheme: light; }
 
@@ -269,8 +262,8 @@ footer ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .lesson .tag { margin-left: auto; }
 .kv { display: grid; grid-template-columns: auto 1fr; gap: 8px 18px; font-size: 14px; } .kv dt { color: var(--muted); } .kv dd { margin: 0; }
 .card .kv .tag { position: static; }
-.discord { display: flex; gap: 16px; align-items: center; padding: 22px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--panel); }
-.discord svg { width: 44px; height: 44px; color: var(--accent); flex: none; }
+.discord { display: flex; gap: 16px; align-items: center; padding: 22px; border-radius: var(--radius); border: 1px solid var(--line); background: linear-gradient(135deg, color-mix(in srgb, #5865f2 18%, var(--panel)), var(--panel)); }
+.discord svg { width: 44px; height: 44px; color: #8b95ff; flex: none; }
 .discord h3 { margin: 0 0 4px; font: 600 17px var(--font-display); } .discord p { margin: 0; color: var(--muted); font-size: 14px; }
 .discord .btn { margin-left: auto; }
 @media (max-width: 600px) { .discord { flex-wrap: wrap; } .discord .btn { margin-left: 0; } }
