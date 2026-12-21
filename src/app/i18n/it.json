@@ -5497,11 +5497,12 @@
  "Shorts above, longs below": "Short sopra, long sotto",
  "1% ≈ {usd} of net buying": "1% ≈ {usd} di acquisto netto",
  "To reach: the net taker buying (above) or selling (below) a move that far has taken, from this chart's last {n} {tf} candles on Binance (it changes with the timeframe). Pays back: (liquidations + stops) ÷ To reach.": "Per arrivarci: l’acquisto (sopra) o la vendita (sotto) netta dei taker che un movimento così ha richiesto, dalle ultime {n} candele {tf} di questo grafico su Binance (cambia con il timeframe). Ripaga: (liquidazioni + stop) ÷ Per arrivarci.",
- "+Stops": "+Stops",
+ "+Stops": "+Stop",
  "−TP": "−TP",
- "Stops ÷ TP": "Stops ÷ TP",
- "+Stops: stop orders the move would set off on the way; they buy going up and sell going down, so they add to the move. −TP: take-profit orders the move would fill on the way; they trade against it. Stops ÷ TP: the first against the second.": "+Stops: ordini stop che il movimento farebbe scattare lungo la strada; comprano al rialzo e vendono al ribasso, quindi si sommano al movimento. −TP: ordini di take profit che il movimento eseguirebbe lungo la strada; vanno contro di esso. Stops ÷ TP: il primo contro il secondo.",
- "+Stops and −TP: a sample, the open stop and take-profit orders of the {n} most active tracked Hyperliquid wallets, not the whole market.": "+Stops e −TP: un campione, gli ordini stop e take profit aperti dei {n} wallet Hyperliquid seguiti più attivi, non tutto il mercato.",
+ "Stops ÷ TP": "Stop ÷ TP",
+ "+Stops: stop orders the move would set off on the way; they buy going up and sell going down, so they add to the move. −TP: take-profit orders the move would fill on the way; they trade against it. Stops ÷ TP: the first against the second.": "+Stop: ordini stop che il movimento farebbe scattare lungo la strada; comprano al rialzo e vendono al ribasso, quindi si sommano al movimento. −TP: ordini di take profit che il movimento eseguirebbe lungo la strada; vanno contro di esso. Stop ÷ TP: il primo contro il secondo.",
+ "+Stops and −TP: a sample, the open stop and take-profit orders of the {n} most active tracked Hyperliquid wallets, not the whole market.": "+Stop e −TP: un campione, gli ordini stop e take profit aperti dei {n} wallet Hyperliquid seguiti più attivi, non tutto il mercato.",
  "To reach follows a curve, $ = a × move^{b}, fitted to stretches of 1 to 16 candles of the same chart, whose typical moves reach {upTo} %; rows farther away extend it.": "Per arrivarci segue una curva, $ = a × movimento^{b}, adattata a tratti da 1 a 16 candele dello stesso grafico, i cui movimenti tipici arrivano a {upTo} %; le righe più lontane la prolungano.",
- "A table of what stands between the price and each level: liquidations, stops, take profits, and the net buying a move that far has taken.": "Una tabella di ciò che sta tra il prezzo e ogni livello: liquidazioni, stop, take profit e l’acquisto netto che un movimento così ampio ha richiesto."
+ "A table of what stands between the price and each level: liquidations, stops, take profits, and the net buying a move that far has taken.": "Una tabella di ciò che sta tra il prezzo e ogni livello: liquidazioni, stop, take profit e l’acquisto netto che un movimento così ampio ha richiesto.",
+ "Ratio, Pays back and the badges leave the sample out.": "Rapporto, Ripaga e i badge lasciano fuori il campione."
 }

@@ -5153,11 +5153,12 @@
  "Shorts above, longs below": "위는 숏, 아래는 롱",
  "1% ≈ {usd} of net buying": "1% ≈ 순매수 {usd}",
  "To reach: the net taker buying (above) or selling (below) a move that far has taken, from this chart's last {n} {tf} candles on Binance (it changes with the timeframe). Pays back: (liquidations + stops) ÷ To reach.": "도달 필요: 그만큼 움직이는 데 든 테이커 순매수(위) 또는 순매도(아래). 이 차트의 바이낸스 최근 {tf} 캔들 {n}개 기준(시간 프레임에 따라 달라짐). 회수율: (청산 + 스톱) ÷ 도달 필요.",
- "+Stops": "+스톱",
- "−TP": "−TP",
- "Stops ÷ TP": "스톱 ÷ TP",
- "+Stops: stop orders the move would set off on the way; they buy going up and sell going down, so they add to the move. −TP: take-profit orders the move would fill on the way; they trade against it. Stops ÷ TP: the first against the second.": "+스톱: 움직임이 도중에 발동시킬 스톱 주문. 오를 때는 매수, 내릴 때는 매도하므로 움직임을 키웁니다. −TP: 움직임이 도중에 체결시킬 익절 주문. 움직임과 반대로 거래합니다. 스톱 ÷ TP: 앞의 것과 뒤의 것의 비율.",
- "+Stops and −TP: a sample, the open stop and take-profit orders of the {n} most active tracked Hyperliquid wallets, not the whole market.": "+스톱과 −TP: 표본입니다. 추적 중인 Hyperliquid 지갑 중 가장 활발한 {n}개의 미체결 스톱·익절 주문이며, 시장 전체가 아닙니다.",
- "To reach follows a curve, $ = a × move^{b}, fitted to stretches of 1 to 16 candles of the same chart, whose typical moves reach {upTo} %; rows farther away extend it.": "도달 필요은 곡선 $ = a × 움직임^{b}를 따릅니다. 같은 차트의 캔들 1~16개 구간에 맞춘 것으로, 일반적인 움직임은 {upTo}%까지입니다. 더 먼 행은 곡선을 연장한 것입니다.",
- "A table of what stands between the price and each level: liquidations, stops, take profits, and the net buying a move that far has taken.": "가격과 각 레벨 사이에 있는 것을 보여 주는 표: 청산, 스톱, 익절, 그리고 그만큼의 움직임에 든 순매수."
+ "+Stops": "+손절",
+ "−TP": "−익절",
+ "Stops ÷ TP": "손절 ÷ 익절",
+ "+Stops: stop orders the move would set off on the way; they buy going up and sell going down, so they add to the move. −TP: take-profit orders the move would fill on the way; they trade against it. Stops ÷ TP: the first against the second.": "+손절: 움직임이 도중에 발동시킬 손절 주문. 오를 때는 매수, 내릴 때는 매도하므로 움직임을 키웁니다. −익절: 움직임이 도중에 체결시킬 익절 주문. 움직임과 반대로 거래합니다. 손절 ÷ 익절: 앞의 것과 뒤의 것의 비율.",
+ "+Stops and −TP: a sample, the open stop and take-profit orders of the {n} most active tracked Hyperliquid wallets, not the whole market.": "+손절과 −익절: 표본입니다. 추적 중인 Hyperliquid 지갑 중 가장 활발한 {n}개의 미체결 손절·익절 주문이며, 시장 전체가 아닙니다.",
+ "To reach follows a curve, $ = a × move^{b}, fitted to stretches of 1 to 16 candles of the same chart, whose typical moves reach {upTo} %; rows farther away extend it.": "도달 필요는 곡선 $ = a × 움직임^{b}를 따릅니다. 같은 차트의 캔들 1~16개 구간에 맞춘 것으로, 일반적인 움직임은 {upTo}%까지입니다. 더 먼 행은 곡선을 연장한 것입니다.",
+ "A table of what stands between the price and each level: liquidations, stops, take profits, and the net buying a move that far has taken.": "가격과 각 레벨 사이에 있는 것을 보여 주는 표: 청산, 스톱, 익절, 그리고 그만큼의 움직임에 든 순매수.",
+ "Ratio, Pays back and the badges leave the sample out.": "배율, 회수율, 배지에는 표본을 넣지 않습니다."
 }

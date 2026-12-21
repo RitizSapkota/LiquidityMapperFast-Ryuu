@@ -293,11 +293,16 @@ export function mountCohortLayers(store: Store, chart: RiskChart, levels?: () =>
     // Without Plus's stop and take-profit levels, the open stops and take profits of the most active tracked wallets fill those columns, said as a
     // sample (owner, 2026-12-21: "the TP and SL data like on the pic"; cohorts.js reads the trigger orders of the 48 most active accounts).
     const ordersFromSample = fromLevels && !(st!.stops && st!.takes) && !!v?.price && !!v.triggers.length && !switchedOff('levelorders');
+    // Ratio, Pays back and the badges stay on the levels' own figures: a sample's orders are never set against the whole market's liquidations
+    // (Tester, 2026-12-21: $78.3M of liquidations over a $946k sample take profit read "82.7×"). Stops ÷ TP only where both are of one source.
+    const ownStops = rows.map(r => r.stops);
+    let oneSource = true;
     if (fromLevels && v?.price && v.groups) {
       const byGroup = matrixRows(v, rows.map(r => r.step));
+      oneSource = !ordersFromSample || (!st!.stops && !st!.takes);
       rows.forEach((r, i) => {
         const g = byGroup[i]; r.mostly = g?.mostly ?? null; r.stopsMostly = g?.stopsMostly ?? null;
-        if (ordersFromSample && g) { if (!st!.stops) r.stops = g.stops; if (!st!.takes) r.tp = g.tp; r.ratio = r.tp ? (r.liq + r.stops) / r.tp : null; }
+        if (ordersFromSample && g) { if (!st!.stops) r.stops = g.stops; if (!st!.takes) r.tp = g.tp; }
       });
     }
     // The net buying (or selling) a move that far has taken, from this chart's own candles, and how much of it the forced orders on the way pay back.
@@ -312,20 +317,20 @@ export function mountCohortLayers(store: Store, chart: RiskChart, levels?: () =>
       const tr = h('tr', `${r.step > 0 ? 'up' : 'down'}${r.name ? ' named' : ''}`);
       const pct = `${r.step > 0 ? '+' : '−'}${r.name ? Math.abs(r.step).toFixed(2) : Math.abs(r.step)}%`, lvl = h('td', 'co-lvl');
       if (r.name) { const nm = h('b', 'co-name', r.name); if (r.color) nm.style.color = r.color; lvl.append(nm); }
-      const reach = curve ? curveReach(curve, r.step) : perPct ? Math.abs(r.step) * perPct.usd : 0, pays = reach && r.liq + r.stops > 0 ? (r.liq + r.stops) / reach : null;
+      const reach = curve ? curveReach(curve, r.step) : perPct ? Math.abs(r.step) * perPct.usd : 0, own = fromLevels ? r.liq + (ownStops[i] ?? 0) : r.liq + r.stops, pays = reach && own > 0 ? own / reach : null;
       tr.append(lvl, h('td', 'co-pct', pct), h('td', '', fmtPx(r.price)), h('td', 'co-liq', r.liq ? usd(r.liq) : '–'), h('td', '', r.liq ? coinFmt(r.coin) : '–'),
         h('td', 'co-who', r.mostly ? `${r.mostly.name} ${r.mostly.pct}%` : '–'), h('td', 'co-stop', r.stops ? `+${usd(r.stops)}` : '–'),
         h('td', 'co-who', r.stopsMostly ? `${r.stopsMostly.name} ${r.stopsMostly.pct}%` : '–'), h('td', 'co-tp', r.tp ? `−${usd(r.tp)}` : '–'),
         h('td', 'co-reach', reach ? `≈${usd(reach)}` : '–'), h('td', '', pays === null ? '–' : pays < 0.01 ? '<0.01×' : `${pays.toFixed(2)}×`),
-        h('td', '', !(r.liq + r.stops) ? '–' : r.ratio == null ? t('no TP') : `${r.ratio.toFixed(1)}×`),
-        h('td', '', r.tp && r.stops ? `${(r.stops / r.tp).toFixed(2)}×` : '–'));
+        h('td', '', !own ? '–' : r.ratio == null ? t('no TP') : `${r.ratio.toFixed(1)}×`),
+        h('td', '', oneSource && r.tp && r.stops ? `${(r.stops / r.tp).toFixed(2)}×` : '–'));
       const badge = h('td'); badge.append(r.badge ? h('span', `co-badge ${r.badge.toLowerCase()}`, badgeWord(r.badge)) : h('span', 'co-badge neutral', t('Neutral'))); tr.append(badge);
       tb.append(tr);
     });
     mBody.replaceChildren(tb);
     if (list.length) mBody.append(h('p', 'co-named-note', t('Named rows are the levels drawn and named at the chart\'s right edge.')));
     const rules = `${t('Running totals from the price to each level. Ratio: (liquidations + stops) ÷ take profits. Overweight / Extreme: 2× / 4× the average dollars per 1 % of move on that side.')} ${t('+Stops: stop orders the move would set off on the way; they buy going up and sell going down, so they add to the move. −TP: take-profit orders the move would fill on the way; they trade against it. Stops ÷ TP: the first against the second.')}`;
-    const sample = ordersFromSample || (!fromLevels && !!v?.triggers.length) ? ` ${t('+Stops and −TP: a sample, the open stop and take-profit orders of the {n} most active tracked Hyperliquid wallets, not the whole market.', { n: '48' })}` : '';
+    const sample = ordersFromSample || (!fromLevels && !!v?.triggers.length) ? ` ${t('+Stops and −TP: a sample, the open stop and take-profit orders of the {n} most active tracked Hyperliquid wallets, not the whole market.', { n: '48' })}${ordersFromSample ? ` ${t('Ratio, Pays back and the badges leave the sample out.')}` : ''}` : '';
     const source = fromLevels
       ? `${t('From the chart\'s liquidation, stop and take-profit levels (the traders chosen in Liq levels).')}${st!.stops && st!.takes ? '' : ` ${t('Stops and take profits come with Plus, once they are read.')}`}${v?.groups ? ` ${t('Mostly: the Hyperliquid wallet group behind the liquidations.')}` : ''}`
       : t('The 30 largest accounts of each Hyperliquid wallet group ({read} of {total} read).', { read: String(v!.accountsRead), total: String(v!.accountsTotal) });
@@ -334,7 +339,7 @@ export function mountCohortLayers(store: Store, chart: RiskChart, levels?: () =>
       : t('To reach and Pays back wait for candles that carry the taker buys (Binance).');
     mFoot.textContent = `${rules} ${reachRule} ${source}${sample} ${t('A read of the levels, not a forecast. Not financial advice.')}`;
     // The line under the table, as the reference keeps it in view: whose liquidations stand where, and the size of a 1 % move in dollars.
-    const lead = h('p', 'co-mlead', `${t('Shorts above, longs below')}${perPct ? ` · ${t('1% ≈ {usd} of net buying', { usd: usd(perPct.usd) })} (${store.state.timeframe})` : ''}`);
+    const lead = h('p', 'co-mlead', `${t('Shorts above, longs below')}${perPct ? ` · ${t('1% ≈ {usd} of net buying', { usd: usd(curve ? curveReach(curve, 1) : perPct.usd) })} (${store.state.timeframe})` : ''}`);
     mBody.append(lead);
   }
 
