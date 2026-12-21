@@ -1,0 +1,19 @@
+{
+ "id": "2026-12-21-replay-tape",
+ "date": "2026-12-21",
+ "kind": "fixed",
+ "text": {
+  "en": "Replay: the Tape does not follow it, and now says so above every view. The status bar says live only while at least one exchange answers. On a phone, the Chart page starts with the timeframes and Indicators, and the drawing tools open from the pencil instead of covering the chart.",
+  "de": "Wiedergabe: Das Tape folgt ihr nicht und sagt das jetzt über jeder Ansicht. Die Statusleiste zeigt Live nur, solange mindestens eine Börse antwortet. Am Handy beginnt die Chart-Seite mit Zeitrahmen und Indikatoren; die Zeichenwerkzeuge öffnen sich über den Stift, statt den Chart zu verdecken.",
+  "es": "Repetición: la Cinta no la sigue, y ahora lo dice sobre cada vista. La barra de estado dice en vivo solo mientras responda al menos un exchange. En el móvil, el gráfico empieza con los marcos temporales y los indicadores, y el dibujo se abre con el lápiz en vez de tapar el gráfico.",
+  "fr": "Relecture : le Ruban ne la suit pas et le dit désormais au-dessus de chaque vue. La barre d’état n’affiche en direct que si au moins une plateforme répond. Sur téléphone, le graphique commence par les unités de temps et les indicateurs ; le dessin s’ouvre avec le crayon, sans cacher le graphique.",
+  "it": "Replay: il Nastro non lo segue e ora lo dice sopra ogni vista. La barra di stato dice live solo se almeno un exchange risponde. Sul telefono il grafico inizia con i timeframe e gli indicatori, e gli strumenti di disegno si aprono dalla matita invece di coprire il grafico.",
+  "pt": "Repetição: a Fita não a segue e agora diz isso acima de cada vista. A barra de estado só diz ao vivo enquanto pelo menos uma corretora responder. No telemóvel, o gráfico começa pelos períodos e indicadores, e o desenho abre-se no lápis em vez de tapar o gráfico.",
+  "tr": "Tekrar oynatma: Şerit onu izlemez ve artık bunu her görünümün üstünde söyler. Durum çubuğu yalnızca en az bir borsa yanıt verirken canlı der. Telefonda grafik sayfası zaman dilimleri ve göstergelerle başlar; çizim araçları grafiği örtmek yerine kalemden açılır.",
+  "ru": "Повтор: Лента за ним не следует и теперь говорит об этом над каждым видом. Строка состояния пишет «вживую», только пока отвечает хотя бы одна биржа. На телефоне график начинается с таймфреймов и индикаторов, а рисование открывается карандашом и не закрывает график.",
+  "uk": "Повтор: Стрічка за ним не йде й тепер каже про це над кожним виглядом. Рядок стану пише «наживо», лише поки відповідає хоча б одна біржа. На телефоні графік починається з таймфреймів та індикаторів, а малювання відкривається олівцем і не закриває графік.",
+  "ja": "リプレイ：歩み値はリプレイに従わず、その旨をすべての表示の上に示すようになりました。ステータスバーは、少なくとも1つの取引所が応答している間だけライブと表示します。スマホのチャートは時間足とインジケーターから始まり、描画ツールは鉛筆から開きます。",
+  "ko": "리플레이: 테이프는 리플레이를 따르지 않으며, 이제 모든 보기 위에 이를 표시합니다. 상태 표시줄은 거래소가 하나라도 응답할 때만 실시간이라고 표시합니다. 휴대폰 차트는 시간 단위와 지표로 시작하고, 그리기 도구는 차트를 가리지 않고 연필로 엽니다.",
+  "zh": "回放：逐笔不跟随回放，现在每种视图上方都会说明。状态栏仅在至少一家交易所有响应时显示实时。手机图表页以时间周期和指标开头，绘图工具改由铅笔打开，不再遮住图表。"
+ }
+}

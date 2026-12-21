@@ -83,7 +83,12 @@ export function mountRadar(box: HTMLElement, store: Store, feed: RadarFeed): voi
     above.textContent = line(read.above, px, '↑'); below.textContent = line(read.below, px, '↓');
     const pull = read.pull === null ? t('Liquidations –') : Math.abs(read.pull - 0.5) < 0.05 ? t('Liquidations even') : read.pull >= 0.5 ? t('More above: {pct}%', { pct: String(Math.round(read.pull * 100)) }) : t('More below: {pct}%', { pct: String(Math.round((1 - read.pull) * 100)) });
     const regime = !gex || gex.flip === null ? '' : px < gex.flip ? ` · ${t('−γ moves can run')}` : ` · ${t('+γ moves damped')}`;
-    state.textContent = pull + regime;
+    // A line too long for the box is whole in its tip; the last one leaves its note there rather than end in dots (measured when it changes only).
+    above.dataset.tip = above.textContent ?? ''; below.dataset.tip = below.textContent ?? '';
+    if (state.dataset.tip !== pull + regime) {
+      state.dataset.tip = state.textContent = pull + regime;
+      if (regime && state.scrollWidth > state.clientWidth) state.textContent = pull;
+    }
     state.dataset.state = read.pull === null ? 'flat' : read.pull > 0.6 ? 'up' : read.pull < 0.4 ? 'down' : 'flat';
 
     // The strip: −5 % at the left, the price in the middle, +5 % at the right.

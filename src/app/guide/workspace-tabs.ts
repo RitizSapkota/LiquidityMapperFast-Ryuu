@@ -152,8 +152,8 @@ function parsed(text: string | null): unknown { try { return JSON.parse(text ?? 
 function save(): void {
   if (state && !visitor() && !frozen) {
     const text = JSON.stringify(openedAt ? { ...state, opened: openedAt } : state);
-    if (text !== baseText) { rawSet(KEY, text); baseText = text; }
-    base = copyOf(state);
+    // Not written (the browser is full): the last read stays the base, or the next look would take this window's new tab for one closed elsewhere.
+    if (text === baseText || rawSet(KEY, text)) { baseText = text; base = copyOf(state); }
     // The tab and layout this window shows, for its own reload: the saved list carries the last window's.
     try { sessionStorage.setItem(WS_VIEW_KEY, JSON.stringify({ active: state.active, grid: state.grid })); } catch { /* storage off */ }
   }
@@ -264,7 +264,7 @@ export async function restoreKept(z: unknown): Promise<void> {
   storeKept(addKept(readKept(parsed(rawGet(KEPT_KEY)), readWs), k));
 }
 function rawGet(key: string): string | null { try { return localStorage.getItem(key); } catch { return null; } }
-function rawSet(key: string, value: string): void { try { localStorage.setItem(key, value); } catch { /* storage off */ } }
+function rawSet(key: string, value: string): boolean { try { localStorage.setItem(key, value); return true; } catch { return false; } }
 const slotOf = (tab: WsTab): string => tab.own ? tab.id : '';
 /** Save the open tabs, the layout and each chart's settings and indicators under `name` (replacing one of the same name). */
 export async function saveWorkspace(name: string): Promise<'saved' | 'name' | 'full' | 'many'> {

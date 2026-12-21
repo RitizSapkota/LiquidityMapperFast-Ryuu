@@ -350,9 +350,9 @@ html[data-layout="desktop"] .side-head > .pane-tools { position: static; flex: n
 /* The break after the first line (zero high, so the two gaps around it set the first line off from the controls): what the first line does not take starts the next one. */
 html[data-layout="desktop"] .side-head > .side-break { display: block; order: 3; flex: 1 0 100%; height: 0; }
 html[data-layout="desktop"] .side-head > :not(.grip, strong, button.help, .pane-tools, .side-break) { order: 4; }
-html[data-layout] .pane-head :is(.pane-x, .pane-more, .pane-range, .pane-max, .pane-add, .pane-data) { position: relative; width: 20px; height: 20px; min-height: 0; padding: 0; font-size: 0; line-height: 0; color: var(--muted); }
+html[data-layout] :is(.pane-head, .news-col-head) :is(.pane-x, .pane-more, .pane-range, .pane-max, .pane-add, .pane-data) { position: relative; width: 20px; height: 20px; min-height: 0; padding: 0; font-size: 0; line-height: 0; color: var(--muted); }
 html[data-layout] .pane-head .pane-x { --cross: 9px; }
-html[data-layout] .pane-head :is(.pane-x, .pane-more, .pane-range, .pane-max, .pane-add, .pane-data):hover { color: var(--text); }
+html[data-layout] :is(.pane-head, .news-col-head) :is(.pane-x, .pane-more, .pane-range, .pane-max, .pane-add, .pane-data):hover { color: var(--text); }
 /* A pane's Range button (range/tool.ts paneButton) before its menu: the dashed box the map's Select wears; lit in the accent while armed from it or showing its summary. */
 html[data-layout="desktop"] .pane-head.has-tools:has(> .pane-tools > .pane-range) { padding-right: calc(76px + var(--data-room, 0px)); }
 html[data-layout="desktop"] .pane-head.has-tools:has(> .pane-tools > .pane-max) { padding-right: calc(76px + var(--data-room, 0px)); }
@@ -430,7 +430,7 @@ html[data-bar="compact"] .toast { bottom: 76px; }
   html[data-layout="desktop"] .pane-head.has-tools:has(> .pane-tools > .pane-add:not([hidden])) { padding-right: calc(108px + var(--data-room, 0px)); }
   html[data-layout="desktop"] .pane-head.has-tools:has(> .pane-tools > .pane-add:not([hidden])):has(> .pane-tools > :is(.pane-range, .pane-max)) { padding-right: calc(140px + var(--data-room, 0px)); }
   html[data-layout="desktop"] .pane-head.has-tools:has(> .pane-tools > .pane-add:not([hidden])):has(> .pane-tools > .pane-range):has(> .pane-tools > .pane-max) { padding-right: calc(172px + var(--data-room, 0px)); }
-  html[data-layout] .pane-head :is(.pane-x, .pane-more, .pane-range, .pane-max, .pane-add, .pane-data) { width: 30px; height: 30px; }
+  html[data-layout] :is(.pane-head, .news-col-head) :is(.pane-x, .pane-more, .pane-range, .pane-max, .pane-add, .pane-data) { width: 30px; height: 30px; }
   html[data-layout] .pane-head .pane-x { --cross: 12px; }
   :is(.pane-more, .pane-range)::before { width: 18px; height: 18px; }
   :is(.pane-max, .pane-add, .pane-data)::before { width: 16px; height: 16px; }
@@ -2935,6 +2935,8 @@ html[data-layout^="phone"] .wl-pin { display: none; }
 .delay-notice .dn-in { color: var(--text); border: 1px solid var(--line); }
 .delay-notice .dn-in:hover { background: color-mix(in srgb, var(--text) 7%, transparent); }
 html[data-layout^="phone"] .delay-notice { bottom: 64px; gap: 8px; padding: 5px 6px 5px 10px; }
+/* The open drawing tools stand above the notice, not under it. */
+html[data-layout^="phone"].is-delayed .draw-rail.phone { bottom: 54px; }
 html[data-layout^="phone"] .delay-notice .dn-text, html[data-layout^="phone"] .delay-notice .dn-in { display: none; }
 /* The free chart leaves out what shows live prices of its own: the watchlist and the cross-venue strip (delayed.ts). */
 html.is-delayed :is(.wl-tab, .wl-panel, .xstrip-host) { display: none !important; }
@@ -3523,7 +3525,7 @@ html[data-layout^="phone"].xs-tabs :is(.dm-tab, .ct-tab, .tw-tab, .wl-tab).on { 
 /* Radar (guide/radar.ts) in the Pulse box: the ±5 % strip, then the nearest levels and the pull. */
 .deck-pulse .rd { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; height: 40px; overflow: hidden; }
 .deck-pulse .rd-title { height: 38px; writing-mode: vertical-rl; transform: rotate(180deg); font: 700 9px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); text-align: center; }
-.deck-pulse .rd-canvas { flex: 1 1 200px; min-width: 120px; max-width: 520px; width: 200px; height: 38px; display: block; }
+.deck-pulse .rd-canvas { flex: 1 50 200px; min-width: 100px; max-width: 520px; width: 200px; height: 38px; display: block; }
 .deck-pulse .rd-text { display: grid; align-content: center; gap: 1px; font: 600 11px/1.25 var(--mono); white-space: nowrap; min-width: 0; }
 .deck-pulse .rd-line { overflow: hidden; text-overflow: ellipsis; }
 .deck-pulse .rd-line.up { color: var(--bid, #2ecc71); }

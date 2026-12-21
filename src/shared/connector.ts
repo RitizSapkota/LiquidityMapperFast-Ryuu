@@ -177,10 +177,11 @@ export abstract class BookConnector {
   /** Whether trades are being received now: the connection is live and, where they are watched, they are too. */
   get tradesLive(): boolean { return this.state === 'live' && (this.trades === null || this.trades.state === 'live'); }
   /**
-   * Up to when the trades were listened to, for the coverage record once they are not live: a connection's last message, or, while the
-   * connection lives on without them, their last trade (the time since says nothing: 1 when none ever came).
+   * Up to when the trades were listened to, for the coverage record once they are not live: a connection's last message, or, while their
+   * own watch does not call them live, their last trade, whatever the connection does: a stream of its own is reopened in the same moment it is
+   * found silent, and its keepalive answers had kept `lastUpdate` fresh until then (the time since says nothing: 1 when none ever came).
    */
-  get tradesThrough(): number { return this.state === 'live' && this.trades && this.trades.state !== 'live' ? this.trades.lastTrade || 1 : this.lastUpdate; }
+  get tradesThrough(): number { return this.trades && this.trades.state !== 'live' ? this.trades.lastTrade || 1 : this.lastUpdate; }
 
   /** How long the feed may stay silent before it is reconnected; the book is withheld a little after that. */
   protected silenceMs(): number { return SILENCE_MS; }

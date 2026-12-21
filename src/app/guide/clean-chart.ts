@@ -392,15 +392,8 @@ export function mountCleanChart(app: HTMLElement, host: CleanHost): void {
     bar.append(market, h('span', { class: 'cc-sep' }), tfs, chartType, h('span', { class: 'cc-sep' }), indicators, look, h('span', { class: 'cc-fill' }), shot);
   } else bar.append(market, h('span', { class: 'cc-sep' }), tfs, chartType, h('span', { class: 'cc-sep' }), indicators, flow, overlays, cohorts, look, h('span', { class: 'cc-fill' }), presets, layouts, logSetup, shot, gear, back);
   if (isPhone()) {
-    // What a phone's first screen has room for comes first: the timeframes, the indicators, drawing; the rest is a swipe away.
-    bar.classList.add('cc-phone');
-    const first: HTMLElement[] = [tfs, indicators];
-    if (!free || half) {
-      const draw = h('button', { type: 'button', class: 'cc-btn', title: 'Drawing tools' }, icon('<path d="M4 20l4-1 11-11-3-3L5 16z"/>'), h('span', {}, 'Draw'));
-      draw.onclick = () => host.openDraw();
-      first.push(draw);
-    }
-    bar.prepend(...first);
+    // What a phone's first screen has room for comes first: the timeframes and the indicators (the chart has its own pencil); the rest is a swipe away.
+    bar.prepend(tfs, indicators);
   }
   app.prepend(bar);
 
@@ -439,7 +432,7 @@ export function mountCleanChart(app: HTMLElement, host: CleanHost): void {
   const sep = host.rail.querySelector('.draw-sep');
   host.rail.prepend(cross);
   host.rail.insertBefore(measure, sep); host.rail.insertBefore(risk, sep); host.rail.insertBefore(clear, sep);
-  // On a phone the rail lies over the chart, so it waits for its button (review 2026-12-21: it opened over the lower chart, half under the notice).
+  // On a phone the rail lies over the chart, so it waits for the chart's pencil (review 2026-12-21: it opened over the lower chart, half under the notice).
   if (free && !half) host.rail.remove(); else if (!isPhone()) host.openDraw();
   const missing = coinChoice().notice;
   if (missing) toast(missing.reason === 'unreadable' ? t('The coin list could not be read, so only BTC is offered.') : t('{coin} is not on the coin list, so the page is on BTC.', { coin: missing.coin }), { ms: 12_000 });

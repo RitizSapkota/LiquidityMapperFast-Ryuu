@@ -171,6 +171,18 @@ test('Binance trades: a stream that answers and carries nothing is reconnected, 
   c.stop();
 }));
 
+test('Binance trades: a stream that goes silent while it still answers was listened to up to its last trade, not its last answer', () => withNet(({ sockets, clock }) => {
+  const c = new BinancePerpTrades(); c.start(); const s = sockets[0]!; s.onopen!();
+  const answer = (): void => s.say({ result: ['btcusdt@aggTrade'], id: 1 });
+  answer();
+  for (let i = 1; i <= 300; i++) { clock.now += 1_000; s.say({ e: 'aggTrade', a: i, p: '100', q: '1', T: clock.now, m: false }); if (i % 5 === 0) c.check(clock.now); }
+  const last = clock.now;
+  for (let i = 1; i <= 100 && c.failures === 0; i++) { clock.now += 1_000; if (i % 10 === 0) answer(); if (i % 5 === 0) c.check(clock.now); }
+  assert.equal(c.failures, 1, 'reopened'); assert.notEqual(c.state, 'live'); assert.ok(c.lastUpdate > last, 'the answers kept the connection fresh');
+  assert.equal(c.tradesThrough, last);
+  c.stop();
+}));
+
 test('a page that slept is not a market that went silent', () => {
   const w = new TradeWatch(); w.opened(T0); w.answered(T0);
   for (let i = 1; i <= 200; i++) w.traded(T0 + i * 1_000);

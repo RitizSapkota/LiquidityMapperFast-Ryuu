@@ -26,6 +26,10 @@ const HEAT_OFF = 'hlm-ryuu-heat-off', SIMPLE = 'hlm-ryuu-simple', STARTED = 'hlm
 /** Read once and kept: the heatmap asks every frame. */
 let heatIsOff: boolean | null = null;
 
+/** A key as this chart keeps it in the browser: what another window's `storage` event names (its own reads and writes are given the prefix). */
+export const storedAs = (key: string): string => SECOND_CHART ? ownKey(key) : key;
+function ownKey(key: string): string { return (key.startsWith('hlm-') && !SHARED.has(key)) || CHART_COIN_KEYS.includes(key) ? PREFIX + key : key; }
+
 /** The page's own storage read without the second chart's prefix (the Desk's keys, for `syncVenues`). */
 let rawGet: ((key: string) => string | null) | null = null;
 /** Run before anything reads storage (boot.ts): in the second chart, its keys are its own. */
@@ -34,7 +38,7 @@ export function isolateSecondChart(): void {
   let ls: Storage;
   try { ls = window.localStorage; } catch { return; }
   // Ryuu (2026-12-20, Tester): the coin too, so each Chart tab keeps its own after a reload (the coin list and its open times stay shared).
-  const own = (key: string): string => (key.startsWith('hlm-') && !SHARED.has(key)) || CHART_COIN_KEYS.includes(key) ? PREFIX + key : key;
+  const own = ownKey;
   const proto = Storage.prototype, get = proto.getItem, set = proto.setItem, remove = proto.removeItem;
   // Ryuu (2026-12-15, owner): the free chart (a visitor with no account; the server marks the page `data-access="delayed"`) keeps its
   // settings for this visit only: nothing is written to the browser, so every visit starts from the defaults. Members' pages save as usual.
@@ -56,10 +60,10 @@ export function isolateSecondChart(): void {
     const keep = new Set([PREFIX + 'hlm-drawings-v1', PREFIX + 'hlm-ryuu-clean-layouts']), gone: string[] = [];
     for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (k && k.startsWith(PREFIX) && !keep.has(k)) gone.push(k); }
     for (const k of gone) remove.call(ls, k);
-    set.call(ls, RESET, '1');
+    try { set.call(ls, RESET, '1'); } catch { /* full: asked again at the next opening */ }
   }
   // A chart that has no coin of its own yet (new, or from before the coin was its own) starts on the Desk's.
-  for (const k of CHART_COIN_KEYS) { const desk = get.call(ls, k); if (get.call(ls, PREFIX + k) === null && desk !== null) set.call(ls, PREFIX + k, desk); }
+  for (const k of CHART_COIN_KEYS) { const desk = get.call(ls, k); if (get.call(ls, PREFIX + k) === null && desk !== null) try { set.call(ls, PREFIX + k, desk); } catch { /* full: this visit reads the default */ } }
   proto.getItem = function (this: Storage, key: string) { return get.call(this, this === ls ? own(String(key)) : key); };
   proto.setItem = function (this: Storage, key: string, value: string) { set.call(this, this === ls ? own(String(key)) : key, value); };
   proto.removeItem = function (this: Storage, key: string) { remove.call(this, this === ls ? own(String(key)) : key); };
