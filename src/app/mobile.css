@@ -1073,3 +1073,6 @@ html[data-ios-app][data-layout="phone"] .dock { padding-bottom: max(6px, calc(va
 html[data-ios-app][data-layout="phone"] .phone-bar { bottom: calc(53px + max(6px, calc(var(--safe-b) - 14px))); }
 /* Its side panels (Wallets, Watchlist, Chat, DOM) start below that band too, or their titles and close keys stood under the status bar. */
 html[data-ios-app] :is(.tw-panel, .wl-panel, .ct-panel, .dm-panel) { top: calc(var(--safe-t, 0px) + 40px); bottom: var(--safe-b, 0px); border-top: 1px solid var(--line); }
+
+/* Ryuu (owner, 2026-12-21): on a phone the desk chat opens as a full-width sheet, not a 340 px drawer over three quarters of the chart. */
+html[data-layout="phone"] .ct-panel { width: 100vw; max-width: 100vw; border-left: 0; box-shadow: none; }

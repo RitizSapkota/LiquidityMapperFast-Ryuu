@@ -359,6 +359,13 @@ body[data-public-nav] .nav-cta { flex-wrap: wrap; justify-content: flex-end; ali
 /* The landing page's top bar carries Products ▾ too: fold the section links a little earlier so nothing is cut off. */
 @media (max-width: 1180px) { body[data-products] .nav-links { display: none; } body[data-products] .nav-cta { margin-left: auto; } }
 @media (max-width: 1320px) { body[data-products] .nav-links { gap: 16px; } }
+/* Phones (owner, 2026-12-21: the signed-in header ran off the screen, 'Terminal' cut to 'rmir' and Sign Out cut off): the landing page's
+   buttons (Products, Members, Terminal, Office, Sign Out) wrap under the brand instead of overflowing. */
+@media (max-width: 640px) {
+  body[data-products] .nav .wrap { height: auto; min-height: 64px; padding-block: 8px; flex-wrap: wrap; row-gap: 8px; }
+  body[data-products] .nav-cta { flex-wrap: wrap; justify-content: flex-end; margin-left: auto; min-width: 0; max-width: 100%; }
+}
+@media (max-width: 420px) { .eyebrow[data-scramble] { letter-spacing: .16em; } }
 /* Directive 11 §2: ← Back on every product page, top-left of the content. */
 main > .back-btn { display: inline-flex; margin: 0 0 14px; }
 /* Money flow controls (directive 11 §3): exchange, Spot / Perp / Both, and the source badge. */
