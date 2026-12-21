@@ -27,7 +27,7 @@ test('while Plus is free, the pages a visitor reads name no seller and say Plus 
   assert.equal(plus.title, 'Plus');
   const words = plus.blocks.map(b => (b as { text?: string }).text ?? '').join(' ');
   assert.match(words, /\$10 a month through Patreon/);
-  assert.match(words, /It adds five things: the whole history, trader groups side by side, trade history on the chart, \+PnL positions, and self-healing local history\./);
+  assert.match(words, /It adds five things: the whole history, trader groups side by side, trade history on the chart, \PnL positions, and self-healing local history\./);
   assert.ok(!/free for now|Paddle|checkout|receipt/i.test(words), 'the guide\'s Plus section sells nothing but the membership');
 });
 

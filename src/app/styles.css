@@ -10,6 +10,9 @@
   --mark-eye: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linejoin='round'%3E%3Cpath d='M1.8 12C4.4 7.3 7.9 5 12 5s7.6 2.3 10.2 7c-2.6 4.7-6.1 7-10.2 7S4.4 16.7 1.8 12z'/%3E%3Ccircle cx='12' cy='12' r='3.4' fill='black' stroke='none'/%3E%3C/svg%3E");
   --mark-eye-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.8 12C4.4 7.3 7.9 5 12 5s7.6 2.3 10.2 7c-2.6 4.7-6.1 7-10.2 7S4.4 16.7 1.8 12z' opacity='.55'/%3E%3Cpath d='M3.5 3.5l17 17'/%3E%3C/svg%3E");
   --mark-bell: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z'/%3E%3Cpath d='M10 20a2 2 0 0 0 4 0'/%3E%3C/svg%3E");
+  --mark-table: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linejoin='round'%3E%3Cpath d='M3 4.5h18v15H3zM3 9.5h18M3 14.5h18M10.5 9.5v10'/%3E%3C/svg%3E");
+  /* An arrow that turns back: a table to where its script has it. */
+  --mark-undo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9.5h10a5.5 5.5 0 0 1 0 11H8M4 9.5l5-5M4 9.5l5 5'/%3E%3C/svg%3E");
   --mark-settings: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M3.5 6.5h17M3.5 12h17M3.5 17.5h17'/%3E%3Ccircle cx='9' cy='6.5' r='2.7' fill='black' stroke='none'/%3E%3Ccircle cx='15.5' cy='12' r='2.7' fill='black' stroke='none'/%3E%3Ccircle cx='7.5' cy='17.5' r='2.7' fill='black' stroke='none'/%3E%3C/svg%3E");
   /* The question mark of every "?" (chrome.css button.help, and a script's row button): drawn, so it sits in the middle of its box whatever the font. */
   --mark-help: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8.2 8.6a3.9 3.9 0 1 1 5.9 3.3c-1.3.8-2.1 1.5-2.1 3'/%3E%3Cpath d='M12 19.6h.01'/%3E%3C/svg%3E");
@@ -25,6 +28,8 @@
   /* The Order Book's keys (styles.css, the fit grid): its cues, a spark where depth changes; its books, one column per venue. */
   --mark-cues: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Cpath d='M12 2.5l2.2 7.3 7.3 2.2-7.3 2.2-2.2 7.3-2.2-7.3L2.5 12l7.3-2.2z'/%3E%3C/svg%3E");
   --mark-walls: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Crect x='3' y='4' width='7' height='2.6' rx='.6'/%3E%3Crect x='3' y='8.4' width='18' height='3.2' rx='.6'/%3E%3Crect x='3' y='13.4' width='10' height='2.6' rx='.6'/%3E%3Crect x='3' y='17.8' width='5' height='2.6' rx='.6'/%3E%3C/svg%3E");
+  --mark-star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linejoin='round'%3E%3Cpath d='M12 3.3L14.5 9.1L20.8 9.7L16 13.8L17.4 19.9L12 16.7L6.6 19.9L8 13.8L3.2 9.7L9.5 9.1Z'/%3E%3C/svg%3E");
+  --mark-star-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black' stroke='black' stroke-width='2.2' stroke-linejoin='round'%3E%3Cpath d='M12 3.3L14.5 9.1L20.8 9.7L16 13.8L17.4 19.9L12 16.7L6.6 19.9L8 13.8L3.2 9.7L9.5 9.1Z'/%3E%3C/svg%3E");
   --mark-books: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linejoin='round'%3E%3Crect x='3.5' y='4.5' width='4.5' height='15' rx='.8'/%3E%3Crect x='9.75' y='4.5' width='4.5' height='15' rx='.8'/%3E%3Crect x='16' y='4.5' width='4.5' height='15' rx='.8'/%3E%3C/svg%3E");
   --ui: #2f6bff; --bid: #0fa44a; --bid-soft: #cdeed8; --ask: #e0066f; --ask-soft: #ffd0e6; --gutter: 192px;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -58,8 +63,8 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .toolbar.cockpit.wrapped:not(.fitting) .split > button:first-child { flex: 1 1 auto; }
 .toolbar.cockpit.wrapped:not(.fitting) .seg:not(.toggles) > button { flex: 1 1 0; }
 /* Grids share the room evenly, each column never narrower than what it holds: a deck is never wider than its row gives it. */
-.toolbar.cockpit.wrapped:not(.fitting) .deck-time .seg { grid-template-columns: repeat(4, minmax(max-content, 1fr)); }
-.toolbar.cockpit.wrapped:not(.fitting) .deck-panels .seg.toggles { grid-template-columns: repeat(6, minmax(max-content, 1fr)); }
+.toolbar.cockpit.wrapped:not(.fitting) .deck-time .seg { grid-template-columns: repeat(var(--tf-cols, 4), minmax(max-content, 1fr)); }
+.toolbar.cockpit.wrapped:not(.fitting) .deck .seg.toggles { grid-template-columns: repeat(var(--panel-cols, 6), minmax(max-content, 1fr)); }
 /* The Chart, Heatmap and Alerts decks: their rows one grid of aligned columns (toolbar.ts #alignDecks writes the columns and the spans), at the
    deck's own width or, grown with its row, sharing the room by the columns' own proportions. Each control fills its column. */
 .toolbar .deck.deck-grid { display: grid; grid-template-columns: var(--deck-cols-px); align-content: center; gap: 4px; }
@@ -80,10 +85,14 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .toolbar.cockpit :is(button, select) { box-sizing: border-box; height: 22px; padding: 0 5px; }
 .toolbar.cockpit .led-btn { padding-left: 19px; }
 .toolbar.cockpit .led-btn::before { left: 6px; }
-.toolbar .deck-time .seg { display: grid; grid-template-columns: repeat(4, auto); }
-.toolbar .deck-time .seg button { margin-left: -1px; margin-top: -1px; border-radius: 0; }
-.toolbar .deck-time .seg button:nth-child(4n + 1) { margin-left: 0; }
-.toolbar .deck-time .seg button:nth-child(-n + 4) { margin-top: 0; }
+.toolbar .deck-time .seg { display: grid; grid-template-columns: repeat(var(--tf-cols, 4), auto); }
+.toolbar .deck-time .seg > :is(button, .bar-slot) { margin-left: -1px; margin-top: -1px; border-radius: 0; }
+.toolbar .deck-time .seg > .bar-slot > button { margin-left: 0; margin-top: 0; border-radius: 0; }
+.toolbar .deck-time .seg > button:nth-child(4n + 1):not(.seg-marked),
+.toolbar .deck-time .seg > .seg-row-start { margin-left: 0; }
+.toolbar .deck-time .seg > button:nth-child(-n + 4):not(.seg-marked),
+.toolbar .deck-time .seg > .seg-top-row { margin-top: 0; }
+.toolbar .deck-time .seg button.tf-temp { outline: 1px dotted var(--ui); outline-offset: -2px; }
 /* The Theme deck's design buttons (Ryuu Capital): a chip of the design's background and accent beside its name. */
 .toolbar .design-btn { display: inline-flex; align-items: center; gap: 5px; }
 .toolbar .design-chip { width: 11px; height: 11px; flex: none; border-radius: 3px; border: 1px solid color-mix(in srgb, var(--text) 35%, transparent); }
@@ -137,10 +146,12 @@ html[data-frame="textmode"] .toolbar.cockpit .led-btn::before { left: 5px; }
    (toolbar.ts PANE_TOGGLES sets who shares a column), and the names' sides are 3 px, not 4: with Flow history's, 1,366 px in English in the
    default frame is one row at 0.85 with 7.5 px to spare at 3 px and two rows at 4 (measured in Chrome). Every frame's full bar takes it; the
    phone's Settings keeps its own. */
-.toolbar .deck-panels .seg.toggles { display: grid; grid-template-columns: repeat(6, auto); }
-.toolbar .deck-panels .seg.toggles button { margin-left: -1px; margin-top: -1px; border-radius: 0; }
-.toolbar.cockpit .deck-panels .seg.toggles button { padding-left: 3px; padding-right: 3px; }
-.toolbar .deck-panels .seg.toggles button:nth-child(6n + 1) { margin-left: 0; }
+.toolbar .deck .seg.toggles { display: grid; grid-template-columns: repeat(var(--panel-cols, 6), auto); }
+.toolbar .deck .seg.toggles > :is(button, .bar-slot) { margin-left: -1px; margin-top: -1px; border-radius: 0; }
+.toolbar .deck .seg.toggles > .bar-slot > button { margin-left: 0; margin-top: 0; border-radius: 0; }
+.toolbar.cockpit .deck .seg.toggles button { padding-left: 3px; padding-right: 3px; }
+.toolbar .deck-panels .seg.toggles > button:nth-child(6n + 1):not(.seg-marked),
+.toolbar .deck .seg.toggles > .seg-row-start { margin-left: 0; }
 /* The top bar folded away (toolbar.ts setCollapsed, state.barCollapsed), as a browser's full screen hides its own: folded, it is a thin
    strip across the top (the whole strip brings it back) and its notices, and the chart takes the rest of its room. The arrow that folds it
    sits on the right-hand deck's bottom edge (the compact bar: after Settings): its top edge holds the page's name, as wide as the deck, and
@@ -162,7 +173,8 @@ html[data-frame="textmode"] .toolbar.cockpit .led-btn::before { left: 5px; }
 .toolbar.cockpit .deck-tools > .bar-collapse::before { width: 12px; height: 12px; }
 /* A finger needs a taller strip. */
 @media (pointer: coarse) { .toolbar.collapsed > .bar-expand { height: 22px; } .toolbar.collapsed > .bar-expand::before { width: 16px; height: 16px; } }
-.toolbar .deck-panels .seg.toggles button:nth-child(-n + 6) { margin-top: 0; }
+.toolbar .deck-panels .seg.toggles > button:nth-child(-n + 6):not(.seg-marked),
+.toolbar .deck .seg.toggles > .seg-top-row { margin-top: 0; }
 /* The count holds its width whatever it says (11/11, 10/11), so the bar never moves when a venue drops or returns (Karl, 2026-10-17). */
 /* The count holds its room from the first frame (empty until the venues report) and never changes the button's size: the bar must not move
    when a venue drops or comes back (Karl, 2026-10-17). */
@@ -302,6 +314,15 @@ button.on { background: var(--text); color: var(--bg); border-color: var(--text)
 .statusbar .update-notice .notice-mark { width: 12px; height: 12px; }
 .statusbar .update-notice button.update-reload { min-height: 16px; height: 16px; padding: 0 6px; font-size: 11px; }
 .statusbar .update-notice button.notice-close { width: 18px; height: 16px; --cross: 8px; }
+.update-notice[data-reloading="1"] button.update-reload { opacity: .75; cursor: progress; }
+/* While an update reload is starting, subtly dim the outgoing chart surface so a frozen transition snapshot never reads as live data. */
+html[data-hlm-updating="1"] main { opacity: .82; transition: opacity 80ms ease; }
+@view-transition { navigation: auto; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 140ms; animation-timing-function: ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: .001ms !important; }
+  html[data-hlm-updating="1"] main { transition: none; }
+}
 .venue-list .blocked { color: var(--ask); }
 .seg.scope.inert { opacity: .6; }
 :where(.sheet) .seg:is(.scope, .zone-seg) button.on { background: var(--ui); border-color: var(--ui); color: var(--on-ui, #fff); }
@@ -324,7 +345,12 @@ main { --left-w: var(--flow-w); --right-w: var(--side-w); --rail-w: 22px; }
 :is(.flow-col, .side-col)[data-state="rail"] > .edge-rail { display: flex; flex-direction: column; align-items: stretch; gap: 6px; flex: 1 1 auto; min-height: 0; padding: 8px 0; overflow: hidden; }
 .edge-tab { display: flex; flex-direction: column; align-items: center; gap: 8px; flex: 0 1 auto; min-height: 0; padding: 9px 0; border-color: transparent; background: transparent; color: var(--muted); font-size: 11px; line-height: 1; overflow: hidden; }
 .edge-tab span { writing-mode: vertical-rl; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.flow-col .edge-tab span { transform: rotate(180deg); }
+/* Letters lying on their side read from the foot up beside the left edge. Characters that stand (Chinese, Japanese, Korean) run down on both edges and are
+   never turned: half round they stood on their heads (a visitor, 2026-12-17; vertical-text.ts). */
+html:not([data-vertical="down"]) .flow-col .edge-tab span { transform: rotate(180deg); }
+/* A pixel between them and after the last (11 px ideographs one on the other ran together), and one on either side within the clip, the strip as wide as
+   it was: they fill their whole size, and the edge cut the last one's foot and, at a touch screen's 12 px, their left strokes. */
+html[data-vertical="down"] .edge-tab span { letter-spacing: 1px; padding: 0 1px; margin: 0 -1px; }
 .edge-tab:hover, .edge-tab:focus-visible { color: var(--text); border-color: var(--edge); background: color-mix(in srgb, var(--ui) 14%, var(--panel)); }
 /* A pane folded to leave the map room (layout.ts `chooseFold`), not closed: its tab in the accent, dashed, so it reads as put aside for space. */
 .edge-tab.folded { color: var(--ui); border: 1px dashed color-mix(in srgb, var(--ui) 55%, transparent); }
@@ -467,6 +493,14 @@ html[data-bar="compact"] .toast { bottom: 76px; }
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 6l6 6-6 6M13 6l6 6-6 6'/%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 6l6 6-6 6M13 6l6 6-6 6'/%3E%3C/svg%3E") center / contain no-repeat; }
 .pane.heat .map-live[hidden] { display: none; }
+/* The candles drawn turned into longer or shorter ones as the map was zoomed (candle-switch.ts): a short note over the middle of the plot's foot, gone by itself. */
+.pane.heat .map-said { position: absolute; z-index: 4; left: calc((100% + var(--gutter-left, 0px) - var(--gutter, 192px)) / 2); bottom: 22%; transform: translateX(-50%); max-width: calc(100% - var(--gutter, 192px) - var(--gutter-left, 0px) - 16px); pointer-events: none; animation: map-said-in 120ms ease-out; }
+.map-said { padding: 5px 12px; border: 1px solid var(--text); border-radius: var(--radius); background: var(--text); color: var(--bg); font-size: 13px; font-weight: 600; line-height: 1.35; text-align: center; }
+.pane.heat .map-said[hidden] { display: none; }
+@keyframes map-said-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pane.heat .map-said { animation: none; } }
+/* The timeframe chosen while longer candles are drawn and theirs is lit: a line under its name, inside the button, so no box changes its size. */
+:root .toolbar :is(.deck-time, .tb-time) .seg button.chosen { background-image: linear-gradient(var(--ui), var(--ui)); background-repeat: no-repeat; background-position: 50% calc(100% - 2px); background-size: calc(100% - 10px) 2px; }
 .pane.heat .map-live:hover,
 .pane.heat .map-recenter:hover, .pane.heat .map-select:hover, .pane.heat .map-goto:hover, .pane.heat .map-draw:hover, .pane.heat .map-layout:hover, .pane.heat .map-max:hover { background: var(--panel); }
 /* The map's maximize button (main.ts, the corner's last): a drawing only, there while a pane under the map is open or the map is maximized. */
@@ -1871,6 +1905,28 @@ html[data-frame="textmode"] .toolbar.cockpit .notify-key { width: 14px; }
 .script-row-hide::before { content: ""; position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; transform: translate(-50%, -50%); background: currentColor; -webkit-mask: var(--mark-eye) center / contain no-repeat; mask: var(--mark-eye) center / contain no-repeat; }
 .script-row-hide[data-hidden="true"]::before { -webkit-mask-image: var(--mark-eye-off); mask-image: var(--mark-eye-off); }
 .script-row-tool > .script-row-hide[data-hidden="true"] { opacity: .9; }
+/* Its table on the map (script/table.ts): shown, faint while folded away. */
+.script-row-table::before { content: ""; position: absolute; left: 50%; top: 50%; width: 11px; height: 11px; transform: translate(-50%, -50%); background: currentColor; -webkit-mask: var(--mark-table) center / contain no-repeat; mask: var(--mark-table) center / contain no-repeat; }
+.script-row-tool > .script-row-table[aria-pressed="true"] { opacity: .9; }
+.script-row-tool > .script-row-table[data-folded="true"] { opacity: .45; }
+.script-row-tool > .script-row-table:disabled { opacity: .25; }
+/* The small buttons beside the table under the pointer (heat-pane.ts #placeTableTools): the whole of it, back to the script's place, fold it away. */
+.table-tools { position: absolute; z-index: 4; display: flex; gap: 2px; padding: 2px; }
+.table-tools[hidden], .table-tools > [hidden] { display: none; }
+.table-tools > button { position: relative; width: 20px; height: 20px; min-height: 0; padding: 0; }
+@media (pointer: coarse) { .table-tools > button { width: 32px; height: 32px; } }
+.table-tools > button::before { content: ""; position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; transform: translate(-50%, -50%); background: currentColor; }
+.table-tools > .table-whole::before { -webkit-mask: var(--mark-table) center / contain no-repeat; mask: var(--mark-table) center / contain no-repeat; }
+.table-tools > .table-back::before { -webkit-mask: var(--mark-undo) center / contain no-repeat; mask: var(--mark-undo) center / contain no-repeat; }
+.table-tools > .table-fold::before { height: 2px; }
+/* The whole table in a panel, where the map has no room for it. */
+.script-table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.script-table th, .script-table td { padding: 4px 0 4px 14px; text-align: right; font-weight: 400; overflow-wrap: break-word; }
+.script-table-box { overflow-x: auto; }
+.script-table td { white-space: nowrap; }
+.script-table th:first-child, .script-table thead td:first-child { padding-left: 0; text-align: left; }
+.script-table tbody th, .script-table thead th { color: var(--muted); }
+.script-table tr.heading th { padding-top: 10px; color: var(--text); font-weight: 600; }
 /* What a script of the page's own is (script/about.ts): its "?" opens the description in a panel of its own, and shows it is open as every "?" does. */
 .script-row-about::before { content: ""; position: absolute; left: 50%; top: 50%; width: 11px; height: 11px; transform: translate(-50%, -50%); background: currentColor; -webkit-mask: var(--mark-help) center / contain no-repeat; mask: var(--mark-help) center / contain no-repeat; }
 .script-row-tool > .script-row-about.open { opacity: 1; color: var(--bg); background: var(--text); border-color: var(--text); }
@@ -1880,6 +1936,7 @@ html[data-layout^="phone"] .script-row-tool > button { width: 26px; height: 22px
 .script-source { display: block; box-sizing: border-box; width: 100%; min-height: 220px; margin: 6px 0; padding: 6px 8px; font: 12px/1.45 var(--mono); tab-size: 2; resize: vertical; white-space: pre; overflow: auto; color: var(--text); background: var(--bg); border: 1px solid var(--line); }
 .script-option { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 0; }
 .script-option > input[type="number"], .script-option > input[type="text"], .script-option > select { width: 150px; font: inherit; }
+.script-option > select[data-focus^="table-"] { width: 250px; max-width: 65%; }
 /* Go to (toolbar.ts openGoTo): a calendar, drawn. */
 .pane.heat .map-goto::before { content: ""; width: 13px; height: 13px; background: currentColor;
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Crect x='3' y='5' width='18' height='16'/%3E%3Cpath d='M3 10h18M8 3v4M16 3v4'/%3E%3C/svg%3E") center / contain no-repeat;
@@ -2476,7 +2533,7 @@ html[data-layout^="phone"] .ws-tabs { display: none; }
 .draw-preset:disabled { opacity: .45; cursor: default; }
 
 /* Sprint 4 §2.2: Tracked Wallets, docked on the right edge. */
-.tw-tab { position: fixed; right: 0; top: 50%; z-index: 60; transform: translateY(-50%) rotate(180deg); writing-mode: vertical-rl; padding: 12px 6px; border: 1px solid var(--line); border-right: 0; border-radius: 0 6px 6px 0; background: var(--panel); color: var(--muted); font: 600 11px var(--mono); letter-spacing: .08em; cursor: pointer; }
+.tw-tab { position: fixed; right: 0; top: 50%; z-index: 60; transform: translateY(-50%); padding: 12px 6px; border: 1px solid var(--line); border-right: 0; border-radius: 0 6px 6px 0; background: var(--panel); color: var(--muted); font: 600 11px var(--mono); letter-spacing: .08em; cursor: pointer; }
 .tw-tab:hover, .tw-tab.on { color: var(--accent, #2bffb0); border-color: var(--accent, #2bffb0); }
 .tw-tab.on { right: 340px; }
 .tw-panel { position: fixed; top: 0; right: 0; bottom: 0; z-index: 61; width: 340px; max-width: 92vw; display: none; flex-direction: column; gap: 8px; padding: 12px; overflow-y: auto; background: var(--panel); border-left: 1px solid var(--line); color: var(--text); font: 12.5px/1.45 system-ui, sans-serif; box-shadow: -12px 0 30px rgba(0,0,0,.35); }
@@ -2492,7 +2549,7 @@ html[data-layout^="phone"] .ws-tabs { display: none; }
 .tw-pos { font: 11.5px var(--mono); color: var(--muted); } .tw-pos.up b { color: var(--bid); } .tw-pos.down b { color: var(--ask); }
 .tw-ev { font: 11px var(--mono); color: var(--muted); } .tw-ev span { display: inline-block; min-width: 30px; } .tw-ev.liq { color: var(--caution); }
 .tw-foot { margin: auto 0 0; color: var(--muted); font-size: 11px; }
-@media (max-width: 700px) { .tw-tab { top: auto; bottom: 90px; transform: rotate(180deg); } .tw-tab.on { right: 92vw; } }
+@media (max-width: 700px) { .tw-tab { top: auto; bottom: 90px; transform: none; } .tw-tab.on { right: 92vw; } }
 
 /* Sprint 4 §2.3: the screener in plain English. */
 .dk-askbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 6px 10px; border-bottom: 1px solid var(--line); }
@@ -2740,7 +2797,7 @@ html[data-layout="desktop"] .side-col .nw-panel.in-col { right: 24px !important;
 /* 2026-12-09: the Watchlist tab and panel on the right edge, above the wallets tab. */
 .wl-star { margin-left: 2px; padding: 0 5px; border: 0; background: none; color: var(--muted); font-size: 14px; line-height: 1; cursor: pointer; }
 .wl-star:hover, .wl-star.on { color: #ffc940; }
-.wl-tab { position: fixed; right: 0; top: calc(50% - 130px); z-index: 60; transform: translateY(-50%) rotate(180deg); writing-mode: vertical-rl; padding: 12px 6px; border: 1px solid var(--line); border-right: 0; border-radius: 0 6px 6px 0; background: var(--panel); color: var(--muted); font: 600 11px var(--mono); letter-spacing: .08em; cursor: pointer; }
+.wl-tab { position: fixed; right: 0; top: calc(50% - 130px); z-index: 60; transform: translateY(-50%); padding: 12px 6px; border: 1px solid var(--line); border-right: 0; border-radius: 0 6px 6px 0; background: var(--panel); color: var(--muted); font: 600 11px var(--mono); letter-spacing: .08em; cursor: pointer; }
 .wl-tab:hover, .wl-tab.on { color: #ffc940; border-color: #ffc940; }
 .wl-tab.on { right: 300px; }
 .wl-panel { position: fixed; top: 0; right: 0; bottom: 0; z-index: 61; width: 300px; max-width: 92vw; display: none; flex-direction: column; gap: 8px; padding: 12px; overflow-y: auto; background: var(--panel); border-left: 1px solid var(--line); color: var(--text); font: 12.5px/1.45 system-ui, sans-serif; box-shadow: -12px 0 30px rgba(0,0,0,.35); }
@@ -2765,7 +2822,7 @@ html[data-layout="desktop"] .side-col .nw-panel.in-col { right: 24px !important;
 .wl-empty, .wl-foot { margin: 0; color: var(--muted); }
 .wl-foot { margin-top: auto; font-size: 11px; }
 :root.wl-open .tw-tab { display: none; }
-@media (max-width: 700px) { .wl-tab { top: auto; bottom: 200px; transform: rotate(180deg); } .wl-tab.on { right: 92vw; } }
+@media (max-width: 700px) { .wl-tab { top: auto; bottom: 200px; transform: none; } .wl-tab.on { right: 92vw; } }
 .toolbar .deck-row > button.wl-star, .toolbar button.wl-star { flex: 0 0 auto; min-width: 0; width: auto; padding: 0 6px; background: none; border-color: transparent; box-shadow: none; color: var(--muted); }
 .toolbar button.wl-star.on, .toolbar button.wl-star:hover { background: none; color: #ffc940; }
 /* Ryuu (owner, 2026-12-21: "a watchlist that can stay open all the time, with all markets"): the watchlist pane (guide/watchlist-pane.ts),
@@ -2937,7 +2994,7 @@ html[data-layout^="phone"] .delay-notice .dn-text, html[data-layout^="phone"] .d
 /* The free chart leaves out what shows live prices of its own: the watchlist and the cross-venue strip (delayed.ts). */
 html.is-delayed :is(.wl-tab, .wl-panel, .xstrip-host) { display: none !important; }
 /* Ryuu (Epic 4): the Member Desk Chat tab and panel on the right edge (chat/chat-tab.ts). Messages are text; no glow, no motion. */
-.ct-tab { position: fixed; right: 0; top: calc(50% + 120px); z-index: 60; transform: translateY(-50%) rotate(180deg); writing-mode: vertical-rl; padding: 12px 6px; border: 1px solid var(--line); border-right: 0; border-radius: 0 6px 6px 0; background: var(--panel); color: var(--muted); font: 600 11px var(--mono); letter-spacing: .08em; cursor: pointer; }
+.ct-tab { position: fixed; right: 0; top: calc(50% + 120px); z-index: 60; transform: translateY(-50%); padding: 12px 6px; border: 1px solid var(--line); border-right: 0; border-radius: 0 6px 6px 0; background: var(--panel); color: var(--muted); font: 600 11px var(--mono); letter-spacing: .08em; cursor: pointer; }
 .ct-tab:hover, .ct-tab.on { color: var(--ui, #3ad8ff); border-color: var(--ui, #3ad8ff); }
 .ct-tab.on { right: 340px; }
 .ct-dot { display: none; width: 7px; height: 7px; margin-top: 6px; border-radius: 50%; background: var(--accent); }
@@ -3007,7 +3064,7 @@ html.is-delayed :is(.wl-tab, .wl-panel, .xstrip-host) { display: none !important
 .ct-panel.locked :is(.ct-room, .ct-chans, .ct-online) { display: none; }
 :root[data-ryuu-off~="chat"] :is(.ct-tab, .ct-panel) { display: none !important; }
 html.is-delayed :is(.ct-tab, .ct-panel) { display: none !important; }
-@media (max-width: 700px) { .ct-tab { top: auto; bottom: 310px; transform: rotate(180deg); } .ct-tab.on { right: 92vw; } .ct-text { font-size: 16px; } .ct-tools { position: static; display: flex; width: max-content; border: 0; background: none; } .ct-tools button, .ct-chan { min-height: 32px; } }
+@media (max-width: 700px) { .ct-tab { top: auto; bottom: 310px; transform: none; } .ct-tab.on { right: 92vw; } .ct-text { font-size: 16px; } .ct-tools { position: static; display: flex; width: max-content; border: 0; background: none; } .ct-tools button, .ct-chan { min-height: 32px; } }
 html[data-layout^="phone"] :is(.ct-tab) { min-height: 44px; }
 
 /* Ryuu (2026-12-15, owner): the key strip in any theme (Theme > Options > Key strip), in that theme's own colours; Wall St keeps its orange. */
@@ -3510,7 +3567,9 @@ html[data-layout^="phone"].xs-tabs :is(.dm-tab, .ct-tab, .tw-tab, .wl-tab).on { 
 
 /* Radar (guide/radar.ts) in the Pulse box: the ±5 % strip, then the nearest levels and the pull. */
 .deck-pulse .rd { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; height: 40px; overflow: hidden; }
-.deck-pulse .rd-title { height: 38px; writing-mode: vertical-rl; transform: rotate(180deg); font: 700 9px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); text-align: center; }
+.deck-pulse .rd-title { height: 38px; writing-mode: vertical-rl; font: 700 9px/1 var(--mono); letter-spacing: .08em; color: var(--accent); text-align: center; }
+/* Read from the foot up in Latin and Cyrillic; Chinese, Japanese and Korean stand upright down the strip (vertical-text.ts). */
+html:not([data-vertical="down"]) .deck-pulse .rd-title { transform: rotate(180deg); text-transform: uppercase; }
 .deck-pulse .rd-canvas { flex: 1 1 200px; min-width: 120px; max-width: 520px; width: 200px; height: 38px; display: block; }
 .deck-pulse .rd-text { display: grid; align-content: center; gap: 1px; font: 600 11px/1.25 var(--mono); white-space: nowrap; min-width: 0; }
 .deck-pulse .rd-line { overflow: hidden; text-overflow: ellipsis; }
@@ -3560,3 +3619,127 @@ html:not([data-layout^="phone"]).ws-split.ws-split-term body::before { content: 
 .wsm-save:disabled, .wsm-name:disabled { opacity: .5; cursor: not-allowed; }
 .wsm-default { justify-self: start; padding: 2px 0; font: inherit; font-size: 11.5px; color: var(--muted); background: transparent; border: 0; text-decoration: underline; cursor: pointer; }
 .wsm-default:hover { color: var(--accent); }
+/* The map legend's fold key for the scripts' lines (script-pane.ts placeLegendFold): a chevron and how many scripts, pointing up while the lines
+   show (a press folds them up), down while they are folded away. */
+.script-row-tool > .script-legend-fold { width: auto; min-width: 30px; padding: 0 4px 0 15px; font-size: 11px; font-variant-numeric: tabular-nums; opacity: .7; }
+.script-legend-fold::before { content: ""; position: absolute; left: 3px; top: 50%; width: 10px; height: 10px; transform: translateY(-50%) rotate(180deg); background: currentColor; -webkit-mask: var(--mark-chevron) center / contain no-repeat; mask: var(--mark-chevron) center / contain no-repeat; }
+.script-legend-fold[data-folded="true"]::before { transform: translateY(-50%); }
+.script-row-tool > .script-legend-fold[data-folded="true"] { opacity: .9; }
+html[data-layout^="phone"] .script-row-tool > .script-legend-fold { width: auto; min-width: 40px; padding-left: 19px; font-size: 13px; }
+html[data-layout^="phone"] .script-legend-fold::before { left: 5px; width: 12px; height: 12px; }
+
+/* ---- Top-bar personalization (src/app/bar/): status-bar controls, live in-place grips, custom decks & drawer ---------------- */
+.bar-customize-btn { position: relative; }
+.bar-customize-btn[hidden], .offbar-btn[hidden] { display: none; }
+html[data-bar="compact"] :is(.bar-customize-btn, .offbar-btn) { display: none; }
+.bar-customize-btn[data-suggest]::after { content: ""; position: absolute; top: 2px; right: 1px; width: 5px; height: 5px; border-radius: 50%; background: var(--ui); pointer-events: none; }
+.offbar-btn { font-variant-numeric: tabular-nums; min-width: 7.4ch; }
+.offbar-btn[data-state="on"] { border-color: color-mix(in srgb, var(--bid) 55%, var(--line)); }
+.offbar-btn[data-state="caution"] { border-color: var(--caution, var(--warn)); color: var(--caution, var(--warn)); font-weight: 600; }
+
+/* Customized Tools deck when individual tools buttons are hidden or reordered. */
+.toolbar.cockpit .deck.deck-tools-custom > .deck-row { display: flex; align-items: center; gap: 4px; grid-template-columns: none; }
+.toolbar.cockpit .deck.deck-tools-custom > .deck-row > button { width: auto; }
+.toolbar.cockpit .deck.deck-custom > legend { text-transform: none; letter-spacing: .02em; font-weight: 600; color: var(--text); }
+.toolbar.cockpit .deck.deck-mixed > .deck-row > .seg.toggles { width: 100%; }
+.toolbar.cockpit .bar-market-pair { display: inline-flex; align-items: center; gap: 4px; }
+.toolbar.cockpit .bar-heat-wrap { display: flex; flex-direction: column; gap: 4px; }
+
+/* Live in-place edit mode on the real top bar. */
+.toolbar.cockpit.bar-editing { outline: 2px solid var(--ui); outline-offset: -2px; }
+.toolbar.cockpit.bar-editing > .deck { position: relative; }
+.toolbar.cockpit.bar-editing .deck > legend.bar-ed-legend { display: inline-flex; align-items: center; gap: 3px; cursor: grab; user-select: none; }
+.toolbar.cockpit.bar-editing .bar-ed-grip-dots { opacity: .65; font-size: 10px; letter-spacing: -1px; }
+.toolbar.cockpit.bar-editing .bar-ed-mini { height: 15px; min-width: 15px; padding: 0 3px; font-size: 10px; line-height: 13px; border: 1px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer; }
+.toolbar.cockpit.bar-editing .bar-ed-mini:disabled { opacity: .35; cursor: default; }
+.toolbar.cockpit.bar-editing .bar-ed-mini.bar-ed-del:hover { border-color: var(--warn); color: var(--warn); }
+
+.toolbar.cockpit.wrapped:not(.fitting) .deck-row > .bar-slot,
+.toolbar .deck.deck-flush > .deck-row > .bar-slot { flex: 1 1 auto; min-width: 0; }
+.toolbar.cockpit.bar-editing .bar-slot { position: relative; display: inline-flex; align-items: stretch; min-width: 0; }
+.toolbar.cockpit.bar-editing .bar-slot > :not(.bar-grip) { flex: 1 1 auto; min-width: 0; }
+.toolbar.cockpit.bar-editing .bar-slot > .bar-market-pair > .coin-btn { flex: none; }
+.toolbar.cockpit.bar-editing .bar-slot > .bar-market-pair > select.market { flex: 1 1 auto; min-width: 0; }
+.toolbar.cockpit.bar-editing .bar-slot > .bar-grip {
+  position: absolute; inset: -1px; z-index: 4; width: auto; height: auto; padding: 0; margin: 0;
+  border: 1px dashed color-mix(in srgb, var(--ui) 55%, transparent); border-radius: var(--radius);
+  background: color-mix(in srgb, var(--ui) 6%, transparent); cursor: grab;
+}
+.toolbar.cockpit.bar-editing .bar-slot > .bar-grip.pinned {
+  border-style: dotted; border-color: color-mix(in srgb, var(--muted) 50%, transparent); background: transparent; cursor: pointer;
+}
+.toolbar.cockpit.bar-editing .bar-slot > .bar-grip:hover,
+.toolbar.cockpit.bar-editing .bar-slot > .bar-grip:focus-visible {
+  border-color: var(--ui); border-style: solid; background: color-mix(in srgb, var(--ui) 14%, transparent); outline: none;
+}
+.toolbar.cockpit.bar-editing .bar-slot.slot-before::before,
+.toolbar.cockpit.bar-editing .bar-slot.slot-after::after {
+  content: ""; position: absolute; top: -2px; bottom: -2px; width: 3px; background: var(--ui); z-index: 6; pointer-events: none;
+}
+.toolbar.cockpit.bar-editing .bar-slot.slot-before::before { left: -3px; }
+.toolbar.cockpit.bar-editing .bar-slot.slot-after::after { right: -3px; }
+.toolbar.cockpit.bar-editing .deck.drop-before { box-shadow: inset 3px 0 0 var(--ui); }
+.toolbar.cockpit.bar-editing .deck.drop-after { box-shadow: inset -3px 0 0 var(--ui); }
+.toolbar.cockpit.bar-editing .deck.drop-deck { outline: 2px solid var(--ui); outline-offset: -1px; background: color-mix(in srgb, var(--ui) 8%, var(--panel)); }
+.toolbar.cockpit.bar-editing .deck.bar-legal { outline: 1px dashed color-mix(in srgb, var(--ui) 55%, transparent); }
+.toolbar.cockpit.bar-editing .deck.bar-illegal { opacity: .45; }
+.toolbar.cockpit.bar-editing .bar-dragging { opacity: .4; }
+.toolbar.cockpit.bar-editing .bar-ed-empty-slot { display: inline-flex; align-items: center; padding: 2px 8px; min-height: 22px; font-size: 11px; color: var(--muted); border: 1px dashed var(--line); border-radius: var(--radius); }
+
+/* Live Customize drawer positioned flush below the top bar (1:1 zoom, never resizes canvases). */
+.bar-editor {
+  position: fixed; left: 0; right: 0; z-index: 55; display: flex; flex-direction: column;
+  background: var(--panel); color: var(--text); border-bottom: 2px solid var(--line);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--shadow) 65%, transparent); font-size: 12px; overflow: hidden;
+}
+.bar-editor.can-hide .bar-ed-body { outline: 2px dashed color-mix(in srgb, var(--ui) 45%, transparent); outline-offset: -4px; }
+.bar-editor.drop-hide .bar-ed-body { outline: 2px solid var(--ui); background: color-mix(in srgb, var(--ui) 8%, var(--panel)); }
+.bar-ed-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 7px 12px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.bar-ed-title { font-size: 12px; font-weight: 700; }
+.bar-ed-fit { padding: 1px 6px; border: 1px solid var(--line); border-radius: var(--radius); font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.bar-ed-fit[data-state="warn"] { border-color: var(--warn); color: var(--warn); font-weight: 600; }
+.bar-ed-spacer { flex: 1; min-width: 8px; }
+.bar-ed-head button, .bar-ed-banner button, .bar-ed-sug button, .bar-ed-pill button { height: 24px; padding: 0 8px; font-size: 11px; }
+.bar-ed-keep { background: var(--ui); color: var(--on-ui, #fff); border-color: var(--ui); font-weight: 600; }
+.bar-ed-keep:disabled { opacity: .45; cursor: not-allowed; }
+.bar-ed-check { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); cursor: pointer; user-select: none; }
+.bar-ed-check input { margin: 0; }
+.bar-ed-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--ui) 6%, var(--panel)); font-size: 11.5px; }
+.bar-ed-active-note { background: color-mix(in srgb, var(--bid) 8%, var(--panel)); }
+.bar-ed-warn { color: var(--caution, var(--warn)); font-weight: 600; }
+.bar-ed-muted { color: var(--muted); }
+.bar-ed-input { height: 24px; padding: 0 8px; min-width: 180px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); color: var(--text); font: inherit; }
+.bar-ed-paste-box { flex-direction: column; align-items: stretch; }
+.bar-ed-paste { width: 100%; min-height: 58px; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); color: var(--text); font: 11px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical; }
+.bar-ed-paste-actions { display: flex; align-items: center; gap: 8px; }
+
+.bar-ed-body { flex: 1; overflow-y: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
+.bar-ed-sec h4 { margin: 0 0 6px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.bar-ed-tray { display: flex; flex-direction: column; gap: 6px; }
+.bar-ed-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.bar-ed-group-name { min-width: 68px; font-size: 11px; font-weight: 600; color: var(--muted); }
+.bar-ed-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.bar-ed-chip, .bar-ed-pill {
+  display: inline-flex; align-items: center; gap: 5px; padding: 2px 4px 2px 7px;
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--face, var(--bg)); font-size: 11.5px;
+}
+.bar-ed-chip { cursor: grab; user-select: none; }
+.bar-ed-chip button { height: 18px; min-width: 18px; padding: 0 4px; font-size: 11px; line-height: 16px; }
+.bar-ed-lamp, .offbar-lamp { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); opacity: .35; flex: none; }
+.bar-ed-lamp, .offbar-lamp.on { background: var(--bid); opacity: 1; }
+.offbar-lamp.caution { background: var(--caution, var(--warn)); opacity: 1; }
+.bar-ed-empty { margin: 0; color: var(--muted); font-size: 11.5px; }
+.bar-ed-suggestions { display: flex; flex-direction: column; gap: 4px; }
+.bar-ed-sug { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); font-size: 11.5px; }
+.bar-ed-sug > span { flex: 1; min-width: 180px; }
+
+.bar-ed-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 6px 12px; border-top: 1px solid var(--line); font-size: 11px; color: var(--muted); background: var(--panel); }
+.bar-ed-link { height: 20px; padding: 0 6px; font-size: 11px; }
+
+/* Quick "Controls off the bar" panel rows. */
+.offbar-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 65%, transparent); }
+.offbar-row:last-child { border-bottom: 0; }
+.offbar-name { flex: 1; font-size: 12px; }
+.offbar-warn { font-size: 10.5px; font-weight: 600; color: var(--caution, var(--warn)); }
+.offbar-actions { display: inline-flex; gap: 4px; }
+.offbar-actions button { height: 22px; padding: 0 7px; font-size: 11px; }

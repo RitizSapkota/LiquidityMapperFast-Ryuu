@@ -231,7 +231,7 @@ test('the list is opened by a press alone: the button, Settings, and the notice 
   assert.match(toolbar, /new UpdateNotice\(\(\) => this\.openNews\(\)\)/);
   assert.equal(toolbar.match(/this\.openNews\(\)/g)?.length, 2, 'the button and the notice, nothing that opens by itself');
   assert.equal(toolbar.match(/[^.]toggleNews\(/g)?.length, 1);  // Ryuu: m.toggleNews( is the live headlines panel
-  assert.match(toolbar, /this\.#data, this\.#whatsNew, this\.#keys/, 'in the status bar');
+  assert.match(toolbar, /this\.#data, this\.#whatsNew, (this\.#\w+, )*this\.#keys/, 'in the status bar');
   assert.match(toolbar, /this\.#guide, this\.#whatsNew, /, 'in Settings');
   const link = notice.indexOf("class: 'update-news'"), reload = notice.indexOf("class: 'update-reload'");
   assert.ok(link > 0 && link < reload);
