@@ -49,9 +49,15 @@
     .ac-main .draft-tag { font: 700 11px var(--font-mono); letter-spacing: .1em; color: #f5a623; border: 1px solid currentColor; border-radius: 4px; padding: 2px 6px; vertical-align: middle; }
     .ac-main .note { border-left: 3px solid var(--accent); padding: 8px 14px; background: var(--panel); border-radius: 0 8px 8px 0; }
     .ac-main .practise { border: 1px dashed var(--line); border-radius: 10px; padding: 10px 14px; margin: 22px 0; }
-    .quiz details { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; margin: 8px 0; background: var(--panel); }
-    .quiz summary { cursor: pointer; font-weight: 600; }
-    .quiz details p { margin: 8px 0 0; color: var(--muted); }
+    .quiz .q { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 12px 0; background: var(--panel); min-width: 0; }
+    .quiz legend { float: left; width: 100%; font-weight: 600; padding: 0 0 4px; } .quiz legend + * { clear: both; }
+    .q-o { display: block; width: 100%; min-height: 44px; margin: 8px 0 0; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--text); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+    .q-o:not([aria-disabled]):hover { border-color: var(--accent); }
+    .q-o[aria-disabled] { cursor: default; }
+    .q-o.right { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); } .q-o.right::after { content: " ✓"; color: var(--accent); }
+    .q-o.wrong { border-color: #E05252; box-shadow: inset 3px 0 0 #E05252; } .q-o.wrong::after { content: " ✕"; color: #E05252; }
+    .q-a { margin: 0; color: var(--muted); } .q-a:not(:empty) { margin-top: 10px; }
+    .q-score { font-weight: 600; min-height: 1.6em; }
     .drill { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin: 22px 0; background: var(--panel); }
     .drill h3 { margin: 4px 0 6px; }
     .drill-log { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
@@ -100,7 +106,7 @@
         <button type="button" data-view="journal">Journal</button>
         <button type="button" data-view="glossary">Glossary</button>
       </div>
-      <details class="ac-menu" id="menu" open><summary><span>Lesson menu (<span id="menu-n">0/20</span>)</span></summary><nav class="ac-list" id="list" aria-label="Lessons"></nav></details>
+      <details class="ac-menu" id="menu" open><summary><span>Lesson menu (<span id="menu-n">0/26</span>)</span></summary><nav class="ac-list" id="list" aria-label="Lessons"></nav></details>
     </aside>
     <section class="ac-main" id="main" aria-live="polite"></section>
   </main>
