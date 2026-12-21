@@ -152,15 +152,15 @@
   // screen reader what is drawn, not what it means.
   var PICS = {
     pulled: function () {
-      var mins = ['14:00', '14:01', '14:02', '14:03', '14:04', '14:05'], bid = [6, 6, 6, 6, 1, 1], sold = [0, 0, 0.1, 0.4, 0.7, 0], px = [99985, 99970, 99945, 99915, 99880, 99850];
+      var mins = ['14:00', '14:01', '14:02', '14:03', '14:04', '14:05'], bid = [6, 6, 6, 1, 0, 0], sold = [0, 0, 0, 0, 1, 0], px = [99985, 99970, 99945, 99915, 99885, 99855];   // px at mid-minute: it reaches 99,900 as 14:04 begins
       var X = function (i) { return 62 + i * 47; }, Y = function (p) { return 30 + (100000 - p) * 0.72; }, out = '';
       var t = function (x, y, s, a, c) { return '<text x="' + x + '" y="' + y + '" text-anchor="' + (a || 'start') + '"' + (c ? ' fill="' + c + '"' : '') + '>' + s + '</text>'; };
       [100000, 99950, 99900, 99850].forEach(function (p) { out += t(56, Y(p) + 4, p.toLocaleString('en-US'), 'end') + '<path d="M62 ' + Y(p) + 'H344" stroke="#23282D"/>'; });
-      bid.forEach(function (b, i) { out += '<rect x="' + (X(i) + 1) + '" y="' + (Y(99900) - 6) + '" width="45" height="12" fill="#F0A030" opacity="' + (b > 3 ? 0.95 : 0.2) + '"/>'; });
+      bid.forEach(function (b, i) { if (b) out += '<rect x="' + (X(i) + 1) + '" y="' + (Y(99900) - 6) + '" width="45" height="12" fill="#F0A030" opacity="' + (b > 3 ? 0.95 : 0.2) + '"/>'; });
       out += '<polyline fill="none" stroke="#E6E8E9" stroke-width="2" points="' + px.map(function (p, i) { return (X(i) + 23) + ',' + Y(p); }).join(' ') + '"/>' + t(X(1) + 34, Y(99970) - 2, 'Price', '', '#E6E8E9');
-      out += t(8, 172, 'Bid resting at 99,900') + t(8, 212, 'Sold into 99,900');
-      mins.forEach(function (m, i) { var c = X(i) + 23; out += t(c, 190, '$' + bid[i] + 'M', 'middle', '#F0A030') + t(c, 230, sold[i] ? '$' + sold[i] + 'M' : '0', 'middle', '#E05252') + t(c, 252, m, 'middle'); });
-      return '<figure class="q-pic"><svg viewBox="0 0 348 260" role="img" aria-label="Price falls from 99,985 to 99,850 between 14:00 and 14:05. The bid resting at 99,900 is $6M until 14:03, then $1M. Sold into 99,900: $0.1M at 14:02, $0.4M at 14:03, $0.7M at 14:04.">' + out + '</svg><figcaption>Illustration, invented numbers. Bright band: more size resting.</figcaption></figure>';
+      out += t(8, 172, 'Bid left at 99,900 (end of minute)') + t(8, 212, 'Sold into it (during the minute)');
+      mins.forEach(function (m, i) { var c = X(i) + 23; out += t(c, 190, bid[i] ? '$' + bid[i] + 'M' : '0', 'middle', '#F0A030') + t(c, 230, sold[i] ? '$' + sold[i] + 'M' : '0', 'middle', '#E05252') + t(c, 252, m, 'middle'); });
+      return '<figure class="q-pic"><svg viewBox="0 0 348 260" role="img" aria-label="Price falls from 99,985 at 14:00 to 99,855 at 14:05 and passes 99,900 as 14:04 begins. The bid left at 99,900 at the end of each minute is $6M until 14:02, $1M at 14:03, then 0. Sold into it: nothing until 14:03, $1M at 14:04, then nothing.">' + out + '</svg><figcaption>Illustration, invented numbers. Bright band: more size resting.</figcaption></figure>';
     }
   };
   function quizHtml(l) {

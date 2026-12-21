@@ -412,7 +412,7 @@ window.RYUU_LESSONS = [
 <h3>Case A: it holds</h3>
 <ul>
 <li><b>14:02</b> Price taps 99,900. $9M is sold at that row within a minute.</li>
-<li><b>14:03</b> The bid there stays near $4M: it is being refilled. The low is 99,895, five dollars through.</li>
+<li><b>14:03</b> The bid there stays near $4M: it is being refilled. The low is 99,900: price has not traded below it.</li>
 <li><b>14:04</b> Sells on the tape get smaller. The minute closes at 99,950, above 99,940. The footprint shows the heaviest selling in the lowest rows and a close near the top.</li>
 <li><b>Decision:</b> the condition you wrote down is met. The plan is an entry near 99,950 with the stop at 99,780.</li>
 <li><b>After:</b> if price falls back to 99,900 and the bid is gone, the reason for the trade is gone too. You can leave before the stop.</li>
@@ -428,7 +428,7 @@ window.RYUU_LESSONS = [
 <p>The level was the same and the wall looked the same. The difference was <b>how much traded there</b> and <b>whether price came back</b>. Neither can be known before price arrives, which is why the plan is written first and the trade comes after.</p>
 <p class="note">Case A can still lose. A level that held for two minutes can break in the third, and that is what the stop is for. Record both cases, including the ones you skipped. Not financial advice.</p>`,
   quiz: [
-    { q: 'Look at the picture. What happened to the bid at 99,900?', pic: 'pulled', a: 'Mostly pulled. The bid fell from $6M to $1M, so $5M left the level, but only $1.2M was sold into it. That is flickering size, not absorption.', o: ['Most of it was pulled', 'Sellers traded through all of it', 'It absorbed the selling and held'] },
+    { q: 'Look at the picture. What happened to the bid at 99,900?', pic: 'pulled', a: 'Most of it was pulled. $5M of the $6M left at 14:03, before price got there, with nothing sold into it. Only the last $1M traded, at 14:04, and price went straight through. That is flickering size, not absorption.', o: ['Most of it was pulled', 'Sellers traded through all of it', 'It absorbed the selling and held'] },
     { q: 'Heavy selling prints at your level, the bid keeps refilling, and the candle has not closed yet. Is the plan in this lesson met?', a: 'Not yet. It asked for a 1-minute close back above 99,940 as well. Wait for the close.', o: ['Not yet: it also needs the close', 'Yes: enter at once', 'No: the wall has failed'] },
     { q: 'Which of the four looks can you not practise in Replay?', a: 'The DOM. The order book ladder is live only. The map, the trades and the closed candles\' footprint can be replayed.', o: ['The DOM', 'The heatmap', 'The trades'] }],
   terminal: 'Pick one level today. Write the three lines above before price gets there, then watch it live with the heatmap, the flow column\'s Tape tab and the DOM (members) open. Do five levels and note how each ended.' },
