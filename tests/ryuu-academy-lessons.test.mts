@@ -75,3 +75,23 @@ test('the glossary has each term once, in order', () => {
   assert.equal(new Set(terms).size, terms.length);
   assert.deepEqual(terms, [...terms].sort((a, b) => a < b ? -1 : a > b ? 1 : 0));
 });
+
+test('the right answer cannot be guessed from its length or its place', () => {
+  const mix = page.match(/function mixed\(l, i\) \{.*\}/)![0], ctx: { mixed?: (l: Lesson, i: number) => { right: boolean }[] } = {};
+  vm.runInNewContext(`${mix}; this.mixed = mixed;`, ctx);
+  let all = 0, longest = 0, shortest = 0; const place = [0, 0, 0];
+  for (const l of lessons) l.quiz.forEach((q, i) => {
+    const [right, ...wrong] = Array.from(q.o, t => t.length) as [number, number, number];
+    all++; if (right > Math.max(...wrong)) longest++; if (right < Math.min(...wrong)) shortest++;
+    place[ctx.mixed!(l, i).findIndex(o => o.right)]!++;
+    assert.ok(right <= Math.max(...wrong) * 1.15, `${l.id}: "${q.o[0]}" stands out by its length`);
+  });
+  // One in three is what chance gives.
+  assert.ok(longest <= all * 0.36, `the right answer is the longest in ${longest} of ${all}`);
+  assert.ok(shortest <= all * 0.36, `the right answer is the shortest in ${shortest} of ${all}`);
+  for (const n of place) assert.ok(n >= all * 0.2 && n <= all * 0.45, `places: ${place.join(', ')} of ${all}`);
+});
+
+test('an explanation reads well after both "Right." and "That is not it."', () => {
+  for (const l of lessons) for (const q of l.quiz) assert.doesNotMatch(q.a, /^(No|Yes|Not yet|Because|So)\b/, `${l.id}: ${q.a}`);
+});

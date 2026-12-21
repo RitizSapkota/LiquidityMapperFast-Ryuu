@@ -16,8 +16,8 @@ window.RYUU_LESSONS = [
 <p><b>Spot</b> markets swap the coin itself for cash. <b>Perpetual futures</b> ("perps") are contracts that track the price with no expiry and allow leverage. On BTC, perp volume is usually several times spot volume, so perps often lead short-term moves while spot buying tends to show conviction. The terminal lets you view spot, perp or both, aggregated across venues.</p>
 <p class="note">Why aggregate? The same coin trades on many exchanges at almost the same price, kept in line by arbitrage. Looking at one venue shows part of the picture; adding them shows where the real size sits.</p>`,
   quiz: [
-    { q: 'Price is at 60,000 with a large ask wall at 60,100. What has to happen for price to trade 60,150?', a: 'Takers must buy through the whole wall at 60,100 (or its owner cancels it). Resting orders do not move price; aggressive orders that use them up do.', o: ['Takers buy the wall, or its owner cancels it', 'The bids below grow larger than the wall', 'Funding turns negative'] },
-    { q: 'You buy with a market order and fill on average 0.08% above the last price. What is that called and what causes it?', a: 'Slippage: your order walked up through the asks because the size at the best ask was smaller than your order.', o: ['Slippage: the order walked up the asks', 'Funding: longs paid shorts', 'A maker rebate'] },
+    { q: 'Price is at 60,000 with a large ask wall at 60,100. What has to happen for price to trade 60,150?', a: 'Takers must buy through the whole wall at 60,100 (or its owner cancels it). Resting orders do not move price; aggressive orders that use them up do.', o: ['Takers buy the wall, or its owner cancels it', 'Enough new bids build up just below the wall', 'Funding turns negative, so shorts pay longs'] },
+    { q: 'You buy with a market order and fill on average 0.08% above the last price. What is that called and what causes it?', a: 'Slippage: your order walked up through the asks because the size at the best ask was smaller than your order.', o: ['Slippage: the order walked up the asks', 'Funding: longs paid shorts on the fill', 'Spread: the maker added a fee to the price'] },
     { q: 'Are you a maker or a taker when your limit buy rests below the price and is later filled?', a: 'A maker: your order rested in the book and someone else\'s aggressive order traded into it.', o: ['Maker', 'Taker', 'Neither'] }],
   terminal: 'Open the Order book and Depth panels and watch the best bid and ask change as trades print on the tape.' },
 
@@ -35,8 +35,8 @@ window.RYUU_LESSONS = [
 <p><b>Open interest (OI)</b> is the number of contracts open. Every contract has a long and a short, so OI rising means new positions are being opened on both sides; falling means positions are closing. Read it with price and taker flow: price up with OI up and aggressive buying is commonly read as new longs opening; price up with OI down suggests shorts closing (a squeeze). The terminal's NL/NS split estimates new longs, new shorts, longs closed and shorts closed for each candle; it is an estimate and says so.</p>`,
   quiz: [
     { q: 'Funding is +0.03% per 8 hours and you hold a $20,000 long. What do you pay or receive at each settlement?', a: 'You pay $6 (20,000 × 0.0003). Positive funding: longs pay shorts.', o: ['You pay $6', 'You receive $6', 'You pay $60'] },
-    { pic: 'oi', q: 'Look at the picture. What is the most likely story?', a: 'Longs closing or being liquidated, not new shorts opening. Price fell 3% while open interest fell from $10.0B to $9.1B: positions were closed.', o: ['Longs closing or being liquidated', 'New shorts opening', 'New longs opening'] },
-    { q: 'Does 20× leverage make a 1% move on a $5,000 position worth more than at 2×?', a: '1% of $5,000 is $50 at any leverage. Higher leverage only means less margin is posted and the liquidation price is closer.', o: ['No: it is $50 either way', 'Yes: ten times more', 'Yes, but only on shorts'] }],
+    { pic: 'oi', q: 'Look at the picture. What is the most likely story?', a: 'Longs closing or being liquidated, not new shorts opening. Price fell 3% while open interest fell from $10.0B to $9.1B: positions were closed.', o: ['Longs closing or being liquidated', 'New shorts opening on the way down', 'New longs opening into the drop'] },
+    { q: 'Does 20× leverage make a 1% move on a $5,000 position worth more than at 2×?', a: '1% of $5,000 is $50 at any leverage. Higher leverage only means less margin is posted and the liquidation price is closer.', o: ['No: it is $50 either way', 'Yes: it is ten times as much', 'Yes, but only on a short'] }],
   terminal: 'Turn on the OI and Funding panes; set OI bars to NL/NS and compare them with the candles.' },
 
 { id: 'liquidations', module: 'Foundations', title: 'Liquidations and cascades', minutes: 8,
@@ -54,7 +54,7 @@ window.RYUU_LESSONS = [
   quiz: [
     { q: 'Approximate the liquidation price of a 20× isolated long from 50,000 with MMR 0.5%.', a: '50,000 × (1 − 0.05 + 0.005) = 47,750, about 4.5% below entry.', o: ['47,750', '47,500', '52,250'] },
     { q: 'Short liquidations cluster just above the price. If price reaches them, what kind of orders appear?', a: 'Forced market buys, which can push price higher still (a short squeeze).', o: ['Forced market buys', 'Forced market sells', 'New limit sells'] },
-    { q: 'Why is a liquidation level not a price target?', a: 'It only says where forced orders would begin if price trades there. Whether price goes there depends on everyone else\'s orders.', o: ['It only says where forced orders would start', 'It is always reached within a day', 'It shows where the largest bids rest'] }],
+    { q: 'Why is a liquidation level not a price target?', a: 'It only says where forced orders would begin if price trades there. Whether price goes there depends on everyone else\'s orders.', o: ['It only says where forced orders would start', 'It shows where the largest resting bids are', 'It is only valid until the next funding time'] }],
   terminal: 'Turn on Liquidation levels and point at a band to read the dollars, positions and distance. Open If price gets here (Cohorts menu, members) to see the levels between here and there in one table. Then open Outlook.' },
 
 { id: 'heatmap', module: 'Reading the terminal', title: 'The heatmap: walls, pulls and absorption', minutes: 8,
@@ -74,8 +74,8 @@ window.RYUU_LESSONS = [
 <p class="note">You will often hear that "liquidity attracts price". It is a popular idea, not a proven rule. What you can use is the reaction once price is there.</p>`,
   quiz: [
     { pic: 'absorbed', q: 'Look at the picture. What happened to the bid at 99,900?', a: 'It absorbed the selling. $9M was sold into a $5M bid and $5M is still there, so $9M of new bids came in, and price did not trade below 99,900. Passive buyers took all the aggressive selling.', o: ['It absorbed the selling and held', 'Most of it was pulled', 'Sellers traded through all of it'] },
-    { q: 'A large ask wall disappears when price is a few ticks away, with no trades at that price. What is the likely explanation?', a: 'The orders were pulled: flickering liquidity. The chart cannot say why.', o: ['The orders were pulled', 'Buyers traded through all of it', 'The exchange closed'] },
-    { q: 'Why does a wall 5% away from price tell you little?', a: 'It can be cancelled instantly at no cost. Only the reaction when price arrives shows whether it is real.', o: ['It can be cancelled at any time at no cost', 'It is always fake', 'It has already traded'] }],
+    { q: 'A large ask wall disappears when price is a few ticks away, with no trades at that price. What is the likely explanation?', a: 'The orders were pulled: flickering liquidity. The chart cannot say why.', o: ['The orders were pulled', 'Buyers traded through it', 'Buyers absorbed the orders'] },
+    { q: 'Why does a wall 5% away from price tell you little?', a: 'It can be cancelled instantly at no cost. Only the reaction when price arrives shows whether it is real.', o: ['It can be cancelled at any time at no cost', 'It is shown only on the largest exchange', 'It has already traded and is out of date'] }],
   terminal: 'Use the Heatmap contrast slider and the Sides colouring; open the flow column\'s Tape tab to see the trades beside the map. Then switch on Big absorption levels: a line runs from each of the largest absorptions until a candle closes through it.' },
 
 { id: 'orderflow', module: 'Reading the terminal', title: 'Order flow: delta, CVD and the footprint', minutes: 9,
@@ -100,9 +100,9 @@ window.RYUU_LESSONS = [
 </ul>
 <p class="note">Most of the footprint is noise. Look at it only at your levels, when something unusual prints.</p>`,
   quiz: [
-    { pic: 'footprint', q: 'This 15-minute candle closed higher. What does its footprint suggest?', a: 'Aggressive sellers were absorbed by passive buyers. Sold 238, bought 130: the delta is −108, most of the selling was in the lowest three prices, and the candle still closed higher.', o: ['Aggressive sellers were absorbed', 'Buyers were the aggressors', 'No one traded'] },
-    { pic: 'cvd', q: 'Look at the picture. Price makes a new high at 20:00. What is the usual reading?', a: 'The move is driven by leveraged perp buying without spot support. From 13:00 to 20:00 perp CVD rose from +$39M to +$76M while spot CVD fell from +$16M to −$11M. Many traders treat that as more fragile. It is a reading to check, not a forecast.', o: ['Leveraged buying without spot behind it', 'Spot buyers are leading', 'Shorts are opening on spot'] },
-    { q: 'Why is the absolute value of CVD not meaningful?', a: 'It depends on where the counting starts. Only its direction and its divergence from price carry information.', o: ['It depends on where the count starts', 'It only counts large orders', 'It includes resting orders'] }],
+    { pic: 'footprint', q: 'This 15-minute candle closed higher. What does its footprint suggest?', a: 'Aggressive sellers were absorbed by passive buyers. Sold 238, bought 130: the delta is −108, most of the selling was in the lowest three prices, and the candle still closed higher.', o: ['Aggressive sellers were absorbed', 'Aggressive buyers led the candle', 'Buying and selling were balanced'] },
+    { pic: 'cvd', q: 'Look at the picture. Price makes a new high at 20:00. What is the usual reading?', a: 'The move is driven by leveraged perp buying without spot support. From 13:00 to 20:00 perp CVD rose from +$39M to +$76M while spot CVD fell from +$16M to −$11M. Many traders treat that as more fragile. It is a reading to check, not a forecast.', o: ['Leveraged buying without spot behind it', 'Spot buying with leverage lagging behind', 'Shorts opening on spot against the move'] },
+    { q: 'Why is the absolute value of CVD not meaningful?', a: 'It depends on where the counting starts. Only its direction and its divergence from price carry information.', o: ['It depends on where the count starts', 'It counts only the largest orders', 'It includes orders still resting too'] }],
   terminal: 'Turn on the Delta pane (style Candles) and the Spot and perpetual CVD script; zoom into 1-minute candles with Footprint on.' },
 
 { id: 'profile', module: 'Auction theory', title: 'Volume profile: value, POC and gaps', minutes: 9,
@@ -123,9 +123,9 @@ window.RYUU_LESSONS = [
 <p>A <b>single print</b> is a price traded in only one period during a range (in market profile, a single TPO letter). It marks a fast, one-sided move. Two readings exist and both are useful: in a strong trend, single prints act as support or resistance while the move is genuine; once the trend fails, price often comes back to "repair" them. Decide which regime you are in before you trade a gap.</p>
 <p class="note">Profiles answer "where is value?" Price above value that is accepted (time and volume build there) is bullish; price above value that is quickly rejected back inside is not.</p>`,
   quiz: [
-    { q: 'What share of volume does the value area hold by convention, and where does that number come from?', a: 'About 70%, from roughly one standard deviation either side of the mean in a normal distribution.', o: ['About 70%, from one standard deviation', 'About 80%, from the 80% rule', '50%, from the median'] },
-    { pic: 'profile', q: 'Price has left the busy area around 99,600 and is moving up. What do you expect between 99,900 and 100,100?', a: 'Fast movement through the thin area (an LVN), often to the next busy one, here around 100,300, unless price is quickly rejected back into the area it left.', o: ['Price may move quickly through the thin area', 'Price must stop at once', 'Volume must rise'] },
-    { q: 'How are single prints read?', a: 'While the move is genuine, they hold as support or resistance; once it fails, price often returns to fill them.', o: ['Support or resistance while the move is genuine; often revisited once it fails', 'Always filled the same day', 'Never revisited'] }],
+    { q: 'What share of volume does the value area hold by convention, and where does that number come from?', a: 'About 70%, from roughly one standard deviation either side of the mean in a normal distribution.', o: ['About 70%, from one standard deviation', 'About 80%, from the 80% trading rule', 'About 50%, from the median of volume'] },
+    { pic: 'profile', q: 'Price has left the busy area around 99,600 and is moving up. What do you expect between 99,900 and 100,100?', a: 'Fast movement through the thin area (an LVN), often to the next busy one, here around 100,300, unless price is quickly rejected back into the area it left.', o: ['Price may move quickly through the thin area', 'Price is likely to stall in the thin area', 'Price must first return to the busy area'] },
+    { q: 'How are single prints read?', a: 'While the move is genuine, they hold as support or resistance; once it fails, price often returns to fill them.', o: ['Support or resistance until the move fails', 'Gaps that are filled before the day ends', 'The prices with the most volume that day'] }],
   terminal: 'Turn on Volume profile ; compare the POC and value area with the heatmap walls. Then switch on HVN / LVN: solid lines mark the high volume nodes, dashed lines the low ones.' },
 
 { id: 'auction', module: 'Auction theory', title: 'The auction: balance, imbalance and day types', minutes: 10,
@@ -149,9 +149,9 @@ window.RYUU_LESSONS = [
 <h3>The 80% rule, with a caveat</h3>
 <p>The traditional rule: if price opens outside the previous value area and then trades back inside it for two consecutive 30-minute periods, there is a high probability (the name says 80%) that it crosses the whole value area. Independent tests on modern futures data usually find a lower rate. Treat it as a reason to watch for the far edge, not a probability to bet on.</p>`,
   quiz: [
-    { pic: 'accept', q: 'Look at the picture. What do the hours after the break of the range high show?', a: 'Initiative buying that is being accepted. All four candles after the breakout candle hold above 100,000, on more volume than inside the range. The auction is moving value higher and the breakout is holding for now.', o: ['Initiative buying that is being accepted', 'Responsive selling that is winning', 'A failed auction'] },
-    { q: 'What is one-timeframing up?', a: 'Each period makes a higher low than the previous one, showing one side in control.', o: ['Each period makes a higher low than the last', 'Price touches VWAP once per period', 'One trader controls the book'] },
-    { q: 'Why should crypto traders adapt opening-based rules?', a: 'Crypto has no opening bell. Rules built on the open need a chosen session or UTC day as their reference, and their statistics may not carry over.', o: ['There is no opening bell, so a reference session must be chosen', 'Crypto has no volume data', 'The rules are banned in crypto'] }],
+    { pic: 'accept', q: 'Look at the picture. What do the hours after the break of the range high show?', a: 'Initiative buying that is being accepted. All four candles after the breakout candle hold above 100,000, on more volume than inside the range. The auction is moving value higher and the breakout is holding for now.', o: ['Initiative buying that is being accepted', 'Responsive selling back into the range', 'A failed auction above the old range'] },
+    { q: 'What is one-timeframing up?', a: 'Each period makes a higher low than the previous one, showing one side in control.', o: ['Each period makes a higher low than the last', 'Each period closes above the session VWAP', 'Each period trades more than the one before'] },
+    { q: 'Why should crypto traders adapt opening-based rules?', a: 'Crypto has no opening bell. Rules built on the open need a chosen session or UTC day as their reference, and their statistics may not carry over.', o: ['Crypto has no opening bell to build them on', 'Crypto has no reliable volume to build them on', 'Crypto trades too fast for a session to matter'] }],
   terminal: 'Turn on TPO (market profile) for the UTC day; look for the early range, extensions and single prints.' },
 
 { id: 'vwap', module: 'Auction theory', title: 'VWAP and anchored VWAP', minutes: 6,
@@ -165,9 +165,9 @@ window.RYUU_LESSONS = [
 <p>An <b>anchored VWAP</b> starts at a moment you choose: a major low, a high, a news event, the start of a cascade. It answers: "Are the people who bought since that moment in profit or loss on average?" Price above a VWAP anchored at a major low means the average buyer since then is in profit; a break below it puts them under water and can trigger selling. Anchoring at the high of a crash and at the low of the crash gives you the two sides' average costs.</p>
 <p class="note">VWAP is a reference, not a signal. It is most useful together with where value (the profile) sits and whether the market is balanced or trending.</p>`,
   quiz: [
-    { q: 'What is the VWAP formula?', a: 'Sum of (price × volume) divided by the sum of volume, from the anchor point.', o: ['Σ(price × volume) ÷ Σ volume', 'Σ price ÷ number of trades', '(high + low) ÷ 2'] },
-    { pic: 'avwap', q: 'The orange VWAP is anchored at the low. What does the last close say about buyers since that low?', a: 'On average, they are now losing money: their average price is near 99,990 and the last close is 99,760. That can add to selling pressure.', o: ['On average they are now losing money', 'On average they are in profit', 'They have all sold'] },
-    { q: 'In a strong uptrend, how does price usually behave around session VWAP?', a: 'It stays above it, and pullbacks to VWAP tend to be bought.', o: ['It holds above, and pullbacks to VWAP tend to be bought', 'It stays exactly on VWAP', 'It always closes below VWAP'] }],
+    { q: 'What is the VWAP formula?', a: 'Sum of (price × volume) divided by the sum of volume, from the anchor point.', o: ['Σ(price × volume) ÷ Σ volume', 'Σ price ÷ the number of trades', 'Σ volume ÷ Σ(price × volume)'] },
+    { pic: 'avwap', q: 'The orange VWAP is anchored at the low. What does the last close say about buyers since that low?', a: 'On average, they are now losing money: their average price is near 99,990 and the last close is 99,760. That can add to selling pressure.', o: ['On average they are now losing money', 'On average they are still in profit', 'Most of them have already sold out'] },
+    { q: 'In a strong uptrend, how does price usually behave around session VWAP?', a: 'It stays above it, and pullbacks to VWAP tend to be bought.', o: ['It stays above, and dips to it tend to be bought', 'It stays below, and rallies to it tend to be sold', 'It crosses back and forth around it all session'] }],
   terminal: 'Turn on Session VWAP with its bands. In the VWAP settings add an anchored VWAP and use Click a candle to start it at a swing low or high.' },
 
 { id: 'sessions', module: 'Auction theory', title: 'Sessions, weekends and time', minutes: 6,
@@ -183,8 +183,8 @@ window.RYUU_LESSONS = [
 <p>US CPI, jobs reports and FOMC decisions move all risk assets. Spreads widen and the book thins in the minutes before; slippage on stops can be severe. Know the calendar before you trade.</p>`,
   quiz: [
     { q: 'What time is the US stock market open in UTC in January?', a: '14:30 UTC (09:30 New York, Eastern Standard Time).', o: ['14:30', '13:30', '09:30'] },
-    { q: 'Why do weekend liquidation cascades often run further?', a: 'The book is thinner, so each forced order moves price more and reaches more liquidation levels.', o: ['The book is often thinner', 'Leverage is higher at weekends', 'Funding is not paid'] },
-    { q: 'Does CME still leave a regular weekend gap on its Bitcoin futures chart?', a: 'CME crypto futures have traded seven days a week since 29 May 2026, with only short maintenance breaks. Gaps on older charts are history, and nothing says they have to be filled.', o: ['No: it now trades seven days a week, with short breaks', 'Yes, every Sunday evening', 'Yes, and it always fills'] }],
+    { q: 'Why do weekend liquidation cascades often run further?', a: 'The book is thinner, so each forced order moves price more and reaches more liquidation levels.', o: ['The book is often thinner', 'Leverage limits are higher', 'Funding is not paid then'] },
+    { q: 'Does CME still leave a regular weekend gap on its Bitcoin futures chart?', a: 'CME crypto futures have traded seven days a week since 29 May 2026, with only short maintenance breaks. Gaps on older charts are history, and nothing says they have to be filled.', o: ['No: it now trades seven days a week', 'Yes: from Friday to Sunday evening', 'Yes, but only in the winter months'] }],
   terminal: 'Turn on Key levels: each line carries its name and price at the right edge. Then replay a past weekend with the Replay button and compare its candles with a weekday.' },
 
 { id: 'indicators', module: 'Indicators', title: 'RSI, divergences and exhaustion', minutes: 7,
@@ -199,9 +199,9 @@ window.RYUU_LESSONS = [
 <h3>Tools are not strategies</h3>
 <p>An indicator becomes useful only inside a plan: where you enter, why, where you are wrong, and what you expect. Test any idea over many examples before you trust it, including the cases where it failed.</p>`,
   quiz: [
-    { pic: 'divergence', q: 'Compare low 1 with low 2 on the price and on the RSI. What is it?', a: 'A bullish divergence: price makes a lower low (99,450, then 99,400) while the RSI makes a higher low (about 20, then 30). Downside momentum is weakening. It is not a buy signal on its own.', o: ['Bullish divergence: downside momentum is fading', 'Bearish divergence: sell', 'A break of structure'] },
-    { q: 'Why does a divergence mark appear several candles after the actual low or high?', a: 'The swing has to be confirmed by candles on both sides before the comparison can be made.', o: ['The swing has to be confirmed by later candles', 'The data arrives late', 'RSI is only updated once a day'] },
-    { q: 'RSI has been above 70 for three days during a rally. Is that a reason to short?', a: 'Strong trends keep RSI overbought for long periods; it only describes momentum.', o: ['No: strong trends keep RSI high', 'Yes: above 70 always reverses', 'Yes, but only at weekends'] }],
+    { pic: 'divergence', q: 'Compare low 1 with low 2 on the price and on the RSI. What is it?', a: 'A bullish divergence: price makes a lower low (99,450, then 99,400) while the RSI makes a higher low (about 20, then 30). Downside momentum is weakening. It is not a buy signal on its own.', o: ['Bullish divergence: the fall is losing momentum', 'Bearish divergence: the rise is losing momentum', 'No divergence: price and RSI agree at both lows'] },
+    { q: 'Why does a divergence mark appear several candles after the actual low or high?', a: 'The swing has to be confirmed by candles on both sides before the comparison can be made.', o: ['Later candles have to confirm the swing', 'RSI is worked out only once the day ends', 'The data for each candle arrives late'] },
+    { q: 'RSI has been above 70 for three days during a rally. Is that a reason to short?', a: 'Strong trends keep RSI overbought for long periods; it only describes momentum.', o: ['No: strong trends keep RSI high', 'Yes: above 70 it soon turns down', 'Yes, once it has lasted two days'] }],
   terminal: 'Scripts → Add RSI with divergences and Exhaustion levels; read their tips in the Scripts panel.' },
 
 { id: 'sizing', module: 'Risk and process', title: 'Position sizing and leverage', minutes: 8,
@@ -219,8 +219,8 @@ window.RYUU_LESSONS = [
 <p class="note">Use the calculators in Tools: put in your account, risk, entry and stop, and they give the size, the margin and the liquidation price.</p>`,
   quiz: [
     { q: 'Account $5,000, risk 0.5%, short at 62,000, stop 62,500. Position size?', a: '$25 / 500 = 0.05 BTC ($3,100 notional).', o: ['0.05 BTC', '0.5 BTC', '0.005 BTC'] },
-    { q: 'After a 40% drawdown, what gain gets you back to where you started?', a: '0.4 / 0.6 ≈ 66.7%.', o: ['66.7%', '40%', '80%'] },
-    { q: 'Your 25× long has its liquidation price above your stop. What should you change?', a: 'Lower the leverage (post more margin) until liquidation is well beyond the stop. The risk per trade stays the same.', o: ['Lower the leverage until liquidation is beyond the stop', 'Move the stop past the liquidation price', 'Raise the leverage'] }],
+    { q: 'After a 40% drawdown, what gain gets you back to where you started?', a: '0.4 / 0.6 ≈ 66.7%.', o: ['66.7%', '40.0%', '80.0%'] },
+    { q: 'Your 25× long has its liquidation price above your stop. What should you change?', a: 'Lower the leverage (post more margin) until liquidation is well beyond the stop. The risk per trade stays the same.', o: ['Lower the leverage until liquidation is beyond the stop', 'Raise the leverage so that less margin is at risk', 'Move the stop so that it sits beyond liquidation'] }],
   terminal: 'Use Tools → Position size and Liquidation price below, then mark your stop with Draw on the chart.' },
 
 { id: 'expectancy', module: 'Risk and process', title: 'R multiples, expectancy and win rate', minutes: 7,
@@ -238,7 +238,7 @@ window.RYUU_LESSONS = [
   quiz: [
     { q: 'Win rate 45%, average win 1.8R, average loss 1R. Expectancy?', a: '0.45 × 1.8 − 0.55 × 1 = 0.26R per trade before costs.', o: ['+0.26R', '+0.80R', '−0.26R'] },
     { q: 'What win rate do you need to break even at 3:1 reward-to-risk?', a: '25%, before costs.', o: ['25%', '33%', '50%'] },
-    { q: 'Why can a 70% win rate lose money?', a: 'If the average loss is large relative to the average win, the losses outweigh the frequent small wins.', o: ['The average loss can be much larger than the average win', 'Win rates above 50% are always counted wrongly', 'Fees are only paid on wins'] }],
+    { q: 'Why can a 70% win rate lose money?', a: 'If the average loss is large relative to the average win, the losses outweigh the frequent small wins.', o: ['The average loss can be much larger than the average win', 'A high win rate means each trade risks more of the account', 'Win rates above 50% are always followed by losing runs'] }],
   terminal: 'Log every trade in the Journal below in R; check your expectancy after 30 trades, then 100.' },
 
 { id: 'playbook', module: 'Risk and process', title: 'Building a playbook and a routine', minutes: 8,
@@ -260,9 +260,9 @@ window.RYUU_LESSONS = [
 <li><b>After:</b> journal each trade with a screenshot, R result, and whether you followed the plan.</li>
 </ol>`,
   quiz: [
-    { q: 'Which five parts should every setup have?', a: 'Context, location, trigger, invalidation, target.', o: ['Context, location, trigger, invalidation, target', 'Entry, exit, leverage, fee, coin', 'RSI, VWAP, POC, delta, funding'] },
-    { q: 'In an acceptance breakout, where does the stop usually go and why?', a: 'Back inside the old value area: if price returns there, the breakout has failed.', o: ['Back inside the old value area', 'Far above the breakout high', 'At the next HVN above'] },
-    { q: 'What two questions keep you oriented during a session?', a: 'The two questions are whether the market is balanced or trending, and whether the current move is being accepted or rejected.', o: ['Balanced or trending? Accepted or rejected?', 'Long or short? 10× or 20×?', 'Is funding up? Is it Monday?'] }],
+    { q: 'Which five parts should every setup have?', a: 'Context, location, trigger, invalidation, target.', o: ['Context, location, trigger, invalidation, target', 'Entry, exit, leverage, fee and the coin to trade', 'RSI, VWAP, delta, open interest and funding'] },
+    { q: 'In an acceptance breakout, where does the stop usually go and why?', a: 'Back inside the old value area: if price returns there, the breakout has failed.', o: ['Back inside the old value area', 'Just above the breakout high', 'At the next busy area above'] },
+    { q: 'What two questions keep you oriented during a session?', a: 'The two questions are whether the market is balanced or trending, and whether the current move is being accepted or rejected.', o: ['Balanced or trending? Accepted or rejected?', 'Long or short? How much leverage to use?', 'Is funding positive? Is open interest up?'] }],
   terminal: 'Save a named workspace for each setup (its charts and layers), then practise it in Replay with Practice trades.' },
 
 { id: 'psychology', module: 'Risk and process', title: 'Psychology, risk rails and journaling', minutes: 8,
@@ -289,10 +289,10 @@ window.RYUU_LESSONS = [
 <p>Ask of every trade: What was the plan? Which condition was met? What would have made me skip it? Did I follow the size rule? Questions find process errors that a winning trade hides and a losing one exaggerates.</p>
 <p class="note">A losing trade that followed the plan is a good trade. A winning trade that broke it is a bad one, because it teaches the wrong lesson.</p>`,
   quiz: [
-    { q: 'What is a daily loss limit for?', a: 'To stop trading before emotions take over after losses, capping the damage of a bad day.', o: ['To stop you before one bad day becomes a very bad one', 'To guarantee a profit each week', 'To raise size after losses'] },
-    { q: 'When is it acceptable to move a stop?', a: 'Only in the direction of profit (to reduce risk), never further away.', o: ['Only in the direction of profit', 'Whenever the trade is losing', 'Never, in any direction'] },
-    { q: 'Why is a winning trade that broke your rules a problem?', a: 'It rewards and reinforces behaviour that loses money over time.', o: ['It rewards behaviour that loses money over time', 'It has to be paid back', 'It does not count in your results'] },
-    { q: 'Why review a trade by questions rather than by its result?', a: 'A good result can come from a bad process and the reverse; questions test whether the plan was followed.', o: ['Results can hide process errors', 'Results are always wrong', 'Questions are faster'] }],
+    { q: 'What is a daily loss limit for?', a: 'To stop trading before emotions take over after losses, capping the damage of a bad day.', o: ['To stop you before a bad day becomes very bad', 'To set how much profit to aim for each day', 'To decide when to raise size after losses'] },
+    { q: 'When is it acceptable to move a stop?', a: 'Only in the direction of profit (to reduce risk), never further away.', o: ['Only in the direction of profit', 'Only when the trade needs room', 'Only after price has touched it'] },
+    { q: 'Why is a winning trade that broke your rules a problem?', a: 'It rewards and reinforces behaviour that loses money over time.', o: ['It rewards behaviour that loses money over time', 'It makes the next trade more likely to lose', 'It cannot be counted in your trading results'] },
+    { q: 'Why review a trade by questions rather than by its result?', a: 'A good result can come from a bad process and the reverse; questions test whether the plan was followed.', o: ['Results can hide process errors', 'Results are known only much later', 'Questions take less time to answer'] }],
   terminal: 'On a Chart tab, press Log Setup to save the chart with its numbers to your journal. Write your rails on one line in its notes, then run three Replay drills this week and answer the review questions after each.' },
 
 { id: 'evidence', module: 'Risk and process', title: 'What the evidence says, and how to test an idea', minutes: 9,
@@ -324,10 +324,10 @@ window.RYUU_LESSONS = [
 <p class="note">Nothing in Ryuu Academy is financial advice. It teaches how markets work and how to manage risk; the decisions and the risk are yours.</p>`,
   quiz: [
     { q: 'In the Brazilian study, what share of persistent day traders lost money?', a: '97% of those who day-traded for more than 300 days.', o: ['97%', '50%', '70%'] },
-    { q: 'Which two habits help improve the odds?', a: 'Any two of: lower costs, small fixed risk with a daily limit, a tested narrow playbook, honest journaling.', o: ['Lower costs and small, fixed risk', 'Higher leverage and more trades', 'Wider stops after each loss'] },
-    { q: 'How many past examples should you test before trusting a setup?', a: 'At least 50–100, including failures, with costs included.', o: ['At least 50–100, including failures', '5 good ones', 'One full day'] },
-    { q: 'What is look-ahead bias?', a: 'Using information that was not known at the time of the decision, such as filling at the close that produced the signal.', o: ['Using information not known at the time', 'Testing on too many examples', 'Leaving out fees'] },
-    { q: 'In walk-forward testing, which results do you judge the idea by?', a: 'Only the stretches of history that were not used to choose the settings.', o: ['Only the unseen stretches', 'Only the stretches used to choose settings', 'The best single trade'] }],
+    { q: 'Which two habits help improve the odds?', a: 'Any two of: lower costs, small fixed risk with a daily limit, a tested narrow playbook, honest journaling.', o: ['Lower costs and small, fixed risk', 'Higher leverage and more trades', 'Wider stops after each new loss'] },
+    { q: 'How many past examples should you test before trusting a setup?', a: 'At least 50–100, including failures, with costs included.', o: ['At least 50–100, including failures', 'About 5, if all of them were winners', 'About 20, all taken from one good week'] },
+    { q: 'What is look-ahead bias?', a: 'Using information that was not known at the time of the decision, such as filling at the close that produced the signal.', o: ['Using information not known at the time', 'Testing the idea on too many examples', 'Leaving the fees out of the results'] },
+    { q: 'In walk-forward testing, which results do you judge the idea by?', a: 'Only the stretches of history that were not used to choose the settings.', o: ['Those not used to choose the settings', 'Those used to choose the settings', 'The best of all the stretches'] }],
   terminal: 'List your dates first. Jump to each one with Go to, replay the 30 minutes around it, and take it with Practice trades (a 0.05% fee per fill to start). Pick one more month and test the same rules there without changing anything.' },
 
 // Execution (2026-12-21): how an order fills decides whether a short-term idea survives its costs. `microstructure` keeps its old id, so a
@@ -358,9 +358,9 @@ window.RYUU_LESSONS = [
 </ul>
 <p class="note">Names and defaults differ between exchanges. Place a tiny order of each type on yours before you depend on it. The Ryuu Terminal places no orders: this lesson is about the orders you use on your exchange.</p>`,
   quiz: [
-    { q: 'Which stop is more likely to get you out in a fast move, and what does it cost you?', a: 'A stop-market. It sends a market order, so the exit is near certain, but the fill can be worse than the trigger price.', o: ['Stop-market; the fill can be worse than the trigger', 'Stop-limit; it always fills at the limit', 'Post-only; it costs the maker fee'] },
-    { q: 'Your stop filled, but your old target order is still in the book. What stops it from opening a new position?', a: 'Reduce-only: it can only shrink or close a position, so with no position it does nothing.', o: ['Reduce-only', 'Post-only', 'A higher trigger price'] },
-    { q: 'One exchange prints a wick 0.5% below every other venue. Which trigger is more likely to ignore it?', a: 'The mark price, because it is built from several venues.', o: ['Mark price', 'Last price on that exchange', 'Neither can ignore it'] }],
+    { q: 'Which stop is more likely to get you out in a fast move, and what does it cost you?', a: 'A stop-market. It sends a market order, so the exit is near certain, but the fill can be worse than the trigger price.', o: ['Stop-market; the fill can be worse than the trigger', 'Stop-limit; it fills at the limit or a better price', 'Post-only stop; it pays the lower maker fee instead'] },
+    { q: 'Your stop filled, but your old target order is still in the book. What stops it from opening a new position?', a: 'Reduce-only: it can only shrink or close a position, so with no position it does nothing.', o: ['Reduce-only', 'Post-only', 'Good-til-cancel'] },
+    { q: 'One exchange prints a wick 0.5% below every other venue. Which trigger is more likely to ignore it?', a: 'The mark price, because it is built from several venues.', o: ['The mark price, from several venues', 'The last price on that exchange', 'Neither: both follow that wick'] }],
   terminal: 'On a Chart tab, open Risk & margin and drag Entry, Stop and Target. Then look at the heatmap: is your stop in front of the wall or beyond it?' },
 
 { id: 'microstructure', module: 'Execution', title: 'Costs: spread, slippage, target size and markouts', minutes: 10,
@@ -388,8 +388,8 @@ window.RYUU_LESSONS = [
 <p class="note">Good execution cannot rescue an idea with no edge, but poor execution can erase a small real one.</p>`,
   quiz: [
     { q: 'Round-trip cost 0.10%, target 0.20%, stop 0.20%. What win rate breaks even?', a: '(0.20 + 0.10) / (0.20 + 0.20) = 75%.', o: ['75%', '50%', '60%'] },
-    { q: 'What is a 15-minute markout?', a: 'The move of the mid price 15 minutes after a fill, measured in your favour or against you.', o: ['Where the mid price stands 15 minutes after a fill', 'The fee you pay after 15 minutes', 'The time an order rests before filling'] },
-    { q: 'Why do maker fills suffer adverse selection?', a: 'Resting orders tend to be filled when price is moving through them, so a fill is more likely just before a move against you.', o: ['They tend to fill as price moves through them', 'They pay higher fees', 'They always fill first'] }],
+    { q: 'What is a 15-minute markout?', a: 'The move of the mid price 15 minutes after a fill, measured in your favour or against you.', o: ['Where the mid price stands 15 minutes after a fill', 'The fee charged on a position held for 15 minutes', 'How long an order rests in the book before filling'] },
+    { q: 'Why do maker fills suffer adverse selection?', a: 'Resting orders tend to be filled when price is moving through them, so a fill is more likely just before a move against you.', o: ['They tend to fill as price moves through them', 'They pay a higher fee than market orders do', 'They are always filled ahead of other orders'] }],
   terminal: 'In Replay, take ten Practice trades with a 0.20% target and stop, then ten with 0.60% and 0.30%. Compare the results before and after fees. Practice fills at the price shown, so real slippage would come on top.' },
 
 { id: 'reading', module: 'Execution', title: 'Reading it live: one level, start to finish', minutes: 12,
@@ -428,8 +428,8 @@ window.RYUU_LESSONS = [
 <p>The level was the same and the wall looked the same. The difference was <b>how much traded there</b> and <b>whether price came back</b>. Neither can be known before price arrives, which is why the plan is written first and the trade comes after.</p>
 <p class="note">Case A can still lose. A level that held for two minutes can break in the third, and that is what the stop is for. Record both cases, including the ones you skipped. Not financial advice.</p>`,
   quiz: [
-    { q: 'Look at the picture. What happened to the bid at 99,900?', pic: 'pulled', a: 'Most of it was pulled. $5M of the $6M left at 14:03, before price got there, with nothing sold into it. Only the last $1M traded, at 14:04, and price went straight through. That is flickering size, not absorption.', o: ['Most of it was pulled', 'Sellers traded through all of it', 'It absorbed the selling and held'] },
-    { q: 'Heavy selling prints at your level, the bid keeps refilling, and the candle has not closed yet. Is the plan in this lesson met?', a: 'The plan also asks for a 1-minute close back above 99,940. Wait for the close.', o: ['Not yet: it also needs the close', 'Yes: enter at once', 'No: the wall has failed'] },
+    { q: 'Look at the picture. What happened to the bid at 99,900?', pic: 'pulled', a: 'Most of it was pulled. $5M of the $6M left at 14:03, before price got there, with nothing sold into it. Only the last $1M traded, at 14:04, and price went straight through. That is flickering size, not absorption.', o: ['Most was pulled before any trade', 'Sellers traded through all of it', 'It absorbed the selling and held'] },
+    { q: 'Heavy selling prints at your level, the bid keeps refilling, and the candle has not closed yet. Is the plan in this lesson met?', a: 'The plan also asks for a 1-minute close back above 99,940. Wait for the close.', o: ['Not yet: it also needs the close', 'Yes: the bid has held, so enter', 'No: a wall that refills has failed'] },
     { q: 'Which two of the four looks can you not practise in Replay?', a: 'The tape and the DOM. Both show the live market only, even while the chart replays. The heatmap and the closed candles\' footprint can be replayed.', o: ['The tape and the DOM', 'The heatmap and the footprint', 'The DOM and the heatmap'] }],
   terminal: 'Pick one level today. Write the three lines above before price gets there, then watch it live with the heatmap, the flow column\'s Tape tab and the DOM (members) open. Do five levels and note how each ended.' },
 
@@ -459,8 +459,8 @@ window.RYUU_LESSONS = [
 </ol>
 <p class="note">Walls pulled before price arrives are information too: the side that pulled did not want to trade there. Do not fade a move just because a wall was in the way a minute ago.</p>`,
   quiz: [
-    { pic: 'ladder', q: 'You pressed Reset when the bid at 99,900 was 40 BTC. This is the ladder now. What happened at 99,900?', a: 'The bid was refilled. 120 BTC was sold into it and 40 BTC still rests there, so 120 BTC of new bids came in, and nothing has traded below 99,900. That is absorption so far. If the bid goes, the reason for a trade there goes too.', o: ['It was refilled while 120 BTC was sold into it', 'It was pulled before it could fill', 'Nobody has traded there yet'] },
-    { q: 'How do you tell absorption from a pulled order on the heatmap?', a: 'Absorption: the band stays while aggressive volume trades into it at that price (high volume, price holds). A pull: the band vanishes before or as price arrives, with little traded there.', o: ['Absorption: the band stays while volume trades into it', 'A pull: the band stays while volume trades into it', 'There is no way to see a difference'] },
+    { pic: 'ladder', q: 'You pressed Reset when the bid at 99,900 was 40 BTC. This is the ladder now. What happened at 99,900?', a: 'The bid was refilled. 120 BTC was sold into it and 40 BTC still rests there, so 120 BTC of new bids came in, and nothing has traded below 99,900. That is absorption so far. If the bid goes, the reason for a trade there goes too.', o: ['It was refilled while 120 BTC was sold into it', 'It was pulled, and 120 BTC left without a trade', 'It was filled, and price has gone through it'] },
+    { q: 'How do you tell absorption from a pulled order on the heatmap?', a: 'Absorption: the band stays while aggressive volume trades into it at that price (high volume, price holds). A pull: the band vanishes before or as price arrives, with little traded there.', o: ['Absorption: the band stays while volume trades into it', 'A pull: the band stays while volume trades into it', 'Absorption: the band vanishes before price arrives'] },
     { q: 'Where does the stop go on a held-wall trade, and why?', a: 'Just beyond the wall: if price trades through it or the wall is pulled, the reason for the trade no longer exists.', o: ['Just beyond the wall', 'In front of the wall', 'At the next round number'] }],
   terminal: 'On the heatmap, find a wall that has rested for 10 minutes. Replay the moment price reaches it and watch whether it fills or vanishes. A candle\'s footprint appears once it has closed, and the tape and the DOM ladder are live only.' },
 
@@ -482,9 +482,9 @@ window.RYUU_LESSONS = [
 <p><b>Acceptance (imbalance):</b> price breaks +1σ, holds above it for several candles with volume, and VWAP starts to slope up. The plan: a long on the first pullback that holds the band (the old edge of value is now support), invalidated back inside value, with +2σ or the prior day's levels as targets.</p>
 <p class="note">The AMT VWAP indicator on a Chart tab draws exactly this: VWAP as an orange POC line, the ±1σ value area shaded with its VAH and VAL. Change the width in its settings if you want 0.5σ or 2σ.</p>`,
   quiz: [
-    { pic: 'balance', q: 'Look at the last three hours. Which kind of trade is the base case?', a: 'Responsive: fade the edges of value back toward VWAP. VWAP is almost flat and all twelve candles closed between the ±1σ bands, so the market is in balance.', o: ['Responsive: fade the edges back to VWAP', 'Initiative: buy every break', 'None: VWAP is not usable'] },
-    { q: 'What turns a break above +1σ from a likely fade into a likely continuation?', a: 'Acceptance: time and volume building above the band, a successful retest that holds, and VWAP turning up toward price.', o: ['Time and volume building above it, and VWAP turning up', 'One wick above it', 'Lower volume above it'] },
-    { q: 'How is VWAP calculated?', a: 'The sum of typical price × volume divided by the sum of volume, from the anchor (here the 00:00 UTC session open).', o: ['Σ(typical price × volume) ÷ Σ volume', 'The middle of the day\'s range', 'The average of the closes'] }],
+    { pic: 'balance', q: 'Look at the last three hours. Which kind of trade is the base case?', a: 'Responsive: fade the edges of value back toward VWAP. VWAP is almost flat and all twelve candles closed between the ±1σ bands, so the market is in balance.', o: ['Responsive: fade the edges back to VWAP', 'Initiative: buy each break of the bands', 'Initiative: sell each break below VWAP'] },
+    { q: 'What turns a break above +1σ from a likely fade into a likely continuation?', a: 'Acceptance: time and volume building above the band, a successful retest that holds, and VWAP turning up toward price.', o: ['Time and volume above it, with VWAP turning up', 'One long wick above it on the highest volume', 'Lower volume above it while VWAP stays flat'] },
+    { q: 'How is VWAP calculated?', a: 'The sum of typical price × volume divided by the sum of volume, from the anchor (here the 00:00 UTC session open).', o: ['Σ(typical price × volume) ÷ Σ volume', 'Σ typical price ÷ number of candles', '(day high + day low + last close) ÷ 3'] }],
   terminal: 'On a Chart tab, open Order Flow and switch on AMT VWAP. Find one balance day and one trend day this month and compare how price used the bands.' },
 
 { id: 'sfp', module: 'Setups and playbooks', title: 'The swing failure pattern (SFP)', minutes: 7,
@@ -508,7 +508,7 @@ window.RYUU_LESSONS = [
   quiz: [
     { pic: 'sweep', q: 'Which candle is a bearish SFP of yesterday\'s high?', a: 'Candle A. It traded above 100,000 and closed back below, at 99,880. Candle B closed at 100,150, above the level: a breakout that has held so far.', o: ['Candle A', 'Candle B', 'Both of them'] },
     { q: 'Where is the stop on a bearish SFP?', a: 'Above the high of the sweep wick.', o: ['Above the wick\'s high', 'At the swept high', 'At the middle of the range'] },
-    { q: 'Why are equal highs a better SFP level than a single high?', a: 'More traders see them and place stops and breakout orders above them, so the sweep releases more liquidity and traps more people.', o: ['More traders see them and place orders there', 'They are always the day\'s high', 'Exchanges protect them'] }],
+    { q: 'Why are equal highs a better SFP level than a single high?', a: 'More traders see them and place stops and breakout orders above them, so the sweep releases more liquidity and traps more people.', o: ['More traders see them and place orders there', 'They are always the highest price of the day', 'Fewer traders see them, so stops are missed'] }],
   terminal: 'Replay the last month on the 1h chart. Mark every sweep of a prior day high or low and note which closed back inside and what happened next. Draw each with the Long/Short box to measure R.' },
 
 { id: 'sfpfvg', module: 'Setups and playbooks', title: 'SFP plus FVG: entering from an inefficient area', minutes: 9,
@@ -535,7 +535,7 @@ window.RYUU_LESSONS = [
 <p class="note">On a Chart tab, draw a Zone over the gap, turn on its 0.5 midpoint and label it FVG. The Long/Short box shows your R before you commit.</p>`,
   quiz: [
     { pic: 'gap', q: 'Candle 2 is a fast move up. Where is the fair value gap?', a: 'From the high of candle 1 (99,950) to the low of candle 3 (100,000). Of the three, only candle 2 traded there.', o: ['99,950 to 100,000', '99,925 to 100,080', '99,850 to 100,140'] },
-    { q: 'Why does the stop go beyond the sweep wick and not just beyond the FVG?', a: 'A gap can be filled fully and still hold. The trade is only wrong if the sweep itself fails, that is, if price takes out the wick.', o: ['A gap can fill completely and still hold', 'Exchanges require it', 'It makes the target closer'] },
+    { q: 'Why does the stop go beyond the sweep wick and not just beyond the FVG?', a: 'A gap can be filled fully and still hold. The trade is only wrong if the sweep itself fails, that is, if price takes out the wick.', o: ['A gap can fill completely and still hold', 'A gap always fills before price turns', 'It brings the target closer to the entry'] },
     { q: 'The reversal from the sweep is slow and every candle overlaps the last. Take the trade?', a: 'There is no displacement and no FVG, so the conditions are not met. Stand aside.', o: ['No: stand aside', 'Yes, at half size', 'Yes, at the wick'] }],
   terminal: 'Find three sweeps of a prior day high or low this month on the 15m chart. Mark the FVG each reversal left with a Zone (0.5 midpoint on, label FVG) and record whether price came back into it.' },
 
@@ -567,7 +567,7 @@ window.RYUU_LESSONS = [
   quiz: [
     { pic: 'msb', q: 'Look at the last candle. Is this a BOS or an MSB?', a: 'An MSB (change of character). In an uptrend, it closed at 99,790, below the last higher low at 99,860: a break against the trend, the first sign it may be ending.', o: ['MSB', 'BOS', 'Neither'] },
     { q: 'You draw a fib from a swing low of 100 to a high of 120. Where are the 0.5 and the golden pocket?', a: '0.5 is 110. The golden pocket 0.618 to 0.718 is about 107.64 to 105.64 (120 − 20 × 0.618 and 120 − 20 × 0.718).', o: ['0.5 at 110; pocket about 107.64 to 105.64', '0.5 at 110; pocket about 112.36 to 114.36', '0.5 at 105; pocket about 103 to 101'] },
-    { q: 'Why look for an order block inside the golden pocket rather than either alone?', a: 'It narrows the entry to a small area and keeps the stop below the swing low close. Both come from the same swing, so they are not independent evidence.', o: ['It narrows the entry and keeps the stop close', 'It gives two independent proofs', 'It guarantees a fill'] }],
+    { q: 'Why look for an order block inside the golden pocket rather than either alone?', a: 'It narrows the entry to a small area and keeps the stop below the swing low close. Both come from the same swing, so they are not independent evidence.', o: ['It narrows the entry and keeps the stop close', 'It gives two independent reasons to buy', 'It makes a fill at the entry price certain'] }],
   terminal: 'On the 1h chart, find the last MSB. Draw the fib with the Golden pocket preset over the leg and a Zone (label OB, 0.5 on) on the order block. Use Replay to see how price treated the overlap.' },
 // Directive 22 §7 (2026-12-09): Module 7, institutional indicators and reversals. The old Module 8's three short lessons are folded into the
 // evidence, psychology and Execution lessons (2026-12-21).
@@ -586,8 +586,8 @@ window.RYUU_LESSONS = [
 <p>Chart › Indicators › Averages › <b>Hull Suite</b>. The line is green while it is above where it stood two candles ago and red while it is below; the ribbon between the two shows the slope at a glance. Length 55 suits swings on the 1h to 4h; 180 to 200 makes a slow line that shows the longer trend.</p>
 <p class="note">A colour flip is a change in slope, not a signal to trade. In a range the line flips often and each flip arrives after the move it describes. Use it to say which side the trend favours, then look for a reason to act at a level.</p>`,
   quiz: [
-    { q: 'Why does a 55-candle SMA turn late?', a: 'It weighs every candle in its window equally, so it is centred about 27 candles in the past.', o: ['Its window is centred about 27 candles back', 'It ignores the last 27 candles', 'It uses only daily closes'] },
-    { q: 'What does the Hull Suite colour mean?', a: 'The colour shows whether the Hull line is above (green) or below (red) its own value two candles earlier: its slope, not a forecast.', o: ['The line\'s slope over two candles', 'A forecast of the next candle', 'Whether volume is rising'] },
+    { q: 'Why does a 55-candle SMA turn late?', a: 'It weighs every candle in its window equally, so it is centred about 27 candles in the past.', o: ['Its window is centred about 27 candles back', 'It leaves out the most recent 27 candles', 'It is worked out from daily closes only'] },
+    { q: 'What does the Hull Suite colour mean?', a: 'The colour shows whether the Hull line is above (green) or below (red) its own value two candles earlier: its slope, not a forecast.', o: ['The line\'s slope over two candles', 'The likely colour of the next candle', 'Whether volume is rising or falling'] },
     { q: 'Which of the three variations reacts fastest?', a: 'THMA, at the cost of more noise.', o: ['THMA', 'HMA', 'EHMA'] }],
   terminal: 'Add Hull Suite on the 1h, length 55. Scroll back two weeks and count the flips inside ranges against those in trends. Then try length 180 and note how much later each turn shows.' },
 
@@ -602,9 +602,9 @@ window.RYUU_LESSONS = [
 <p>Chart › Indicators › Reversals › <b>Leledc Levels</b>. Major marks are triangles, minor ones dots. With projection on, a dashed level runs right from each major mark's high (or low) until a close goes through it; it ends there with a small cross. A level still open is a zone the market has not yet taken back.</p>
 <p class="note">The marks are taken on closed candles only: a mark you see will not disappear. They are still many and often early in a strong trend; treat each as a place to look for confirmation, not an entry.</p>`,
   quiz: [
-    { q: 'What three things make a major top exhaustion?', a: 'More than 6 closes above the close four candles back, a down close, and the highest high of the last 30 candles.', o: ['More than 6 closes above the close four back, a down close, and the 30-candle high', 'Three red candles, high volume, and an RSI above 70', 'A new high, a green close, and rising delta'] },
-    { q: 'When does a projected level end?', a: 'When a candle closes through it.', o: ['When a candle closes through it', 'When price touches it', 'After 30 candles'] },
-    { q: 'Why are the marks taken on closed candles only?', a: 'Marks on closed candles do not repaint: once one appears, it stays.', o: ['So a mark that appears stays', 'So they show up earlier', 'To save data'] }],
+    { q: 'What three things make a major top exhaustion?', a: 'More than 6 closes above the close four candles back, a down close, and the highest high of the last 30 candles.', o: ['Over 6 closes above the close 4 back, a down close, a 30-candle high', 'Three red candles in a row, high volume and an RSI above 70 at the top', 'A new 30-candle high, a green close and delta rising for 6 candles'] },
+    { q: 'When does a projected level end?', a: 'When a candle closes through it.', o: ['When a candle closes through it', 'When price touches it once more', 'When 30 candles have passed'] },
+    { q: 'Why are the marks taken on closed candles only?', a: 'Marks on closed candles do not repaint: once one appears, it stays.', o: ['So a mark that appears stays', 'So the marks show up earlier', 'So that fewer marks are drawn'] }],
   terminal: 'Add Leledc Levels on the 4h. For the last ten major marks, note whether price reached the level again within 20 candles and whether a close went through it.' },
 
 { id: 'confluence', module: 'Institutional indicators', title: 'Confluence: Hull plus Leledc with footprint absorption', minutes: 9,
@@ -622,7 +622,7 @@ window.RYUU_LESSONS = [
 <p>The wall is pulled, the delta keeps rising while price rises, or the higher-timeframe Hull turns back up. Any one of them is a reason to stand aside or exit.</p>
 <p class="note">Confluence is a filter: it leaves you with fewer trades. Whether those trades are better is something to test. Record every attempt, winners and losers, so your own numbers tell you. Not financial advice.</p>`,
   quiz: [
-    { q: 'Why should the three reasons be independent?', a: 'Three tools that read the same thing (say three moving averages) add no new information; trend, exhaustion and order flow look at different things.', o: ['Tools that read the same thing add nothing new', 'Three tools always agree', 'Exchanges require three'] },
+    { q: 'Why should the three reasons be independent?', a: 'Three tools that read the same thing (say three moving averages) add no new information; trend, exhaustion and order flow look at different things.', o: ['Tools that read the same thing add nothing new', 'Three tools of one kind always disagree', 'Each tool needs its own chart to be accurate'] },
     { q: 'Which of these is a sign that the setup has failed?', a: 'The wall is pulled, delta keeps rising with price, or the higher-timeframe Hull turns back.', o: ['The wall is pulled', 'Price touches the target', 'The candle closes in your favour'] },
     { q: 'You add confluence to a setup and take fewer trades. What do you know about them?', a: 'Only that there are fewer. Whether they are better is something your own records have to show.', o: ['Only that there are fewer', 'That they win more often', 'That they need no stop'] }],
   terminal: 'Build a layout: Hull Suite and Leledc Levels on the chart, footprint and heatmap on. Save it as "Confluence". Mark every time all three lined up last week and journal what followed.' },
