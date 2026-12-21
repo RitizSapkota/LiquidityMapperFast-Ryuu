@@ -6,6 +6,7 @@ import { switchedOff } from './announce.ts';
 import { t } from '../i18n.ts';
 import { isPhone } from '../device.ts';
 import { price as fmtPrice } from '../format.ts';
+import type { CandleRow } from '../types.ts';
 import { onTheWay, standingBelow, type LiqStanding } from '../liq-levels.ts';
 import { setMatrixWants } from '../liq-view.ts';
 import { useCohorts, cohortView, cohortVersion, setCohortCoin, mostly, groupIndex, usd, type CohortView, type Exposure, type Trigger } from './cohort-feed.ts';
@@ -46,7 +47,7 @@ const fmtPx = (x: number): string => fmtPrice(x);
 const sum = (a: readonly { usd: number }[]): number => a.reduce((t, x) => t + x.usd, 0);
 const ago = (t: number): string => { if (!t) return 'reading…'; const m = Math.round((Date.now() - t) / 60_000); return m < 1 ? 'just now' : `${m} min ago`; };
 
-export interface MatrixRow { /** A level named on the chart (Ryuu, 2026-12-21): its name and colour; a plain step has none. */ name?: string; color?: string; step: number; price: number; liq: number; coin: number; mostly: { name: string; pct: number } | null; stops: number; tp: number; ratio: number | null; badge: '' | 'Overweight' | 'Extreme' }
+export interface MatrixRow { /** A level named on the chart (Ryuu, 2026-12-21): its name and colour; a plain step has none. */ name?: string; color?: string; step: number; price: number; liq: number; coin: number; mostly: { name: string; pct: number } | null; /** The wallet group behind the stops (Ryuu, 2026-12-21). */ stopsMostly?: { name: string; pct: number } | null; stops: number; tp: number; ratio: number | null; badge: '' | 'Overweight' | 'Extreme' }
 
 /** The If Price Gets Here rows: everything between the price and each level, on that side (exported for the tests). */
 export function matrixRows(v: Pick<CohortView, 'price' | 'liqs' | 'triggers'> & Partial<CohortView>, steps: readonly number[] = STEPS): MatrixRow[] {
@@ -56,7 +57,7 @@ export function matrixRows(v: Pick<CohortView, 'price' | 'liqs' | 'triggers'> & 
     const inRange = (p: number): boolean => s > 0 ? p > px && p <= level : p < px && p >= level;
     const l: Exposure[] = v.liqs.filter(x => inRange(x.price)), t: Trigger[] = v.triggers.filter(x => inRange(x.price));
     const liq = sum(l), stops = sum(t.filter(x => x.kind === 'stop')), tp = sum(t.filter(x => x.kind === 'tp'));
-    rows.push({ step: s, price: level, liq, coin: level ? liq / level : 0, mostly: v.groups ? mostly(v as CohortView, l) : null, stops, tp, ratio: tp ? (liq + stops) / tp : null, badge: '' });
+    rows.push({ step: s, price: level, liq, coin: level ? liq / level : 0, mostly: v.groups ? mostly(v as CohortView, l) : null, stopsMostly: v.groups ? mostly(v as CohortView, t.filter(x => x.kind === 'stop')) : null, stops, tp, ratio: tp ? (liq + stops) / tp : null, badge: '' });
   }
   markBadges(rows);
   return rows;
@@ -79,6 +80,27 @@ export function levelRows(st: LevelStandings, px: number, steps: readonly number
   });
   markBadges(rows);
   return rows;
+}
+
+/**
+ * Ryuu (2026-12-21, owner: the table of a reference picture, "1% ≈ $X of net buying"): how many dollars of net taker buying a 1 % move has
+ * taken, measured on this chart's own candles: each candle's move in percent against its net taker dollars (bought minus sold, the venue's
+ * own split of its volume, Binance's here), fitted through zero over the last `keep` candles that carry the split. A measure of the past on
+ * one venue's flow, not a law: none where fewer than `least` candles carry it, or where buying did not go with rising prices. Exported for
+ * the tests.
+ */
+export function netBuyPerPct(candles: readonly CandleRow[], keep = 500, least = 50): { usd: number; bars: number } | null {
+  const rows: [number, number][] = [];
+  for (let i = candles.length - 1; i >= 0 && rows.length < keep; i--) {
+    const c = candles[i]!, open = c[1], close = c[4], quote = c[9], bought = c[10];
+    if (!(open > 0) || !(close > 0) || quote === undefined || bought === undefined || !(quote > 0) || !(bought >= 0) || bought > quote) continue;
+    rows.push([(close / open - 1) * 100, 2 * bought - quote]);
+  }
+  if (rows.length < least) return null;
+  let xy = 0, xx = 0;
+  for (const [r, f] of rows) { xy += r * f; xx += f * f; }
+  if (!(xx > 0) || !(xy > 0)) return null;
+  return { usd: xx / xy, bars: rows.length };
 }
 
 /** A level the chart names at its right edge (heat-pane.ts `namedNow`). */
@@ -230,21 +252,26 @@ export function mountCohortLayers(store: Store, chart: RiskChart, levels?: () =>
     const list = named?.() ?? [], base = fromLevels ? px : v!.price;
     const rows = withNamed(steps => fromLevels ? levelRows(st!, px, steps) : matrixRows(v!, steps), list, base);
     // Which wallet group stands behind the liquidations of each row, where the groups are read (cohort-feed.ts): the levels have no names.
-    if (fromLevels && v?.price && v.groups) { const byGroup = matrixRows(v, rows.map(r => r.step)); rows.forEach((r, i) => { r.mostly = byGroup[i]?.mostly ?? null; }); }
+    if (fromLevels && v?.price && v.groups) { const byGroup = matrixRows(v, rows.map(r => r.step)); rows.forEach((r, i) => { r.mostly = byGroup[i]?.mostly ?? null; r.stopsMostly = byGroup[i]?.stopsMostly ?? null; }); }
+    // The net buying (or selling) a move that far has taken, from this chart's own candles, and how much of it the forced orders on the way pay back.
+    const perPct = netBuyPerPct(store.state.candles);
     const tb = h('table', 'co-table'), head = h('tr');
-    for (const c of [t('Level'), t('Price'), t('Liq $'), t('Liq coin'), t('Mostly'), t('Stops'), t('TP'), t('Ratio'), '']) head.append(h('th', '', c));
+    for (const c of [t('Level'), '%', t('Price'), t('Liq $'), t('Liq coin'), t('Mostly'), t('Stops'), t('Mostly'), t('TP'), t('To reach'), t('Pays back'), t('Ratio'), '']) head.append(h('th', '', c));
     tb.append(head);
     const coinFmt = (n: number): string => n >= 100 ? n.toLocaleString('en-US', { maximumFractionDigits: 0 }) : n.toLocaleString('en-US', { maximumFractionDigits: 2 });
     const badgeWord = (b: MatrixRow['badge']): string => b === 'Extreme' ? t('Extreme') : t('Overweight');
     rows.forEach((r, i) => {
-      if (i > 0 && rows[i - 1]!.step > 0 && r.step < 0) { const now = h('tr', 'co-now'), td = h('td', '', t('Price now {price}', { price: fmtPx(px) })); td.colSpan = 9; now.append(td); tb.append(now); }
+      if (i > 0 && rows[i - 1]!.step > 0 && r.step < 0) { const now = h('tr', 'co-now'), td = h('td', '', t('Price now {price}', { price: fmtPx(px) })); td.colSpan = 13; now.append(td); tb.append(now); }
       const tr = h('tr', `${r.step > 0 ? 'up' : 'down'}${r.name ? ' named' : ''}`);
-      const pct = `${r.step > 0 ? '+' : '−'}${r.name ? Math.abs(r.step).toFixed(2) : Math.abs(r.step)}%`, lvl = h('td', 'co-lvl', r.name ? '' : pct);
-      if (r.name) { const nm = h('b', 'co-name', r.name); if (r.color) nm.style.color = r.color; lvl.append(nm, h('small', '', ` ${pct}`)); }
-      tr.append(lvl, h('td', '', fmtPx(r.price)), h('td', 'co-liq', r.liq ? usd(r.liq) : '–'), h('td', '', r.liq ? coinFmt(r.coin) : '–'),
-        h('td', 'co-who', r.mostly ? `${r.mostly.name} ${r.mostly.pct}%` : '–'), h('td', 'co-stop', r.stops ? usd(r.stops) : '–'), h('td', 'co-tp', r.tp ? usd(r.tp) : '–'),
+      const pct = `${r.step > 0 ? '+' : '−'}${r.name ? Math.abs(r.step).toFixed(2) : Math.abs(r.step)}%`, lvl = h('td', 'co-lvl');
+      if (r.name) { const nm = h('b', 'co-name', r.name); if (r.color) nm.style.color = r.color; lvl.append(nm); }
+      const reach = perPct ? Math.abs(r.step) * perPct.usd : 0, pays = reach && r.liq + r.stops > 0 ? (r.liq + r.stops) / reach : null;
+      tr.append(lvl, h('td', 'co-pct', pct), h('td', '', fmtPx(r.price)), h('td', 'co-liq', r.liq ? usd(r.liq) : '–'), h('td', '', r.liq ? coinFmt(r.coin) : '–'),
+        h('td', 'co-who', r.mostly ? `${r.mostly.name} ${r.mostly.pct}%` : '–'), h('td', 'co-stop', r.stops ? usd(r.stops) : '–'),
+        h('td', 'co-who', r.stopsMostly ? `${r.stopsMostly.name} ${r.stopsMostly.pct}%` : '–'), h('td', 'co-tp', r.tp ? usd(r.tp) : '–'),
+        h('td', 'co-reach', reach ? `≈${usd(reach)}` : '–'), h('td', '', pays === null ? '–' : `${pays < 0.01 ? pays.toFixed(3) : pays.toFixed(2)}×`),
         h('td', '', r.ratio == null ? (r.liq + r.stops ? t('no TP') : '–') : `${r.ratio.toFixed(1)}×`));
-      const badge = h('td'); if (r.badge) badge.append(h('span', `co-badge ${r.badge.toLowerCase()}`, badgeWord(r.badge))); tr.append(badge);
+      const badge = h('td'); badge.append(r.badge ? h('span', `co-badge ${r.badge.toLowerCase()}`, badgeWord(r.badge)) : h('span', 'co-badge neutral', t('Neutral'))); tr.append(badge);
       tb.append(tr);
     });
     mBody.replaceChildren(tb);
@@ -253,7 +280,13 @@ export function mountCohortLayers(store: Store, chart: RiskChart, levels?: () =>
     const source = fromLevels
       ? `${t('From the chart\'s liquidation, stop and take-profit levels (the traders chosen in Liq levels).')}${st!.stops && st!.takes ? '' : ` ${t('Stops and take profits come with Plus, once they are read.')}`}${v?.groups ? ` ${t('Mostly: the Hyperliquid wallet group behind the liquidations.')}` : ''}`
       : t('The 30 largest accounts of each Hyperliquid wallet group ({read} of {total} read).', { read: String(v!.accountsRead), total: String(v!.accountsTotal) });
-    mFoot.textContent = `${rules} ${source} ${t('A read of the levels, not a forecast. Not financial advice.')}`;
+    const reachRule = perPct
+      ? t('To reach: the net taker buying (above) or selling (below) a move that far has taken, from this chart\'s last {n} candles on Binance. Pays back: (liquidations + stops) ÷ To reach.', { n: String(perPct.bars) })
+      : t('To reach and Pays back wait for candles that carry the taker buys (Binance).');
+    mFoot.textContent = `${rules} ${reachRule} ${source} ${t('A read of the levels, not a forecast. Not financial advice.')}`;
+    // The line under the table, as the reference keeps it in view: whose liquidations stand where, and the size of a 1 % move in dollars.
+    const lead = h('p', 'co-mlead', `${t('Shorts above, longs below')}${perPct ? ` · ${t('1% ≈ {usd} of net buying', { usd: usd(perPct.usd) })}` : ''}`);
+    mBody.append(lead);
   }
 
   function paintWinners(v: CohortView | null): void {

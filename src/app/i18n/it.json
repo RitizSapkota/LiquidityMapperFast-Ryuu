@@ -5454,5 +5454,12 @@
  "Month high": "Massimo del mese",
  "Month low": "Minimo del mese",
  "{n} more levels: zoom in to name them": "Altri {n} livelli: ingrandisci per vederne i nomi",
- "Every level on the chart runs across the whole chart and has its name and price at the right edge; where many crowd together their names stack one under another, with a short line to their own price. The If price gets here table lists the same levels by name.": "Ogni livello attraversa tutto il grafico e ha nome e prezzo sul bordo destro; dove molti si affollano, i nomi si impilano uno sotto l'altro, con una breve linea verso il loro prezzo. La tabella Se il prezzo arriva qui elenca gli stessi livelli per nome."
+ "Every level on the chart runs across the whole chart and has its name and price at the right edge; where many crowd together their names stack one under another, with a short line to their own price. The If price gets here table lists the same levels by name.": "Ogni livello attraversa tutto il grafico e ha nome e prezzo sul bordo destro; dove molti si affollano, i nomi si impilano uno sotto l'altro, con una breve linea verso il loro prezzo. La tabella Se il prezzo arriva qui elenca gli stessi livelli per nome.",
+ "To reach": "Per arrivarci",
+ "Pays back": "Ripaga",
+ "Neutral": "Neutrale",
+ "To reach: the net taker buying (above) or selling (below) a move that far has taken, from this chart's last {n} candles on Binance. Pays back: (liquidations + stops) ÷ To reach.": "Per arrivarci: l’acquisto (sopra) o la vendita (sotto) netta dei taker che un movimento così ha richiesto, dalle ultime {n} candele di questo grafico su Binance. Ripaga: (liquidazioni + stop) ÷ Per arrivarci.",
+ "To reach and Pays back wait for candles that carry the taker buys (Binance).": "Per arrivarci e Ripaga attendono candele con gli acquisti dei taker (Binance).",
+ "Shorts above, longs below": "Short sopra, long sotto",
+ "1% ≈ {usd} of net buying": "1% ≈ {usd} di acquisto netto"
 }

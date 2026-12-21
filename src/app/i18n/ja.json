@@ -5110,5 +5110,12 @@
  "Month high": "月高値",
  "Month low": "月安値",
  "{n} more levels: zoom in to name them": "ほか {n} 本：拡大すると名前が出ます",
- "Every level on the chart runs across the whole chart and has its name and price at the right edge; where many crowd together their names stack one under another, with a short line to their own price. The If price gets here table lists the same levels by name.": "チャート上のすべてのラインは全幅に引かれ、右端に名前と価格が付きます。多くが重なる所では名前が縦に並び、短い線で自分の価格につながります。「価格がここまで来たら」の表も同じラインを名前で並べます。"
+ "Every level on the chart runs across the whole chart and has its name and price at the right edge; where many crowd together their names stack one under another, with a short line to their own price. The If price gets here table lists the same levels by name.": "チャート上のすべてのラインは全幅に引かれ、右端に名前と価格が付きます。多くが重なる所では名前が縦に並び、短い線で自分の価格につながります。「価格がここまで来たら」の表も同じラインを名前で並べます。",
+ "To reach": "到達に必要",
+ "Pays back": "回収率",
+ "Neutral": "中立",
+ "To reach: the net taker buying (above) or selling (below) a move that far has taken, from this chart's last {n} candles on Binance. Pays back: (liquidations + stops) ÷ To reach.": "到達に必要：その距離の値動きに要したテイカーの純買い（上）または純売り（下）。このチャートのBinance上の直近{n}本のローソク足から算出。回収率：（清算＋ストップ）÷到達に必要。",
+ "To reach and Pays back wait for candles that carry the taker buys (Binance).": "到達に必要と回収率は、テイカー買いを含むローソク足（Binance）を待っています。",
+ "Shorts above, longs below": "上はショート、下はロング",
+ "1% ≈ {usd} of net buying": "1% ≈ 純買い {usd}"
 }

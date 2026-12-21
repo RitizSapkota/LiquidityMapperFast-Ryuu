@@ -5356,5 +5356,12 @@
  "Month high": "Monatshoch",
  "Month low": "Monatstief",
  "{n} more levels: zoom in to name them": "{n} weitere Levels: hineinzoomen, um sie zu benennen",
- "Every level on the chart runs across the whole chart and has its name and price at the right edge; where many crowd together their names stack one under another, with a short line to their own price. The If price gets here table lists the same levels by name.": "Jedes Level verläuft über den ganzen Chart und trägt am rechten Rand seinen Namen und Preis; wo sich viele drängen, stapeln sich die Namen untereinander, mit einer kurzen Linie zu ihrem Preis. Die Tabelle Wenn der Preis hierher kommt listet dieselben Levels mit Namen."
+ "Every level on the chart runs across the whole chart and has its name and price at the right edge; where many crowd together their names stack one under another, with a short line to their own price. The If price gets here table lists the same levels by name.": "Jedes Level verläuft über den ganzen Chart und trägt am rechten Rand seinen Namen und Preis; wo sich viele drängen, stapeln sich die Namen untereinander, mit einer kurzen Linie zu ihrem Preis. Die Tabelle Wenn der Preis hierher kommt listet dieselben Levels mit Namen.",
+ "To reach": "Bis dahin",
+ "Pays back": "Zahlt zurück",
+ "Neutral": "Neutral",
+ "To reach: the net taker buying (above) or selling (below) a move that far has taken, from this chart's last {n} candles on Binance. Pays back: (liquidations + stops) ÷ To reach.": "Bis dahin: die Netto-Taker-Käufe (oben) oder -Verkäufe (unten), die eine so weite Bewegung gebraucht hat, aus den letzten {n} Kerzen dieses Charts auf Binance. Zahlt zurück: (Liquidationen + Stops) ÷ Bis dahin.",
+ "To reach and Pays back wait for candles that carry the taker buys (Binance).": "Bis dahin und Zahlt zurück warten auf Kerzen mit den Taker-Käufen (Binance).",
+ "Shorts above, longs below": "Shorts oben, Longs unten",
+ "1% ≈ {usd} of net buying": "1 % ≈ {usd} Netto-Käufe"
 }

@@ -5542,5 +5542,12 @@
  "Month high": "Макс. месяца",
  "Month low": "Мин. месяца",
  "{n} more levels: zoom in to name them": "Ещё уровней: {n}. Приблизьте, чтобы увидеть названия",
- "Every level on the chart runs across the whole chart and has its name and price at the right edge; where many crowd together their names stack one under another, with a short line to their own price. The If price gets here table lists the same levels by name.": "Каждый уровень идёт через весь график и подписан названием и ценой у правого края; где их много, названия встают друг под другом, с короткой линией к своей цене. Таблица «Если цена дойдёт сюда» перечисляет те же уровни по названиям."
+ "Every level on the chart runs across the whole chart and has its name and price at the right edge; where many crowd together their names stack one under another, with a short line to their own price. The If price gets here table lists the same levels by name.": "Каждый уровень идёт через весь график и подписан названием и ценой у правого края; где их много, названия встают друг под другом, с короткой линией к своей цене. Таблица «Если цена дойдёт сюда» перечисляет те же уровни по названиям.",
+ "To reach": "Чтобы дойти",
+ "Pays back": "Окупает",
+ "Neutral": "Нейтрально",
+ "To reach: the net taker buying (above) or selling (below) a move that far has taken, from this chart's last {n} candles on Binance. Pays back: (liquidations + stops) ÷ To reach.": "Чтобы дойти: чистые покупки (выше) или продажи (ниже) тейкеров, которых стоило такое движение, по последним {n} свечам этого графика на Binance. Окупает: (ликвидации + стопы) ÷ Чтобы дойти.",
+ "To reach and Pays back wait for candles that carry the taker buys (Binance).": "«Чтобы дойти» и «Окупает» ждут свечей с покупками тейкеров (Binance).",
+ "Shorts above, longs below": "Шорты выше, лонги ниже",
+ "1% ≈ {usd} of net buying": "1% ≈ {usd} чистых покупок"
 }

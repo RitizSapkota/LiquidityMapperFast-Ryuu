@@ -5344,5 +5344,12 @@
  "Month high": "Ay yükseği",
  "Month low": "Ay düşüğü",
  "{n} more levels: zoom in to name them": "{n} seviye daha: adlarını görmek için yakınlaştırın",
- "Every level on the chart runs across the whole chart and has its name and price at the right edge; where many crowd together their names stack one under another, with a short line to their own price. The If price gets here table lists the same levels by name.": "Grafikteki her seviye tüm grafiği boydan boya geçer ve sağ kenarda adı ve fiyatı yazar; çok sayıda seviye bir araya geldiğinde adlar alt alta dizilir ve kısa bir çizgiyle kendi fiyatlarına bağlanır. Fiyat buraya gelirse tablosu aynı seviyeleri adlarıyla listeler."
+ "Every level on the chart runs across the whole chart and has its name and price at the right edge; where many crowd together their names stack one under another, with a short line to their own price. The If price gets here table lists the same levels by name.": "Grafikteki her seviye tüm grafiği boydan boya geçer ve sağ kenarda adı ve fiyatı yazar; çok sayıda seviye bir araya geldiğinde adlar alt alta dizilir ve kısa bir çizgiyle kendi fiyatlarına bağlanır. Fiyat buraya gelirse tablosu aynı seviyeleri adlarıyla listeler.",
+ "To reach": "Ulaşmak için",
+ "Pays back": "Geri öder",
+ "Neutral": "Nötr",
+ "To reach: the net taker buying (above) or selling (below) a move that far has taken, from this chart's last {n} candles on Binance. Pays back: (liquidations + stops) ÷ To reach.": "Ulaşmak için: bu kadar bir hareketin gerektirdiği net taker alımı (yukarıda) ya da satışı (aşağıda), bu grafiğin Binance'teki son {n} mumundan. Geri öder: (likidasyonlar + stoplar) ÷ Ulaşmak için.",
+ "To reach and Pays back wait for candles that carry the taker buys (Binance).": "Ulaşmak için ve Geri öder, taker alımlarını taşıyan mumları (Binance) bekliyor.",
+ "Shorts above, longs below": "Shortlar yukarıda, longlar aşağıda",
+ "1% ≈ {usd} of net buying": "%1 ≈ {usd} net alım"
 }
