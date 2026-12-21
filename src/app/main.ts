@@ -187,6 +187,18 @@ function priceLook(state: Pick<AppState, 'marketId' | 'seriesInstrument' | 'cand
   };
 }
 
+/** A message that waits until the page is in front (a computer just woken, a tab behind another), then stays until it is closed: true once shown. */
+function shownToast(text: string): Promise<boolean> {
+  return new Promise(done => {
+    const show = (): void => {
+      if (document.hidden || !innerWidth) { window.setTimeout(show, 1_000); return; }
+      toast(text, { action: { label: t('Close'), run: () => {} }, ms: 600_000 });
+      done(true);
+    };
+    show();
+  });
+}
+
 /**
  * Where the data comes from. A static host (GitHub Pages, any file server) has no server behind it, so the page reads the exchanges
  * itself in a worker. Served by the local server, the page uses that server and its recorded history instead. `?source=browser` or
@@ -839,6 +851,11 @@ async function main(): Promise<void> {
     focus: box => heat.focusOn(box),
     inspect: box => { range.begin({ t: box.t0, p: box.p0 }); range.end({ t: box.t1, p: box.p1 }, false); },
     alert: (text, key) => alerts.drawing(Date.now(), text, key),
+    candles: () => {
+      const s = store.state, tf = TIMEFRAMES[s.candlesTimeframe ?? s.timeframe];
+      return tf && (!s.seriesInstrument || s.seriesInstrument === s.marketId) ? { rows: s.candles, tf } : null;
+    },
+    away: lines => shownToast(lines.slice(0, 4).join('\n') + (lines.length > 4 ? `\n+${lines.length - 4}` : '')),
     redraw: () => heat.invalidate(),
   }, browserStore());
   heat.draw = draw;

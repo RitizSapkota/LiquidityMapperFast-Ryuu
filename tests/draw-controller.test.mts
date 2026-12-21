@@ -17,7 +17,9 @@ function setup(o: { settings?: Partial<DrawSettings>; replay?: boolean; doc?: Dr
   let answer: (() => Promise<boolean>) | null = null;
   const calls: string[] = [], alerts: string[] = [], inspected: unknown[] = [], focused: { t0: number; t1: number; p0: number; p1: number }[] = [];
   let failSave = false, other: (() => void) | null = null;
+  let rows: number[][] = [], shownAway = true; const away: string[] = [];
   const host: DrawHost = {
+    candles: () => ({ rows, tf: 60_000 }), away: lines => { away.push(...lines); return Promise.resolve(shownAway); },
     view, plotW: () => 1000, plotH: () => 500,
     candleAt: x => (x >= 200 && x < 300 ? { t: T + 2.5 * H, x: 250, open: 150, high: 160, low: 140, close: 155, y: p => view.yOf(p, 500) } : null),
     closesOnly: () => false, wallsAt: () => o.walls ?? [], restingAt: () => ({ bid: 1e6, ask: 0, step: 1 }),
@@ -28,6 +30,7 @@ function setup(o: { settings?: Partial<DrawSettings>; replay?: boolean; doc?: Dr
   const store: DrawStore = { load: () => saved, save: doc => { if (failSave) return false; saved = JSON.parse(JSON.stringify(doc)); return true; }, onOtherTab: l => { other = l; } };
   const draw = new DrawController(host, store);
   return {
+    away, set rows(r: number[][]) { rows = r; }, set shownAway(v: boolean) { shownAway = v; },
     draw, calls, alerts, inspected, focused, view,
     get saved() { return saved; }, set coin(c: string) { coin = c; }, set settings(s: Partial<DrawSettings>) { settings = { ...settings, ...s }; }, set reachedThem(v: boolean) { reachedThem = v; }, set stored(doc: DrawDoc) { saved = doc; }, set alertAnswer(f: () => Promise<boolean>) { answer = f; },
     set failSave(v: boolean) { failSave = v; }, otherTab(doc: DrawDoc) { saved = doc; other?.(); },
@@ -668,4 +671,37 @@ test('a bell switched on in another tab, not yet read here, survives a bell goin
   await Promise.resolve(); await Promise.resolve();
   assert.equal(s.draw.get(fired)!.alert, false, 'the bell that went off is off');
   assert.equal(s.saved!.coins.BTC!.find(d => d.id === other)!.alert, true, 'the other tab\'s bell is kept, not written over');
+});
+
+test('reached while the computer slept: said once with its time and no sound, then a bell for once is off (review 2026-12-21)', async () => {
+  const s = setup({ settings: { magnet: 'off' } }), t0 = T + 9 * H, MIN = 60_000, m = (market: string, price: number, at: number) => ({ market, price, at, candle: null });
+  s.draw.addAlertLevel(110); const once = s.draw.selected!;
+  s.draw.addAlertLevel(300);
+  s.draw.markMoved(m('m', 100, t0)); s.draw.markMoved(m('m', 100, t0 + 1_000));
+  // Two hours on: up to 112 at the 30th minute and back. The chart's candles are read again a moment after the first price.
+  const woke = t0 + 120 * MIN, flat = Array.from({ length: 121 }, (_, i) => [t0 + i * MIN, 100, i === 30 ? 112 : 101, 99, 100]);
+  s.rows = flat.slice(0, 1);
+  s.draw.markMoved(m('m', 101, woke)); assert.deepEqual(s.away, [], 'not yet known');
+  s.rows = flat;
+  s.draw.markMoved(m('m', 101, woke + 1_000));
+  assert.equal(s.away.length, 1); assert.match(s.away[0]!, /^Reached while away: 110.*, about .*30$/);
+  assert.equal(s.alerts.length, 0, 'no sound, no message');
+  await Promise.resolve(); await Promise.resolve();
+  assert.equal(s.draw.get(once)!.alert, false, 'told: a bell for once is off');
+  s.draw.markMoved(m('m', 101, woke + 2_000)); assert.equal(s.away.length, 1, 'once');
+});
+
+test('reached while away with no candles: the range of time, after a short wait; not shown leaves the bell on, and another market says nothing', async () => {
+  const s = setup({ settings: { magnet: 'off' } }), t0 = T + 9 * H, m = (market: string, price: number, at: number) => ({ market, price, at, candle: null });
+  s.shownAway = false;
+  s.draw.addAlertLevel(110); const id = s.draw.selected!; s.draw.update(id, { text: 'Mine' });
+  s.draw.markMoved(m('m', 100, t0)); s.draw.markMoved(m('m', 100, t0 + 1_000));
+  s.draw.markMoved(m('m', 120, t0 + 2 * H)); assert.equal(s.away.length, 0);
+  s.draw.alive(t0 + 2 * H + 21_000);
+  assert.match(s.away[0]!, /^Reached while away: 110.*, between .* and .* \(Mine\)$/);
+  await Promise.resolve(); await Promise.resolve();
+  assert.equal(s.draw.get(id)!.alert, true);
+  s.draw.markMoved(m('other', 100, t0 + 5 * H)); s.draw.alive(t0 + 5 * H + 30_000);
+  s.draw.markMoved(m('other', 120, t0 + 7 * H)); s.draw.forgetPrice(); s.draw.alive(t0 + 7 * H + 30_000);
+  assert.equal(s.away.length, 1);
 });

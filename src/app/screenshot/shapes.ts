@@ -199,7 +199,7 @@ export function drawShape(ctx: Ctx2D, shape: Shape, base: CanvasImageSource, sca
   ctx.restore();
 }
 
-/** `liquiditymapperfast-2026-10-05-1432-07.png` (or `.gif`), on the computer's clock or, with `utc`, on UTC (the clock the page's axis is on). */
+/** `ryuu-2026-10-05-1432-07.png` (or `.gif`), on the computer's clock or, with `utc`, on UTC (the clock the page's axis is on). */
 export function fileName(when: Date, utc = false, extension: 'png' | 'gif' = 'png'): string {
   const p = (n: number): string => String(n).padStart(2, '0');
   const [y, mo, d, h, mi, s] = utc ? [when.getUTCFullYear(), when.getUTCMonth(), when.getUTCDate(), when.getUTCHours(), when.getUTCMinutes(), when.getUTCSeconds()]

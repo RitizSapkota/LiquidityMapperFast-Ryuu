@@ -151,6 +151,5 @@ export function sampleStart(set: SetId, lines: readonly string[]): number {
 export function readme(set: SetId, coin: string, from: number, to: number, missing: readonly number[]): string {
   const lines = [`${coin}, ${new Date(from).toISOString().slice(0, 10)} to ${new Date(to - 1).toISOString().slice(0, 10)} (UTC days).`, '', ...ABOUT[set], '', 'Every time is UTC. Dollars are US dollars.', ''];
   if (missing.length) lines.push(isHourly(set) ? 'Not recorded (the hours beginning at):' : 'Not recorded (days):', ...missing.map(t => isHourly(set) ? iso(t) : iso(t).slice(0, 10)), '');
-  lines.push('Data: liquiditymapper.com', '');
   return lines.join('\r\n');
 }

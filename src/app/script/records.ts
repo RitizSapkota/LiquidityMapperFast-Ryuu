@@ -9,7 +9,9 @@ export { SCRIPT_API, type OptionValue, type ScriptRecord };
 /** Where the scripts are kept in this browser. */
 export const SCRIPTS_KEY = 'hlm-scripts-v1';
 /** The marker and version of a scripts file written by Export. */
-export const FILE_FORMAT = 'liquiditymapperfast-scripts', FILE_VERSION = 1;
+export const FILE_FORMAT = 'ryuu-scripts', FILE_VERSION = 1;
+/** The marker of the files written before 2026-12-21, still read. */
+const OLD_FILE_FORMAT = 'liquiditymapperfast-scripts';
 export const MAX_SCRIPTS = 20, MAX_NAME = 40, MAX_SOURCE_CHARS = 60_000, MAX_FILE_CHARS = 2_000_000;
 /** The tallest and the shortest a script's row in the pane may be (px), and where it starts. */
 export const ROW_MIN = 40, ROW_MAX = 600, ROW_DEFAULT = 110;
@@ -132,7 +134,7 @@ export function importText(text: string, fallbackName: string): { scripts: Scrip
     let raw: unknown;
     try { raw = JSON.parse(trimmed); } catch { raw = undefined; }
     if (raw !== undefined) {
-      const own = raw && typeof raw === 'object' && (raw as { format?: unknown }).format === FILE_FORMAT;
+      const own = raw && typeof raw === 'object' && [FILE_FORMAT, OLD_FILE_FORMAT].includes((raw as { format?: unknown }).format as string);
       // A scripts file of a later version may mean things this page reads otherwise: refused, not read as this version.
       if (own) { const v = (raw as { version?: unknown }).version; if (typeof v !== 'number' || v > FILE_VERSION) return { error: 'newer' }; }
       const scripts = own ? readScripts((raw as { scripts?: unknown }).scripts) : indicatorsIn(raw);

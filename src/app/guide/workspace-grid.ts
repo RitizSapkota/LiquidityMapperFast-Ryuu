@@ -151,21 +151,25 @@ export function readCharts(saved: unknown): ChartSettings {
  * same indicator sources in every chart), so they pack many times smaller. Null where the browser has no CompressionStream: kept as they are.
  */
 const PACKED = 'd1:';
-export async function packCharts(charts: ChartSettings): Promise<string | null> {
+export const packCharts = (charts: ChartSettings): Promise<string | null> => packText(JSON.stringify(charts));
+export async function packText(text: string): Promise<string | null> {
   if (typeof CompressionStream === 'undefined') return null;
-  const bytes = new Uint8Array(await new Response(new Blob([JSON.stringify(charts)]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
+  const bytes = new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
   let bin = '';
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return PACKED + btoa(bin);
 }
 /** The charts' settings of a packed save; null when it cannot be read (damaged, or a browser with no DecompressionStream). */
 export async function unpackCharts(z: string): Promise<ChartSettings | null> {
+  try { const text = await unpackText(z); return text === null ? null : readCharts(JSON.parse(text)); } catch { return null; }
+}
+/** The text a pack holds; null when it cannot be read. */
+export async function unpackText(z: string): Promise<string | null> {
   if (!z.startsWith(PACKED) || typeof DecompressionStream === 'undefined') return null;
   try {
     const bin = atob(z.slice(PACKED.length)), bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    const text = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'))).text();
-    return readCharts(JSON.parse(text));
+    return await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'))).text();
   } catch { return null; }
 }
 /** A named workspace's charts' settings, packed or not. */

@@ -60,12 +60,16 @@ export function seekReplay(t: number): void {
 /**
  * Ryuu (2026-12-20): where one step of a bar-by-bar replay goes from `at`. Forward: the end of the candle under way (the next candle start
  * after `at`), so the candle is shown whole. Back: the start of the candle under way, or the one before when `at` is already on a start.
- * The same grid as the chart's candles (`barStart`: 3d and 1w on Binance's). Never before `floor`, nor after `ceil`.
+ * The same grid as the chart's candles (`barStart`: 3d and 1w on Binance's). Never before `floor`, nor after `ceil`. A floor later than `at`
+ * holds a step back where it is, and never moves the moment on (review 2026-12-21: a replay started days back on 1h and switched to 1m, whose
+ * candles begin later than its moment, jumped days ahead at a step either way).
  */
 export function barStep(at: number, tfMs: number, dir: 1 | -1, floor = -Infinity, ceil = Infinity): number {
   const to = dir > 0 ? barStart(at, tfMs) + tfMs : barCeil(at, tfMs) - tfMs;
-  return Math.max(floor, Math.min(ceil, to));
+  return Math.max(Math.min(floor, at), Math.min(ceil, to));
 }
+/** Where a jump to `t` lands from `at`: never before `floor`, unless the replay already is; a floor never takes it later than both asked and shown. */
+export const seekTo = (t: number, at: number, floor = -Infinity): number => Math.max(Math.min(floor, at), t);
 /** A step of the replay: paused where it lands (a bar-by-bar reading moves only when asked). */
 export function stepReplay(tfMs: number, dir: 1 | -1, floor = -Infinity): number | null {
   if (!clock) return null;
@@ -81,24 +85,35 @@ export function replayView(): ReplayView | null {
 /** The replay has reached the real time (within a second). */
 export function caughtUp(): boolean { return clock !== null && pageNow() >= real() - delayMs - 1_000; }
 
+/** What `formingCandle` reads of a market's flow (cvd/track.ts `FlowTrack`). */
+export interface PriceTrack {
+  priceAt(sec: number): number; cumGross?(sec: number): number; settled?(sec: number): number;
+  priceColumns?(from: number, to: number, columns: number, out: Float64Array): void;
+}
+/** The seconds' prices of the candle under way, one array kept from one rebuilding to the next (a day's candle has 86,400). */
+let seconds = new Float64Array(0);
 /**
  * The candle under way at `at`, rebuilt from a price a second (the flow recording's): its open at the candle's start, its close at `at`,
- * its high and low the extremes of up to `samples` seconds in between, its volume the recorded gross over the close (in coins, as a candle's
- * volume is). The recorded candle would carry its whole future; null without prices.
+ * its high and low the extremes of every second in between, its volume the recorded gross over the close (in coins, as a candle's
+ * volume is). The recorded candle would carry its whole future; null without prices. Every second is read (review 2026-12-21: at most 600
+ * were, so a candle longer than ten minutes missed the wicks between them), in one pass (`priceColumns`); where the flow is held by the
+ * minute, each minute's one price.
  */
-export function formingCandle(track: { priceAt(sec: number): number; cumGross?(sec: number): number; settled?(sec: number): number }, start: number, at: number, samples = 600): CandleRow | null {
+export function formingCandle(track: PriceTrack, start: number, at: number): CandleRow | null {
   // Up to the last second known exactly at `at` (in minute history, the last minute over).
   const s0 = Math.floor(start / 1000), s1 = track.settled ? track.settled(Math.floor(at / 1000) - 1) : Math.floor(at / 1000) - 1;
   if (s1 < s0) return null;
-  const step = Math.max(1, Math.ceil((s1 - s0 + 1) / samples));
   let open = NaN, high = -Infinity, low = Infinity, close = NaN;
-  for (let s = s0; s <= s1; s += step) {
-    const p = track.priceAt(s);
-    if (!(p > 0)) continue;
-    if (open !== open) open = p;
-    if (p > high) high = p;
-    if (p < low) low = p;
-  }
+  const see = (p: number): void => { if (!(p > 0)) return; if (open !== open) open = p; if (p > high) high = p; if (p < low) low = p; };
+  // The minutes first (they come before the seconds): each at its end, the only second of it that has a price.
+  let s = s0;
+  while (s <= s1 && track.settled && track.settled(s) !== s) { const end = track.settled(s) + 60; if (end <= s1) see(track.priceAt(end)); s = end + 1; }
+  const n = s1 - s + 1;
+  if (n > 0 && track.priceColumns) {
+    if (seconds.length < n) seconds = new Float64Array(n);
+    track.priceColumns(s, s1 + 1, n, seconds);
+    for (let i = 0; i < n; i++) see(seconds[i]!);
+  } else for (; s <= s1; s++) see(track.priceAt(s));
   const last = track.priceAt(s1);
   if (last > 0) { close = last; high = Math.max(high, last); low = Math.min(low, last); }
   if (!(open === open && close === close)) return null;
@@ -108,7 +123,8 @@ export function formingCandle(track: { priceAt(sec: number): number; cumGross?(s
 
 /**
  * The candles as they were at `at`: those that closed by then, and the one under way rebuilt (`forming`, or left out when it cannot be).
- * Anything that started after `at` is the future.
+ * Anything that started after `at` is the future. The one under way is there even when `candles` do not reach it (review 2026-12-21: in a
+ * replay older than the chart's 500 candles it was left out, so the price shown, and a practice fill's, was the last closed candle's).
  */
 export function candlesAt(candles: readonly CandleRow[], tfMs: number, at: number, forming: CandleRow | null): CandleRow[] {
   const out: CandleRow[] = [];
@@ -116,5 +132,6 @@ export function candlesAt(candles: readonly CandleRow[], tfMs: number, at: numbe
     if (c[0] + tfMs <= at) out.push(c);
     else if (c[0] < at && forming) out.push(forming);
   }
+  if (forming && forming[0] < at && forming[0] + tfMs > at && !out.includes(forming) && !(out.length && out[out.length - 1]![0] >= forming[0])) out.push(forming);
   return out;
 }
