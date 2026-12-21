@@ -5551,8 +5551,8 @@
  "To reach": "Щоб дійти",
  "Pays back": "Окуповує",
  "Neutral": "Нейтрально",
- "To reach: the net taker buying (above) or selling (below) a move that far has taken, from this chart's last {n} candles on Binance. Pays back: (liquidations + stops) ÷ To reach.": "Щоб дійти: чисті покупки (вище) або продажі (нижче) тейкерів, яких коштував такий рух, за останніми {n} свічками цього графіка на Binance. Окуповує: (ліквідації + стопи) ÷ Щоб дійти.",
  "To reach and Pays back wait for candles that carry the taker buys (Binance).": "«Щоб дійти» й «Окуповує» чекають свічок із покупками тейкерів (Binance).",
  "Shorts above, longs below": "Шорти вище, лонги нижче",
- "1% ≈ {usd} of net buying": "1% ≈ {usd} чистих покупок"
+ "1% ≈ {usd} of net buying": "1% ≈ {usd} чистих покупок",
+ "To reach: the net taker buying (above) or selling (below) a move that far has taken, from this chart's last {n} {tf} candles on Binance (it changes with the timeframe). Pays back: (liquidations + stops) ÷ To reach.": "Щоб дійти: чисті покупки (вище) або продажі (нижче) тейкерів, яких коштував такий рух, за останніми {n} свічками {tf} цього графіка на Binance (залежить від таймфрейму). Окуповує: (ліквідації + стопи) ÷ Щоб дійти."
 }

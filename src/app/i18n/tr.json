@@ -5348,8 +5348,8 @@
  "To reach": "Ulaşmak için",
  "Pays back": "Geri öder",
  "Neutral": "Nötr",
- "To reach: the net taker buying (above) or selling (below) a move that far has taken, from this chart's last {n} candles on Binance. Pays back: (liquidations + stops) ÷ To reach.": "Ulaşmak için: bu kadar bir hareketin gerektirdiği net taker alımı (yukarıda) ya da satışı (aşağıda), bu grafiğin Binance'teki son {n} mumundan. Geri öder: (likidasyonlar + stoplar) ÷ Ulaşmak için.",
  "To reach and Pays back wait for candles that carry the taker buys (Binance).": "Ulaşmak için ve Geri öder, taker alımlarını taşıyan mumları (Binance) bekliyor.",
  "Shorts above, longs below": "Shortlar yukarıda, longlar aşağıda",
- "1% ≈ {usd} of net buying": "%1 ≈ {usd} net alım"
+ "1% ≈ {usd} of net buying": "%1 ≈ {usd} net alım",
+ "To reach: the net taker buying (above) or selling (below) a move that far has taken, from this chart's last {n} {tf} candles on Binance (it changes with the timeframe). Pays back: (liquidations + stops) ÷ To reach.": "Ulaşmak için: bu kadar bir hareketin gerektirdiği net taker alımı (yukarıda) ya da satışı (aşağıda), bu grafiğin Binance'teki son {n} {tf} mumundan (zaman dilimiyle değişir). Geri öder: (likidasyonlar + stoplar) ÷ Ulaşmak için."
 }

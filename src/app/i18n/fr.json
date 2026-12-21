@@ -5458,8 +5458,8 @@
  "To reach": "Pour y aller",
  "Pays back": "Rembourse",
  "Neutral": "Neutre",
- "To reach: the net taker buying (above) or selling (below) a move that far has taken, from this chart's last {n} candles on Binance. Pays back: (liquidations + stops) ÷ To reach.": "Pour y aller : l’achat (au-dessus) ou la vente (en dessous) nette des takers qu’un tel mouvement a demandé, d’après les {n} dernières bougies de ce graphique sur Binance. Rembourse : (liquidations + stops) ÷ Pour y aller.",
  "To reach and Pays back wait for candles that carry the taker buys (Binance).": "Pour y aller et Rembourse attendent des bougies avec les achats des takers (Binance).",
  "Shorts above, longs below": "Shorts au-dessus, longs en dessous",
- "1% ≈ {usd} of net buying": "1 % ≈ {usd} d’achat net"
+ "1% ≈ {usd} of net buying": "1 % ≈ {usd} d’achat net",
+ "To reach: the net taker buying (above) or selling (below) a move that far has taken, from this chart's last {n} {tf} candles on Binance (it changes with the timeframe). Pays back: (liquidations + stops) ÷ To reach.": "Pour y aller : l’achat (au-dessus) ou la vente (en dessous) nette des takers qu’un tel mouvement a demandé, d’après les {n} dernières bougies {tf} de ce graphique sur Binance (cela change avec l’unité de temps). Rembourse : (liquidations + stops) ÷ Pour y aller."
 }

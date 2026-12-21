@@ -5114,8 +5114,8 @@
  "To reach": "到达所需",
  "Pays back": "回补比",
  "Neutral": "中性",
- "To reach: the net taker buying (above) or selling (below) a move that far has taken, from this chart's last {n} candles on Binance. Pays back: (liquidations + stops) ÷ To reach.": "到达所需：走到这么远所需的主动净买入（上方）或净卖出（下方），按本图表在币安的最近 {n} 根K线计算。回补比：（清算 + 止损）÷ 到达所需。",
  "To reach and Pays back wait for candles that carry the taker buys (Binance).": "到达所需和回补比正在等待带有主动买入数据的K线（币安）。",
  "Shorts above, longs below": "上方为空头，下方为多头",
- "1% ≈ {usd} of net buying": "1% ≈ {usd} 净买入"
+ "1% ≈ {usd} of net buying": "1% ≈ {usd} 净买入",
+ "To reach: the net taker buying (above) or selling (below) a move that far has taken, from this chart's last {n} {tf} candles on Binance (it changes with the timeframe). Pays back: (liquidations + stops) ÷ To reach.": "到达所需：走到这么远所需的主动净买入（上方）或净卖出（下方），按本图表在币安的最近 {n} 根 {tf} K线计算（随时间周期变化）。回补比：（清算 + 止损）÷ 到达所需。"
 }
