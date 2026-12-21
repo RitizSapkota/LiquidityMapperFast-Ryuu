@@ -63,7 +63,7 @@
         'Funding on a perpetual: when the perp trades above spot, longs pay shorts at each funding time (every 8 hours on most exchanges).'],
       draw: function (g, w, h, s, p) {
         if (s === 4) return funding(g, w, h, p);
-        var mid = h / 2, lvl = Math.min(24, (h - 40) / 13), base = [26, 34, 52, 40, 64, 48], x0 = w * 0.32, maxW = w * 0.5;
+        var mid = h / 2, lvl = Math.min(24, (h - 40) / 13), base = [26, 34, 52, 40, 64, 48], x0 = w * 0.32, maxW = Math.min(w * 0.5, w - x0 - 112); // room for the spread label on a phone
         var askLeft = [1, 1, 1, 1, 1, 1], bidLeft = [1, 1, 1, 1, 1, 1], gapA = 0, gapB = 0;
         if (s === 1) { var eat = ease(p) * 2.2; askLeft[0] = clamp(1 - eat, 0, 1); askLeft[1] = clamp(2 - eat, 0, 1); askLeft[2] = clamp(3 - eat, 0, 1) * (eat > 2 ? 1 - (eat - 2) * 0.6 : 1); }
         if (s === 2) { var pull = ease(p); askLeft[0] = askLeft[1] = bidLeft[0] = bidLeft[1] = 1 - pull; gapA = gapB = pull * 2; }
@@ -219,12 +219,15 @@
     g.strokeStyle = C.line; g.lineWidth = 6; g.beginPath(); g.arc(cx, cy, R, 0, 6.283); g.stroke();
     g.strokeStyle = C.amber; g.beginPath(); g.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + 6.283 * turn); g.stroke();
     text(g, turn < 0.98 ? Math.round(8 * (1 - turn) * 60) + ' min' : 'FUNDING', cx, cy + 4, turn < 0.98 ? C.text : C.amber, 'center', 12, true);
-    text(g, 'perp 60,060 vs spot 60,000: premium', cx, cy + R + 20, C.muted, 'center', 10);
+    var narrow = w < 560;   // a phone: the centred lines below would run off both edges
+    if (narrow) text(g, 'perp 60,060 vs spot 60,000: premium', 8, cy + R + 20, C.muted, 'left', 10);
+    else text(g, 'perp 60,060 vs spot 60,000: premium', cx, cy + R + 20, C.muted, 'center', 10);
     var bx = w * 0.42, bw = w * 0.18, by = cy - 24;
     g.strokeStyle = C.up; g.lineWidth = 1.2; g.strokeRect(bx, by, bw, 48); text(g, 'LONGS', bx + bw / 2, by + 20, C.up, 'center', 12, true); text(g, 'pay', bx + bw / 2, by + 36, C.muted, 'center', 10);
     var sx = w * 0.75; g.strokeStyle = C.dn; g.strokeRect(sx, by, bw, 48); text(g, 'SHORTS', sx + bw / 2, by + 20, C.dn, 'center', 12, true); text(g, 'receive', sx + bw / 2, by + 36, C.muted, 'center', 10);
     if (turn > 0.85 && !still) { var f = (turn - 0.85) / 0.15; for (var i = 0; i < 6; i++) { var t = clamp(f * 1.4 - i * 0.08, 0, 1), x = bx + bw + (sx - bx - bw) * t; g.fillStyle = 'rgba(240,160,48,' + (t > 0 && t < 1 ? 0.95 : 0) + ')'; g.beginPath(); g.arc(x, cy, 4, 0, 6.283); g.fill(); } }
-    text(g, '0.01% of the position each 8h ≈ $1 per $10,000', (bx + sx + bw) / 2, by - 12, C.amber, 'center', 11, true);
+    if (narrow) { text(g, '0.01% of the position each 8h', w - 8, by - 26, C.amber, 'right', 10, true); text(g, '≈ $1 per $10,000', w - 8, by - 12, C.amber, 'right', 10, true); }
+    else text(g, '0.01% of the position each 8h ≈ $1 per $10,000', (bx + sx + bw) / 2, by - 12, C.amber, 'center', 11, true);
   }
 
   function mount(el) {

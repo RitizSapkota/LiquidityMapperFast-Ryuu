@@ -1,0 +1,19 @@
+{
+ "id": "2026-12-21-academy-phone",
+ "date": "2026-12-21",
+ "kind": "fixed",
+ "text": {
+  "en": "Phone fixes in the member area and Academy: the top bar wraps its buttons onto a second row instead of running off the screen, the Lesson menu reads (0/26) without gaps, and the order-book illustration keeps its spread label on screen.",
+  "de": "Handy-Korrekturen im Mitgliederbereich und in der Academy: Die obere Leiste bricht ihre Schaltflächen in eine zweite Zeile um, statt aus dem Bildschirm zu laufen, das Lektionsmenü zeigt (0/26) ohne Lücken, und die Orderbuch-Grafik behält ihre Spread-Beschriftung im Bild.",
+  "es": "Arreglos para móvil en el área de miembros y la Academy: la barra superior pasa sus botones a una segunda fila en vez de salirse de la pantalla, el menú de lecciones muestra (0/26) sin huecos y la ilustración del libro mantiene visible la etiqueta del spread.",
+  "fr": "Corrections mobiles dans l'espace membre et l'Academy : la barre du haut passe ses boutons sur une deuxième ligne au lieu de sortir de l'écran, le menu des leçons affiche (0/26) sans espaces, et l'illustration du carnet garde l'étiquette du spread à l'écran.",
+  "it": "Correzioni per telefono nell'area membri e nell'Academy: la barra in alto manda i pulsanti su una seconda riga invece di uscire dallo schermo, il menu lezioni mostra (0/26) senza spazi e l'illustrazione del book tiene l'etichetta dello spread sullo schermo.",
+  "ja": "会員エリアとアカデミーのスマホ表示を修正：上部バーのボタンは画面からはみ出さず2行目に折り返します。レッスンメニューは (0/26) と詰めて表示され、板の図解では spread のラベルが画面内に収まります。",
+  "ko": "회원 영역과 아카데미의 휴대폰 화면 수정: 상단 바 버튼이 화면 밖으로 넘치지 않고 두 번째 줄로 내려가며, 레슨 메뉴는 (0/26)을 빈칸 없이 보여 주고, 호가창 그림의 spread 라벨이 화면 안에 남습니다.",
+  "pt": "Correções para celular na área de membros e na Academy: a barra superior passa os botões para uma segunda linha em vez de sair da tela, o menu de lições mostra (0/26) sem espaços e a ilustração do livro mantém o rótulo do spread na tela.",
+  "ru": "Исправления для телефона в зоне участников и в Academy: кнопки верхней панели переносятся во второй ряд, а не уходят за край экрана, меню уроков показывает (0/26) без пробелов, а подпись спреда на иллюстрации стакана остаётся на экране.",
+  "tr": "Üye alanı ve Academy için telefon düzeltmeleri: üst çubuk düğmelerini ekrandan taşırmak yerine ikinci satıra alır, Ders menüsü (0/26) değerini boşluksuz gösterir ve emir defteri çiziminde spread etiketi ekranda kalır.",
+  "uk": "Виправлення для телефона в зоні учасників і в Academy: кнопки верхньої панелі переносяться в другий ряд, а не виходять за край екрана, меню уроків показує (0/26) без проміжків, а підпис спреду на ілюстрації стакана лишається на екрані.",
+  "zh": "会员区和学院的手机显示修复：顶栏按钮不再超出屏幕，而是换到第二行；课程菜单显示为 (0/26)，中间不再有空隙；订单簿图解中的 spread 标签保持在屏幕内。"
+ }
+}
