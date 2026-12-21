@@ -4918,7 +4918,7 @@
  "Extreme": "극단",
  "Overweight": "과중",
  "Price now {price}": "현재 가격 {price}",
- "no TP": "TP 없음",
+ "no TP": "익절 없음",
  "Running totals from the price to each level. Ratio: (liquidations + stops) ÷ take profits. Overweight / Extreme: 2× / 4× the average dollars per 1 % of move on that side.": "현재 가격부터 각 레벨까지의 누적. 비율: (청산 + 스톱) ÷ 익절. 과중 / 극단: 해당 방향 1% 움직임당 평균 달러의 2배 / 4배.",
  "From the chart's liquidation, stop and take-profit levels (the traders chosen in Liq levels).": "차트의 청산·스톱·익절 레벨 기준 (청산 레벨에서 선택한 트레이더).",
  "Stops and take profits come with Plus, once they are read.": "스톱과 익절은 Plus에서, 읽은 후 표시됩니다.",

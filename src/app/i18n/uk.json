@@ -5340,7 +5340,7 @@
  "Extreme": "Екстрим",
  "Overweight": "Перевага",
  "Price now {price}": "Ціна зараз {price}",
- "no TP": "немає TP",
+ "no TP": "немає ТП",
  "Running totals from the price to each level. Ratio: (liquidations + stops) ÷ take profits. Overweight / Extreme: 2× / 4× the average dollars per 1 % of move on that side.": "Накопичені підсумки від ціни до кожного рівня. Співвідношення: (ліквідації + стопи) ÷ тейк-профіти. Перевага / Екстрим: 2× / 4× від середньої кількості доларів на 1 % руху в цей бік.",
  "From the chart's liquidation, stop and take-profit levels (the traders chosen in Liq levels).": "За рівнями ліквідацій, стопів і тейк-профітів графіка (трейдери, обрані в рівнях ліквідацій).",
  "Stops and take profits come with Plus, once they are read.": "Стопи й тейк-профіти з'являться з Plus, коли будуть завантажені.",
