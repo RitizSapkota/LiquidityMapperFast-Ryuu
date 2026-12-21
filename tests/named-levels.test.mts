@@ -77,3 +77,18 @@ test('the If price gets here table lists the chart\'s named levels one to one, i
   const tags: KeyTag[] = named.map((n, i) => ({ key: n.name, y: i, rank: 0, text: n.name, older: false, price: n.price, name: n.name }));
   assert.deepEqual(new Set(rows.filter(r => r.name).map(r => r.name)), new Set(tags.map(t => t.name)));
 });
+
+test('review 2026-12-21: levels above the live price stay above its tag, those below stay below, in price order', () => {
+  const wishes = Array.from({ length: 12 }, (_, i) => ({ key: `a${i}`, y: 150 + i * 4, rank: i, text: `A${i}` }));
+  wishes.push({ key: 'b0', y: 230, rank: 0, text: 'B0' }, { key: 'b1', y: 232, rank: 1, text: 'B1' });
+  const band = { y0: 200, y1: 218 };
+  const { kept, dropped } = stackTags(wishes, [band], 14, 600);
+  assert.equal(dropped, 0);
+  for (const k of kept) {
+    if (k.key.startsWith('a')) assert.ok(k.at + 7 <= band.y0 + 1e-9, `${k.key} at ${k.at} crosses the live tag`);
+    else assert.ok(k.at - 7 >= band.y1 - 1e-9, `${k.key} at ${k.at} crosses the live tag`);
+  }
+  const order = kept.map(k => k.key);
+  assert.deepEqual(order, [...Array.from({ length: 12 }, (_, i) => `a${i}`), 'b0', 'b1'], 'the axis reads in price order');
+  for (let i = 1; i < kept.length; i++) assert.ok(kept[i]!.at - kept[i - 1]!.at >= 14 - 1e-9, 'no two overlap');
+});

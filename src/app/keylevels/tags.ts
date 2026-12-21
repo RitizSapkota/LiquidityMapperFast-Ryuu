@@ -27,21 +27,40 @@ export type Stacked<T> = T & { at: number };
  * (more tags than `ph / height`) are the least important left out: `dropped` counts them, so the page can say so rather than lose them quietly.
  */
 export function stackTags<T extends TagWish>(wishes: readonly T[], blocked: readonly Band[], height: number, ph: number): { kept: Stacked<T>[]; dropped: number } {
-  const half = height / 2, room = Math.max(0, Math.floor(ph / height));
+  const half = height / 2;
   const visible = wishes.filter(w => w.y >= -half && w.y <= ph + half);
-  const chosen = [...visible].sort((a, b) => a.rank - b.rank || a.y - b.y).slice(0, room);
-  const dropped = visible.length - chosen.length;
-  if (!chosen.length) return { kept: [], dropped };
-  const byY = [...chosen].sort((a, b) => a.y - b.y || a.rank - b.rank);
-  const free = (y: number): number => {
-    // A tag that would sit on a blocked band (the live price's tag) moves to the nearer side of it.
-    for (const b of blocked) if (y + half > b.y0 && y - half < b.y1) return (y - (b.y0 - half)) <= ((b.y1 + half) - y) ? b.y0 - half : b.y1 + half;
-    return y;
+  // The stretches of the axis a tag's centre may take: between the blocked bands (the live price's tag). Each is stacked on its own, so a level
+  // above the price is never pushed past the price's tag to below it (review 2026-12-21: the axis read out of order around the live price).
+  const bands = blocked.filter(b => b.y1 > 0 && b.y0 < ph).sort((a, b) => a.y0 - b.y0);
+  const segs: [number, number][] = [];
+  let lo = half;
+  for (const b of bands) { const hi = b.y0 - half; if (hi >= lo) segs.push([lo, hi]); lo = Math.max(lo, b.y1 + half); }
+  if (ph - half >= lo) segs.push([lo, ph - half]);
+  if (!segs.length) segs.push([half, Math.max(half, ph - half)]);
+  // A tag goes to the stretch its height is in, else the nearer one (a tag on the live price's tag moves to the nearer side of it).
+  const segOf = (y: number): number => {
+    let best = 0, d = Infinity;
+    segs.forEach(([a, b], i) => { const dd = y < a ? a - y : y > b ? y - b : 0; if (dd < d) { d = dd; best = i; } });
+    return best;
   };
-  const at = byY.map(w => Math.min(ph - half, Math.max(half, free(w.y))));
-  // Push down where two overlap, then back up from the foot, so the stack fits and each tag moved as little as it can.
-  for (let i = 1; i < at.length; i++) if (at[i]! < at[i - 1]! + height) at[i] = at[i - 1]! + height;
-  if (at[at.length - 1]! > ph - half) { at[at.length - 1] = ph - half; for (let i = at.length - 2; i >= 0; i--) if (at[i]! > at[i + 1]! - height) at[i] = at[i + 1]! - height; }
-  if (at[0]! < half) { at[0] = half; for (let i = 1; i < at.length; i++) if (at[i]! < at[i - 1]! + height) at[i] = at[i - 1]! + height; }
-  return { kept: byY.map((w, i) => ({ ...w, at: at[i]! })), dropped };
+  const groups: T[][] = segs.map(() => []);
+  for (const w of visible) groups[segOf(w.y)]!.push(w);
+  const kept: Stacked<T>[] = [];
+  let dropped = 0;
+  segs.forEach(([a, b], i) => {
+    // Only when a stretch cannot hold them all are its least important left out (counted, so the page says so).
+    const room = Math.max(0, Math.floor((b - a) / height) + 1);
+    const g = groups[i]!, chosen = [...g].sort((x, y) => x.rank - y.rank || x.y - y.y).slice(0, room);
+    dropped += g.length - chosen.length;
+    if (!chosen.length) return;
+    const byY = [...chosen].sort((x, y) => x.y - y.y || x.rank - y.rank);
+    const at = byY.map(w => Math.min(b, Math.max(a, w.y)));
+    // Push down where two overlap, then back up from the foot, so the stack fits and each tag moved as little as it can.
+    for (let k = 1; k < at.length; k++) if (at[k]! < at[k - 1]! + height) at[k] = at[k - 1]! + height;
+    if (at[at.length - 1]! > b) { at[at.length - 1] = b; for (let k = at.length - 2; k >= 0; k--) if (at[k]! > at[k + 1]! - height) at[k] = at[k + 1]! - height; }
+    if (at[0]! < a) { at[0] = a; for (let k = 1; k < at.length; k++) if (at[k]! < at[k - 1]! + height) at[k] = at[k - 1]! + height; }
+    byY.forEach((w, k) => kept.push({ ...w, at: at[k]! }));
+  });
+  kept.sort((x, y) => x.at - y.at);
+  return { kept, dropped };
 }

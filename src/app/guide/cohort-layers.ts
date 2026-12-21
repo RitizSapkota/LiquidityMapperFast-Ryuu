@@ -5,6 +5,7 @@ import { pixelRatio } from '../pixel-ratio.ts';
 import { switchedOff } from './announce.ts';
 import { t } from '../i18n.ts';
 import { isPhone } from '../device.ts';
+import { price as fmtPrice } from '../format.ts';
 import { onTheWay, standingBelow, type LiqStanding } from '../liq-levels.ts';
 import { setMatrixWants } from '../liq-view.ts';
 import { useCohorts, cohortView, cohortVersion, setCohortCoin, mostly, groupIndex, usd, type CohortView, type Exposure, type Trigger } from './cohort-feed.ts';
@@ -40,7 +41,8 @@ const LIQ = '#e0a526';
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e;
 }
-const fmtPx = (x: number): string => x.toLocaleString('en-US', { maximumFractionDigits: x >= 1000 ? 0 : x >= 1 ? 2 : 5 });
+// The chart's own price format, so a row reads as the price tag on the axis does (review 2026-12-21: 48,147 here, 48,146.9 there).
+const fmtPx = (x: number): string => fmtPrice(x);
 const sum = (a: readonly { usd: number }[]): number => a.reduce((t, x) => t + x.usd, 0);
 const ago = (t: number): string => { if (!t) return 'reading…'; const m = Math.round((Date.now() - t) / 60_000); return m < 1 ? 'just now' : `${m} min ago`; };
 
@@ -148,14 +150,16 @@ export function mountCohortLayers(store: Store, chart: RiskChart, levels?: () =>
   const live = (): boolean => any() && !switchedOff('cohortchart');
 
   // Docked: the table is the layout's pane (its header drags it among the panes under the chart, the layout's × closes it).
-  let docked = false;
+  let docked = false, dockHead: HTMLElement | null = null;
   function placeMatrix(): void {
     // A phone has no room for a pane under the chart: there the table floats, folded to its title bar until it is opened.
-    const phone = isPhone(), want = !!dock && saved.matrix && live() && !saved.float && !phone;
+    const phone = isPhone(), want = !!dock && saved.matrix && live() && !saved.float && !phone && !switchedOff('namedlevels');
     if (want !== docked) {
       docked = want;
-      if (docked) { matrix.classList.add('docked'); matrix.style.left = ''; matrix.style.top = ''; dock!.add(matrix, mHead); }
-      else { dock?.remove(); matrix.classList.remove('docked'); root.insertBefore(matrix, win); }
+      // Docked, the layout dresses a header of its own (its grip, its buttons, its drag): a fresh one each time, taken away whole when the
+      // table floats again, so nothing of the layout's stays on the floating table (review 2026-12-21).
+      if (docked) { dockHead = h('header', 'co-mhead'); dockHead.append(mTitle, mTools); mHead.replaceWith(dockHead); matrix.classList.add('docked'); matrix.style.left = ''; matrix.style.top = ''; dock!.add(matrix, dockHead); }
+      else { dock?.remove(); if (dockHead) { mHead.append(mTitle, mTools); dockHead.replaceWith(mHead); dockHead = null; } matrix.classList.remove('docked'); root.insertBefore(matrix, win); }
     }
     const fold = phone ? saved.phoneOpen !== true : !!saved.fold;
     matrix.classList.toggle('folded', !docked && fold);
@@ -326,6 +330,8 @@ export function mountCohortLayers(store: Store, chart: RiskChart, levels?: () =>
   function set(part: Part, on: boolean): void { saved[part] = on; write(); run(); }
   // The owner's switch can arrive after the chart opens: look again now and then.
   setInterval(() => { if (any() && (live() !== !!stopFeed)) run(); }, 3000);
+  // The Office switch for the named levels arrives a moment after the page starts, and may change: the table docks or floats with it.
+  new MutationObserver(() => placeMatrix()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-ryuu-off'] });
   run();
   return { on: part => saved[part], set };
 }

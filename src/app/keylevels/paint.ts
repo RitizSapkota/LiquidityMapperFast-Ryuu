@@ -152,13 +152,16 @@ export function paintNamedTags(ctx: CanvasRenderingContext2D, tags: readonly (Ke
   if (!tags.length && !dropped) return;
   ctx.save();
   ctx.font = '600 10px ui-sans-serif, system-ui, sans-serif'; ctx.textBaseline = 'middle';
+  // A narrow chart (a phone, a tablet held upright): the short code in a narrow chip, so the names do not cover the newest candles (review
+  // 2026-12-21); the table under the chart still gives each its full name.
+  const narrow = pw < 560, cap = narrow ? Math.min(72, pw * 0.22) : pw * 0.45;
   for (const tag of tags) {
-    const at = Math.round(tag.at), color = tag.color ?? p.level, name = tag.name ?? tag.text;
+    const at = Math.round(tag.at), color = tag.color ?? p.level, name = narrow ? tag.text : tag.name ?? tag.text;
     // The leader: from the line's own height to its row, where the stack moved it.
     if (Math.abs(tag.at - tag.y) > 1.5) { ctx.strokeStyle = color; ctx.globalAlpha = 0.8; ctx.lineWidth = 1; ctx.setLineDash([]); ctx.beginPath(); ctx.moveTo(pw - 1.5, tag.y); ctx.lineTo(pw - 1.5, at); ctx.stroke(); }
     ctx.globalAlpha = 1;
-    const w = Math.min(pw * 0.45, ctx.measureText(name).width + 10), x0 = pw - 4 - w;
-    ctx.fillStyle = p.panel; ctx.globalAlpha = 0.9; ctx.fillRect(x0, at - TAG_H / 2, w, TAG_H); ctx.globalAlpha = 1;
+    const w = Math.min(cap, ctx.measureText(name).width + 10), x0 = pw - 4 - w;
+    ctx.fillStyle = p.panel; ctx.globalAlpha = narrow ? 0.7 : 0.9; ctx.fillRect(x0, at - TAG_H / 2, w, TAG_H); ctx.globalAlpha = 1;
     ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.strokeRect(x0 + 0.5, at - TAG_H / 2 + 0.5, w - 1, TAG_H - 1);
     ctx.fillStyle = color; ctx.textAlign = 'right'; ctx.fillText(name, pw - 9, at + 0.5, w - 8);
   }
