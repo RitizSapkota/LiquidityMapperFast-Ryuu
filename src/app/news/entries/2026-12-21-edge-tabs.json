@@ -1,0 +1,19 @@
+{
+ "id": "2026-12-21-edge-tabs",
+ "date": "2026-12-21",
+ "kind": "new",
+ "text": {
+  "en": "The tabs on the chart's edges (Order Book, News, Wallets, Chat, DOM, the flow panes, Tape, Watchlist) now stand out: yellow in Wall St, and each theme's own accent elsewhere, readable at 4.5:1 or more in every theme.",
+  "de": "Die Reiter an den Chart-Rändern (Orderbuch, News, Wallets, Chat, DOM, die Flow-Fenster, Tape, Watchlist) fallen jetzt auf: gelb in Wall St, sonst in der Akzentfarbe des Themes, in jedem Theme mit mindestens 4,5:1 lesbar.",
+  "es": "Las pestañas de los bordes del gráfico (Libro de órdenes, Noticias, Wallets, Chat, DOM, los paneles de flujo, Tape, Watchlist) ahora destacan: amarillas en Wall St y con el acento de cada tema en los demás, legibles a 4,5:1 o más.",
+  "fr": "Les onglets des bords du graphique (Carnet d'ordres, News, Wallets, Chat, DOM, les volets de flux, Tape, Watchlist) ressortent désormais : jaunes dans Wall St, à l'accent de chaque thème ailleurs, lisibles à 4,5:1 ou plus.",
+  "it": "Le schede sui bordi del grafico (Order book, News, Wallet, Chat, DOM, i pannelli di flusso, Tape, Watchlist) ora risaltano: gialle in Wall St e nel colore d'accento di ogni tema altrove, leggibili a 4,5:1 o più.",
+  "ja": "チャート端のタブ（板、ニュース、ウォレット、チャット、DOM、フローパネル、テープ、ウォッチリスト）が目立つようになりました。Wall Stでは黄色、ほかのテーマではそのアクセント色で、どのテーマでもコントラスト4.5:1以上です。",
+  "ko": "차트 가장자리의 탭(호가창, 뉴스, 지갑, 채팅, DOM, 흐름 패널, 테이프, 관심 목록)이 이제 눈에 띕니다. Wall St에서는 노란색, 다른 테마에서는 각 테마의 강조색이며 모든 테마에서 4.5:1 이상으로 읽힙니다.",
+  "pt": "As abas nas bordas do gráfico (Livro de ofertas, Notícias, Carteiras, Chat, DOM, os painéis de fluxo, Tape, Watchlist) agora se destacam: amarelas no Wall St e na cor de destaque de cada tema nos outros, legíveis a 4,5:1 ou mais.",
+  "ru": "Вкладки по краям графика (Стакан, Новости, Кошельки, Чат, DOM, панели потока, Лента, Список) теперь заметны: жёлтые в Wall St, в других темах — цвета акцента темы, с контрастом не ниже 4,5:1.",
+  "tr": "Grafiğin kenarlarındaki sekmeler (Emir defteri, Haberler, Cüzdanlar, Sohbet, DOM, akış panelleri, Tape, İzleme listesi) artık öne çıkıyor: Wall St'te sarı, diğer temalarda temanın vurgu renginde, her temada en az 4,5:1 okunur.",
+  "uk": "Вкладки по краях графіка (Стакан, Новини, Гаманці, Чат, DOM, панелі потоку, Стрічка, Список) тепер помітні: жовті у Wall St, в інших темах — кольору акценту теми, з контрастом щонайменше 4,5:1.",
+  "zh": "图表边缘的标签（订单簿、新闻、钱包、聊天、DOM、资金流面板、成交带、自选列表）现在更醒目：Wall St 中为黄色，其他主题为各自的强调色，所有主题对比度均不低于 4.5:1。"
+ }
+}
