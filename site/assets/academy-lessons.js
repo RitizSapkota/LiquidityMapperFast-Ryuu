@@ -35,7 +35,7 @@ window.RYUU_LESSONS = [
 <p><b>Open interest (OI)</b> is the number of contracts open. Every contract has a long and a short, so OI rising means new positions are being opened on both sides; falling means positions are closing. Read it with price and taker flow: price up with OI up and aggressive buying is commonly read as new longs opening; price up with OI down suggests shorts closing (a squeeze). The terminal's NL/NS split estimates new longs, new shorts, longs closed and shorts closed for each candle; it is an estimate and says so.</p>`,
   quiz: [
     { q: 'Funding is +0.03% per 8 hours and you hold a $20,000 long. What do you pay or receive at each settlement?', a: 'You pay $6 (20,000 × 0.0003). Positive funding: longs pay shorts.', o: ['You pay $6', 'You receive $6', 'You pay $60'] },
-    { q: 'BTC falls 3% while open interest falls sharply. What is the most likely story?', a: 'Longs closing or being liquidated, not new shorts opening. Falling OI means positions closed.', o: ['Longs closing or being liquidated', 'New shorts opening', 'New longs opening'] },
+    { pic: 'oi', q: 'Look at the picture. What is the most likely story?', a: 'Longs closing or being liquidated, not new shorts opening. Price fell 3% while open interest fell from $10.0B to $9.1B: positions were closed.', o: ['Longs closing or being liquidated', 'New shorts opening', 'New longs opening'] },
     { q: 'Does 20× leverage make a 1% move on a $5,000 position worth more than at 2×?', a: 'No. 1% of $5,000 is $50 either way. Higher leverage only means less margin is posted and the liquidation price is closer.', o: ['No: it is $50 either way', 'Yes: ten times more', 'Yes, but only on shorts'] }],
   terminal: 'Turn on the OI and Funding panes; set OI bars to NL/NS and compare them with the candles.' },
 
@@ -73,7 +73,7 @@ window.RYUU_LESSONS = [
 <p>Change the contrast slider until only the largest orders stand out, and look at several venues aggregated: one exchange's wall can be a single participant, the same level stacked across venues is more meaningful.</p>
 <p class="note">You will often hear that "liquidity attracts price". It is a popular idea, not a proven rule. What you can use is the reaction once price is there.</p>`,
   quiz: [
-    { q: 'Price reaches a bright bid wall; the tape prints heavy selling but price does not go lower. What is happening?', a: 'Absorption: passive buyers at the wall are taking all the aggressive selling.', o: ['Absorption by passive buyers', 'The wall was pulled', 'Sellers are exhausted'] },
+    { pic: 'absorbed', q: 'Look at the picture. What happened to the bid at 99,900?', a: 'It absorbed the selling. $9M was sold into a $5M bid and $5M is still there, so $9M of new bids came in, and price did not trade below 99,900. Passive buyers took all the aggressive selling.', o: ['It absorbed the selling and held', 'Most of it was pulled', 'Sellers traded through all of it'] },
     { q: 'A large ask wall disappears when price is a few ticks away, with no trades at that price. What is the likely explanation?', a: 'The orders were pulled: flickering liquidity. The chart cannot say why.', o: ['The orders were pulled', 'Buyers traded through all of it', 'The exchange closed'] },
     { q: 'Why does a wall 5% away from price tell you little?', a: 'It can be cancelled instantly at no cost. Only the reaction when price arrives shows whether it is real.', o: ['It can be cancelled at any time at no cost', 'It is always fake', 'It has already traded'] }],
   terminal: 'Use the Heatmap contrast slider and the Sides colouring; open the flow column\'s Tape tab to see the trades beside the map. Then switch on Big absorption levels: a line runs from each of the largest absorptions until a candle closes through it.' },
@@ -100,8 +100,8 @@ window.RYUU_LESSONS = [
 </ul>
 <p class="note">Most of the footprint is noise. Look at it only at your levels, when something unusual prints.</p>`,
   quiz: [
-    { q: 'A 15-minute candle closes green but its delta is strongly negative. What does that suggest?', a: 'Aggressive sellers were absorbed by passive buyers, who won the candle.', o: ['Aggressive sellers were absorbed', 'Buyers were the aggressors', 'No one traded'] },
-    { q: 'Price makes a new high while perp CVD rises and spot CVD falls. What is the usual reading?', a: 'The move is driven by leveraged perp buying without spot support, so many traders treat it as more fragile. It is a reading to check, not a forecast.', o: ['Leveraged buying without spot behind it', 'Spot buyers are leading', 'Shorts are opening on spot'] },
+    { pic: 'footprint', q: 'This 15-minute candle closed higher. What does its footprint suggest?', a: 'Aggressive sellers were absorbed by passive buyers. Sold 238, bought 130: the delta is −108, most of the selling was in the lowest three prices, and the candle still closed higher.', o: ['Aggressive sellers were absorbed', 'Buyers were the aggressors', 'No one traded'] },
+    { pic: 'cvd', q: 'Look at the picture. Price makes a new high at 20:00. What is the usual reading?', a: 'The move is driven by leveraged perp buying without spot support. From 13:00 to 20:00 perp CVD rose from +$39M to +$76M while spot CVD fell from +$16M to −$11M. Many traders treat that as more fragile. It is a reading to check, not a forecast.', o: ['Leveraged buying without spot behind it', 'Spot buyers are leading', 'Shorts are opening on spot'] },
     { q: 'Why is the absolute value of CVD not meaningful?', a: 'It depends on where the counting starts. Only its direction and its divergence from price carry information.', o: ['It depends on where the count starts', 'It only counts large orders', 'It includes resting orders'] }],
   terminal: 'Turn on the Delta pane (style Candles) and the Spot and perpetual CVD script; zoom into 1-minute candles with Footprint on.' },
 
@@ -124,7 +124,7 @@ window.RYUU_LESSONS = [
 <p class="note">Profiles answer "where is value?" Price above value that is accepted (time and volume build there) is bullish; price above value that is quickly rejected back inside is not.</p>`,
   quiz: [
     { q: 'What share of volume does the value area hold by convention, and where does that number come from?', a: 'About 70%, from roughly one standard deviation either side of the mean in a normal distribution.', o: ['About 70%, from one standard deviation', 'About 80%, from the 80% rule', '50%, from the median'] },
-    { q: 'Price leaves an HVN and enters a thin LVN above it. What do you expect?', a: 'Fast movement through the LVN, often to the next HVN, unless it is quickly rejected back into the HVN.', o: ['Price may move quickly through the thin area', 'Price must stop at once', 'Volume must rise'] },
+    { pic: 'profile', q: 'Price has left the busy area around 99,600 and is moving up. What do you expect between 99,900 and 100,100?', a: 'Fast movement through the thin area (an LVN), often to the next busy one, here around 100,300, unless price is quickly rejected back into the area it left.', o: ['Price may move quickly through the thin area', 'Price must stop at once', 'Volume must rise'] },
     { q: 'How are single prints read?', a: 'While the move is genuine, they hold as support or resistance; once it fails, price often returns to fill them.', o: ['Support or resistance while the move is genuine; often revisited once it fails', 'Always filled the same day', 'Never revisited'] }],
   terminal: 'Turn on Volume profile ; compare the POC and value area with the heatmap walls. Then switch on HVN / LVN: solid lines mark the high volume nodes, dashed lines the low ones.' },
 
@@ -149,7 +149,7 @@ window.RYUU_LESSONS = [
 <h3>The 80% rule, with a caveat</h3>
 <p>The traditional rule: if price opens outside the previous value area and then trades back inside it for two consecutive 30-minute periods, there is a high probability (the name says 80%) that it crosses the whole value area. Independent tests on modern futures data usually find a lower rate. Treat it as a reason to watch for the far edge, not a probability to bet on.</p>`,
   quiz: [
-    { q: 'Price breaks above a range, and the next hours build volume and time above the old high. Initiative or responsive, and what does it mean?', a: 'Initiative buying that is being accepted: the auction is moving value higher and the breakout is holding for now.', o: ['Initiative buying that is being accepted', 'Responsive selling that is winning', 'A failed auction'] },
+    { pic: 'accept', q: 'Look at the picture. What do the hours after the break of the range high show?', a: 'Initiative buying that is being accepted. All four candles after the breakout candle hold above 100,000, on more volume than inside the range. The auction is moving value higher and the breakout is holding for now.', o: ['Initiative buying that is being accepted', 'Responsive selling that is winning', 'A failed auction'] },
     { q: 'What is one-timeframing up?', a: 'Each period makes a higher low than the previous one, showing one side in control.', o: ['Each period makes a higher low than the last', 'Price touches VWAP once per period', 'One trader controls the book'] },
     { q: 'Why should crypto traders adapt opening-based rules?', a: 'Crypto has no opening bell. Rules built on the open need a chosen session or UTC day as their reference, and their statistics may not carry over.', o: ['There is no opening bell, so a reference session must be chosen', 'Crypto has no volume data', 'The rules are banned in crypto'] }],
   terminal: 'Turn on TPO (market profile) for the UTC day; look for the early range, extensions and single prints.' },
@@ -166,7 +166,7 @@ window.RYUU_LESSONS = [
 <p class="note">VWAP is a reference, not a signal. It is most useful together with where value (the profile) sits and whether the market is balanced or trending.</p>`,
   quiz: [
     { q: 'What is the VWAP formula?', a: 'Sum of (price × volume) divided by the sum of volume, from the anchor point.', o: ['Σ(price × volume) ÷ Σ volume', 'Σ price ÷ number of trades', '(high + low) ÷ 2'] },
-    { q: 'You anchor a VWAP at last week\'s major low and price falls below it. What does that say about buyers since that low?', a: 'On average, they are now losing money, which can add to selling pressure.', o: ['On average they are now losing money', 'On average they are in profit', 'They have all sold'] },
+    { pic: 'avwap', q: 'The orange VWAP is anchored at the low. What does the last close say about buyers since that low?', a: 'On average, they are now losing money: their average price is near 99,990 and the last close is 99,760. That can add to selling pressure.', o: ['On average they are now losing money', 'On average they are in profit', 'They have all sold'] },
     { q: 'In a strong uptrend, how does price usually behave around session VWAP?', a: 'It stays above it, and pullbacks to VWAP tend to be bought.', o: ['It holds above, and pullbacks to VWAP tend to be bought', 'It stays exactly on VWAP', 'It always closes below VWAP'] }],
   terminal: 'Turn on Session VWAP with its bands. In the VWAP settings add an anchored VWAP and use Click a candle to start it at a swing low or high.' },
 
@@ -199,7 +199,7 @@ window.RYUU_LESSONS = [
 <h3>Tools are not strategies</h3>
 <p>An indicator becomes useful only inside a plan: where you enter, why, where you are wrong, and what you expect. Test any idea over many examples before you trust it, including the cases where it failed.</p>`,
   quiz: [
-    { q: 'Price makes a lower low; RSI makes a higher low. What is it, and what does it mean?', a: 'A bullish divergence: downside momentum is weakening. It is not a buy signal on its own.', o: ['Bullish divergence: downside momentum is fading', 'Bearish divergence: sell', 'A break of structure'] },
+    { pic: 'divergence', q: 'Compare low 1 with low 2 on the price and on the RSI. What is it?', a: 'A bullish divergence: price makes a lower low (99,450, then 99,400) while the RSI makes a higher low (about 20, then 30). Downside momentum is weakening. It is not a buy signal on its own.', o: ['Bullish divergence: downside momentum is fading', 'Bearish divergence: sell', 'A break of structure'] },
     { q: 'Why does a divergence mark appear several candles after the actual low or high?', a: 'The swing has to be confirmed by candles on both sides before the comparison can be made.', o: ['The swing has to be confirmed by later candles', 'The data arrives late', 'RSI is only updated once a day'] },
     { q: 'RSI has been above 70 for three days during a rally. Is that a reason to short?', a: 'No. Strong trends keep RSI overbought for long periods; it only describes momentum.', o: ['No: strong trends keep RSI high', 'Yes: above 70 always reverses', 'Yes, but only at weekends'] }],
   terminal: 'Scripts → Add RSI with divergences and Exhaustion levels; read their tips in the Scripts panel.' },
@@ -459,7 +459,7 @@ window.RYUU_LESSONS = [
 </ol>
 <p class="note">Walls pulled before price arrives are information too: the side that pulled did not want to trade there. Do not fade a move just because a wall was in the way a minute ago.</p>`,
   quiz: [
-    { q: 'A 500 BTC bid sits 0.5% below the price. Price falls to it and the bid disappears with almost no volume traded at that price. What happened?', a: 'The order was pulled before it could fill. It was not real support, and price is now free to trade lower.', o: ['It was pulled: not real support', 'It filled completely', 'It was absorbed'] },
+    { pic: 'ladder', q: 'You pressed Reset when the bid at 99,900 was 40 BTC. This is the ladder now. What happened at 99,900?', a: 'The bid was refilled. 120 BTC was sold into it and 40 BTC still rests there, so 120 BTC of new bids came in, and nothing has traded below 99,900. That is absorption so far. If the bid goes, the reason for a trade there goes too.', o: ['It was refilled while 120 BTC was sold into it', 'It was pulled before it could fill', 'Nobody has traded there yet'] },
     { q: 'How do you tell absorption from a pulled order on the heatmap?', a: 'Absorption: the band stays while aggressive volume trades into it at that price (high volume, price holds). A pull: the band vanishes before or as price arrives, with little traded there.', o: ['Absorption: the band stays while volume trades into it', 'A pull: the band stays while volume trades into it', 'There is no way to see a difference'] },
     { q: 'Where does the stop go on a held-wall trade, and why?', a: 'Just beyond the wall: if price trades through it or the wall is pulled, the reason for the trade no longer exists.', o: ['Just beyond the wall', 'In front of the wall', 'At the next round number'] }],
   terminal: 'On the heatmap, find a wall that has rested for 10 minutes. Replay the moment price reaches it and watch whether it fills or vanishes. A candle\'s footprint appears once it has closed, and the tape and the DOM ladder are live only.' },
@@ -482,7 +482,7 @@ window.RYUU_LESSONS = [
 <p><b>Acceptance (imbalance):</b> price breaks +1σ, holds above it for several candles with volume, and VWAP starts to slope up. The plan: a long on the first pullback that holds the band (the old edge of value is now support), invalidated back inside value, with +2σ or the prior day's levels as targets.</p>
 <p class="note">The AMT VWAP indicator on a Chart tab draws exactly this: VWAP as an orange POC line, the ±1σ value area shaded with its VAH and VAL. Change the width in its settings if you want 0.5σ or 2σ.</p>`,
   quiz: [
-    { q: 'VWAP is flat and price has spent three hours between the ±1σ bands. Which kind of trade is the base case?', a: 'Responsive: fade the edges of value back toward VWAP. The market is in balance.', o: ['Responsive: fade the edges back to VWAP', 'Initiative: buy every break', 'None: VWAP is not usable'] },
+    { pic: 'balance', q: 'Look at the last three hours. Which kind of trade is the base case?', a: 'Responsive: fade the edges of value back toward VWAP. VWAP is almost flat and all twelve candles closed between the ±1σ bands, so the market is in balance.', o: ['Responsive: fade the edges back to VWAP', 'Initiative: buy every break', 'None: VWAP is not usable'] },
     { q: 'What turns a break above +1σ from a likely fade into a likely continuation?', a: 'Acceptance: time and volume building above the band, a successful retest that holds, and VWAP turning up toward price.', o: ['Time and volume building above it, and VWAP turning up', 'One wick above it', 'Lower volume above it'] },
     { q: 'How is VWAP calculated?', a: 'The sum of typical price × volume divided by the sum of volume, from the anchor (here the 00:00 UTC session open).', o: ['Σ(typical price × volume) ÷ Σ volume', 'The middle of the day\'s range', 'The average of the closes'] }],
   terminal: 'On a Chart tab, open Order Flow and switch on AMT VWAP. Find one balance day and one trend day this month and compare how price used the bands.' },
@@ -506,7 +506,7 @@ window.RYUU_LESSONS = [
 </ol>
 <p class="note">Traders usually look for SFPs at the edges of a range or at a higher-timeframe level, and are wary of one against a strong higher-timeframe trend. Test both cases yourself before you rely on either.</p>`,
   quiz: [
-    { q: 'Price trades above yesterday\'s high and the 1h candle closes above it. Is that an SFP?', a: 'No. An SFP needs the candle to close back inside, below the swept high. A close above is a breakout that has held so far.', o: ['No: the close held above', 'Yes: the high was swept', 'Yes, if volume was high'] },
+    { pic: 'sweep', q: 'Which candle is a bearish SFP of yesterday\'s high?', a: 'Candle A. It traded above 100,000 and closed back below, at 99,880. Candle B closed at 100,150, above the level: a breakout that has held so far.', o: ['Candle A', 'Candle B', 'Both of them'] },
     { q: 'Where is the stop on a bearish SFP?', a: 'Above the high of the sweep wick.', o: ['Above the wick\'s high', 'At the swept high', 'At the middle of the range'] },
     { q: 'Why are equal highs a better SFP level than a single high?', a: 'More traders see them and place stops and breakout orders above them, so the sweep releases more liquidity and traps more people.', o: ['More traders see them and place orders there', 'They are always the day\'s high', 'Exchanges protect them'] }],
   terminal: 'Replay the last month on the 1h chart. Mark every sweep of a prior day high or low and note which closed back inside and what happened next. Draw each with the Long/Short box to measure R.' },
@@ -534,7 +534,7 @@ window.RYUU_LESSONS = [
 </ul>
 <p class="note">On a Chart tab, draw a Zone over the gap, turn on its 0.5 midpoint and label it FVG. The Long/Short box shows your R before you commit.</p>`,
   quiz: [
-    { q: 'In a move up, which two prices bound the fair value gap?', a: 'The high of the first candle and the low of the third candle.', o: ['Candle 1\'s high and candle 3\'s low', 'Candle 2\'s high and low', 'Candle 1\'s low and candle 3\'s high'] },
+    { pic: 'gap', q: 'Candle 2 is a fast move up. Where is the fair value gap?', a: 'From the high of candle 1 (99,950) to the low of candle 3 (100,000). Of the three, only candle 2 traded there.', o: ['99,950 to 100,000', '99,925 to 100,080', '99,850 to 100,140'] },
     { q: 'Why does the stop go beyond the sweep wick and not just beyond the FVG?', a: 'Because a gap can be filled fully and still hold. The trade is only wrong if the sweep itself fails, that is, if price takes out the wick.', o: ['A gap can fill completely and still hold', 'Exchanges require it', 'It makes the target closer'] },
     { q: 'The reversal from the sweep is slow and every candle overlaps the last. Take the trade?', a: 'No. There is no displacement and no FVG, so the conditions are not met. Stand aside.', o: ['No: stand aside', 'Yes, at half size', 'Yes, at the wick'] }],
   terminal: 'Find three sweeps of a prior day high or low this month on the 15m chart. Mark the FVG each reversal left with a Zone (0.5 midpoint on, label FVG) and record whether price came back into it.' },
@@ -565,7 +565,7 @@ window.RYUU_LESSONS = [
 </ol>
 <p class="note">On a Chart tab, the fib tool has presets for 0.5 EQ only and for the Golden pocket (0.5, 0.618, 0.718, shaded). The Zone tool marks the order block with its 0.5 midpoint and an OB, POI or BOS label.</p>`,
   quiz: [
-    { q: 'In an uptrend, price closes below the last higher low. Is that a BOS or an MSB?', a: 'An MSB (change of character): a break against the trend, the first sign it may be ending.', o: ['MSB', 'BOS', 'Neither'] },
+    { pic: 'msb', q: 'Look at the last candle. Is this a BOS or an MSB?', a: 'An MSB (change of character). In an uptrend, it closed at 99,790, below the last higher low at 99,860: a break against the trend, the first sign it may be ending.', o: ['MSB', 'BOS', 'Neither'] },
     { q: 'You draw a fib from a swing low of 100 to a high of 120. Where are the 0.5 and the golden pocket?', a: '0.5 is 110. The golden pocket 0.618 to 0.718 is about 107.64 to 105.64 (120 − 20 × 0.618 and 120 − 20 × 0.718).', o: ['0.5 at 110; pocket about 107.64 to 105.64', '0.5 at 110; pocket about 112.36 to 114.36', '0.5 at 105; pocket about 103 to 101'] },
     { q: 'Why look for an order block inside the golden pocket rather than either alone?', a: 'It narrows the entry to a small area and keeps the stop below the swing low close. Both come from the same swing, so they are not independent evidence.', o: ['It narrows the entry and keeps the stop close', 'It gives two independent proofs', 'It guarantees a fill'] }],
   terminal: 'On the 1h chart, find the last MSB. Draw the fib with the Golden pocket preset over the leg and a Zone (label OB, 0.5 on) on the order block. Use Replay to see how price treated the overlap.' },
@@ -677,3 +677,55 @@ window.RYUU_GLOSSARY = [
   ['Value area', 'Prices around the POC holding about 70% of the volume.'],
   ['VWAP', 'Volume-weighted average price from an anchor point.'],
 ];
+
+// Chart pictures for the check questions (drawn by academy.js). Every number is invented, but each chart must be possible in a real market:
+// tests/ryuu-academy-pictures.test.mts checks that. Candles are [open, high, low, close, volume]; `alt` says what is drawn, not what it means.
+window.RYUU_PICS = {
+  pulled: { kind: 'level', level: 99900, side: 'bid', mins: ['14:00', '14:01', '14:02', '14:03', '14:04', '14:05'], start: 6, rest: [6, 6, 6, 1, 0, 0], traded: [0, 0, 0, 0, 1, 0],
+    path: [[0.5, 99985], [1.5, 99970], [2.5, 99945], [3.5, 99915], [4.5, 99885], [5.5, 99855]], grid: [100000, 99950, 99900, 99850], cap: 'Bright band: more size resting.',
+    alt: 'Price falls from 99,985 at 14:00 to 99,855 at 14:05 and passes 99,900 as 14:04 begins. The bid left at 99,900 at the end of each minute is $6M until 14:02, $1M at 14:03, then 0. Sold into it: nothing until 14:03, $1M at 14:04, then nothing.' },
+  absorbed: { kind: 'level', level: 99900, side: 'bid', mins: ['14:00', '14:01', '14:02', '14:03', '14:04', '14:05'], start: 5, rest: [5, 5, 4, 5, 5, 5], traded: [0, 0, 3, 4, 2, 0],
+    path: [[0.5, 99980], [1.5, 99940], [2.1, 99900], [2.5, 99912], [3, 99900], [3.5, 99909], [4.1, 99900], [4.6, 99925], [5.5, 99965]], grid: [100000, 99950, 99900, 99850], cap: 'Bright band: more size resting.',
+    alt: 'Price falls from 99,980 at 14:00 to 99,900 at 14:02, touches 99,900 again at 14:03 and 14:04, then rises to 99,965. The bid left at 99,900 at the end of each minute is $5M, $5M, $4M, $5M, $5M, $5M. Sold into it: $3M at 14:02, $4M at 14:03, $2M at 14:04, nothing in the other minutes.' },
+  ladder: { kind: 'ladder', mark: 99900, before: 40, cap: 'BTC at each price since the last Reset.', rows: [
+    { p: 99950, sold: 12, bid: 0, ask: 30, bought: 9 }, { p: 99940, sold: 15, bid: 0, ask: 26, bought: 11 }, { p: 99930, sold: 18, bid: 0, ask: 22, bought: 14 }, { p: 99920, sold: 14, bid: 0, ask: 19, bought: 16 }, { p: 99910, sold: 21, bid: 0, ask: 12, bought: 25 },
+    { p: 99900, sold: 120, bid: 40, ask: 0, bought: 0 }, { p: 99890, sold: 0, bid: 35, ask: 0, bought: 0 }, { p: 99880, sold: 0, bid: 28, ask: 0, bought: 0 }, { p: 99870, sold: 0, bid: 33, ask: 0, bought: 0 }],
+    alt: 'A price ladder from 99,950 to 99,870. Best ask 99,910 with 12 BTC, best bid 99,900 with 40 BTC. Sold since the reset: 12 to 21 BTC at each price from 99,950 to 99,910, 120 BTC at 99,900, nothing below. Bought: 9 to 25 BTC at each price from 99,950 to 99,910.' },
+  footprint: { kind: 'footprint', step: 20, candle: [99920, 99980, 99880, 99960], cap: 'BTC sold and bought by market orders at each price.', rows: [
+    { p: 99980, sold: 4, bought: 9 }, { p: 99960, sold: 18, bought: 26 }, { p: 99940, sold: 30, bought: 28 }, { p: 99920, sold: 52, bought: 31 }, { p: 99900, sold: 88, bought: 24 }, { p: 99880, sold: 46, bought: 12 }],
+    alt: 'One 15-minute candle: open 99,920, low 99,880, high 99,980, close 99,960. Sold and bought by market orders, from the top price down: 4 and 9, 18 and 26, 30 and 28, 52 and 31, 88 and 24, 46 and 12 BTC. Totals: sold 238, bought 130, delta minus 108.' },
+  cvd: { kind: 'lines', x: ['09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00'], tag: 4, cap: 'Each CVD counts from 09:00. Dots: 13:00.', panes: [
+    { name: 'Price', fmt: 'price', v: [99600, 99720, 99810, 99960, 100000, 99900, 99780, 99840, 99930, 100020, 100090, 100140] },
+    { name: 'Perp CVD', fmt: 'usd', d: [6, 9, 7, 12, 5, -8, -9, 7, 11, 14, 12, 10] },
+    { name: 'Spot CVD', fmt: 'usd', d: [2, 4, 3, 5, 2, -6, -7, -2, -3, -4, -2, -3] }],
+    alt: 'Three lines from 09:00 to 20:00. Price rises to 100,000 at 13:00, dips to 99,780 at 15:00, then rises to 100,140. Perp CVD is plus $39M at 13:00 and plus $76M at 20:00. Spot CVD is plus $16M at 13:00 and minus $11M at 20:00.' },
+  oi: { kind: 'lines', x: ['14:00', '14:15', '14:30', '14:45', '15:00', '15:15', '15:30', '15:45', '16:00'], tag: 0, cap: 'The same two hours, one above the other.', panes: [
+    { name: 'Price', fmt: 'price', v: [100000, 99850, 99600, 98900, 98100, 97500, 97150, 97050, 97000] },
+    { name: 'Open interest', fmt: 'bn', v: [10, 9.98, 9.93, 9.7, 9.45, 9.25, 9.15, 9.11, 9.1] }],
+    alt: 'Two lines from 14:00 to 16:00. Price falls from 100,000 to 97,000. Open interest falls from $10.0B to $9.1B.' },
+  profile: { kind: 'profile', step: 100, now: 99850, cap: 'Yesterday\'s volume at each price, in thousand BTC.', rows: [[100600, 3], [100500, 6], [100400, 11], [100300, 14], [100200, 9], [100100, 3], [100000, 2], [99900, 4], [99800, 12], [99700, 19], [99600, 24], [99500, 16], [99400, 7]],
+    alt: 'Volume at each price from 99,400 to 100,600. The longest bar is 24 at 99,600. Bars are 12 at 99,800, then 4, 2 and 3 at 99,900, 100,000 and 100,100, then 9 and 14 at 100,200 and 100,300. Price is now 99,850, above the longest bars and below the short ones.' },
+  accept: { kind: 'candles', bar: '1-hour candles', grid: [99600, 99800, 100000, 100200], volume: true, lines: [{ p: 100000, t: 'Range high' }], cap: 'Bars below: volume.', c: [
+    [99700, 99820, 99650, 99790, 30], [99790, 99960, 99760, 99930, 34], [99930, 100000, 99850, 99880, 31], [99880, 99910, 99680, 99720, 28], [99720, 99780, 99600, 99750, 30], [99750, 99900, 99710, 99870, 26], [99870, 99990, 99830, 99960, 33],
+    [99960, 100180, 99940, 100150, 62], [100150, 100260, 100090, 100210, 55], [100210, 100240, 100040, 100080, 48], [100080, 100220, 100030, 100190, 52], [100190, 100310, 100140, 100280, 57]],
+    alt: 'Twelve 1-hour candles. The first seven trade between 99,600 and 100,000. The eighth closes at 100,150. The next four stay above 100,000 and the last closes at 100,280. The volume bars are about 26 to 34 for the first seven and 48 to 62 for the last five.' },
+  avwap: { kind: 'candles', bar: '4-hour candles', grid: [99600, 99900, 100200, 100500], anchor: 2, marks: [{ i: 2, t: 'Low', below: true }], cap: 'Orange line: VWAP anchored at the low.', c: [
+    [100400, 100450, 100200, 100240, 40], [100240, 100280, 99900, 99950, 55], [99950, 99980, 99500, 99640, 90], [99640, 99900, 99620, 99860, 60], [99860, 100150, 99840, 100100, 58], [100100, 100380, 100060, 100320, 62],
+    [100320, 100460, 100250, 100400, 50], [100400, 100420, 100150, 100200, 48], [100200, 100240, 99960, 100010, 52], [100010, 100040, 99780, 99830, 64], [99830, 99880, 99700, 99760, 50]],
+    alt: 'Eleven 4-hour candles. Price falls to a low of 99,500 on the third, rises to 100,460, then falls to a last close of 99,760. A VWAP line starts at the low and ends near 99,990, above the last close.' },
+  balance: { kind: 'candles', bar: '15-minute candles', grid: [99800, 99900, 100000, 100100, 100200], anchor: 0, bands: true, cap: 'Orange: VWAP from 00:00 UTC. Dashed: +1σ and −1σ.', c: [
+    [100000, 100210, 99980, 100180, 90], [100180, 100230, 99940, 99970, 95], [99970, 99990, 99770, 99810, 100], [99810, 100010, 99790, 99990, 85], [99990, 100040, 99975, 100030, 40], [100030, 100035, 99985, 99995, 42], [99995, 100005, 99940, 99950, 41], [99950, 99985, 99938, 99975, 38],
+    [99975, 100030, 99965, 100020, 40], [100020, 100040, 100000, 100025, 37], [100025, 100030, 99960, 99970, 43], [99970, 99985, 99935, 99945, 40], [99945, 99990, 99940, 99980, 39], [99980, 100025, 99970, 100015, 41], [100015, 100030, 99990, 100000, 36], [100000, 100010, 99950, 99960, 40]],
+    alt: 'Sixteen 15-minute candles from 00:00 UTC. The first four swing between 99,770 and 100,230. The last twelve all close between 99,945 and 100,030, inside the two dashed bands. The VWAP line is close to level near 99,990.' },
+  divergence: { kind: 'rsi', bar: '1-hour closes', marks: [18, 35], cap: 'Line above: closing price. Line below: RSI (14).', v: [100380, 100420, 100360, 100440, 100400, 100460, 100390, 100430, 100370, 100410, 100350, 100400, 100330, 100380, 100320, 100150, 99900, 99650, 99450, 99600, 99750, 99850, 99800, 99900, 99820, 99750, 99690, 99720, 99620, 99560, 99590, 99500, 99530, 99450, 99430, 99400, 99520, 99600],
+    alt: 'Price and RSI lines with two lows marked. At low 1 price is 99,450. At low 2 price is 99,400. The RSI is lower at low 1 than at low 2.' },
+  sweep: { kind: 'candles', bar: '1-hour candles', grid: [99600, 99800, 100000, 100200], lines: [{ p: 100000, t: 'Yesterday\'s high' }], marks: [{ i: 5, t: 'A' }, { i: 9, t: 'B' }], cap: 'Green closed higher, red closed lower.', c: [
+    [99700, 99850, 99660, 99820], [99820, 99950, 99790, 99900], [99900, 99930, 99700, 99740], [99740, 99800, 99620, 99780], [99780, 99940, 99750, 99910], [99910, 100120, 99850, 99880], [99880, 99900, 99690, 99720], [99720, 99860, 99680, 99830], [99830, 99980, 99800, 99950], [99950, 100190, 99930, 100150], [100150, 100240, 100080, 100210]],
+    alt: 'Eleven 1-hour candles with a line at yesterday\'s high of 100,000. Candle A has a high of 100,120 and closes at 99,880. Candle B has a high of 100,190 and closes at 100,150.' },
+  gap: { kind: 'candles', bar: '15-minute candles', grid: [99850, 99900, 99950, 100000, 100050, 100100], marks: [{ i: 4, t: '1' }, { i: 5, t: '2' }, { i: 6, t: '3' }], cap: 'Green closed higher, red closed lower.', c: [
+    [100060, 100080, 99980, 100000], [100000, 100020, 99900, 99940], [99940, 100030, 99930, 100010], [100010, 100025, 99920, 99935], [99935, 99950, 99850, 99930], [99930, 100080, 99925, 100070], [100070, 100140, 100000, 100120]],
+    alt: 'Seven 15-minute candles, the last three marked 1, 2 and 3. Candle 1: low 99,850, high 99,950. Candle 2: low 99,925, high 100,080. Candle 3: low 100,000, high 100,140.' },
+  msb: { kind: 'candles', bar: '1-hour candles', grid: [99600, 99800, 100000, 100200], lines: [{ p: 99860, t: 'Last higher low', at: 5 }], cap: 'Green closed higher, red closed lower.', c: [
+    [99500, 99700, 99480, 99680], [99680, 99880, 99650, 99850], [99850, 99870, 99700, 99730], [99730, 99950, 99710, 99930], [99930, 100120, 99910, 100090], [100090, 100100, 99860, 99890], [99890, 100150, 99870, 100130], [100130, 100300, 100100, 100270], [100270, 100290, 100080, 100110], [100110, 100130, 99920, 99950], [99950, 99970, 99740, 99790]],
+    alt: 'Eleven 1-hour candles rising from 99,500 to a high of 100,300, with pullback lows at 99,700 and 99,860. A line marks 99,860. The last candle closes at 99,790.' }
+};

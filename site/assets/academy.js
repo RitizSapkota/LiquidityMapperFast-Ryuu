@@ -148,24 +148,65 @@
   // the data; its place on the page is fixed per question, so it does not move between visits. The best score is kept in this browser.
   var SCORES = 'ryuu-academy-scores', scores = load(SCORES, {});
   function mixed(l, i) { var n = l.id.length * 5 + i * 7 + l.id.charCodeAt(0), o = l.quiz[i].o.map(function (t, k) { return { t: t, right: k === 0 }; }); return [[0, 1, 2], [1, 0, 2], [1, 2, 0], [2, 0, 1], [0, 2, 1], [2, 1, 0]][n % 6].map(function (k) { return o[k]; }); }
-  // Chart pictures for the check questions: drawn, with invented numbers, so nothing to download and sharp at any size. The label tells a
-  // screen reader what is drawn, not what it means.
-  var PICS = {
-    pulled: function () {
-      var mins = ['14:00', '14:01', '14:02', '14:03', '14:04', '14:05'], bid = [6, 6, 6, 1, 0, 0], sold = [0, 0, 0, 0, 1, 0], px = [99985, 99970, 99945, 99915, 99885, 99855];   // px at mid-minute: it reaches 99,900 as 14:04 begins
-      var X = function (i) { return 62 + i * 47; }, Y = function (p) { return 30 + (100000 - p) * 0.72; }, out = '';
-      var t = function (x, y, s, a, c) { return '<text x="' + x + '" y="' + y + '" text-anchor="' + (a || 'start') + '"' + (c ? ' fill="' + c + '"' : '') + '>' + s + '</text>'; };
-      [100000, 99950, 99900, 99850].forEach(function (p) { out += t(56, Y(p) + 4, p.toLocaleString('en-US'), 'end') + '<path d="M62 ' + Y(p) + 'H344" stroke="#23282D"/>'; });
-      bid.forEach(function (b, i) { if (b) out += '<rect x="' + (X(i) + 1) + '" y="' + (Y(99900) - 6) + '" width="45" height="12" fill="#F0A030" opacity="' + (b > 3 ? 0.95 : 0.2) + '"/>'; });
-      out += '<polyline fill="none" stroke="#E6E8E9" stroke-width="2" points="' + px.map(function (p, i) { return (X(i) + 23) + ',' + Y(p); }).join(' ') + '"/>' + t(X(1) + 34, Y(99970) - 2, 'Price', '', '#E6E8E9');
-      out += t(8, 172, 'Bid left at 99,900 (end of minute)') + t(8, 212, 'Sold into it (during the minute)');
-      mins.forEach(function (m, i) { var c = X(i) + 23; out += t(c, 190, bid[i] ? '$' + bid[i] + 'M' : '0', 'middle', '#F0A030') + t(c, 230, sold[i] ? '$' + sold[i] + 'M' : '0', 'middle', '#E05252') + t(c, 252, m, 'middle'); });
-      return '<figure class="q-pic"><svg viewBox="0 0 348 260" role="img" aria-label="Price falls from 99,985 at 14:00 to 99,855 at 14:05 and passes 99,900 as 14:04 begins. The bid left at 99,900 at the end of each minute is $6M until 14:02, $1M at 14:03, then 0. Sold into it: nothing until 14:03, $1M at 14:04, then nothing.">' + out + '</svg><figcaption>Illustration, invented numbers. Bright band: more size resting.</figcaption></figure>';
+  // <pictures> Chart pictures for the check questions: drawn from RYUU_PICS (academy-lessons.js), so nothing to download and sharp at any size.
+  function sums(d) { var n = 0; return d.map(function (x) { return n += x; }); }
+  // VWAP and its spread from the anchor candle on, from typical price and volume, as in the lesson.
+  function vwapOf(c, from) { var pv = 0, v = 0, ppv = 0; return c.map(function (k, i) { if (i < from) return null; var p = (k[1] + k[2] + k[3]) / 3; pv += p * k[4]; ppv += p * p * k[4]; v += k[4]; var m = pv / v; return { m: m, s: Math.sqrt(Math.max(0, ppv / v - m * m)) }; }); }
+  function rsiOf(v, n) { var g = 0, l = 0; return v.map(function (x, i) { if (!i) return null; var d = x - v[i - 1], u = Math.max(d, 0), w = Math.max(-d, 0); if (i <= n) { g += u / n; l += w / n; } else { g = (g * (n - 1) + u) / n; l = (l * (n - 1) + w) / n; } return i < n ? null : l ? 100 - 100 / (1 + g / l) : 100; }); }
+  function picture(id) {
+    var d = (window.RYUU_PICS || {})[id]; if (!d) return '';
+    var W = 348, H = 260, out = '', ORANGE = '#F0A030', RED = '#E05252', GREEN = '#2EBD85', INK = '#E6E8E9', GRID = '#23282D';
+    var r = function (n) { return Math.round(n * 10) / 10; }, num = function (n) { return n.toLocaleString('en-US'); };
+    var t = function (x, y, s, a, c) { return '<text x="' + r(x) + '" y="' + r(y) + '" text-anchor="' + (a || 'start') + '"' + (c ? ' fill="' + c + '"' : '') + '>' + esc(s) + '</text>'; };
+    var path = function (pts, c, dash) { return '<polyline fill="none" stroke="' + c + '" stroke-width="' + (dash ? 1.2 : 2) + '"' + (dash ? ' stroke-dasharray="4 4"' : '') + ' points="' + pts.map(function (p) { return r(p[0]) + ',' + r(p[1]); }).join(' ') + '"/>'; };
+    var box = function (x, y, w, h, c, o) { return '<rect x="' + r(x) + '" y="' + r(y) + '" width="' + r(w) + '" height="' + r(h) + '" fill="' + c + '"' + (o ? ' opacity="' + r(o * 10) / 10 + '"' : '') + '/>'; };
+    var scale = function (lo, hi, top, bottom) { return function (p) { return bottom - (p - lo) / (hi - lo) * (bottom - top); }; };
+    var grid = function (ps, Y) { ps.forEach(function (p) { out += t(56, Y(p) + 4, num(p), 'end') + '<path d="M62 ' + r(Y(p)) + 'H344" stroke="' + GRID + '"/>'; }); };
+    if (d.kind === 'level') {
+      var most = Math.max.apply(null, d.rest), Y = scale(99850, 100000, 30, 138), X = function (m) { return 62 + m * 47; };
+      grid(d.grid, Y);
+      d.rest.forEach(function (b, i) { if (b) out += box(X(i) + 1, Y(d.level) - 6, 45, 12, ORANGE, Math.max(0.2, 0.95 * b / most)); });
+      out += path(d.path.map(function (p) { return [X(p[0]), Y(p[1])]; }), INK) + t(X(1) + 34, Y(99970) - 2, 'Price', '', INK) + t(8, 172, 'Bid left at ' + num(d.level) + ' (end of minute)') + t(8, 212, 'Sold into it (during the minute)');
+      d.mins.forEach(function (m, i) { var c = X(i) + 23; out += t(c, 190, d.rest[i] ? '$' + d.rest[i] + 'M' : '0', 'middle', ORANGE) + t(c, 230, d.traded[i] ? '$' + d.traded[i] + 'M' : '0', 'middle', RED) + t(c, 252, m, 'middle'); });
+    } else if (d.kind === 'candles') {
+      var vol = d.volume ? 46 : 0, lo = Math.min.apply(null, d.c.map(function (k) { return k[2]; })), hi = Math.max.apply(null, d.c.map(function (k) { return k[1]; })), Yc = scale(lo, hi, 28, 226 - vol), w = 282 / d.c.length, Xc = function (i) { return 62 + (i + 0.5) * w; };
+      grid(d.grid.filter(function (p) { return p >= lo && p <= hi; }), Yc);
+      d.c.forEach(function (k, i) { var up = k[3] >= k[0], c = up ? GREEN : RED, top = Yc(Math.max(k[0], k[3])); out += '<path d="M' + r(Xc(i)) + ' ' + r(Yc(k[1])) + 'V' + r(Yc(k[2])) + '" stroke="' + c + '" stroke-width="1.5"/>' + box(Xc(i) - w * 0.32, top, w * 0.64, Math.max(1.5, Yc(Math.min(k[0], k[3])) - top), c); if (vol) out += box(Xc(i) - w * 0.32, 236 - k[4] * 0.6, w * 0.64, k[4] * 0.6, c, 0.6); });
+      (d.lines || []).forEach(function (l) { out += path([[62, Yc(l.p)], [344, Yc(l.p)]], INK, true) + (l.at === undefined ? t(66, Yc(l.p) - 7, l.t, '', INK) : t(Xc(l.at) - 8, Yc(l.p) + 16, l.t, '', INK)); });
+      if (d.anchor !== undefined) { var vw = vwapOf(d.c, d.anchor), at = function (f) { return vw.map(function (q, i) { return q && [Xc(i), Yc(f(q))]; }).filter(Boolean); }; out += path(at(function (q) { return q.m; }), ORANGE); if (d.bands) out += path(at(function (q) { return q.m + q.s; }), INK, true) + path(at(function (q) { return q.m - q.s; }), INK, true); }
+      (d.marks || []).forEach(function (m) { out += t(Xc(m.i), m.below ? Yc(d.c[m.i][2]) + 15 : Yc(d.c[m.i][1]) - 7, m.t, 'middle', INK); });
+      out += t(203, 253, d.bar, 'middle');
+    } else if (d.kind === 'lines' || d.kind === 'rsi') {
+      var panes = d.kind === 'lines' ? d.panes : [{ name: 'Price', fmt: 'price', v: d.v }, { name: 'RSI', fmt: 'rsi', v: rsiOf(d.v, 14) }], n = panes[0].v.length, ph = 232 / panes.length, Xl = function (i) { return 14 + i * 264 / (n - 1); };
+      var say = { price: num, usd: function (x) { return (x < 0 ? '−' : '+') + '$' + Math.abs(x) + 'M'; }, bn: function (x) { return '$' + x.toFixed(1) + 'B'; }, rsi: function (x) { return String(Math.round(x)); } };
+      panes.forEach(function (p, k) {
+        var v = p.v || sums(p.d), real = v.filter(function (x) { return x !== null; }), Yl = scale(Math.min.apply(null, real), Math.max.apply(null, real), k * ph + 28, (k + 1) * ph - (d.marks ? 20 : 10)), col = k ? ORANGE : INK;
+        out += t(14, k * ph + 16, p.name, '', col) + path(v.map(function (x, i) { return x === null ? null : [Xl(i), Yl(x)]; }).filter(Boolean), col) + (k ? '<path d="M8 ' + r(k * ph) + 'H340" stroke="' + GRID + '"/>' : '');
+        (d.marks || []).forEach(function (m, j) { out += '<circle cx="' + r(Xl(m)) + '" cy="' + r(Yl(v[m])) + '" r="3.5" fill="' + col + '"/>' + t(Xl(m), Yl(v[m]) + 16, (j + 1) + ': ' + say[p.fmt](v[m]), 'middle', INK); });
+        if (d.tag !== undefined) out += '<circle cx="' + r(Xl(d.tag)) + '" cy="' + r(Yl(v[d.tag])) + '" r="3" fill="' + col + '"/>' + t(Xl(d.tag) + (d.tag ? 0 : 8), Yl(v[d.tag]) + (d.tag ? -8 : 25), say[p.fmt](v[d.tag]), d.tag ? 'middle' : 'start', col);
+        out += d.marks ? '' : t(342, Yl(v[n - 1]) + 4, say[p.fmt](v[n - 1]), 'end', col);
+      });
+      out += d.x ? t(14, 253, d.x[0]) + t(278, 253, d.x[n - 1], 'end') : t(146, 253, d.bar, 'middle');
+    } else if (d.kind === 'ladder') {
+      [['Sold', 58], ['Bid', 116], ['Price', 192], ['Ask', 252], ['Bought', 334]].forEach(function (c) { out += t(c[1], 20, c[0], 'end'); });
+      d.rows.forEach(function (q, i) { var y = 44 + i * 25; if (q.p === d.mark) out += box(4, y - 17, 340, 25, INK, 0.1); out += t(58, y, q.sold ? String(q.sold) : '', 'end', RED) + t(116, y, q.bid ? String(q.bid) : '', 'end', ORANGE) + t(192, y, num(q.p), 'end', INK) + t(252, y, q.ask ? String(q.ask) : '', 'end', ORANGE) + t(334, y, q.bought ? String(q.bought) : '', 'end', GREEN); });
+    } else if (d.kind === 'footprint') {
+      var Yf = function (p) { return 48 + (d.rows[0].p - p) / d.step * 28; }, k = d.candle, big = Math.max.apply(null, d.rows.map(function (q) { return Math.max(q.sold, q.bought); }));
+      var total = function (f) { return d.rows.reduce(function (a, q) { return a + q[f]; }, 0); }, S = total('sold'), B = total('bought');
+      out += t(182, 20, 'Sold', 'middle') + t(282, 20, 'Bought', 'middle') + '<path d="M90 ' + Yf(k[1]) + 'V' + Yf(k[2]) + '" stroke="' + GREEN + '" stroke-width="2"/>' + box(78, Yf(k[3]), 24, Yf(k[0]) - Yf(k[3]), GREEN);
+      d.rows.forEach(function (q) { var y = Yf(q.p); out += t(56, y + 4, num(q.p), 'end') + box(134, y - 12, 96, 24, RED, 0.1 + 0.6 * q.sold / big) + box(234, y - 12, 96, 24, GREEN, 0.1 + 0.6 * q.bought / big) + t(182, y + 5, String(q.sold), 'middle', INK) + t(282, y + 5, String(q.bought), 'middle', INK); });
+      out += t(8, 224, 'Total') + t(182, 224, String(S), 'middle', RED) + t(282, 224, String(B), 'middle', GREEN) + t(8, 248, 'Delta (bought − sold)') + t(282, 248, (B < S ? '−' : '+') + Math.abs(B - S), 'middle', INK);
+    } else if (d.kind === 'profile') {
+      var Yp = function (p) { return 18 + (d.rows[0][0] - p) / d.step * 18; }, top = Math.max.apply(null, d.rows.map(function (q) { return q[1]; }));
+      d.rows.forEach(function (q) { var y = Yp(q[0]), w = q[1] / top * 200; out += t(62, y + 4, num(q[0]), 'end') + box(68, y - 7, w, 14, ORANGE, q[1] === top ? 0.95 : 0.55) + t(74 + w, y + 4, String(q[1])); });
+      out += path([[68, Yp(d.now)], [344, Yp(d.now)]], INK, true) + t(342, Yp(d.now) - 5, 'Price now', 'end', INK);
     }
-  };
+    return '<figure class="q-pic"><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(d.alt) + '">' + out + '</svg><figcaption>Illustration, invented numbers. ' + esc(d.cap) + '</figcaption></figure>';
+  }
+  // </pictures>
   function quizHtml(l) {
     return '<div class="quiz" id="quiz">' + l.quiz.map(function (q, i) {
-      return '<fieldset class="q" data-q="' + i + '"><legend>' + (i + 1) + '. ' + esc(q.q) + '</legend>' + (q.pic && PICS[q.pic] ? PICS[q.pic]() : '') + mixed(l, i).map(function (o) { return '<button type="button" class="q-o"' + (o.right ? ' data-right' : '') + '>' + esc(o.t) + '</button>'; }).join('') + '<p class="q-a" role="status"></p></fieldset>';
+      return '<fieldset class="q" data-q="' + i + '"><legend>' + (i + 1) + '. ' + esc(q.q) + '</legend>' + (q.pic ? picture(q.pic) : '') + mixed(l, i).map(function (o) { return '<button type="button" class="q-o"' + (o.right ? ' data-right' : '') + '>' + esc(o.t) + '</button>'; }).join('') + '<p class="q-a" role="status"></p></fieldset>';
     }).join('') + '<p class="q-score" role="status"></p></div>';
   }
   function mountQuiz(l) {
