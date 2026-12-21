@@ -1,0 +1,19 @@
+{
+ "id": "2026-12-21-liq-coins",
+ "date": "2026-12-21",
+ "kind": "new",
+ "text": {
+  "en": "Liquidation levels now draw on every Hyperliquid coin: ETH, HYPE, SOL and the rest. Bitcoin's stay the whole market's; other coins' come from the positions of about 465 tracked wallets, a sample and not the whole market, and the chart says so. Not financial advice.",
+  "de": "Liquidationsniveaus gibt es jetzt für jeden Hyperliquid-Coin: ETH, HYPE, SOL und die übrigen. Bitcoin bleibt der ganze Markt; andere Coins kommen aus den Positionen von etwa 465 verfolgten Wallets, eine Stichprobe, und der Chart sagt das. Keine Finanzberatung.",
+  "es": "Los niveles de liquidación ya se dibujan en todas las monedas de Hyperliquid: ETH, HYPE, SOL y el resto. Los de Bitcoin siguen siendo de todo el mercado; los demás vienen de unas 465 wallets seguidas, una muestra, y el gráfico lo dice. No es asesoramiento financiero.",
+  "fr": "Les niveaux de liquidation couvrent désormais chaque coin de Hyperliquid : ETH, HYPE, SOL et les autres. Ceux de Bitcoin restent ceux de tout le marché ; les autres viennent d'environ 465 wallets suivis, un échantillon, et le graphique le dit. Pas un conseil financier.",
+  "it": "I livelli di liquidazione ora coprono ogni coin di Hyperliquid: ETH, HYPE, SOL e gli altri. Quelli di Bitcoin restano di tutto il mercato; gli altri vengono da circa 465 wallet seguiti, un campione, e il grafico lo dice. Non è consulenza finanziaria.",
+  "ja": "清算レベルがHyperliquidのすべてのコインに表示されるようになりました：ETH、HYPE、SOLなど。Bitcoinは引き続き市場全体、ほかのコインは約465の追跡ウォレットのポジションから作るサンプルで、チャートにもそう表示されます。投資助言ではありません。",
+  "ko": "이제 청산 레벨이 Hyperliquid의 모든 코인에 그려집니다: ETH, HYPE, SOL 등. Bitcoin은 계속 시장 전체이고, 다른 코인은 약 465개 추적 지갑의 포지션에서 나온 표본이며 차트에 그렇게 표시됩니다. 투자 조언이 아닙니다.",
+  "pt": "Os níveis de liquidação agora aparecem em todas as moedas da Hyperliquid: ETH, HYPE, SOL e as demais. Os do Bitcoin continuam sendo do mercado inteiro; os outros vêm de cerca de 465 carteiras acompanhadas, uma amostra, e o gráfico diz isso. Não é aconselhamento financeiro.",
+  "ru": "Уровни ликвидаций теперь есть для каждой монеты Hyperliquid: ETH, HYPE, SOL и остальных. У Bitcoin это по-прежнему весь рынок; у других монет — позиции около 465 отслеживаемых кошельков, выборка, и график это говорит. Не финансовый совет.",
+  "tr": "Likidasyon seviyeleri artık her Hyperliquid coininde çiziliyor: ETH, HYPE, SOL ve diğerleri. Bitcoin'inkiler tüm piyasanın olmaya devam ediyor; diğerleri yaklaşık 465 takip edilen cüzdandan gelen bir örneklem ve grafik bunu söylüyor. Yatırım tavsiyesi değildir.",
+  "uk": "Рівні ліквідацій тепер є для кожної монети Hyperliquid: ETH, HYPE, SOL та інших. У Bitcoin це й далі весь ринок; в інших монет — позиції близько 465 відстежуваних гаманців, вибірка, і графік це каже. Не фінансова порада.",
+  "zh": "清算水平现已覆盖 Hyperliquid 的每个币种：ETH、HYPE、SOL 等。Bitcoin 仍为全市场数据；其他币种来自约 465 个所跟踪钱包的持仓，是样本，图表上也会注明。不构成投资建议。"
+ }
+}

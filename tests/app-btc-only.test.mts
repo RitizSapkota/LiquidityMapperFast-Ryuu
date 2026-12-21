@@ -12,10 +12,13 @@ const read = (file: string): string => fs.readFileSync(file, 'utf8');
 test('the coin picker says it above the list and names the levels on BTC\'s row, while they are on and have an address', () => {
   const dialog = read('src/app/coin-dialog.ts'), toolbar = read('src/app/toolbar.ts');
   assert.match(dialog, /export async function openCoinDialog\(opts: \{ liq\?: boolean; positions\?: boolean \} = \{\}\): Promise<void>/);
-  assert.match(dialog, /const btcNote = opts\.liq && opts\.positions \? t\('Liquidation levels and \+PnL positions are for BTC only for now\.'\) : opts\.liq \? t\('Liquidation levels are for BTC only for now\.'\)\s+: opts\.positions \? t\('\+PnL positions are for BTC only for now\.'\) : '';/);
+  // Ryuu (2026-12-21): with other Hyperliquid coins' levels on (liqcoins), the note says where they come from; BTC alone when the Office has them off.
+  assert.match(dialog, /const liqBtcOnly = opts\.liq && liqBeyondBtcOff\(\);/);
+  assert.match(dialog, /const btcNote = liqBtcOnly && opts\.positions \? t\('Liquidation levels and \+PnL positions are for BTC only for now\.'\) : liqBtcOnly \? t\('Liquidation levels are for BTC only for now\.'\)/);
+  assert.match(dialog, /opts\.liq \? t\('Liquidation levels: BTC in full, other Hyperliquid coins from the tracked wallets only \(a sample\)\.'\) : ''/);
   // With the markets list on (flag_tradfi), the list sits beside the kinds of market and exchanges: the note is still above both.
   assert.match(dialog, /dialog\.replaceChildren\(el\('h3', \{ textContent: tradfi \? t\('Markets'\) : t\('Coin'\) \}\), \.\.\.\(btcNote \? \[el\('p', \{ class: 'coin-liq-note', textContent: btcNote \}\)\] : \[\]\), search,\s+tradfi \? el\('div', \{ class: 'coin-browse' \}, side, rows\) : rows,/, 'above the search and the list, not under sixty rows');
-  assert.match(dialog, /const btcOnly = \[\.\.\.\(opts\.liq \? \[t\('Liq levels'\)\] : \[\]\), \.\.\.\(opts\.positions \? \[t\('\+PnL positions'\)\] : \[\]\)\];/);
+  assert.match(dialog, /const btcOnly = \[\.\.\.\(liqBtcOnly \? \[t\('Liq levels'\)\] : \[\]\), \.\.\.\(opts\.positions \? \[t\('\+PnL positions'\)\] : \[\]\)\];/);
   assert.match(dialog, /coin === 'BTC' \? btcOnly : isSingleMarket\(coin\)/);
   assert.match(dialog, /tags\(c\.coin\)\.map\(textContent => el\('span', \{ class: 'coin-tag', textContent \}\)\)/);
   // The condition is the Liq tab's own: the levels on, with an address to be read from.
@@ -25,13 +28,16 @@ test('the coin picker says it above the list and names the levels on BTC\'s row,
 
 test('the Liq tab on another coin shows the reason and the way back to BTC, none of its buttons, upright and sideways', () => {
   const pane = read('src/app/panes/liq-pane.ts'), css = read('src/app/mobile.css');
-  assert.match(pane, /if \(currentCoin\(\)\.coin !== BTC\.coin\) \{/);
+  // Ryuu (2026-12-21): a coin without levels, BTC's or the tracked wallets' (liq-url.ts liqCovered).
+  // Judged on each tick, with the source's reason (Tester, 2026-12-21: judged once, before the Office's switches came).
+  assert.match(pane, /const src = this\.hub\.liqLevels, other = !liqCovered\(currentCoin\(\)\) \|\| src\.state === 'other-coin';/);
+  assert.match(pane, /#tick\(\): void \{\n    const src = this\.hub\.liqLevels;\n    this\.#ensure\(\);\n    this\.#syncOther\(\);/);
   assert.match(pane, /el\('button', \{ type: 'button', class: 'liq-to-btc', textContent: t\('Switch to BTC'\), onclick: \(\) => switchCoin\(BTC\.coin\) \}\)/);
-  assert.match(pane, /this\.root\.classList\.add\('other-coin'\);/);
+  assert.match(pane, /this\.root\.classList\.toggle\('other-coin', other\);/);
   assert.match(css, /\.pane\.liq\.other-coin > :not\(\.liq-head, \.liq-other-coin\) \{ display: none !important; \}/, 'over the sideways display: contents too');
   assert.match(css, /html\[data-layout="phone-landscape"\] main\[data-tab="liq"\]:not\(\[data-tab="map"\]\) \.pane\.liq\.other-coin \.liq-other-coin \{ grid-column: 3; grid-row: 4 \/ -1; \}/);
   // The source says the same for the levels themselves: another coin than BTC is "other-coin".
-  assert.match(read('src/app/liq-levels.ts'), /if \(coin\.coin !== BTC\.coin\) \{ this\.state = 'other-coin';/);
+  assert.match(read('src/app/liq-levels.ts'), /this\.#otherWhy = liqOtherWhy\(coin\);\n    if \(this\.#otherWhy\) \{ this\.state = 'other-coin';/);
 });
 
 test('every language has the way back to BTC', () => {

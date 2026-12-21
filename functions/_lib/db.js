@@ -109,6 +109,7 @@ export const DEFAULTS = {
   flag_namedlevels: 'everyone',
   flag_edgetabs: 'everyone',
   flag_levelorders: 'everyone',
+  flag_liqcoins: 'everyone',
   flag_dockpanels: 'everyone',
   // Ryuu (2026-12-21, owner): the watchlist with every market, OI and volume, My list / Top markets / All, Pin open (src/app/guide/watchlist-pane.ts).
   flag_watchlist: 'everyone',

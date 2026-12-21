@@ -598,7 +598,7 @@ export class DepthPane extends TimePane {
   /** Why the liquidation levels have nothing to sum up, or '': another coin, or every band beyond the history's reach. */
   rangeEmpty(coin: string): string {
     if (this.setup.source() !== 'liq') return '';
-    if (coin !== 'BTC') return t('Liquidation levels are for BTC only for now.');
+    if (coin !== 'BTC') return t('The liquidation history is for BTC only for now.');
     const reach = this.#liqReach;
     if (reach !== null && !bandsOf(this.setup.bands('liq')).some(r => r <= reach * (1 + 1e-9))) return t('Liquidation levels reach ±{pct} % at most.', { pct: reach * 100 });
     return this.#liqSay;
@@ -1031,7 +1031,7 @@ export class DepthPane extends TimePane {
     let s: { t0: number; t1: number; w: number; radii: readonly number[]; answer: DepthAnswer } | null;
     let liqHeld: LiqSeries | null = null;
     if (liq) {
-      if (coin !== 'BTC') { say(t('Liquidation levels are for BTC only for now.')); return; }
+      if (coin !== 'BTC') { say(t('The liquidation history is for BTC only for now.')); return; }
       const built = this.#liqSeries(pw, radii);
       // A message that is not "loading" is the summary's too (nothing recorded yet), until the series draws; a new one, or the reach becoming
       // known, wakes the summary (this paint publishes nothing).
