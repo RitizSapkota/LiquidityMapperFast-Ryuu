@@ -36,7 +36,7 @@ window.RYUU_LESSONS = [
   quiz: [
     { q: 'Funding is +0.03% per 8 hours and you hold a $20,000 long. What do you pay or receive at each settlement?', a: 'You pay $6 (20,000 × 0.0003). Positive funding: longs pay shorts.', o: ['You pay $6', 'You receive $6', 'You pay $60'] },
     { q: 'BTC falls 3% while open interest falls sharply. What is the most likely story?', a: 'Longs closing or being liquidated, not new shorts opening. Falling OI means positions closed.', o: ['Longs closing or being liquidated', 'New shorts opening', 'New longs opening'] },
-    { q: 'Does 20× leverage make a 1% move on a $5,000 position worth more than at 2×?', a: 'No. 1% of $5,000 is $50 either way. Higher leverage only means less margin is posted and the liquidation price is closer.', o: ['No: it is $50 either way', 'Yes: ten times more', 'Yes, but only on shorts'] }],
+    { q: 'Does 20× leverage make a 1% move on a $5,000 position worth more than at 2×?', a: '1% of $5,000 is $50 at any leverage. Higher leverage only means less margin is posted and the liquidation price is closer.', o: ['No: it is $50 either way', 'Yes: ten times more', 'Yes, but only on shorts'] }],
   terminal: 'Turn on the OI and Funding panes; set OI bars to NL/NS and compare them with the candles.' },
 
 { id: 'liquidations', module: 'Foundations', title: 'Liquidations and cascades', minutes: 8,
@@ -174,7 +174,7 @@ window.RYUU_LESSONS = [
   lead: 'Crypto never closes, but its traders sleep.',
   body: `
 <h3>The three regions</h3>
-<p>Liquidity follows the working day. Rough UTC windows: <b>Asia</b> 00:00–08:00, <b>Europe</b> 07:00–16:00 (London opens 08:00 local), <b>US</b> 13:00–21:00. US stocks open at 09:30 New York time, which is 14:30 UTC in winter and 13:30 UTC in summer, and close at 16:00 New York time (21:00 UTC in winter, 20:00 in summer). Most big US economic data comes out at 08:30 New York time: 13:30 UTC in winter, 12:30 in summer. Overlaps (Europe and US) usually carry the most volume. Daylight-saving changes move all of these by an hour.</p>
+<p>Liquidity follows the working day. Rough UTC windows: <b>Asia</b> 00:00–08:00, <b>Europe</b> 07:00–16:00 (London opens 08:00 local), <b>US</b> 13:00–21:00. US stocks open at 09:30 New York time, which is 14:30 UTC in winter and 13:30 UTC in summer, and close at 16:00 New York time (21:00 UTC in winter, 20:00 in summer). Most big US economic data comes out at 08:30 New York time: 13:30 UTC in winter, 12:30 in summer. Overlaps (Europe and US) usually carry the most volume. When the clocks change, European and US hours move by an hour in UTC, on different dates. Tokyo, Hong Kong and Singapore do not change their clocks.</p>
 <h3>What changes by session</h3>
 <p>Ranges set in a quiet session are often tested when a busier one opens. Moves that start in thin hours can be fast but less trustworthy. Build a profile per session to see which session is building value and which is just rotating.</p>
 <h3>Weekends and the CME</h3>
@@ -184,7 +184,7 @@ window.RYUU_LESSONS = [
   quiz: [
     { q: 'What time is the US stock market open in UTC in January?', a: '14:30 UTC (09:30 New York, Eastern Standard Time).', o: ['14:30', '13:30', '09:30'] },
     { q: 'Why do weekend liquidation cascades often run further?', a: 'The book is thinner, so each forced order moves price more and reaches more liquidation levels.', o: ['The book is often thinner', 'Leverage is higher at weekends', 'Funding is not paid'] },
-    { q: 'Does CME still leave a regular weekend gap on its Bitcoin futures chart?', a: 'No. CME crypto futures have traded seven days a week since 29 May 2026, with only short maintenance breaks. Gaps on older charts are history, and nothing says they have to be filled.', o: ['No: it now trades seven days a week, with short breaks', 'Yes, every Sunday evening', 'Yes, and it always fills'] }],
+    { q: 'Does CME still leave a regular weekend gap on its Bitcoin futures chart?', a: 'CME crypto futures have traded seven days a week since 29 May 2026, with only short maintenance breaks. Gaps on older charts are history, and nothing says they have to be filled.', o: ['No: it now trades seven days a week, with short breaks', 'Yes, every Sunday evening', 'Yes, and it always fills'] }],
   terminal: 'Turn on Key levels: each line carries its name and price at the right edge. Then replay a past weekend with the Replay button and compare its candles with a weekday.' },
 
 { id: 'indicators', module: 'Indicators', title: 'RSI, divergences and exhaustion', minutes: 7,
@@ -201,7 +201,7 @@ window.RYUU_LESSONS = [
   quiz: [
     { q: 'Price makes a lower low; RSI makes a higher low. What is it, and what does it mean?', a: 'A bullish divergence: downside momentum is weakening. It is not a buy signal on its own.', o: ['Bullish divergence: downside momentum is fading', 'Bearish divergence: sell', 'A break of structure'] },
     { q: 'Why does a divergence mark appear several candles after the actual low or high?', a: 'The swing has to be confirmed by candles on both sides before the comparison can be made.', o: ['The swing has to be confirmed by later candles', 'The data arrives late', 'RSI is only updated once a day'] },
-    { q: 'RSI has been above 70 for three days during a rally. Is that a reason to short?', a: 'No. Strong trends keep RSI overbought for long periods; it only describes momentum.', o: ['No: strong trends keep RSI high', 'Yes: above 70 always reverses', 'Yes, but only at weekends'] }],
+    { q: 'RSI has been above 70 for three days during a rally. Is that a reason to short?', a: 'Strong trends keep RSI overbought for long periods; it only describes momentum.', o: ['No: strong trends keep RSI high', 'Yes: above 70 always reverses', 'Yes, but only at weekends'] }],
   terminal: 'Scripts → Add RSI with divergences and Exhaustion levels; read their tips in the Scripts panel.' },
 
 { id: 'sizing', module: 'Risk and process', title: 'Position sizing and leverage', minutes: 8,
@@ -262,7 +262,7 @@ window.RYUU_LESSONS = [
   quiz: [
     { q: 'Which five parts should every setup have?', a: 'Context, location, trigger, invalidation, target.', o: ['Context, location, trigger, invalidation, target', 'Entry, exit, leverage, fee, coin', 'RSI, VWAP, POC, delta, funding'] },
     { q: 'In an acceptance breakout, where does the stop usually go and why?', a: 'Back inside the old value area: if price returns there, the breakout has failed.', o: ['Back inside the old value area', 'Far above the breakout high', 'At the next HVN above'] },
-    { q: 'What two questions keep you oriented during a session?', a: 'Balanced or trending? Is the current move being accepted or rejected?', o: ['Balanced or trending? Accepted or rejected?', 'Long or short? 10× or 20×?', 'Is funding up? Is it Monday?'] }],
+    { q: 'What two questions keep you oriented during a session?', a: 'The two questions are whether the market is balanced or trending, and whether the current move is being accepted or rejected.', o: ['Balanced or trending? Accepted or rejected?', 'Long or short? 10× or 20×?', 'Is funding up? Is it Monday?'] }],
   terminal: 'Save a named workspace for each setup (its charts and layers), then practise it in Replay with Practice trades.' },
 
 { id: 'psychology', module: 'Risk and process', title: 'Psychology, risk rails and journaling', minutes: 8,
@@ -429,7 +429,7 @@ window.RYUU_LESSONS = [
 <p class="note">Case A can still lose. A level that held for two minutes can break in the third, and that is what the stop is for. Record both cases, including the ones you skipped. Not financial advice.</p>`,
   quiz: [
     { q: 'The bid at your level drops from $4M to $0.5M while only $1M trades there. What happened?', a: 'Most of it was pulled: $3.5M disappeared and only $1M traded. That is flickering liquidity, not absorption.', o: ['Most of it was pulled', 'It was all absorbed', 'It was all bought back'] },
-    { q: 'Heavy selling prints at your level, the bid keeps refilling, and the candle has not closed yet. Is the plan in this lesson met?', a: 'Not yet. It asked for a 1-minute close back above 99,940 as well. Wait for the close.', o: ['Not yet: it also needs the close', 'Yes: enter at once', 'No: the wall has failed'] },
+    { q: 'Heavy selling prints at your level, the bid keeps refilling, and the candle has not closed yet. Is the plan in this lesson met?', a: 'The plan also asks for a 1-minute close back above 99,940. Wait for the close.', o: ['Not yet: it also needs the close', 'Yes: enter at once', 'No: the wall has failed'] },
     { q: 'Which two of the four looks can you not practise in Replay?', a: 'The tape and the DOM. Both show the live market only, even while the chart replays. The heatmap and the closed candles\' footprint can be replayed.', o: ['The tape and the DOM', 'The heatmap and the footprint', 'The DOM and the heatmap'] }],
   terminal: 'Pick one level today. Write the three lines above before price gets there, then watch it live with the heatmap, the flow column\'s Tape tab and the DOM (members) open. Do five levels and note how each ended.' },
 
@@ -506,7 +506,7 @@ window.RYUU_LESSONS = [
 </ol>
 <p class="note">Traders usually look for SFPs at the edges of a range or at a higher-timeframe level, and are wary of one against a strong higher-timeframe trend. Test both cases yourself before you rely on either.</p>`,
   quiz: [
-    { q: 'Price trades above yesterday\'s high and the 1h candle closes above it. Is that an SFP?', a: 'No. An SFP needs the candle to close back inside, below the swept high. A close above is a breakout that has held so far.', o: ['No: the close held above', 'Yes: the high was swept', 'Yes, if volume was high'] },
+    { q: 'Price trades above yesterday\'s high and the 1h candle closes above it. Is that an SFP?', a: 'An SFP needs the candle to close back inside, below the swept high. A close above is a breakout that has held so far.', o: ['No: the close held above', 'Yes: the high was swept', 'Yes, if volume was high'] },
     { q: 'Where is the stop on a bearish SFP?', a: 'Above the high of the sweep wick.', o: ['Above the wick\'s high', 'At the swept high', 'At the middle of the range'] },
     { q: 'Why are equal highs a better SFP level than a single high?', a: 'More traders see them and place stops and breakout orders above them, so the sweep releases more liquidity and traps more people.', o: ['More traders see them and place orders there', 'They are always the day\'s high', 'Exchanges protect them'] }],
   terminal: 'Replay the last month on the 1h chart. Mark every sweep of a prior day high or low and note which closed back inside and what happened next. Draw each with the Long/Short box to measure R.' },
@@ -535,8 +535,8 @@ window.RYUU_LESSONS = [
 <p class="note">On a Chart tab, draw a Zone over the gap, turn on its 0.5 midpoint and label it FVG. The Long/Short box shows your R before you commit.</p>`,
   quiz: [
     { q: 'In a move up, which two prices bound the fair value gap?', a: 'The high of the first candle and the low of the third candle.', o: ['Candle 1\'s high and candle 3\'s low', 'Candle 2\'s high and low', 'Candle 1\'s low and candle 3\'s high'] },
-    { q: 'Why does the stop go beyond the sweep wick and not just beyond the FVG?', a: 'Because a gap can be filled fully and still hold. The trade is only wrong if the sweep itself fails, that is, if price takes out the wick.', o: ['A gap can fill completely and still hold', 'Exchanges require it', 'It makes the target closer'] },
-    { q: 'The reversal from the sweep is slow and every candle overlaps the last. Take the trade?', a: 'No. There is no displacement and no FVG, so the conditions are not met. Stand aside.', o: ['No: stand aside', 'Yes, at half size', 'Yes, at the wick'] }],
+    { q: 'Why does the stop go beyond the sweep wick and not just beyond the FVG?', a: 'A gap can be filled fully and still hold. The trade is only wrong if the sweep itself fails, that is, if price takes out the wick.', o: ['A gap can fill completely and still hold', 'Exchanges require it', 'It makes the target closer'] },
+    { q: 'The reversal from the sweep is slow and every candle overlaps the last. Take the trade?', a: 'There is no displacement and no FVG, so the conditions are not met. Stand aside.', o: ['No: stand aside', 'Yes, at half size', 'Yes, at the wick'] }],
   terminal: 'Find three sweeps of a prior day high or low this month on the 15m chart. Mark the FVG each reversal left with a Zone (0.5 midpoint on, label FVG) and record whether price came back into it.' },
 
 { id: 'structure', module: 'Setups and playbooks', title: 'Market structure: BOS, MSB, order blocks and the golden pocket', minutes: 10,
@@ -587,7 +587,7 @@ window.RYUU_LESSONS = [
 <p class="note">A colour flip is a change in slope, not a signal to trade. In a range the line flips often and each flip arrives after the move it describes. Use it to say which side the trend favours, then look for a reason to act at a level.</p>`,
   quiz: [
     { q: 'Why does a 55-candle SMA turn late?', a: 'It weighs every candle in its window equally, so it is centred about 27 candles in the past.', o: ['Its window is centred about 27 candles back', 'It ignores the last 27 candles', 'It uses only daily closes'] },
-    { q: 'What does the Hull Suite colour mean?', a: 'Whether the Hull line is above (green) or below (red) its own value two candles earlier: its slope, not a forecast.', o: ['The line\'s slope over two candles', 'A forecast of the next candle', 'Whether volume is rising'] },
+    { q: 'What does the Hull Suite colour mean?', a: 'The colour shows whether the Hull line is above (green) or below (red) its own value two candles earlier: its slope, not a forecast.', o: ['The line\'s slope over two candles', 'A forecast of the next candle', 'Whether volume is rising'] },
     { q: 'Which of the three variations reacts fastest?', a: 'THMA, at the cost of more noise.', o: ['THMA', 'HMA', 'EHMA'] }],
   terminal: 'Add Hull Suite on the 1h, length 55. Scroll back two weeks and count the flips inside ranges against those in trends. Then try length 180 and note how much later each turn shows.' },
 
@@ -604,7 +604,7 @@ window.RYUU_LESSONS = [
   quiz: [
     { q: 'What three things make a major top exhaustion?', a: 'More than 6 closes above the close four candles back, a down close, and the highest high of the last 30 candles.', o: ['More than 6 closes above the close four back, a down close, and the 30-candle high', 'Three red candles, high volume, and an RSI above 70', 'A new high, a green close, and rising delta'] },
     { q: 'When does a projected level end?', a: 'When a candle closes through it.', o: ['When a candle closes through it', 'When price touches it', 'After 30 candles'] },
-    { q: 'Why are the marks taken on closed candles only?', a: 'So they do not repaint: a mark that appears stays.', o: ['So a mark that appears stays', 'So they show up earlier', 'To save data'] }],
+    { q: 'Why are the marks taken on closed candles only?', a: 'Marks on closed candles do not repaint: once one appears, it stays.', o: ['So a mark that appears stays', 'So they show up earlier', 'To save data'] }],
   terminal: 'Add Leledc Levels on the 4h. For the last ten major marks, note whether price reached the level again within 20 candles and whether a close went through it.' },
 
 { id: 'confluence', module: 'Institutional indicators', title: 'Confluence: Hull plus Leledc with footprint absorption', minutes: 9,
