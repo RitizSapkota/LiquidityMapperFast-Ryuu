@@ -233,10 +233,16 @@ function wordsOf(base: string, p: Palette, face: string, title: string): string 
 }
 
 /** The edge tabs' colour (`Chrome.edgeTab`): exported for the tests, which hold every theme to 4.5:1. */
+/** The share of the tab's colour in its background, at rest and open (styles.css: `color-mix(… 9% …)` and `16%`). */
+export const EDGE_WASH = 0.09, EDGE_WASH_ON = 0.16;
 export function edgeTabOf(p: Palette, face: string, title: string, pinned?: string): string {
   // Wall St's yellow is pinned in its chrome (owner, 2026-12-21: "highlight them yellow in Wall St theme"), so a copy of it keeps it.
-  const base = pinned ?? (contrastRatio(p.accent, p.text) < 1.6 ? p.ui : p.accent);
-  const worst = (tone: string): number => Math.min(contrastRatio(tone, p.bg), contrastRatio(tone, p.panel), contrastRatio(tone, face), contrastRatio(tone, title));
+  // The theme's own accent (Ember's yellow too: Tester, 2026-12-21, its tabs went grey-green); the second colour only where the accent is the text.
+  const base = pinned ?? (contrastRatio(p.accent, p.text) < 1.15 ? p.ui : p.accent);
+  // Read on what it is painted on too (Tester, 2026-12-21): the tab's own wash of its colour, 9% at rest and 16% open or under the pointer
+  // (styles.css), which lowered a light theme's tab below 4.5:1.
+  const worst = (tone: string): number => Math.min(contrastRatio(tone, p.bg), contrastRatio(tone, p.panel), contrastRatio(tone, face), contrastRatio(tone, title),
+    contrastRatio(tone, mixHex(p.panel, tone, EDGE_WASH)), contrastRatio(tone, mixHex(p.panel, tone, EDGE_WASH_ON)));
   let amount = 0, tone = base;
   while (amount < 1 && worst(tone) < 4.6) { amount = Math.min(1, amount + 0.04); tone = mixHex(base, p.text, amount); }
   return tone;

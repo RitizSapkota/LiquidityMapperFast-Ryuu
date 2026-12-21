@@ -3572,7 +3572,6 @@ html:not([data-layout^="phone"]).ws-split.ws-split-term body::before { content: 
 :root:not([data-ryuu-off~="edgetabs"]) .flow-col .edge-tab { border-left: 0; }
 :root:not([data-ryuu-off~="edgetabs"]) .side-col .edge-tab { border-right: 0; }
 :root:not([data-ryuu-off~="edgetabs"]) :is(.edge-tab, .wl-tab, .tw-tab, .ct-tab, .dm-tab):is(:hover, :focus-visible, .on) {
-  color: var(--edge-tab); border-color: var(--edge-tab); background: color-mix(in srgb, var(--edge-tab) 20%, var(--panel));
+  color: var(--edge-tab); border-color: var(--edge-tab); background: color-mix(in srgb, var(--edge-tab) 16%, var(--panel));
 }
 :root:not([data-ryuu-off~="edgetabs"]) .edge-tab.folded { border-style: dashed; }
-html[data-layout^="phone"]:not([data-ryuu-off~="edgetabs"]) :is(.dm-tab, .ct-tab, .tw-tab, .wl-tab) { --tab-c: var(--edge-tab); }
