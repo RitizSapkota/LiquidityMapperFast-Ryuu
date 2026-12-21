@@ -117,6 +117,9 @@ import { t } from './i18n.ts';
 import { setSignals, signalsOn } from './signals/state.ts';
 import { chartNewsOn, setChartNews } from './signals/news.ts';
 import type { ToolRow } from './guide/phone-tools.ts';
+import type { CohortLayers } from './guide/cohort-layers.ts';
+/** The cohort layers once loaded (the If price gets here table among them), for the phone's Tools sheet (Tester, 2026-12-21: a phone had no way to turn the table on). */
+let cohortLayers: CohortLayers | null = null;
 import { startHeatDefault } from './heat-default.ts';
 import { entOf, plus, plusEnt } from './plus/pass.ts';
 import { setPlusDoors, setPlusHeal } from './plus/panel.ts';
@@ -889,6 +892,8 @@ async function main(): Promise<void> {
       ...(switchedOff('bigabsorb') ? [] : [{ id: 'bigabsorb', name: t('Big absorption levels'), about: t('Lines from the largest absorptions until a candle closes through them.'), group: 'chart' as const, on: () => store.state.absorption.big, set: (on: boolean) => store.set({ absorption: { ...store.state.absorption, big: on } }) }]),
       { id: 'highlight', name: t('Big trades'), about: t('Large single trades highlighted on the chart.'), group: 'chart', on: () => store.state.highlight.on, set: on => store.set({ highlight: { ...store.state.highlight, on } }) },
       { id: 'signals', name: t('Order-flow signals'), about: t('Labels on the candles where buying and selling did something unusual: absorption, exhaustion, divergence, trapped traders. Patterns, not predictions.'), group: 'flow', on: signalsOn, set: setSignals },
+      ...(switchedOff('cohortchart') || !cohortLayers ? [] : [{ id: 'ifprice', name: t('If price gets here'), about: t('A table of what stands between the price and each level: liquidations, stops, take profits, and the net buying a move that far has taken.'), group: 'flow' as const,
+        on: () => cohortLayers?.on('matrix') ?? false, set: (on: boolean) => cohortLayers?.set('matrix', on) }]),
       { id: 'gex', name: t('GEX levels'), about: t('Call walls, put walls and the gamma flip of BTC options on Deribit.'), group: 'flow', on: () => gexSettings().on && !switchedOff('gex'), set: on => setGex({ on }) },
       { id: 'news', name: t('News on the chart'), about: t('Headlines marked at the time they came out, the latest beside the price.'), group: 'flow', on: chartNewsOn, set: setChartNews },
       showRow('footprint', t('Footprint'), t('Each candle split into buying and selling at every price.'), 'flow', 'footprint'),
@@ -1057,6 +1062,7 @@ async function main(): Promise<void> {
       remove: () => arrange.removeStrip('ifprice'),
     };
     const layers = c.mountCohortLayers(store, chart, () => hub.liqLevels.matrixStandings(), () => heat.namedNow, matrixDock);
+    cohortLayers = layers;
     const closeBefore = arrange.onClose;
     arrange.onClose = id => { if (id === 'ifprice') layers.set('matrix', false); else closeBefore(id); };
     const bubbles = m.mountWalletBubbles(store, chart, { barsOn: () => layers.on('bars') });

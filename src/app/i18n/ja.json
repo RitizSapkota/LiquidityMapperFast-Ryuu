@@ -5158,5 +5158,6 @@
  "Stops ÷ TP": "ストップ ÷ TP",
  "+Stops: stop orders the move would set off on the way; they buy going up and sell going down, so they add to the move. −TP: take-profit orders the move would fill on the way; they trade against it. Stops ÷ TP: the first against the second.": "+ストップ：値動きの途中で発動するストップ注文。上昇では買い、下落では売るため、値動きを後押しします。−TP：値動きの途中で約定する利確注文。値動きに逆らって取引します。ストップ ÷ TP：前者と後者の比。",
  "+Stops and −TP: a sample, the open stop and take-profit orders of the {n} most active tracked Hyperliquid wallets, not the whole market.": "+ストップと−TP：サンプルです。追跡しているHyperliquidウォレットのうち最も活発な{n}個の未約定ストップ注文と利確注文で、市場全体ではありません。",
- "To reach follows a curve, $ = a × move^{b}, fitted to stretches of 1 to 16 candles of the same chart, whose typical moves reach {upTo} %; rows farther away extend it.": "「到達に必要」は曲線 $ = a × 値動き^{b} に従います。同じチャートの1〜16本のローソク足の区間に当てはめたもので、典型的な値動きは{upTo}%までです。それより遠い行は曲線を延長しています。"
+ "To reach follows a curve, $ = a × move^{b}, fitted to stretches of 1 to 16 candles of the same chart, whose typical moves reach {upTo} %; rows farther away extend it.": "「到達に必要」は曲線 $ = a × 値動き^{b} に従います。同じチャートの1〜16本のローソク足の区間に当てはめたもので、典型的な値動きは{upTo}%までです。それより遠い行は曲線を延長しています。",
+ "A table of what stands between the price and each level: liquidations, stops, take profits, and the net buying a move that far has taken.": "価格と各レベルの間にあるものの表：清算、ストップ、利確、そしてその幅の値動きに要した純買い。"
 }

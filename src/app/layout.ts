@@ -282,11 +282,6 @@ export class Layout {
   }
 
   /**
-   * Tell the layout which of the side panes are open. A column with an open pane is laid out; one with none shows an edge tab for each pane it
-   * holds (a pane that was closed keeps its place); one that holds none is not there. All instant: nothing is rebuilt, a pane or a column that
-   * is not shown is simply not laid out.
-   */
-  /**
    * Panes that cannot be opened in a column now (News and the Watchlist with the Office's "Panels in the columns" switch off: they open over the
    * chart instead) get no edge tab: a tab that opens nothing (Tester, 2026-12-21).
    */
@@ -297,6 +292,11 @@ export class Layout {
     this.#renderSides();
   }
 
+  /**
+   * Tell the layout which of the side panes are open. A column with an open pane is laid out; one with none shows an edge tab for each pane it
+   * holds (a pane that was closed keeps its place); one that holds none is not there. All instant: nothing is rebuilt, a pane or a column that
+   * is not shown is simply not laid out.
+   */
   sides(shown: Readonly<Record<SidePaneId, boolean>>): void {
     // A side pane opened or closed (its switch, [ or ]) gives the screen back, so that what was asked for is seen.
     if (this.#max !== null && (shown.cvd !== this.#shown.cvd || shown.book !== this.#shown.book || shown.news !== this.#shown.news || shown.watch !== this.#shown.watch)) this.#setMax(null);
