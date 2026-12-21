@@ -7,7 +7,8 @@ import type { KeyLine } from '../src/app/keylevels/levels.ts';
 import { paintVwap } from '../src/app/vwap/paint.ts';
 import { VWAP_DEFAULTS } from '../src/app/vwap/settings.ts';
 import { View } from '../src/app/view.ts';
-import { withNamed, levelRows, type MatrixRow } from '../src/app/guide/cohort-layers.ts';
+import { withNamed, levelRows, netBuyPerPct, type MatrixRow } from '../src/app/guide/cohort-layers.ts';
+import type { CandleRow } from '../src/app/types.ts';
 import type { Palette } from '../src/app/theme.ts';
 
 /**
@@ -91,4 +92,20 @@ test('review 2026-12-21: levels above the live price stay above its tag, those b
   const order = kept.map(k => k.key);
   assert.deepEqual(order, [...Array.from({ length: 12 }, (_, i) => `a${i}`), 'b0', 'b1'], 'the axis reads in price order');
   for (let i = 1; i < kept.length; i++) assert.ok(kept[i]!.at - kept[i - 1]!.at >= 14 - 1e-9, 'no two overlap');
+});
+
+test('1% in dollars of net buying: measured from the candles that carry the taker split, none where too few do or buying did not lift the price', () => {
+  // Candles where each $100M of net buying moved the price 1 %: [start, open, high, low, close, volume, rows, takerBuys, trades, quote, bought].
+  const candle = (i: number, net: number, way = 1): CandleRow => {
+    const open = 40_000, close = open * (1 + way * net / 100e6 / 100), quote = 1e9;
+    return [i, open, Math.max(open, close), Math.min(open, close), close, 0, 0, 0, 0, quote, (quote + net) / 2];
+  };
+  const nets = Array.from({ length: 120 }, (_, i) => ((i * 37) % 21 - 10) * 7e6);
+  const got = netBuyPerPct(nets.map((n, i) => candle(i, n)))!;
+  assert.equal(got.bars, 120);
+  assert.ok(Math.abs(got.usd / 100e6 - 1) < 1e-9, `${got.usd}`);
+  assert.equal(netBuyPerPct(nets.slice(0, 40).map((n, i) => candle(i, n))), null, 'fewer than 50 candles with the split');
+  assert.equal(netBuyPerPct(nets.map((n, i) => candle(i, n, -1))), null, 'buying that went with falling prices is no measure');
+  const bare: CandleRow[] = nets.map((_, i) => [i, 1, 1, 1, 1, 1]);
+  assert.equal(netBuyPerPct(bare), null, 'no taker split: nothing is made up');
 });

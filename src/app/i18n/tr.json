@@ -5379,5 +5379,12 @@
  "Watchlist: every market with price, 24 h change, open interest and volume, and your own list. Click one to open it.": "İzleme listesi: her piyasa fiyat, 24 saatlik değişim, açık pozisyon ve hacimle, ayrıca kendi listen. Açmak için birine tıkla.",
  "Watchlist: the coins you starred, with price and 24 h change. Click one to open it.": "İzleme listesi: yıldızladığın coinler, fiyat ve 24 saatlik değişimle. Açmak için birine tıkla.",
  "Hyperliquid, Binance and Bybit public data, read every 30 s while shown (60 s on a phone). Not financial advice.": "Hyperliquid, Binance ve Bybit herkese açık verileri, görünürken 30 sn'de bir okunur (telefonda 60 sn). Yatırım tavsiyesi değildir.",
- "Prices could not be read just now. Trying again shortly.": "Fiyatlar şu an okunamadı. Birazdan yeniden denenecek."
+ "Prices could not be read just now. Trying again shortly.": "Fiyatlar şu an okunamadı. Birazdan yeniden denenecek.",
+ "To reach": "Ulaşmak için",
+ "Pays back": "Geri öder",
+ "Neutral": "Nötr",
+ "To reach: the net taker buying (above) or selling (below) a move that far has taken, from this chart's last {n} candles on Binance. Pays back: (liquidations + stops) ÷ To reach.": "Ulaşmak için: bu kadar bir hareketin gerektirdiği net taker alımı (yukarıda) ya da satışı (aşağıda), bu grafiğin Binance'teki son {n} mumundan. Geri öder: (likidasyonlar + stoplar) ÷ Ulaşmak için.",
+ "To reach and Pays back wait for candles that carry the taker buys (Binance).": "Ulaşmak için ve Geri öder, taker alımlarını taşıyan mumları (Binance) bekliyor.",
+ "Shorts above, longs below": "Shortlar yukarıda, longlar aşağıda",
+ "1% ≈ {usd} of net buying": "%1 ≈ {usd} net alım"
 }

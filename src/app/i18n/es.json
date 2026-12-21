@@ -5489,5 +5489,12 @@
  "Watchlist: every market with price, 24 h change, open interest and volume, and your own list. Click one to open it.": "Watchlist: todos los mercados con precio, cambio en 24 h, interés abierto y volumen, y tu propia lista. Haz clic en uno para abrirlo.",
  "Watchlist: the coins you starred, with price and 24 h change. Click one to open it.": "Watchlist: las monedas que marcaste, con precio y cambio en 24 h. Haz clic en una para abrirla.",
  "Hyperliquid, Binance and Bybit public data, read every 30 s while shown (60 s on a phone). Not financial advice.": "Datos públicos de Hyperliquid, Binance y Bybit, leídos cada 30 s mientras se ven (60 s en el móvil). No es asesoramiento financiero.",
- "Prices could not be read just now. Trying again shortly.": "No se pudieron leer los precios ahora. Se reintentará en breve."
+ "Prices could not be read just now. Trying again shortly.": "No se pudieron leer los precios ahora. Se reintentará en breve.",
+ "To reach": "Para llegar",
+ "Pays back": "Devuelve",
+ "Neutral": "Neutral",
+ "To reach: the net taker buying (above) or selling (below) a move that far has taken, from this chart's last {n} candles on Binance. Pays back: (liquidations + stops) ÷ To reach.": "Para llegar: la compra (arriba) o venta (abajo) neta de takers que ha costado un movimiento así, según las últimas {n} velas de este gráfico en Binance. Devuelve: (liquidaciones + stops) ÷ Para llegar.",
+ "To reach and Pays back wait for candles that carry the taker buys (Binance).": "Para llegar y Devuelve esperan velas con las compras de takers (Binance).",
+ "Shorts above, longs below": "Cortos arriba, largos abajo",
+ "1% ≈ {usd} of net buying": "1 % ≈ {usd} de compra neta"
 }

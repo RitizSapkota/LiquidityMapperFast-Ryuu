@@ -5391,5 +5391,12 @@
  "Watchlist: every market with price, 24 h change, open interest and volume, and your own list. Click one to open it.": "Watchlist: jeder Markt mit Preis, 24-h-Änderung, Open Interest und Volumen, dazu deine eigene Liste. Klicke einen an, um ihn zu öffnen.",
  "Watchlist: the coins you starred, with price and 24 h change. Click one to open it.": "Watchlist: die markierten Coins mit Preis und 24-h-Änderung. Klicke einen an, um ihn zu öffnen.",
  "Hyperliquid, Binance and Bybit public data, read every 30 s while shown (60 s on a phone). Not financial advice.": "Öffentliche Daten von Hyperliquid, Binance und Bybit, alle 30 s gelesen, solange sichtbar (am Handy 60 s). Keine Finanzberatung.",
- "Prices could not be read just now. Trying again shortly.": "Preise konnten gerade nicht gelesen werden. Gleich neuer Versuch."
+ "Prices could not be read just now. Trying again shortly.": "Preise konnten gerade nicht gelesen werden. Gleich neuer Versuch.",
+ "To reach": "Bis dahin",
+ "Pays back": "Zahlt zurück",
+ "Neutral": "Neutral",
+ "To reach: the net taker buying (above) or selling (below) a move that far has taken, from this chart's last {n} candles on Binance. Pays back: (liquidations + stops) ÷ To reach.": "Bis dahin: die Netto-Taker-Käufe (oben) oder -Verkäufe (unten), die eine so weite Bewegung gebraucht hat, aus den letzten {n} Kerzen dieses Charts auf Binance. Zahlt zurück: (Liquidationen + Stops) ÷ Bis dahin.",
+ "To reach and Pays back wait for candles that carry the taker buys (Binance).": "Bis dahin und Zahlt zurück warten auf Kerzen mit den Taker-Käufen (Binance).",
+ "Shorts above, longs below": "Shorts oben, Longs unten",
+ "1% ≈ {usd} of net buying": "1 % ≈ {usd} Netto-Käufe"
 }

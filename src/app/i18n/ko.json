@@ -5145,5 +5145,12 @@
  "Watchlist: every market with price, 24 h change, open interest and volume, and your own list. Click one to open it.": "관심 목록: 모든 마켓의 가격, 24시간 변동률, 미결제약정, 거래량과 내 목록. 클릭하면 엽니다.",
  "Watchlist: the coins you starred, with price and 24 h change. Click one to open it.": "관심 목록: 별을 누른 코인의 가격과 24시간 변동률. 클릭하면 엽니다.",
  "Hyperliquid, Binance and Bybit public data, read every 30 s while shown (60 s on a phone). Not financial advice.": "Hyperliquid, 바이낸스, Bybit 공개 데이터. 보이는 동안 30초(휴대폰은 60초)마다 읽습니다. 투자 조언이 아닙니다.",
- "Prices could not be read just now. Trying again shortly.": "지금은 가격을 읽지 못했습니다. 곧 다시 시도합니다."
+ "Prices could not be read just now. Trying again shortly.": "지금은 가격을 읽지 못했습니다. 곧 다시 시도합니다.",
+ "To reach": "도달 필요",
+ "Pays back": "회수율",
+ "Neutral": "중립",
+ "To reach: the net taker buying (above) or selling (below) a move that far has taken, from this chart's last {n} candles on Binance. Pays back: (liquidations + stops) ÷ To reach.": "도달 필요: 그만큼 움직이는 데 든 테이커 순매수(위) 또는 순매도(아래). 이 차트의 바이낸스 최근 캔들 {n}개 기준. 회수율: (청산 + 스톱) ÷ 도달 필요.",
+ "To reach and Pays back wait for candles that carry the taker buys (Binance).": "도달 필요와 회수율은 테이커 매수가 담긴 캔들(바이낸스)을 기다리는 중입니다.",
+ "Shorts above, longs below": "위는 숏, 아래는 롱",
+ "1% ≈ {usd} of net buying": "1% ≈ 순매수 {usd}"
 }
