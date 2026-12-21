@@ -2731,6 +2731,59 @@ html.popout .ws-tabs { display: none; }
 @media (max-width: 700px) { .wl-tab { top: auto; bottom: 200px; transform: rotate(180deg); } .wl-tab.on { right: 92vw; } }
 .toolbar .deck-row > button.wl-star, .toolbar button.wl-star { flex: 0 0 auto; min-width: 0; width: auto; padding: 0 6px; background: none; border-color: transparent; box-shadow: none; color: var(--muted); }
 .toolbar button.wl-star.on, .toolbar button.wl-star:hover { background: none; color: #ffc940; }
+/* Ryuu (owner, 2026-12-21: "a watchlist that can stay open all the time, with all markets"): the watchlist pane (guide/watchlist-pane.ts),
+   its views, kinds of market, search and sortable columns, and Pin open, which keeps the panel beside the chart on a wide screen. */
+.wl-head-r { display: flex; align-items: center; gap: 6px; }
+.wl-head b { letter-spacing: .08em; text-transform: uppercase; }
+.wl-pin { padding: 3px 8px; border: 1px solid var(--line); border-radius: 4px; background: none; color: var(--muted); font: inherit; font-size: 11px; cursor: pointer; }
+.wl-pin:hover, .wl-pin.on { color: #ffc940; border-color: #ffc940; }
+.wl-pin[hidden] { display: none; }
+.wl-content { display: flex; flex-direction: column; gap: 8px; flex: 1 1 auto; min-height: 0; }
+.wl-panel.wl-pro { --wl-w: 380px; width: var(--wl-w); overflow: hidden; }
+.wl-tab.on:has(~ .wl-panel.wl-pro) { right: 380px; }
+.wlp { --wlp-cols: 16px minmax(0, 1fr) 68px 54px 50px 50px; font-size: 12px; }
+.wlp-views, .wlp-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.wlp-chips[hidden] { display: none; }
+.wlp-view, .wlp-chip { padding: 4px 9px; border: 1px solid var(--line); border-radius: 4px; background: none; color: var(--muted); font: inherit; cursor: pointer; }
+.wlp-view { flex: 1 1 0; }
+.wlp-chip { padding: 2px 8px; border-radius: 999px; font-size: 11px; }
+.wlp-view:hover, .wlp-chip:hover { color: var(--text); }
+.wlp-view.on, .wlp-chip.on { color: var(--text); border-color: var(--ui, var(--accent)); background: color-mix(in srgb, var(--ui, var(--accent)) 14%, transparent); }
+.wlp-search { padding: 6px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--text); font: inherit; }
+.wlp-table { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.wlp-row { display: grid; grid-template-columns: var(--wlp-cols); gap: 4px; align-items: center; padding: 5px 4px; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); font-variant-numeric: tabular-nums; cursor: pointer; }
+.wlp-row:not(.wlp-head):hover, .wlp-row:focus-visible { background: color-mix(in srgb, var(--ui, var(--accent)) 10%, transparent); outline: none; }
+.wlp-row.here { box-shadow: inset 2px 0 0 var(--ui, var(--accent)); background: color-mix(in srgb, var(--ui, var(--accent)) 7%, transparent); }
+.wlp-head { position: sticky; top: 0; padding-top: 2px; padding-bottom: 4px; border-bottom-color: var(--line); cursor: default; }
+.wlp-col { min-width: 0; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 11px; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.wlp-col.wlp-h-coin { text-align: left; }
+.wlp-col:hover, .wlp-col.on { color: var(--text); }
+.wlp-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.wlp-star { width: 16px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 13px; line-height: 1; cursor: pointer; }
+.wlp-star:hover, .wlp-star.on { color: #ffc940; }
+.wlp-coin { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; }
+.wlp-coin > b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.wlp-tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; padding: 0; border: 0; border-radius: 0; font-size: 10px; line-height: 1.3; }
+.wlp-num { min-width: 0; overflow: hidden; text-align: right; white-space: nowrap; font-family: var(--mono); font-size: 11.5px; }
+.wlp-change.up { color: var(--bid); } .wlp-change.down { color: var(--ask); }
+.wlp-empty { margin: 8px 0; color: var(--muted); }
+.wlp-note { margin: 0; color: var(--caution, #ffb020); }
+.wlp-note:empty { display: none; }
+.wlp-foot { margin: 0; color: var(--muted); font-size: 11px; }
+/* Pinned on a wide screen: the panel stands beside the chart (the page gives it the room), under any other side panel, and the other
+   edge tabs move to its left edge. Narrower, a pinned panel only stays open over the chart. */
+@media (min-width: 1200px) {
+  html[data-layout="desktop"].wl-pinned.wl-open #app { padding-right: var(--wl-room, 380px); }
+  html[data-layout="desktop"].wl-pinned.wl-open .wl-panel { z-index: 59; box-shadow: none; }
+  html[data-layout="desktop"].wl-pinned.wl-open :is(.tw-tab, .dm-tab, .ct-tab):not(.on) { right: var(--wl-room, 380px); }
+  html[data-layout="desktop"].wl-pinned.wl-open .tw-tab { display: flex; }
+}
+html[data-layout^="phone"] .wl-pin { display: none; }
+@media (max-width: 700px) {
+  .wl-panel.wl-pro { width: 92vw; }
+  .wl-tab.on:has(~ .wl-panel.wl-pro) { right: 92vw; }
+  .wlp { --wlp-cols: 16px minmax(0, 1fr) 64px 52px 44px 44px; }
+}
 
 /* Ryuu (2026-12-10): the 3-day and weekly candles, hidden while the back office switches them off (flag_longtf). */
 [data-ryuu-off~="longtf"] .tf-long { display: none !important; }

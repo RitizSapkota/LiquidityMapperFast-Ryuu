@@ -106,6 +106,8 @@ export const DEFAULTS = {
   flag_replaypro: 'everyone',
   flag_replayfiles: 'everyone',
   flag_tradfi: 'everyone',
+  // Ryuu (2026-12-21, owner): the watchlist with every market, OI and volume, My list / Top markets / All, Pin open (src/app/guide/watchlist-pane.ts).
+  flag_watchlist: 'everyone',
   flag_workspaces: 'everyone',
   flag_nodes: 'everyone',
   flag_bigabsorb: 'everyone',

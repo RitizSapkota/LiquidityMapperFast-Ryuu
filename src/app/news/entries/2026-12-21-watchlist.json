@@ -1,0 +1,19 @@
+{
+ "id": "2026-12-21-watchlist",
+ "date": "2026-12-21",
+ "kind": "new",
+ "text": {
+  "en": "The watchlist now lists every market, crypto and stocks, indexes and commodities, with price, 24 h change, open interest and 24 h volume. Sort any column, filter by kind, search, and switch between My list, Top markets (30 by volume) and All. Pin open keeps it beside the chart. Not financial advice.",
+  "de": "Die Watchlist zeigt jetzt jeden Markt, Krypto sowie Aktien, Indizes und Rohstoffe, mit Preis, 24-h-Änderung, Open Interest und 24-h-Volumen. Jede Spalte sortierbar, nach Art filtern, suchen, dazu Meine Liste, Top-Märkte (30 nach Volumen) und Alle. Offen anheften hält sie neben dem Chart. Keine Finanzberatung.",
+  "es": "La watchlist muestra todos los mercados, cripto, acciones, índices y materias primas, con precio, cambio 24 h, interés abierto y volumen 24 h. Ordena columnas, filtra por tipo, busca y elige Mi lista, Mercados principales (30 por volumen) o Todos. Fijar abierta la deja junto al gráfico. No es asesoramiento financiero.",
+  "fr": "La watchlist affiche tous les marchés, crypto, actions, indices et matières premières, avec prix, variation 24 h, intérêt ouvert et volume 24 h. Triez chaque colonne, filtrez par type, cherchez, et choisissez Ma liste, Principaux marchés (30 par volume) ou Tous. Épingler la garde ouverte. Pas un conseil financier.",
+  "it": "La watchlist ora mostra ogni mercato, cripto, azioni, indici e materie prime, con prezzo, variazione 24 h, open interest e volume 24 h. Ordina le colonne, filtra per tipo, cerca e scegli La mia lista, Mercati principali (30 per volume) o Tutti. Fissa aperta la tiene accanto al grafico. Non è consulenza finanziaria.",
+  "ja": "ウォッチリストに暗号資産、株、指数、コモディティのすべてのマーケットが並び、価格、24時間変化率、建玉、24時間出来高を表示します。どの列でも並べ替え、種類で絞り込み、検索ができ、マイリスト・上位マーケット（出来高上位30）・すべてを切り替えられます。「開いたまま固定」でチャートの横に置けます。投資助言ではありません。",
+  "ko": "관심 목록에 암호화폐, 주식, 지수, 원자재의 모든 마켓이 가격, 24시간 변동률, 미결제약정, 24시간 거래량과 함께 나옵니다. 모든 열 정렬, 종류별 필터, 검색, 내 목록·상위 마켓(거래량 상위 30)·전체 전환이 됩니다. 열어 두기로 차트 옆에 고정됩니다. 투자 조언이 아닙니다.",
+  "pt": "A watchlist mostra todos os mercados, cripto, ações, índices e matérias-primas, com preço, variação 24 h, interesse aberto e volume 24 h. Ordene colunas, filtre por tipo, pesquise e escolha Minha lista, Principais mercados (30 por volume) ou Todos. Fixar aberta deixa-a junto ao gráfico. Não é aconselhamento financeiro.",
+  "ru": "Список наблюдения показывает все рынки: криптовалюты, акции, индексы и сырьё, с ценой, изменением за 24 ч, открытым интересом и объёмом за 24 ч. Сортировка столбцов, фильтр по виду, поиск, Мой список, Топ рынков (30 по объёму) и Все. «Закрепить открытым» держит его у графика. Не является финансовой рекомендацией.",
+  "tr": "İzleme listesi artık her piyasayı gösteriyor: kripto, hisseler, endeksler ve emtialar; fiyat, 24 saatlik değişim, açık pozisyon ve 24 saatlik hacimle. Sütunları sıralayın, türe göre süzün, arayın; Listem, En büyük piyasalar (hacme göre 30) veya Tümü. Açık sabitle onu grafiğin yanında tutar. Yatırım tavsiyesi değildir.",
+  "uk": "Список спостереження показує всі ринки: криптовалюти, акції, індекси й сировину, з ціною, зміною за 24 год, відкритим інтересом і обсягом за 24 год. Сортування стовпців, фільтр за видом, пошук, Мій список, Топ ринків (30 за обсягом) і Всі. «Закріпити відкритим» тримає його біля графіка. Не є фінансовою порадою.",
+  "zh": "自选列表现在列出所有市场：加密货币、股票、指数和大宗商品，显示价格、24 小时涨跌、未平仓量和 24 小时成交额。任意列可排序，可按类型筛选、搜索，并在我的列表、热门市场（成交额前 30）和全部之间切换。“固定打开”让它留在图表旁。不构成投资建议。"
+ }
+}
