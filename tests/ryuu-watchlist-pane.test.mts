@@ -5,7 +5,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { Coin } from '../src/shared/coins.ts';
 import {
-  buildRows, changeText, nextSort, parseBinance, parseBybit, parseHyperliquid, pickRows, sortRows, stillMissing, topMarkets, TOP_N,
+  buildRows, changeText, keepLast, nextSort, parseBinance, parseBybit, parseHyperliquid, pickRows, quoteOld, readAt, sortRows, stillMissing, topMarkets, TOP_N,
   type WlFilter, type WlRow,
 } from '../src/app/guide/watchlist-data.ts';
 
@@ -147,4 +147,16 @@ test('review 2026-12-21: the search lists names that start with it first, so Ent
   const rows = cs.map(c => row(c.coin, 1));
   const shown = pickRows(rows, [], { view: 'all', group: 'all', query: 'ar', sort: null, dir: 'desc' }, cs).map(r => r.coin);
   assert.ok(shown.indexOf('ARB') < shown.indexOf('NEAR') && shown.indexOf('AR') < shown.indexOf('NEAR'), shown.join(','));
+});
+
+test('old prices: a lost answer keeps the last numbers with their own time; three missed reads make them old, Bybit after its list\'s own wait (review 2026-12-21)', () => {
+  const first = buildRows(['BTC', 'NVDA', 'NONE'], [readAt(parseHyperliquid(HL_OWN, COINS), 1_000), readAt(parseHyperliquid(HL_XYZ, COINS), 1_000)]);
+  const next = keepLast(buildRows(['BTC', 'NVDA', 'NONE'], [readAt(parseHyperliquid(HL_OWN, COINS), 31_000), new Map()]), first);
+  assert.deepEqual(next.map(r => r.quote?.at), [31_000, 1_000, undefined], 'trade[XYZ] did not answer: its row keeps its price and its time');
+  const q = next[1]!.quote!;
+  assert.equal(quoteOld(q, 61_000, 30_000, 120_000), false, 'one read missed is not worth a word');
+  assert.equal(quoteOld(q, 91_001, 30_000, 120_000), true);
+  assert.equal(quoteOld(q, 91_001, 60_000, 120_000), false, 'a phone reads every 60 s');
+  assert.equal(quoteOld({ ...q, source: 'bybit' }, 91_001, 30_000, 120_000), false); assert.equal(quoteOld({ ...q, source: 'bybit' }, 211_001, 30_000, 120_000), true);
+  assert.equal(quoteOld(null, 1e12, 30_000, 0), false);
 });

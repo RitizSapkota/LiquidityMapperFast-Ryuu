@@ -8,7 +8,8 @@ import type { DrawKind, Drawing } from './model.ts';
  *
  * Two readings are compared only when they are of the same market and close in time: the chart moved to another market (a perpetual is
  * not its spot), or the feed or the tab was away for longer than `LOOK_GAP_MS`, and the next reading starts afresh instead of calling a jump
- * between two places a crossing. A message on a phone makes a false alarm costly, so the rule leans to silence.
+ * between two places a crossing. A message on a phone makes a false alarm costly, so the rule leans to silence. What was crossed over such
+ * a gap is told apart, on the page and without a sound (`reachedAway`, review 2026-12-21).
  */
 
 /** The kinds that can carry a bell: what has one price at each moment (a level, a trend line) or a band of prices (a zone). */
@@ -111,6 +112,63 @@ export function reached(prev: PriceLook | null, look: PriceLook, drawings: reado
       const then = linePrice(d, prev.at), now = linePrice(d, look.at);
       if (!(then > 0) || !(now > 0)) continue;
       if ((was < then && hi >= now) || (was > then && lo <= now)) out.push({ id: d.id, kind: 'trend', price: now });
+    }
+  }
+  return out;
+}
+
+/** The chart's candles, when they are of the market the price is of: [open time, open, high, low, close, …] and their length (ms). */
+export interface AwayCandles { rows: readonly (readonly (number | undefined)[])[]; tf: number }
+/** A drawing the price reached between two readings too far apart to sound for, and the stretch of time it happened in. */
+export interface ReachedAway extends Reached { from: number; to: number }
+
+/** Whether two readings of one market are too far apart to be compared as one move (`LOOK_GAP_MS`): the computer slept, or no data came. */
+export const awayBetween = (prev: PriceLook | null, look: PriceLook): prev is PriceLook => !!prev && prev.market === look.market && look.at - prev.at > LOOK_GAP_MS && prev.price > 0 && look.price > 0;
+
+/** Whether the candles run over the whole of a gap without a hole: until then a bell not found reached may still be (they are read again after a sleep). */
+export function candlesCover(c: AwayCandles | null, from: number, to: number): boolean {
+  if (!c) return false;
+  const rows = c.rows.filter(r => r[0]! + c.tf > from && r[0]! <= to);
+  return rows.length > 0 && rows[0]![0]! <= from && rows.at(-1)![0]! + c.tf > to - LOOK_GAP_MS && rows.every((r, i) => !i || r[0]! - rows[i - 1]![0]! <= c.tf);
+}
+
+/**
+ * The bells whose price was reached in the gap between two readings (`awayBetween`), with when: the first candle that touched it, or, where no
+ * candle tells but the price is now on the other side, the whole gap. The candle the last reading was made in counts only for what it grew by
+ * after it (its earlier wicks were judged as they came).
+ */
+export function reachedAway(prev: PriceLook, look: PriceLook, drawings: readonly Drawing[], candles: AwayCandles | null): ReachedAway[] {
+  const was = prev.price, out: ReachedAway[] = [];
+  const spans: { lo: number; hi: number; from: number; to: number }[] = [];
+  for (const r of candles?.rows ?? []) {
+    const t0 = r[0]!, t1 = t0 + candles!.tf;
+    if (t1 <= prev.at || t0 >= look.at) continue;
+    let hi = r[2]!, lo = r[3]!;
+    if (t0 <= prev.at) {
+      const seen = prev.candle?.key.endsWith(`|${t0}`) ? prev.candle : null;
+      if (!seen) continue;
+      if (!(hi > seen.high)) hi = was;
+      if (!(lo < seen.low)) lo = was;
+    }
+    if (hi > 0 && lo > 0) spans.push({ lo, hi, from: Math.max(prev.at, t0), to: Math.min(look.at, t1) });
+  }
+  // Last, the price now, for what no candle shows.
+  const all = { lo: Math.min(was, look.price), hi: Math.max(was, look.price), from: prev.at, to: look.at };
+  for (const d of drawings) {
+    if (!d.alert || d.hidden || !canAlert(d.kind)) continue;
+    const kind = d.kind, band = (at: number): [number, number] => {
+      if (kind === 'trend') { const p = linePrice(d, at); return [p, p]; }
+      const p = d.points.map(q => q.p); return kind === 'level' ? [p[0]!, p[0]!] : [Math.min(p[0]!, p[1]!), Math.max(p[0]!, p[1]!)];
+    };
+    if (!alertLive(d, prev.at)) continue;
+    const [z0, z1] = band(prev.at), up = was < z0, down = was > z1;
+    if (!up && !down) continue;
+    for (const s of [...spans, all]) {
+      if (!alertLive(d, s.to)) continue;
+      const [lo, hi] = band(s.to);
+      if (!(lo > 0) || !(up ? s.hi >= lo : s.lo <= hi)) continue;
+      out.push({ id: d.id, kind, price: up ? lo : hi, from: s.from, to: s.to });
+      break;
     }
   }
   return out;
