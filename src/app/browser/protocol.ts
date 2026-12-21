@@ -1,4 +1,4 @@
-import type { EngineBootstrap, EngineTick, FootprintAnswer, RecoveryReport, VenueStatus } from '../../shared/engine.ts';
+import type { EngineBootstrap, EngineTick, FeedTimes, FootprintAnswer, RecoveryReport, VenueStatus } from '../../shared/engine.ts';
 import type { Candle, OiBar } from '../../shared/series.ts';
 import type { Print } from '../../shared/prints.ts';
 import type { TilesInfo } from '../archive/tiles.ts';
@@ -101,6 +101,8 @@ export type FeedsOut =
   | { type: 'tape'; batch: TapeBatch }
   | { type: 'absorption'; groups: AbsorptionGroup[]; minutes: AbsorptionMinute[] }
   | { type: 'status'; venues: VenueStatus[] }
+  /** When each running market's book last changed and its last trade came, once a second while any of it changes (the store's `feeds`). */
+  | { type: 'feeds'; feeds: FeedTimes[] }
   /** Whether this tab is the one writing recordings (another tab may hold that role); `failed`: its storage stopped working, so it will not be. */
   | { type: 'recording'; recording: boolean; failed?: boolean }
   /** A gap of `id` was filled from the venue's trade history over [from, to) (shared/recovery.ts): what was asked about it may have changed. */

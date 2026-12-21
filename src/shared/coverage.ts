@@ -36,7 +36,7 @@ export interface CoverageRow extends CoverSpan { inst: string; metric: CoverageM
 export interface CoverageStore { load(since: number): Iterable<CoverageRow>; save(rows: CoverageRow[], expireBefore: number): void; insertMissing?(rows: readonly CoverageRow[]): CoverageRow[]; close(): void }
 
 /** A stretch in memory: `prev` is the last trade of a minute before `last`'s, what the stored copy names when it is cut at the open minute. */
-interface Held extends CoverSpan { prev?: SeamTrade }
+interface Held extends CoverSpan { prev?: SeamTrade; /** Written to the store at least once. */ stored?: true }
 
 /** A stretch the recording did not cover, with the trades that bound it: the last before (none: from a window's edge, by time) and the first after (none: up to now). */
 export interface CoverGap { from: number; to: number; before: SeamTrade | null; after: SeamTrade | null }
@@ -46,6 +46,8 @@ export class TradeCoverage {
   readonly #spans = new Map<string, Held[]>();
   readonly #open = new Map<string, { span: Held; at: number }>();
   readonly #dirty = new Set<Held>();
+  /** Stretches stored and then found to have covered nothing (trades that had stopped before anyone could tell): written once more, empty, so no later start reads them as recorded. */
+  #emptied: CoverageRow[] = [];
   readonly #store: CoverageStore | null;
   readonly #retentionMs: number;
 
@@ -69,7 +71,8 @@ export class TradeCoverage {
   /**
    * One pass of the loop: whether every feed carrying `id`'s trades is live now. A live pass extends the open stretch to `now` when the pass
    * before was live and recent, and otherwise closes it as it was and opens another. A pass that is not live closes the open stretch, cut back
-   * to `lastData` (the feed's last message: a socket that died quietly is only called failed once it has been silent for a while).
+   * to `lastData` (the feed's last message, or its last trade where the trades alone stopped: either is only called dead once it has been
+   * silent for a while, and that while was not recorded).
    */
   pass(id: string, live: boolean, now: number, lastData = now): void {
     const open = this.#open.get(id);
@@ -102,6 +105,7 @@ export class TradeCoverage {
     // A stretch that covered nothing (opened and closed on one pass) goes; its trades are recorded and the seam before it still holds.
     const list = this.#list(id), at = list.indexOf(open.span); if (at >= 0) list.splice(at, 1);
     this.#dirty.delete(open.span);
+    if (open.span.stored) this.#emptied.push({ inst: id, metric: 'trades', from: open.span.from, to: open.span.from, kind: open.span.kind });
   }
 
   /**
@@ -222,13 +226,14 @@ export class TradeCoverage {
       for (let i = list.length - 1; i >= 0; i--) if (list[i]!.to < cutoff && this.#open.get(id)?.span !== list[i]) { this.#dirty.delete(list[i]!); list.splice(i, 1); }
       if (!list.length) this.#spans.delete(id);
     }
-    if (!this.#store) { this.#dirty.clear(); return; }
-    const rows: CoverageRow[] = [];
+    if (!this.#store) { this.#dirty.clear(); this.#emptied = []; return; }
+    const rows: CoverageRow[] = this.#emptied; this.#emptied = [];
     for (const [id, list] of this.#spans) for (const span of list) {
       if (!this.#dirty.has(span)) continue;
       const whole = final || span.to <= open, to = whole ? span.to : Math.min(span.to, open);
       if (whole && this.#open.get(id)?.span !== span) this.#dirty.delete(span);
       if (!(to > span.from)) continue;
+      span.stored = true;
       const last = whole ? span.last : span.last && span.last.t < open ? span.last : span.prev && span.prev.t < open ? span.prev : undefined;
       rows.push({ inst: id, metric: 'trades', from: span.from, to, kind: span.kind, ...(span.first && span.first.t < to ? { first: span.first } : {}), ...(last ? { last } : {}) });
     }

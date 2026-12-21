@@ -842,6 +842,7 @@ export class Hub {
         this.#post({ type: 'live', books: frame.books, now: Date.now(), asOf: frame.asOf });
       },
       onTick: tick => this.#tick(tick),
+      onFeeds: feeds => this.store.set({ feeds: Object.fromEntries(feeds.map(f => [f.instrumentId, f])) }),
       onLayers: message => this.store.set({ layers: message.layers }),
       onFlow: items => { this.flow.apply(items); this.onFlowChanged(); },
       onTape: batch => { if (!this.#tapeOn || !this.tape) return; this.tape.add(batch, this.#connection, performance.now(), Date.now()); this.onTape(); },

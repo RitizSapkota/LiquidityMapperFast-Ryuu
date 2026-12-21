@@ -9,10 +9,10 @@ import { t } from './i18n.ts';
 /** A price older than this is called stale. */
 export const STALE_PRICE_MS = 30_000;
 
-/** How many of the chosen venues are live: `total` counts the selected ones, `live` those that are drawing. */
-export function venueSummary(entries: readonly VenueEntry[]): { live: number; total: number; trouble: string[] } {
+/** How many of the chosen venues are live: `total` counts the selected ones, `live` those that are drawing, `trades` names those of them whose trades are missing. */
+export function venueSummary(entries: readonly VenueEntry[]): { live: number; total: number; trouble: string[]; trades: string[] } {
   const chosen = entries.filter(e => e.selected);
-  return { live: chosen.filter(e => e.state === 'live').length, total: chosen.length, trouble: chosen.filter(e => e.state === 'error' || e.state === 'blocked').map(e => e.name) };
+  return { live: chosen.filter(e => e.state === 'live').length, total: chosen.length, trouble: chosen.filter(e => e.state === 'error' || e.state === 'blocked').map(e => e.name), trades: chosen.filter(e => e.state === 'live' && e.trades === 'reconnecting').map(e => e.name) };
 }
 
 /** "3 s", "5 min", "2 h": how long ago, for a status line. */
@@ -84,7 +84,7 @@ export function statusInfo(state: Pick<AppState, 'status' | 'connected' | 'mark'
   const mark = state.mark.price > 0 ? (() => { const old = state.mark.asOf > 0 ? now - state.mark.asOf : 0; return { text: `${fmtPrice(state.mark.price)}${old > 5_000 ? ` · ${age(old)}` : ''}`, stale: old > STALE_PRICE_MS, tip: old > STALE_PRICE_MS ? t('The price has not changed for {age}: the feed behind it may be down.', { age: age(old) }) : t('The latest price of the market on screen.') }; })() : null;
   return {
     connection: { text: state.status, state: state.connected ? 'live' : 'down' },
-    venues: v.total ? { text: t('{live} of {total} venues live', { live: v.live, total: v.total }), tip: v.trouble.length ? t('Not drawing: {names}', { names: v.trouble.join(', ') }) : t('The venues you chose that are drawing now.'), state: v.live === v.total ? 'ok' : v.live ? 'some' : 'none' } : null,
+    venues: v.total ? { text: t('{live} of {total} venues live', { live: v.live, total: v.total }), tip: [...(v.trouble.length ? [t('Not drawing: {names}', { names: v.trouble.join(', ') })] : []), ...(v.trades.length ? [t('Trades reconnecting: {names}', { names: v.trades.join(', ') })] : [])].join('\n') || t('The venues you chose that are drawing now.'), state: v.live === v.total && !v.trades.length ? 'ok' : v.live ? 'some' : 'none' } : null,
     mark,
     recording: recordedSince > 0 ? t('Recording since {time}', { time: clock(recordedSince, now - recordedSince > 86_400_000) }) : null,
     saving: savingInfo(saving),

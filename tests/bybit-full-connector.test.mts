@@ -229,7 +229,7 @@ test('Bybit connector, where its REST refuses the visitor: three refusals in a r
     await untilAsked(asked, 2); asked[1]!.answer({}, false, 403); await settle();         // a 403 a page may read counts the same
     assert.deepEqual(topics(sockets[0]!, 'unsubscribe'), [], 'two refusals move nothing');
     await untilAsked(asked, BYBIT_REFUSALS_TO_MOVE, 5_000); asked[2]!.refuse(); await settle();
-    assert.deepEqual(sockets[0]!.sent.slice(-2), [{ op: 'unsubscribe', args: ['orderbook.full.BTCUSDT'] }, { op: 'subscribe', args: ['orderbook.1000.BTCUSDT'] }]);
+    assert.deepEqual(sockets[0]!.sent.slice(-2), [{ op: 'unsubscribe', args: ['orderbook.full.BTCUSDT'] }, { op: 'subscribe', req_id: 'book', args: ['orderbook.1000.BTCUSDT'] }]);
     assert.equal(c.failures, 0); assert.equal(sockets[0]!.closed, false, 'the socket, and its trades, stay');
     assert.equal(c.valued(Date.now()), null); assert.equal(c.bookDetail(), 'loading the full book');
     sockets[0]!.onmessage?.(delta(11));                                        // the full book's frames still in flight: not this book's
@@ -317,7 +317,7 @@ test('Bybit connector: the other market follows the moved route at its next chec
     for (let i = 0; i < BYBIT_REFUSALS_TO_MOVE; i++) BYBIT_REST.refused();      // the perpetual's refusals, meanwhile
     assert.equal(BYBIT_REST.route.on, 'other');
     spot.check();
-    assert.deepEqual(sockets[0]!.sent.slice(-2), [{ op: 'unsubscribe', args: ['orderbook.full.BTCUSDT'] }, { op: 'subscribe', args: ['orderbook.1000.BTCUSDT'] }]);
+    assert.deepEqual(sockets[0]!.sent.slice(-2), [{ op: 'unsubscribe', args: ['orderbook.full.BTCUSDT'] }, { op: 'subscribe', req_id: 'book', args: ['orderbook.1000.BTCUSDT'] }]);
     asked[0]!.refuse(); await settle();                                         // its old request ends: it starts nothing
     assert.equal(spot.bookDetail(), 'loading the full book');
     const perp = new BybitConnector();
@@ -345,7 +345,8 @@ test('Bybit connector: on the socket\'s book a due recheck asks Bybit\'s clock; 
       const c = new BybitConnector();
       c.start(); sockets[0]!.onopen?.();
       sockets[0]!.onmessage?.(book1000('snapshot', 5, [['99', '1']], [['101', '1']]));
-      const at = (ms: number): void => { clock += ms; sockets[0]!.onmessage?.(trade()); c.check(); };   // later, with the socket fresh
+      let u = 5;
+      const at = (ms: number): void => { clock += ms; sockets[0]!.onmessage?.(trade()); sockets[0]!.onmessage?.(book1000('delta', ++u)); c.check(); };   // later, with the socket and its book fresh
       at(RECHECK_FIRST_MS - 1_000);
       assert.equal(asked.length, 0, 'not due yet');
       at(2_000);
@@ -359,7 +360,7 @@ test('Bybit connector: on the socket\'s book a due recheck asks Bybit\'s clock; 
       assert.equal(asked.length, 2);
       asked[1]!.answer({ retCode: 0, retMsg: 'OK', result: { timeSecond: '1' } }); await settle();
       assert.equal(BYBIT_REST.route.on, 'usual');
-      assert.deepEqual(sockets[0]!.sent.slice(-2), [{ op: 'unsubscribe', args: ['orderbook.1000.BTCUSDT'] }, { op: 'subscribe', args: ['orderbook.full.BTCUSDT'] }]);
+      assert.deepEqual(sockets[0]!.sent.slice(-2), [{ op: 'unsubscribe', args: ['orderbook.1000.BTCUSDT'] }, { op: 'subscribe', req_id: 'book', args: ['orderbook.full.BTCUSDT'] }]);
       assert.equal(c.valued(clock), null); assert.equal(c.bookDetail(), 'loading the full book');
       sockets[0]!.onmessage?.(book1000('delta', 6));                            // in flight from the topic it left: not this book's
       assert.equal(c.failures, 0);

@@ -1,3 +1,4 @@
+import type { FeedTimes } from '../shared/engine.ts';
 import { readLevelPreset, type LevelPreset } from './levels/detect.ts';
 import type { LevelsFrame } from './wire.ts';
 import type { CandleRow, LayerLevel, Market, OiBar } from './types.ts';
@@ -101,6 +102,11 @@ export interface AppState {
   levels: LevelsFrame | null;
   /** Venues whose book has left the map, with the frame time (`asOf`) they were last on it, for `BOOK_HOLD_MS` (`cvd/ids.ts`). */
   bookGone: Readonly<Record<string, number>>;
+  /**
+   * How fresh each running market is, by instrument id ("binance:BTCUSDT"): `lastBookAt` and `lastTradeAt` against `Date.now()`, `bookLive`,
+   * `trades` (shared/engine.ts `FeedTimes`). Empty from a source that does not say (a server): unknown then, not stale.
+   */
+  feeds: Readonly<Record<string, FeedTimes>>;
   timeframe: string;
   layer: Layer;
   layers: Record<string, LayerLevel[]>;
@@ -586,7 +592,7 @@ export const DEFAULTS_REV = 11;
 export function initialState(phone: boolean = isPhone(), touch: boolean = isCoarse()): AppState {
   const saved = readSaved();
   const state: AppState = {
-    connected: false, status: t('connecting'), markets: [], marketId: '', seriesInstrument: '', mark: { price: 0, asOf: 0 }, levels: null, bookGone: {},
+    connected: false, status: t('connecting'), markets: [], marketId: '', seriesInstrument: '', mark: { price: 0, asOf: 0 }, levels: null, bookGone: {}, feeds: {},
     layers: {}, candles: [], oi: [], oiInstrument: '', oiParts: [], oiPrice: 0, oiReading: false, oiFine: [], sounds: { ...DEFAULT_SOUNDS }, soundState: 'locked', lastSound: 0, vwapAnchoring: false, anchorMove: null, anchorPreview: null, profileAnchoring: false, heatmapSource: 'aggregated', disabledVenues: [],
     ladderVenue: '', ladderVenues: [], replay: null, draw: readDrawSettings(undefined), theme: DEFAULT_THEME, themePicked: false, themeSlots: { light: DEFAULT_THEME, dark: PHONE_DARK_THEME }, defaultsRev: DEFAULTS_REV, material: 'solid', waveStrength: WAVE_STRENGTH_DEFAULT, followLive: true, keepAwake: false, tabPrice: true, tabIcon: true, phoneHistory: 'auto', phoneTape: 'list', phoneFlow: 'flow', takesLane: false, cellDetails: 'menu', scriptBars: readScriptBars(undefined, false), barCollapsed: false, timeZone: 'local', units: 'usd', hover: null, bookHover: null, depthHover: null, range: null, rangeTool: false,
     ...saved, ...readSettings(saved),

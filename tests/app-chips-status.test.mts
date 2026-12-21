@@ -27,7 +27,8 @@ const entry = (id: string, state: VenueEntry['state'], selected = true): VenueEn
 test('the venue summary counts the chosen venues that are drawing and names the ones in trouble', () => {
   const s = venueSummary([entry('a', 'live'), entry('b', 'live'), entry('c', 'error'), entry('d', 'blocked'), entry('e', 'connecting'), entry('f', 'off', false)]);
   assert.deepEqual([s.live, s.total, s.trouble], [2, 5, ['C', 'D']]);
-  assert.deepEqual(venueSummary([]), { live: 0, total: 0, trouble: [] });
+  assert.deepEqual(venueSummary([]), { live: 0, total: 0, trouble: [], trades: [] });
+  assert.deepEqual(venueSummary([{ ...entry('a', 'live'), trades: 'reconnecting' }, { ...entry('b', 'live'), trades: 'waiting' }, { ...entry('c', 'error'), trades: 'reconnecting' }]).trades, ['A'], 'its book is live and its trades are not');
 });
 
 test('how long ago is said in seconds, minutes or hours', () => {
