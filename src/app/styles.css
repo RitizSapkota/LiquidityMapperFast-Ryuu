@@ -3564,14 +3564,15 @@ html:not([data-layout^="phone"]).ws-split.ws-split-term body::before { content: 
 /* Ryuu (2026-12-21, owner: the edge tabs are "hardly visible", "highlight them yellow in Wall St theme and same for all other themes too"): every
    edge tab, right (Order Book, News, Wallets, Chat, DOM) and left (the flow panes, Tape, Watchlist), in the theme's tab colour (theme.ts
    `edgeTabOf`: Wall St's yellow, elsewhere the accent, at 4.5:1 or more on the page): its words, its chevron and a border, on a faint wash of
-   it. The Office's "edgetabs" switch puts back the quiet grey tabs. */
-:root:not([data-ryuu-off~="edgetabs"]) :is(.edge-tab, .wl-tab, .tw-tab, .ct-tab, .dm-tab) {
+   it. On a phone the four of the bottom toolbar (Watchlist, Wallets, Chat, DOM) keep their own icon colours and frame (Tester, 2026-12-21).
+   The Office's "edgetabs" switch puts back the quiet grey tabs. */
+:root:not([data-ryuu-off~="edgetabs"]) .edge-tab, :root:not([data-ryuu-off~="edgetabs"]):not([data-layout^="phone"]) :is(.wl-tab, .tw-tab, .ct-tab, .dm-tab) {
   color: var(--edge-tab); border: 1px solid color-mix(in srgb, var(--edge-tab) 70%, transparent); background: color-mix(in srgb, var(--edge-tab) 9%, var(--panel)); font-weight: 600;
 }
-:root:not([data-ryuu-off~="edgetabs"]) :is(.wl-tab, .tw-tab, .ct-tab, .dm-tab) { border-right: 0; }
+:root:not([data-ryuu-off~="edgetabs"]):not([data-layout^="phone"]) :is(.wl-tab, .tw-tab, .ct-tab, .dm-tab) { border-right: 0; }
 :root:not([data-ryuu-off~="edgetabs"]) .flow-col .edge-tab { border-left: 0; }
 :root:not([data-ryuu-off~="edgetabs"]) .side-col .edge-tab { border-right: 0; }
-:root:not([data-ryuu-off~="edgetabs"]) :is(.edge-tab, .wl-tab, .tw-tab, .ct-tab, .dm-tab):is(:hover, :focus-visible, .on) {
+:root:not([data-ryuu-off~="edgetabs"]) .edge-tab:is(:hover, :focus-visible, .on), :root:not([data-ryuu-off~="edgetabs"]):not([data-layout^="phone"]) :is(.wl-tab, .tw-tab, .ct-tab, .dm-tab):is(:hover, :focus-visible, .on) {
   color: var(--edge-tab); border-color: var(--edge-tab); background: color-mix(in srgb, var(--edge-tab) 16%, var(--panel));
 }
 :root:not([data-ryuu-off~="edgetabs"]) .edge-tab.folded { border-style: dashed; }

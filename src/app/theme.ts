@@ -232,9 +232,9 @@ function wordsOf(base: string, p: Palette, face: string, title: string): string 
   return tone;
 }
 
-/** The edge tabs' colour (`Chrome.edgeTab`): exported for the tests, which hold every theme to 4.5:1. */
 /** The share of the tab's colour in its background, at rest and open (styles.css: `color-mix(… 9% …)` and `16%`). */
 export const EDGE_WASH = 0.09, EDGE_WASH_ON = 0.16;
+/** The edge tabs' colour (`Chrome.edgeTab`): exported for the tests, which hold every theme to 4.5:1. */
 export function edgeTabOf(p: Palette, face: string, title: string, pinned?: string): string {
   // Wall St's yellow is pinned in its chrome (owner, 2026-12-21: "highlight them yellow in Wall St theme"), so a copy of it keeps it.
   // The theme's own accent (Ember's yellow too: Tester, 2026-12-21, its tabs went grey-green); the second colour only where the accent is the text.

@@ -19,7 +19,9 @@ test('every theme\'s edge tabs read at 4.5:1 or more on the page, the panel, a f
 
 test('the tabs wear the colour unless the Office switches it off, on both edges and on a phone', () => {
   const css = fs.readFileSync('src/app/styles.css', 'utf8');
-  assert.match(css, /:root:not\(\[data-ryuu-off~="edgetabs"\]\) :is\(\.edge-tab, \.wl-tab, \.tw-tab, \.ct-tab, \.dm-tab\) \{\n  color: var\(--edge-tab\);/);
+  assert.match(css, /:root:not\(\[data-ryuu-off~="edgetabs"\]\) \.edge-tab, :root:not\(\[data-ryuu-off~="edgetabs"\]\):not\(\[data-layout\^="phone"\]\) :is\(\.wl-tab, \.tw-tab, \.ct-tab, \.dm-tab\) \{\n  color: var\(--edge-tab\);/);
+  // On a phone the bottom toolbar's four keep their own frame and icon colours (Tester, 2026-12-21).
+  assert.doesNotMatch(css, /:root:not\(\[data-ryuu-off~="edgetabs"\]\) :is\([^)]*\.wl-tab/);
   // The phone's toolbar icons keep their own colours (Tester, 2026-12-21: they were never dim), and the washes are the ones the contrast is read on.
   assert.doesNotMatch(css, /--tab-c: var\(--edge-tab\)/);
   assert.match(css, /background: color-mix\(in srgb, var\(--edge-tab\) 9%, var\(--panel\)\)/);
