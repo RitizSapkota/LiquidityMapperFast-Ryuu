@@ -2723,7 +2723,7 @@ html.wl-docked .wl-tab { display: none; }
 /* The Wallets, Chat and DOM tabs stand on the window's right edge: panes of the right column keep their buttons and numbers clear of them. */
 html[data-layout="desktop"] .side-col :is(.news-col-head, .watch-col .news-col-head) > .pane-tools { margin-right: 24px; }
 html[data-layout="desktop"] .side-col .watch-col-body { padding-right: 24px; }
-html[data-layout="desktop"] .side-col .nw-panel.in-col { right: 24px; }
+html[data-layout="desktop"] .side-col .nw-panel.in-col { right: 24px !important; }
 .nw-panel.in-col { z-index: auto; width: auto; min-width: 0; max-width: none; }
 .nw-panel.in-col .nw-head > b { display: none; }
 .ws-tabs .ws-member { margin-left: auto; align-self: center; padding: 0 10px; font-size: 12px; color: var(--muted); text-decoration: none; white-space: nowrap; }
