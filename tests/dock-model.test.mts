@@ -40,7 +40,7 @@ test('moving a side pane: to the other side, before another, reordered within it
   assert.deepEqual(moveSide(p, 'book', 'left', 'cvd').left, ['book', 'cvd', 'watch'], 'before the pane named');
   assert.deepEqual(moveSide(p, 'book', 'left').right, ['news'], 'the closed News keeps its place');
   assert.deepEqual(moveSide(plan({ left: ['cvd', 'book'], right: [] }), 'book', 'left', 'cvd').left, ['book', 'cvd'], 'within its column');
-  assert.deepEqual(moveSide(p, 'cvd', 'left', 'book').left, ['cvd'], 'a pane named that is not in the column: the end');
+  assert.deepEqual(moveSide(p, 'cvd', 'left', 'book').left, ['watch', 'cvd'], 'a pane named that is not in the column: the end');
   assert.deepEqual(p, defaultPlan(), 'the plan given is not changed');
 });
 
