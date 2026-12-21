@@ -1000,7 +1000,9 @@ async function main(): Promise<void> {
   // The book's cues read the tape for the contact ripples and for what traded beside a change (the hover), so they want it whether or not the ripples are on.
   // The Tape list wants the tape while it is on screen: its column shown and not folded, in its view (a phone's Tape tab showing the list).
   const tradesShown = (): boolean => !cvd.root.hidden && !cvd.covered() && cvd.activeView === 'trades';
-  const tapeWanted = (): boolean => (store.state.show.bubbles && store.state.tradeBubbles.live) || candleShown() || store.state.material === 'glass' || isPhone() || (store.state.show.book && store.state.ladderCues.look !== 'off') || tradesShown();
+  // The DOM ladder counts every trade while it is open (guide/dom-ladder.ts).
+  let domOpen = false;
+  const tapeWanted = (): boolean => domOpen || (store.state.show.bubbles && store.state.tradeBubbles.live) || candleShown() || store.state.material === 'glass' || isPhone() || (store.state.show.book && store.state.ladderCues.look !== 'off') || tradesShown();
   // The map is covered while a view that fills the area shows, and the book while any tab but its own does (the Tape draws its own): they draw nothing then, and catch up when they show again.
   const coverPanes = (): void => { const covered = mapCovered(); heat.setSuspended(covered); hub.mapCovered = covered; ladder.setSuspended(isPhone() && dock.tab !== 'book'); };
   // A phone shows one tab at a time: the flow column shows only on the Flow tab (its lines) and the Tape tab (its list), and draws nothing and
@@ -1047,7 +1049,7 @@ async function main(): Promise<void> {
   // Ryuu (2026-12-15, owner): breaking news over the chart, once per window (a Chart tab inside the Desk shows the Desk's), members only.
   if (!EMBEDDED && !freeDelayMinutes()) void import('./guide/breaking.ts').then(m => m.mountBreaking());
   // Ryuu (2026-12-15, owner): the DOM ladder off the right edge (guide/dom-ladder.ts), fed this page's books and trades; members only.
-  if (!freeDelayMinutes()) void import('./guide/dom-ladder.ts').then(m => m.mountDom(store, take => { const before = hub.onLivePrints; hub.onLivePrints = live => { before(live); take(live); }; }));
+  if (!freeDelayMinutes()) void import('./guide/dom-ladder.ts').then(m => m.mountDom(store, { ring: () => hub.tape, want: on => { domOpen = on; hub.setTape(tapeWanted()); } }));
   if (!SECOND_CHART && !EMBEDDED) void Promise.all([import('./wallets/bubbles.ts'), import('./guide/cohort-layers.ts')]).then(([m, c]) => {
     const chart = { plotBox: () => heat.plotBox(), yOfPrice: (p: number) => heat.yOfPrice(p), priceAtY: (y: number) => heat.priceAtY(y), mark: () => store.state.mark.price, coin: () => currentCoin().coin };
     // Ryuu (2026-12-21, owner): the If price gets here table lists the levels the chart names, and stands as a pane under the chart (its ×

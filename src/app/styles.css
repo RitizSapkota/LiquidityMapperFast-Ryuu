@@ -3225,6 +3225,17 @@ html:is([data-layout^="phone"], [data-bar="compact"]) .toolbar .deck-maptools .m
 .dm-px.last { color: var(--bg); background: #e8b84a; font-weight: 700; }
 .dm-chg.up { color: var(--bid); } .dm-chg.down { color: var(--ask); }
 .dm-foot { margin: 0; color: var(--muted); font-size: 10px; }
+.dm-note { margin: 0; color: var(--text); font-size: 10.5px; line-height: 1.35; }
+.dm-stale > :is(.dm-body, .dm-imb) { opacity: .45; } .dm-stale > .dm-note { color: var(--caution, #ffb020); }
+.dm-off > :is(.dm-body, .dm-cols, .dm-imb) { display: none; }
+.dm-cover { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; padding: 20px; text-align: center; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.dm-cover[hidden], .dm-note[hidden] { display: none; }
+/* Open on a wide screen the ladder stands beside the chart (review 2026-12-21: it covered the price scale); narrower, over it. */
+@media (min-width: 1200px) {
+  html[data-layout="desktop"].dm-open #app { padding-right: 380px; }
+  html[data-layout="desktop"].dm-open .dm-panel { z-index: 59; box-shadow: none; }
+  html[data-layout="desktop"].dm-open :is(.tw-tab, .wl-tab, .ct-tab):not(.on) { right: 380px; }
+}
 :root[data-ryuu-off~="dom"] :is(.dm-tab, .dm-panel), :root[data-access="delayed"] :is(.dm-tab, .dm-panel) { display: none !important; }
 html[data-layout^="phone"] .dm-tab { min-height: 44px; }
 @media (max-width: 700px) { .dm-tab { top: auto; bottom: 420px; transform: none; } .dm-tab.on { right: 92vw; } .dm-panel { width: 92vw; } }
@@ -3408,16 +3419,22 @@ html[data-layout="desktop"] .pane.ladder > .pane-head > .fit-cells:not(.fit-meas
 .dm-row.spread > .dm-px { color: var(--text); background: color-mix(in srgb, var(--ui) 10%, transparent); }
 .dm-px.last { animation: dm-pulse 1.6s ease-in-out infinite; box-shadow: 0 0 10px #e8b84a99; }
 @keyframes dm-pulse { 50% { box-shadow: 0 0 2px #e8b84a44; } }
-.dm-stack { animation: dm-stack .7s ease-out; } .dm-pull { animation: dm-pull .7s ease-out; } .dm-hit { animation: dm-hit .55s ease-out; }
+/* Two names for one animation, taken in turn: a flash starts again by its name, without the script reading the layout. */
+.dm-stack.dm-fa { animation: dm-stack .7s ease-out; } .dm-stack.dm-fb { animation: dm-stack-b .7s ease-out; }
+.dm-pull.dm-fa { animation: dm-pull .7s ease-out; } .dm-pull.dm-fb { animation: dm-pull-b .7s ease-out; }
+.dm-hit.dm-fa { animation: dm-hit .55s ease-out; } .dm-hit.dm-fb { animation: dm-hit-b .55s ease-out; }
 @keyframes dm-stack { 0% { background: color-mix(in srgb, var(--bid) 55%, transparent); } 100% { background: transparent; } }
 @keyframes dm-pull { 0% { background: color-mix(in srgb, var(--ask) 55%, transparent); color: var(--text); } 100% { background: transparent; } }
 @keyframes dm-hit { 0% { background: color-mix(in srgb, var(--text) 40%, transparent); color: var(--bg); transform: scale(1.06); } 100% { background: transparent; transform: none; } }
+@keyframes dm-stack-b { 0% { background: color-mix(in srgb, var(--bid) 55%, transparent); } 100% { background: transparent; } }
+@keyframes dm-pull-b { 0% { background: color-mix(in srgb, var(--ask) 55%, transparent); color: var(--text); } 100% { background: transparent; } }
+@keyframes dm-hit-b { 0% { background: color-mix(in srgb, var(--text) 40%, transparent); color: var(--bg); transform: scale(1.06); } 100% { background: transparent; transform: none; } }
 .dm-imb { position: relative; display: flex; height: 16px; overflow: hidden; border: 1px solid var(--line); background: var(--bg); }
 .dm-imb > i { display: block; height: 100%; transition: width .4s ease-out; }
 .dm-imb-b { background: linear-gradient(to right, color-mix(in srgb, var(--bid) 70%, transparent), color-mix(in srgb, var(--bid) 30%, transparent)); }
 .dm-imb-a { background: linear-gradient(to left, color-mix(in srgb, var(--ask) 70%, transparent), color-mix(in srgb, var(--ask) 30%, transparent)); }
 .dm-imb-t { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 600 9.5px/1 var(--mono); color: var(--text); text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg); white-space: nowrap; }
-@media (prefers-reduced-motion: reduce) { .dm-row > span::before, .dm-imb > i { transition: none; } .dm-px.last, .dm-stack, .dm-pull, .dm-hit { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .dm-row > span::before, .dm-imb > i { transition: none; } .dm-px.last, .dm-row > :is(.dm-stack, .dm-pull, .dm-hit) { animation: none; } }
 
 /* Ryuu (2026-12-17, owner): the Pulse box (guide/pulse.ts) in the toolbar's free room: four live readings and a mood needle, theme variables only. */
 .deck-pulse { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 10px; overflow: hidden; }
