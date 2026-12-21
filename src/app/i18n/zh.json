@@ -5176,5 +5176,7 @@
  "Back to the default. The tabs open before are kept.": "已恢复默认。之前打开的标签页已保存。",
  "Marks delta divergence and exhaustion on the candle that confirmed them, 3 candles after the high or low. Patterns, not predictions.": "在确认的那根 K 线上标记 Delta 背离和衰竭，即高点或低点之后 3 根。是形态，不是预测。",
  "{drawn} candles (chart set to {chart})": "{drawn} K 线（图表设为 {chart}）",
- "Marks where the order flow disagreed with the price: a new high or low with weaker aggression behind it (delta divergence), and a volume climax whose aggression turned over on the next bar (exhaustion). A mark can only be known 3 candles after the high or low, so it stands on the candle that confirmed it, with a dotted line back to the high or low. ≈ means buying and selling were estimated from the candle. A read of what traded, not a forecast. Not financial advice.": "标记订单流与价格不一致之处：主动性更弱的新高或新低（Delta 背离），以及主动性在下一根反转的成交量高潮（衰竭）。标记要到高点或低点之后 3 根 K 线才能得知，因此放在确认它的那根上，并以虚线连回高点或低点。≈ 表示买卖量由 K 线估算。这是对成交的解读，不是预测。不构成投资建议。"
+ "Marks where the order flow disagreed with the price: a new high or low with weaker aggression behind it (delta divergence), and a volume climax whose aggression turned over on the next bar (exhaustion). A mark can only be known 3 candles after the high or low, so it stands on the candle that confirmed it, with a dotted line back to the high or low. ≈ means buying and selling were estimated from the candle. A read of what traded, not a forecast. Not financial advice.": "标记订单流与价格不一致之处：主动性更弱的新高或新低（Delta 背离），以及主动性在下一根反转的成交量高潮（衰竭）。标记要到高点或低点之后 3 根 K 线才能得知，因此放在确认它的那根上，并以虚线连回高点或低点。≈ 表示买卖量由 K 线估算。这是对成交的解读，不是预测。不构成投资建议。",
+ "trades reconnecting": "成交重新连接中",
+ "Trades reconnecting: {names}": "成交重新连接中：{names}"
 }

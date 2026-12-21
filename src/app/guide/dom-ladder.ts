@@ -205,7 +205,8 @@ export function mountDom(store: Store, tape: { ring: () => TapeRing | null; want
     const left: string[] = [], old: string[] = [], books: LiveBook[] = [];
     for (const b of activeBooks(state)) {
       if (tooWide(b, step)) left.push(venueLabel(b.venue));
-      else if (asOf - b.timestamp > OLD_BOOK_MS) old.push(venueLabel(b.venue));
+      // `lastBookAt` is the book's own last update; `timestamp` is the socket's, which a heartbeat keeps fresh over a frozen book.
+      else if (state.feeds[b.id] ? !state.feeds[b.id]!.bookLive || now - state.feeds[b.id]!.lastBookAt > OLD_BOOK_MS : asOf - b.timestamp > OLD_BOOK_MS) old.push(venueLabel(b.venue));
       else books.push(b);
     }
     const snap: DomSnap = { at: now, venues: new Map(books.map(b => [b.id, { ...bookRows([b], step, centreRow!, ROWS * 2), epoch: b.epoch ?? 0 }])) };
