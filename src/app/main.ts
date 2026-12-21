@@ -491,17 +491,30 @@ async function main(): Promise<void> {
   const newsBody = el('div', { class: 'news-col-body' });
   const newsCol = el('section', { class: 'news-col', ariaLabel: t('News') }, newsHead, newsBody);
   const newsDocked = (): boolean => !EMBEDDED && !SECOND_CHART && !isPhone() && !switchedOff('dockpanels');
+  // The watchlist the same way (guide/watchlist.ts `dockWatchlist`), at the left by default; with its own Office switch off it is the old panel.
+  const watchHead = el('div', { class: 'news-col-head' }, el('strong', { textContent: t('Watchlist') }));
+  const watchBody = el('div', { class: 'news-col-body watch-col-body' });
+  const watchCol = el('section', { class: 'news-col watch-col', ariaLabel: t('Watchlist') }, watchHead, watchBody);
+  const watchDocked = (): boolean => newsDocked() && !switchedOff('watchlist');
   const arrange = new Layout(main, chart, { left: flowCol, right: side }, strip, [
     // The folded column's strip stands alone, so its tabs name the column (Flow by venue, Flow by size: 2026-12-04); the header's keys sit under it.
     { id: 'cvd', root: cvd.root, head: cvd.controls, title: t('Flow'), views: [{ id: 'flow', title: t('Flow by venue') }, { id: 'sizes', title: t('Flow by size') }, { id: 'trades', title: t('Tape') }] },
     { id: 'book', root: ladder.root, head: ladder.controls, title: t('Order Book') },
     { id: 'news', root: newsCol, head: newsHead, title: t('News') },
+    { id: 'watch', root: watchCol, head: watchHead, title: t('Watchlist') },
   ]);
+  void import('./guide/watchlist.ts').then(m => {
+    m.dockWatchlist({ open: on => store.set({ show: { ...store.state.show, watch: on } }), isOpen: () => store.state.show.watch, host: watchBody, usable: watchDocked });
+    let was = store.state.show.watch;
+    store.subscribe(() => { if (store.state.show.watch !== was) { was = store.state.show.watch; m.watchDockChanged(); } });
+  });
   void import('./guide/news.ts').then(m => {
     m.dockNews({ open: on => store.set({ show: { ...store.state.show, feed: on } }), isOpen: () => store.state.show.feed, host: newsBody, usable: newsDocked });
     let was = store.state.show.feed;
     store.subscribe(() => { if (store.state.show.feed !== was) { was = store.state.show.feed; m.newsDockChanged(); } });
     m.newsDockChanged();
+    // The Office switches arrive a moment after the page starts: the columns follow them.
+    new MutationObserver(() => { layout(); m.newsDockChanged(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-ryuu-off'] });
   });
   // What the person does to the layout (layouts/actions.ts): the layouts panel, a pane's close button and the edge tab of a closed side pane (the Panels row in the top bar flips the same switches).
   const layouts = new LayoutActions(store, {
@@ -1265,7 +1278,7 @@ async function main(): Promise<void> {
     if (positions && positionsPane && positionsJoined) positionsPane.root.hidden = !positions.shown;
     // The two side panels vanish and return at once: nothing is rebuilt, a hidden column is simply not laid out (a closed one leaves an edge tab).
     // A phone's Tape tab shows the column's list with the column switched off too (its Flow tab goes with the switch): there it stays in the page.
-    arrange.sides({ cvd: s.show.cvd || isPhone(), book: s.show.book, news: s.show.feed && newsDocked() });
+    arrange.sides({ cvd: s.show.cvd || isPhone(), book: s.show.book, news: s.show.feed && newsDocked(), watch: s.show.watch && watchDocked() });
     arrange.rebuild();
     arrange.refreshPaneItems();
     syncMapMax();

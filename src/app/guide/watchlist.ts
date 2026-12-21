@@ -101,6 +101,18 @@ function mountSimple(host: HTMLElement, here: string, isOpen: () => boolean): ()
 const phone = (): boolean => (document.documentElement.dataset.layout ?? '').startsWith('phone');
 const proWanted = (): boolean => !switchedOff('watchlist');
 
+/**
+ * Ryuu (2026-12-21, owner: "place panels wherever they like", "a watchlist that can stay open all the time"): the page can stand the
+ * watchlist in a column beside the map (layout.ts side pane 'watch'), dragged by its header to either side, over or under the flow column,
+ * the book and the News. `open` flips the page's switch; `host` is where the pane goes, filled once. Not on a phone, nor with the Office
+ * switches `dockpanels` or `watchlist` off: the panel over the edge then, as before.
+ */
+export interface WatchDock { open(on: boolean): void; isOpen(): boolean; host: HTMLElement; usable(): boolean }
+let dock: WatchDock | null = null, onDock: () => void = () => {};
+export function dockWatchlist(d: WatchDock): void { dock = d; onDock(); }
+/** The page's switch changed (the column's ×, a layout applied): the pane is filled the first time it opens, and the tab follows. */
+export function watchDockChanged(): void { onDock(); }
+
 /** Mounts the tab and its panel, and a star beside the coin in `starHost` (the toolbar). */
 export function mountWatchlist(starHost?: Element | null): void {
   if (document.querySelector('.wl-tab')) return;
@@ -164,9 +176,21 @@ export function mountWatchlist(starHost?: Element | null): void {
     if (pinned) dispatchEvent(new Event('resize'));
   };
   pin.onclick = () => setPinned(!pinned);
+  // The column: what the pin did, done by the layout (the column takes its room beside the map, and is dragged where it is wanted).
+  const useCol = (): boolean => !!dock && dock.usable() && proWanted();
+  let colPane: WatchlistPane | null = null;
+  const colSync = (): void => {
+    if (!useCol()) { if (!isOpen()) tab.classList.remove('on'); return; }
+    if (pinned || isOpen()) { setPinned(false); toggle(false); dock!.open(true); }
+    const open = dock!.isOpen();
+    tab.classList.toggle('on', open);
+    if (open && !colPane) void import('./watchlist-pane.ts').then(m => { if (!colPane) { colPane = m.mountWatchlistPane(dock!.host); } });
+    else colPane?.refresh();
+  };
+  onDock = colSync;
   // Closing a pinned watchlist unpins it: the pin means "open", and closed is what was asked.
   close.onclick = () => { setPinned(false); toggle(false); };
-  tab.onclick = () => { if (isOpen()) setPinned(false); toggle(!isOpen()); };
+  tab.onclick = () => { if (useCol()) { dock!.open(!dock!.isOpen()); colSync(); return; } if (isOpen()) setPinned(false); toggle(!isOpen()); };
   // The wallets tab opening closes this one, unless it is pinned.
   document.addEventListener('click', e => { if ((e.target as Element | null)?.closest?.('.tw-tab') && isOpen() && !pinned) toggle(false); }, true);
   addEventListener('ryuu-watchlist', paintStar);
@@ -176,4 +200,5 @@ export function mountWatchlist(starHost?: Element | null): void {
   try { wasOpen = localStorage.getItem(OPEN_KEY) === '1'; wasPinned = localStorage.getItem(PIN_KEY) === '1'; } catch { /* private mode */ }
   // A phone has no room beside the chart: there the panel opens only as it was left, and the pin waits for a wider screen.
   if (wasPinned && !phone()) { setPinned(true); toggle(true); } else if (wasOpen) toggle(true);
+  colSync();
 }
