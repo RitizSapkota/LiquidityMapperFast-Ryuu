@@ -5395,8 +5395,8 @@
  "To reach": "Bis dahin",
  "Pays back": "Zahlt zurück",
  "Neutral": "Neutral",
- "To reach: the net taker buying (above) or selling (below) a move that far has taken, from this chart's last {n} candles on Binance. Pays back: (liquidations + stops) ÷ To reach.": "Bis dahin: die Netto-Taker-Käufe (oben) oder -Verkäufe (unten), die eine so weite Bewegung gebraucht hat, aus den letzten {n} Kerzen dieses Charts auf Binance. Zahlt zurück: (Liquidationen + Stops) ÷ Bis dahin.",
  "To reach and Pays back wait for candles that carry the taker buys (Binance).": "Bis dahin und Zahlt zurück warten auf Kerzen mit den Taker-Käufen (Binance).",
  "Shorts above, longs below": "Shorts oben, Longs unten",
- "1% ≈ {usd} of net buying": "1 % ≈ {usd} Netto-Käufe"
+ "1% ≈ {usd} of net buying": "1 % ≈ {usd} Netto-Käufe",
+ "To reach: the net taker buying (above) or selling (below) a move that far has taken, from this chart's last {n} {tf} candles on Binance (it changes with the timeframe). Pays back: (liquidations + stops) ÷ To reach.": "Bis dahin: die Netto-Taker-Käufe (oben) oder -Verkäufe (unten), die eine so weite Bewegung gebraucht hat, aus den letzten {n} {tf}-Kerzen dieses Charts auf Binance (ändert sich mit dem Zeitrahmen). Zahlt zurück: (Liquidationen + Stops) ÷ Bis dahin."
 }

@@ -258,7 +258,7 @@ export function mountCohortLayers(store: Store, chart: RiskChart, levels?: () =>
     const tb = h('table', 'co-table'), head = h('tr');
     for (const c of [t('Level'), '%', t('Price'), t('Liq $'), t('Liq coin'), t('Mostly'), t('Stops'), t('Mostly'), t('TP'), t('To reach'), t('Pays back'), t('Ratio'), '']) head.append(h('th', '', c));
     tb.append(head);
-    const coinFmt = (n: number): string => n >= 100 ? n.toLocaleString('en-US', { maximumFractionDigits: 0 }) : n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+    const coinFmt = (n: number): string => n > 0 && n < 0.01 ? '<0.01' : n >= 100 ? n.toLocaleString('en-US', { maximumFractionDigits: 0 }) : n.toLocaleString('en-US', { maximumFractionDigits: 2 });
     const badgeWord = (b: MatrixRow['badge']): string => b === 'Extreme' ? t('Extreme') : t('Overweight');
     rows.forEach((r, i) => {
       if (i > 0 && rows[i - 1]!.step > 0 && r.step < 0) { const now = h('tr', 'co-now'), td = h('td', '', t('Price now {price}', { price: fmtPx(px) })); td.colSpan = 13; now.append(td); tb.append(now); }
@@ -269,7 +269,7 @@ export function mountCohortLayers(store: Store, chart: RiskChart, levels?: () =>
       tr.append(lvl, h('td', 'co-pct', pct), h('td', '', fmtPx(r.price)), h('td', 'co-liq', r.liq ? usd(r.liq) : '–'), h('td', '', r.liq ? coinFmt(r.coin) : '–'),
         h('td', 'co-who', r.mostly ? `${r.mostly.name} ${r.mostly.pct}%` : '–'), h('td', 'co-stop', r.stops ? usd(r.stops) : '–'),
         h('td', 'co-who', r.stopsMostly ? `${r.stopsMostly.name} ${r.stopsMostly.pct}%` : '–'), h('td', 'co-tp', r.tp ? usd(r.tp) : '–'),
-        h('td', 'co-reach', reach ? `≈${usd(reach)}` : '–'), h('td', '', pays === null ? '–' : `${pays < 0.01 ? pays.toFixed(3) : pays.toFixed(2)}×`),
+        h('td', 'co-reach', reach ? `≈${usd(reach)}` : '–'), h('td', '', pays === null ? '–' : pays < 0.01 ? '<0.01×' : `${pays.toFixed(2)}×`),
         h('td', '', r.ratio == null ? (r.liq + r.stops ? t('no TP') : '–') : `${r.ratio.toFixed(1)}×`));
       const badge = h('td'); badge.append(r.badge ? h('span', `co-badge ${r.badge.toLowerCase()}`, badgeWord(r.badge)) : h('span', 'co-badge neutral', t('Neutral'))); tr.append(badge);
       tb.append(tr);
@@ -281,11 +281,11 @@ export function mountCohortLayers(store: Store, chart: RiskChart, levels?: () =>
       ? `${t('From the chart\'s liquidation, stop and take-profit levels (the traders chosen in Liq levels).')}${st!.stops && st!.takes ? '' : ` ${t('Stops and take profits come with Plus, once they are read.')}`}${v?.groups ? ` ${t('Mostly: the Hyperliquid wallet group behind the liquidations.')}` : ''}`
       : t('The 30 largest accounts of each Hyperliquid wallet group ({read} of {total} read).', { read: String(v!.accountsRead), total: String(v!.accountsTotal) });
     const reachRule = perPct
-      ? t('To reach: the net taker buying (above) or selling (below) a move that far has taken, from this chart\'s last {n} candles on Binance. Pays back: (liquidations + stops) ÷ To reach.', { n: String(perPct.bars) })
+      ? t('To reach: the net taker buying (above) or selling (below) a move that far has taken, from this chart\'s last {n} {tf} candles on Binance (it changes with the timeframe). Pays back: (liquidations + stops) ÷ To reach.', { n: String(perPct.bars), tf: store.state.timeframe })
       : t('To reach and Pays back wait for candles that carry the taker buys (Binance).');
     mFoot.textContent = `${rules} ${reachRule} ${source} ${t('A read of the levels, not a forecast. Not financial advice.')}`;
     // The line under the table, as the reference keeps it in view: whose liquidations stand where, and the size of a 1 % move in dollars.
-    const lead = h('p', 'co-mlead', `${t('Shorts above, longs below')}${perPct ? ` · ${t('1% ≈ {usd} of net buying', { usd: usd(perPct.usd) })}` : ''}`);
+    const lead = h('p', 'co-mlead', `${t('Shorts above, longs below')}${perPct ? ` · ${t('1% ≈ {usd} of net buying', { usd: usd(perPct.usd) })} (${store.state.timeframe})` : ''}`);
     mBody.append(lead);
   }
 

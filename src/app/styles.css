@@ -2551,7 +2551,7 @@ html[data-layout^="phone"] .co-matrix.docked .co-mhead.has-tools { padding-right
 .co-matrix.docked .co-mbody { max-height: none; flex: 1; min-height: 0; }
 .co-matrix.folded .co-mbody, .co-matrix.folded .co-foot { display: none; }
 /* Ryuu (2026-12-21): the line under the rows (shorts above, longs below, 1 % in dollars), kept in view at the foot of the scrolling rows; the verdict when no side stands out. */
-.co-mlead { position: sticky; bottom: 0; margin: 0; padding: 4px 8px; background: var(--panel); border-top: 1px solid var(--line); font-size: 11px; color: var(--muted); }
+.co-mlead { position: sticky; bottom: 0; left: 0; margin: 0; padding: 4px 8px; background: var(--panel); border-top: 1px solid var(--line); font-size: 11px; color: var(--muted); }
 .co-badge.neutral { color: var(--muted); }
 .co-table .co-pct { color: var(--muted); }
 .co-mtools { display: inline-flex; gap: 6px; align-items: center; }
@@ -2564,7 +2564,7 @@ html[data-layout^="phone"] .co-matrix.docked .co-mhead.has-tools { padding-right
 .co-table th { position: sticky; top: 0; background: var(--panel); color: var(--muted); font-weight: 600; text-align: right; padding: 4px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .co-table td { text-align: right; padding: 3px 6px; white-space: nowrap; border-bottom: 1px solid color-mix(in srgb, var(--line) 50%, transparent); }
 .co-table th:first-child, .co-table td:first-child { text-align: left; }
-.co-table td.co-who { text-align: left; color: var(--muted); max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
+.co-table td.co-who { text-align: right; color: var(--muted); max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
 .co-table tr.up .co-lvl { color: var(--bid, #26a69a); } .co-table tr.down .co-lvl { color: var(--ask, #ef5350); }
 .co-table .co-liq { color: #e0a526; } .co-table .co-stop { color: var(--ask, #ef5350); } .co-table .co-tp { color: var(--bid, #26a69a); }
 .co-table tr.co-now td { text-align: center; color: var(--text); font-weight: 700; background: color-mix(in srgb, var(--text) 6%, transparent); }
