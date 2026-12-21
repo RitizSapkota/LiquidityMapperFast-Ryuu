@@ -430,7 +430,7 @@ window.RYUU_LESSONS = [
   quiz: [
     { q: 'The bid at your level drops from $4M to $0.5M while only $1M trades there. What happened?', a: 'Most of it was pulled: $3.5M disappeared and only $1M traded. That is flickering liquidity, not absorption.', o: ['Most of it was pulled', 'It was all absorbed', 'It was all bought back'] },
     { q: 'Heavy selling prints at your level, the bid keeps refilling, and the candle has not closed yet. Is the plan in this lesson met?', a: 'Not yet. It asked for a 1-minute close back above 99,940 as well. Wait for the close.', o: ['Not yet: it also needs the close', 'Yes: enter at once', 'No: the wall has failed'] },
-    { q: 'Which of the four looks can you not practise in Replay?', a: 'The DOM. The order book ladder is live only. The map, the trades and the closed candles\' footprint can be replayed.', o: ['The DOM', 'The heatmap', 'The trades'] }],
+    { q: 'Which two of the four looks can you not practise in Replay?', a: 'The tape and the DOM. Both show the live market only, even while the chart replays. The heatmap and the closed candles\' footprint can be replayed.', o: ['The tape and the DOM', 'The heatmap and the footprint', 'The DOM and the heatmap'] }],
   terminal: 'Pick one level today. Write the three lines above before price gets there, then watch it live with the heatmap, the flow column\'s Tape tab and the DOM (members) open. Do five levels and note how each ended.' },
 
 // Directive 15 §4 (2026-12-08): Setups and playbooks. Five setups written as rules a member can test. Each one is a convention traders
@@ -462,7 +462,7 @@ window.RYUU_LESSONS = [
     { q: 'A 500 BTC bid sits 0.5% below the price. Price falls to it and the bid disappears with almost no volume traded at that price. What happened?', a: 'The order was pulled before it could fill. It was not real support, and price is now free to trade lower.', o: ['It was pulled: not real support', 'It filled completely', 'It was absorbed'] },
     { q: 'How do you tell absorption from a pulled order on the heatmap?', a: 'Absorption: the band stays while aggressive volume trades into it at that price (high volume, price holds). A pull: the band vanishes before or as price arrives, with little traded there.', o: ['Absorption: the band stays while volume trades into it', 'A pull: the band stays while volume trades into it', 'There is no way to see a difference'] },
     { q: 'Where does the stop go on a held-wall trade, and why?', a: 'Just beyond the wall: if price trades through it or the wall is pulled, the reason for the trade no longer exists.', o: ['Just beyond the wall', 'In front of the wall', 'At the next round number'] }],
-  terminal: 'On the heatmap, find a wall that has rested for 10 minutes. Replay the moment price reaches it and watch whether it fills or vanishes. A candle\'s footprint appears once it has closed, and the DOM ladder is live only.' },
+  terminal: 'On the heatmap, find a wall that has rested for 10 minutes. Replay the moment price reaches it and watch whether it fills or vanishes. A candle\'s footprint appears once it has closed, and the tape and the DOM ladder are live only.' },
 
 { id: 'amtvwap', module: 'Setups and playbooks', title: 'VWAP through an Auction Market Theory lens', minutes: 8,
   lead: 'VWAP is where the day has done its business. Distance from it is a question: is the market accepting new prices or rejecting them?',
