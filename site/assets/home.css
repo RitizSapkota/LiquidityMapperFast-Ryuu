@@ -64,7 +64,7 @@ html[data-default-theme="desk"]:not([data-theme-applied]) {
 @keyframes hm-hover { 50% { translate: 0 -8px; } }
 .hm-screen::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 3;
   background: linear-gradient(115deg, color-mix(in srgb, var(--text) 10%, transparent) 0%, transparent 28%, transparent 70%, color-mix(in srgb, var(--ui) 10%, transparent)); }
-.hm-screen-bar { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: var(--panel-2); border-bottom: 1px solid var(--line); font: 600 10.5px/1 var(--font-mono); letter-spacing: .14em; color: var(--text); white-space: nowrap; overflow: hidden; }
+.hm-screen-bar { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: var(--panel-2); border-bottom: 1px solid var(--line); font: 600 11px/1 var(--font-mono); letter-spacing: .14em; color: var(--text); white-space: nowrap; overflow: hidden; }
 .hm-screen-sym { color: var(--accent); }
 .hm-screen-clock { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; letter-spacing: .06em; }
 .hm-screen-view { position: relative; aspect-ratio: 16 / 9; background: var(--bg) url(../media/features/heatmap.jpg) center / cover no-repeat; }
@@ -76,13 +76,13 @@ html[data-default-theme="desk"]:not([data-theme-applied]) {
 @keyframes hm-sweep { to { top: 100%; } }
 .hm-floor { position: absolute; left: 6%; right: 2%; bottom: 8px; height: 48px; border-radius: 50%; pointer-events: none;
   background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 38%, transparent), transparent); filter: blur(14px); }
-.hm-tag-live { position: absolute; z-index: 4; display: grid; gap: 2px; padding: 8px 11px; min-width: 128px; border-radius: var(--radius); font: 500 10px/1.25 var(--font-mono); color: var(--muted);
+.hm-tag-live { position: absolute; z-index: 4; display: grid; gap: 2px; padding: 8px 11px; min-width: 128px; border-radius: var(--radius); font: 500 11px/1.25 var(--font-mono); color: var(--muted);
   background: color-mix(in srgb, var(--bg) 80%, transparent); border: 1px solid var(--line); backdrop-filter: blur(8px); box-shadow: 0 14px 36px -18px rgba(0,0,0,.9);
   opacity: 0; transform: translateY(8px); transition: opacity .6s ease, transform .6s ease; animation: hm-float 7s ease-in-out infinite; }
 .hm-rig.has-book .hm-tag-live { opacity: 1; transform: none; }
-.hm-tag-live small { font: 600 9.5px/1 var(--font-mono); letter-spacing: .14em; text-transform: uppercase; }
+.hm-tag-live small { font: 600 11px/1 var(--font-mono); letter-spacing: .14em; text-transform: uppercase; }
 .hm-tag-live b { font: 700 13px/1.2 var(--font-mono); color: var(--text); font-variant-numeric: tabular-nums; }
-.hm-tag-live em { font-style: normal; opacity: .75; }
+.hm-tag-live em { font-style: normal; }
 .hm-tag-live::before { content: ''; position: absolute; left: -1px; top: 8px; bottom: 8px; width: 2px; background: var(--accent); }
 .hm-tl-ask { top: 22%; right: -3%; } .hm-tl-ask::before { background: var(--down); } .hm-tl-ask b { color: var(--down); }
 .hm-tl-bid { bottom: 14%; right: 4%; animation-delay: -2.4s; } .hm-tl-bid::before { background: var(--up); } .hm-tl-bid b { color: var(--up); }
@@ -138,7 +138,7 @@ html[data-default-theme="desk"]:not([data-theme-applied]) {
 .hm-mark { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: calc(var(--radius) - 1px); border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
   background: color-mix(in srgb, var(--accent) 9%, var(--panel-2)); color: var(--accent); font: 800 11.5px/1 var(--font-mono); letter-spacing: .04em; }
 .hm-vname { display: grid; gap: 3px; min-width: 0; font: 600 14px/1.15 var(--font-body); color: var(--text); }
-.hm-vname small { font: 500 10.5px/1.3 var(--font-mono); white-space: nowrap; color: var(--muted); letter-spacing: .02em; }
+.hm-vname small { font: 500 11px/1.3 var(--font-mono); white-space: nowrap; color: var(--muted); letter-spacing: .02em; }
 .hm-vlist li > i { position: absolute; top: 9px; right: 9px; width: 6px; height: 6px; border-radius: 50%; background: var(--muted); opacity: .5; }
 .hm-vlist li.on > i { background: var(--up); box-shadow: 0 0 8px var(--up); opacity: 1; }
 .hm-vlist li.off { opacity: .62; }
@@ -147,7 +147,7 @@ html[data-default-theme="desk"]:not([data-theme-applied]) {
 /* ---------- Feature spotlight ---------- */
 .hm-spot { display: grid; grid-template-columns: minmax(250px, 330px) minmax(0, 1fr); gap: clamp(18px, 2.6vw, 36px); align-items: start; }
 .hm-list { display: flex; flex-direction: column; gap: 2px; }
-.hm-group { margin: 16px 0 6px; padding-left: 14px; font: 600 10.5px var(--font-mono); letter-spacing: .2em; text-transform: uppercase; color: var(--accent); }
+.hm-group { margin: 16px 0 6px; padding-left: 14px; font: 600 11px var(--font-mono); letter-spacing: .2em; text-transform: uppercase; color: var(--accent); }
 .hm-group:first-child { margin-top: 0; }
 .hm-list [role=tab] { position: relative; display: grid; gap: 4px; width: 100%; padding: 10px 14px 11px; text-align: left; cursor: pointer;
   background: transparent; border: 0; border-left: 2px solid var(--line); border-radius: 0 var(--radius) var(--radius) 0; color: var(--muted); font: inherit; transition: background .2s, color .2s, border-color .2s; }
@@ -173,7 +173,7 @@ html[data-default-theme="desk"]:not([data-theme-applied]) {
 .hm-media video { opacity: 0; transition: opacity .35s ease; }
 .hm-media.playing video { opacity: 1; }
 .hm-tag { position: absolute; left: 12px; bottom: 12px; padding: 5px 9px; border-radius: calc(var(--radius) - 1px); background: color-mix(in srgb, var(--bg) 78%, transparent);
-  border: 1px solid var(--line); font: 600 10.5px/1 var(--font-mono); letter-spacing: .08em; color: var(--text); backdrop-filter: blur(6px); }
+  border: 1px solid var(--line); font: 600 11px/1 var(--font-mono); letter-spacing: .08em; color: var(--text); backdrop-filter: blur(6px); }
 .hm-tag::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--up); margin-right: 7px; vertical-align: 1px; }
 .hm-cap { padding: clamp(16px, 2vw, 24px) clamp(16px, 2.2vw, 28px) clamp(18px, 2.2vw, 26px); border-top: 1px solid var(--line); }
 .hm-kicker { font: 600 11px var(--font-mono); letter-spacing: .16em; text-transform: uppercase; color: var(--accent); }
@@ -285,3 +285,16 @@ html[data-default-theme="desk"]:not([data-theme-applied]) {
   .hm-tape { overflow-x: auto; }
   .hm-spot.auto [role=tab][aria-selected=true] .hm-prog { animation: none; }
 }
+
+/* 2026-12-21: the number of every tile on one line, with the small print under it. */
+.hm-stats dd small { flex-basis: 100%; }
+.hm-stats div { justify-content: flex-end; }
+/* The price strip keeps its place while the prices load, so the page does not jump. */
+.hm-tape { min-height: 36px; } .hm-tape[hidden] { display: none; }
+/* Phones: the free desk is a taste (its tiles and the top three markets); the full dashboard is one tap away. */
+@media (max-width: 640px) {
+  .hm #mk .mk-pulse, .hm #mk .mk-bar, .hm #mk .mk-gate, .hm #mk .mk-table tbody tr:nth-child(n+4) { display: none; }
+}
+/* Until Space Grotesk arrives, a system font stretched to its width: the first paragraph keeps its number of lines, so nothing below it jumps. */
+@font-face { font-family: 'Grotesk stand-in'; src: local('Arial'), local('Roboto'); size-adjust: 106.7%; }
+.hm-hero-copy > p:not(.hm-hero-note) { font-family: 'Space Grotesk', 'Grotesk stand-in', system-ui, sans-serif; }

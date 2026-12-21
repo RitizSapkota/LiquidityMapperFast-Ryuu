@@ -165,7 +165,7 @@
       set(5, x.ai ? 'good' : 'warn', x.ai ? 'set' : 'not set');
       const dbRow = [...ul.children].find((li) => li.textContent.startsWith('Database (RYUU_DB)')); if (dbRow) { dbRow.lastChild.className = `bo-pill ${x.database ? 'good' : 'bad'}`; dbRow.lastChild.textContent = x.database ? 'connected' : 'not bound'; }
     }).catch((e) => [0, 1, 2, 3, 4, 5, 7].forEach((i) => set(i, 'bad', e.message)));
-    videoCheck(current.hero_video || DEFAULT_TOUR).then((r) => set(6, r.state, r.note));
+    videoCheck(current.hero_video || DEFAULT_TOUR, true).then((r) => set(6, r.state, r.note));
     FEEDS.forEach(([, url, init], i) => {
       const t0 = performance.now(), ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 6000);
       fetch(url, Object.assign({ cache: 'no-store', signal: ctl.signal }, init || {})).then((r) => {
@@ -179,19 +179,21 @@
 
   // ---- Directive 21 §6.2: the tour video, checked the way a phone loads it ----
   const DEFAULT_TOUR = '/media/ryuu_terminal_tour_2min.mp4';
-  async function videoCheck(url) {
+  // quick: the first two bytes only (the overview, on every visit); else it also plays the film to hear its sound.
+  async function videoCheck(url, quick) {
     try {
       const r = await fetch(url, { headers: { Range: 'bytes=0-1' }, cache: 'no-store' });
       const type = r.headers.get('Content-Type') || '', ranged = r.status === 206;
+      if (r.body) r.body.cancel().catch(() => {});   // the headers are the answer; a server without byte ranges would send the whole film
       if (!r.ok) return { state: 'bad', note: `HTTP ${r.status}` };
-      const audio = await new Promise((done) => {
+      const audio = quick ? null : await new Promise((done) => {
         const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
         const end = (x) => { clearTimeout(t); v.pause(); v.removeAttribute('src'); v.load(); done(x); };
         const t = setTimeout(() => end(v.webkitAudioDecodedByteCount > 0 || v.mozHasAudio || (v.audioTracks && v.audioTracks.length > 0) ? true : v.webkitAudioDecodedByteCount === undefined ? null : false), 4000);
         v.onerror = () => end(null); v.play().catch(() => {});
       });
       const ok = /video\/mp4/.test(type) && ranged && audio !== false;
-      return { state: ok ? 'good' : 'warn', note: `${r.status} · ${type || 'no type'} · ${ranged ? 'byte ranges OK' : 'no byte ranges'} · ${audio === true ? 'sound track' : audio === false ? 'NO sound track' : 'sound not checkable here'}` };
+      return { state: ok ? 'good' : 'warn', note: `${r.status} · ${type || 'no type'} · ${ranged ? 'byte ranges OK' : 'no byte ranges'} · ${audio === true ? 'sound track' : audio === false ? 'NO sound track' : quick ? 'sound: Test playback' : 'sound not checkable here'}` };
     } catch (e) { return { state: 'bad', note: e.message }; }
   }
   load.access = loadSettings; load.media = loadSettings;

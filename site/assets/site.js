@@ -5,7 +5,7 @@
 
   /* ---------- Themes: tokens mirror the terminal's palettes (src/app/theme.ts) ---------- */
   const THEMES = {
-    obsidian: { label: 'Ryuu Obsidian', note: 'House theme', frame: 'editor', bg: '#07090e', panel: '#0b0e15', panel2: '#10141d', text: '#e8edf7', muted: '#8f99ad', line: '#1c2230', accent: '#2bffb0', ui: '#3ad8ff', up: '#20e3a2', down: '#ff4d6d', gold: '#ffd166' },
+    obsidian: { label: 'Ryuu Obsidian', note: 'Teal night', frame: 'editor', bg: '#07090e', panel: '#0b0e15', panel2: '#10141d', text: '#e8edf7', muted: '#8f99ad', line: '#1c2230', accent: '#2bffb0', ui: '#3ad8ff', up: '#20e3a2', down: '#ff4d6d', gold: '#ffd166' },
     ryuu:     { label: 'Ryuu Phosphor', note: 'Green terminal', frame: 'textmode', bg: '#030805', panel: '#06100a', panel2: '#0a170f', text: '#7dffb4', muted: '#3fbf78', line: '#12402a', accent: '#5cffa3', ui: '#2bff88', up: '#22d97a', down: '#ff7a6b', gold: '#ffe066' },
     midnight: { label: 'Midnight', note: 'Tokyo night', frame: 'editor', bg: '#1a1b26', panel: '#16161e', panel2: '#1f2030', text: '#c0caf5', muted: '#8089b3', line: '#292e42', accent: '#7aa2f7', ui: '#73daca', up: '#9ece6a', down: '#f7768e', gold: '#e6d36a' },
     velvet:   { label: 'Velvet', note: 'Violet night', frame: 'editor', bg: '#282a36', panel: '#21222c', panel2: '#2c2e3b', text: '#f8f8f2', muted: '#8491b6', line: '#44475a', accent: '#bd93f9', ui: '#8be9fd', up: '#50fa7b', down: '#ff5555', gold: '#f1fa8c' },
@@ -13,12 +13,12 @@
     desk:     { label: 'Wall St', note: 'Institutional desk', frame: 'editor', bg: '#000000', panel: '#0a0c0e', panel2: '#101214', text: '#e6e9ed', muted: '#8f98a6', line: '#262c34', accent: '#ff9900', ui: '#38bdf8', up: '#00e676', down: '#ff3b30', gold: '#ffd166',
               radius: '4px', btnRadius: '3px', fontDisplay: "'Space Grotesk', system-ui, -apple-system, Segoe UI, sans-serif", primary: 'var(--accent)', primaryInk: '#000', glow: 'none' },
     jade:     { label: '90s', note: '1990s desktop', frame: 'editor', light: true, bg: '#fbfbf8', panel: '#f3f5f2', panel2: '#eceff0', text: '#0d1b1c', muted: '#46575a', line: '#dfe3e2', accent: '#0b6b55', ui: '#0b4a3e', up: '#17794f', down: '#b0224c', gold: '#9a5a00' },
-    daylight: { label: 'Daylight', note: 'Light, colour-blind safe', frame: 'editor', light: true, bg: '#ffffff', panel: '#f6f8fa', panel2: '#eef1f5', text: '#1f2328', muted: '#59636e', line: '#d1d9e0', accent: '#0969da', ui: '#1b7c83', up: '#0969da', down: '#bc4c00', gold: '#9a6700' },
+    daylight: { label: 'Daylight', note: 'Light, colour-blind safe', frame: 'editor', light: true, bg: '#ffffff', panel: '#f6f8fa', panel2: '#eef1f5', text: '#1f2328', muted: '#59636e', line: '#d1d9e0', accent: '#0969da', ui: '#1b7c83', up: '#0969da', down: '#bc4c00', gold: '#9a6700', primaryInk: '#ffffff' },
   };
   const KEY = 'ryuu-site-theme', CUSTOM_KEY = 'ryuu-site-custom';
   const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
 
-  let current = THEMES.obsidian;
+  let current = THEMES.desk;
   function applyTheme(t) {
     current = t;
     const r = document.documentElement.style;
@@ -78,9 +78,10 @@
   function initialTheme() {
     const saved = store.get(KEY);
     if (saved === 'custom') { const c = loadCustom(); if (c) return { ...THEMES.obsidian, ...c, id: 'custom', label: 'Your theme' }; }
-    // A page may name its own first theme (the front page: Wall St, <html data-default-theme="desk">); a visitor's own choice still wins.
+    // Wall St is the first look of every page, from the front page to checkout (2026-12-21); a page may name another, and a visitor's own
+    // choice still wins.
     const first = document.documentElement.dataset.defaultTheme;
-    return THEMES[saved] ? withId(saved) : withId(THEMES[first] ? first : 'obsidian');
+    return THEMES[saved] ? withId(saved) : withId(THEMES[first] ? first : 'desk');
   }
 
   function buildSwatches() {
@@ -103,7 +104,7 @@
     }
     const dock = document.querySelector('[data-dock]');
     if (dock) {
-      for (const id of ['obsidian', 'ryuu', 'midnight', 'amber', 'daylight']) {
+      for (const id of ['desk', 'obsidian', 'ryuu', 'midnight', 'daylight']) {
         const t = THEMES[id], b = document.createElement('button');
         b.type = 'button'; b.dataset.themeId = id; b.title = t.label; b.setAttribute('aria-label', `Theme: ${t.label}`);
         b.style.background = `linear-gradient(135deg, ${t.bg} 45%, ${t.accent} 46%)`;
@@ -136,7 +137,7 @@
       store.set(CUSTOM_KEY, JSON.stringify(keep)); store.set(KEY, 'custom');
       flash('[data-save-theme]', 'Saved in this browser');
     });
-    document.querySelector('[data-reset-theme]')?.addEventListener('click', () => { applyTheme(withId('obsidian')); store.set(KEY, 'obsidian'); syncPickers(); });
+    document.querySelector('[data-reset-theme]')?.addEventListener('click', () => { applyTheme(withId('desk')); store.set(KEY, 'desk'); syncPickers(); });
     syncPickers();
   }
   function flash(sel, text) { const b = document.querySelector(sel); if (!b) return; const was = b.textContent; b.textContent = text; setTimeout(() => { b.textContent = was; }, 1600); }
@@ -418,6 +419,24 @@
   };
   // Who the page should be drawn for: the account answer when there is one, else the server's.
   const roleOf = (s) => s ? (s.signedIn ? (s.owner ? 'owner' : s.review ? 'review' : 'member') : 'out') : AUTH || 'out';
+  // A coin's way into the terminal (2026-12-21). Signed out, it opens the free chart on that coin instead of the sign-in page. A coin the
+  // terminal does not carry gets no link (it used to open Bitcoin): the list is the terminal's own (/terminal/coins.json), read once.
+  let coinsP = null;
+  const coinList = () => coinsP || (coinsP = fetch('/terminal/coins.json').then((r) => r.ok ? r.json() : null)
+    .then((j) => { const l = j && Array.isArray(j.coins) ? j.coins.map((c) => c.coin) : []; return l.length > 1 ? new Set(l) : null; }).catch(() => null));
+  const coinHref = (coin) => (AUTH && AUTH !== 'out' ? '/terminal/?coin=' : '/terminal/?chart=2&free=1&coin=') + encodeURIComponent(coin);
+  window.ryuuCoin = {
+    href: coinHref,
+    /** Whether the terminal carries the coin: true, false, or null when the list could not be read. */
+    carried: (coin) => coinList().then((l) => l ? l.has(String(coin).toUpperCase()) : null),
+    /** A link to the coin's chart; it turns into plain words when the terminal does not carry the coin. */
+    link(coin, text, cls) {
+      const a = document.createElement('a'); if (cls) a.className = cls;
+      a.href = coinHref(coin); a.textContent = AUTH && AUTH !== 'out' ? text : 'Open free chart →';
+      window.ryuuCoin.carried(coin).then((ok) => { if (ok !== false) return; const s = document.createElement('span'); s.className = `${cls || ''} coin-none`.trim(); s.textContent = 'Not in the terminal'; a.replaceWith(s); });
+      return a;
+    },
+  };
   function applyAuth(role) {
     const signedIn = role !== 'out';
     document.querySelectorAll('[data-auth-show]').forEach((el) => {
@@ -549,11 +568,13 @@
     if (host && document.body.hasAttribute('data-products')) host.prepend(productsMenu());   // the landing page keeps its own sign-in and join
     if (!host || !document.body.hasAttribute('data-public-nav')) return;
     const a = (text, href, cls) => { const l = document.createElement('a'); l.className = `btn btn-sm ${cls || 'btn-ghost'}`; l.href = href; l.textContent = text; return l; };
-    const visitor = () => host.replaceChildren(a('← Back to Home', '/'), productsMenu(), a('Sign In', '/members'), a('Become a Member', '/join', 'btn-primary'));
+    // On a phone the header is one row: short words, and the logo is the way home.
+    const two = (long, short, href, cls) => { const l = a('', href, cls), x = document.createElement('span'), y = document.createElement('span'); x.className = 'long'; x.textContent = long; y.className = 'short'; y.textContent = short; l.append(x, y); return l; };
+    const visitor = () => host.replaceChildren(a('← Back to Home', '/', 'btn-ghost nav-home'), productsMenu(), a('Sign In', '/members'), two('Become a Member', 'Join', '/join', 'btn-primary'));
     const member = (owner) => {
-      const items = [productsMenu(), a('Member Area', '/members'), a('Open Terminal', '/terminal/', 'btn-primary')];
-      if (owner) items.push(a('Back Office', '/office', 'btn-gold'));
-      items.push(a('Sign Out', '/api/signout'));
+      const items = [productsMenu(), two('Member Area', 'Members', '/members'), two('Open Terminal', 'Terminal', '/terminal/', 'btn-primary')];
+      if (owner) items.push(two('Back Office', 'Office', '/office', 'btn-gold'));
+      items.push(a('Sign Out', '/api/signout', 'btn-ghost nav-out'));
       host.replaceChildren(...items);
     };
     let drawn = '';

@@ -6,3 +6,8 @@
 /backoffice/ /office 301
 /intelligence/cohorts /cohorts 302
 /live-flow /flows 302
+/pricing /#pricing 302
+/features /#features 302
+/faq /#faq 302
+/login /signin 302
+/owner /office 302
