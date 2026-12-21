@@ -195,6 +195,14 @@ html[data-frame="textmode"] .toolbar.cockpit .led-btn::before { left: 5px; }
 .statusbar { position: relative; z-index: 6; display: none; align-items: center; gap: 4px 16px; min-height: 24px; padding: 2px 12px; border-top: 1px solid var(--line); background: var(--panel); font-size: 11px; color: var(--muted); }
 html[data-layout="desktop"] .statusbar { display: flex; }
 .statusbar .spacer { flex: 1; min-width: 0; }
+/* Ryuu (2026-12-21): on a short bar (a tablet held upright) the words cut to nothing kept their gaps, and the last button ran off the screen. */
+@media (max-width: 900px) {
+  .statusbar { gap: 4px 6px; padding: 2px 8px; }
+  .statusbar .status-controls { gap: 4px; }
+  .statusbar :is(.status-rec, .status-src, .status-save:not([data-state="off"], [data-state="failed"])) { display: none; }
+}
+/* Its longest languages (Russian, German) need the frame-rate meter's room as well; the meter gives way, no button does. */
+@media (max-width: 820px) { html[data-layout="desktop"] .statusbar .fps-meter { display: none; } }
 .statusbar .status-item[hidden] { display: none; }
 /* One line each, cut with an ellipsis where the bar is short: a longer language wrapped its words and made the bar taller (Russian at 1024 px). */
 .statusbar .status-item { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -3663,6 +3671,12 @@ html[data-bar="compact"] :is(.bar-customize-btn, .offbar-btn) { display: none; }
 .toolbar.cockpit .deck.deck-mixed > .deck-row > .seg.toggles { width: 100%; }
 .toolbar.cockpit .bar-market-pair { display: inline-flex; align-items: center; gap: 4px; }
 .toolbar.cockpit .bar-heat-wrap { display: flex; flex-direction: column; gap: 4px; }
+
+/* Ryuu (2026-12-21): in a bar the person arranged, the Ryuu deck's controls keep their own width and one line each (News took the whole row and
+   the overlays' names ran over three lines), and the Pulse box keeps the room of its picture (it was left 8 px). */
+.toolbar.cockpit .deck.deck-ryuu > .deck-row { justify-content: flex-start; }
+.toolbar.cockpit .deck.deck-ryuu > .deck-row > * { flex: 0 0 auto !important; width: auto; white-space: nowrap; }
+.toolbar.cockpit:has(> .deck-ryuu) > .deck.deck-pulse { flex: 1 0 240px; min-width: 240px; }
 
 /* Live in-place edit mode on the real top bar. */
 .toolbar.cockpit.bar-editing { outline: 2px solid var(--ui); outline-offset: -2px; }

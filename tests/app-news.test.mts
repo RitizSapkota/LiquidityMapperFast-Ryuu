@@ -9,7 +9,7 @@ import { LANGUAGES } from '../src/app/i18n.ts';
 import { BUILT_IN_MAX, KINDS, NEWS_VERSION, SEEN_KEY, SEEN_MAX, TEXT_MAX, builtInIds, knows, newestFirst, readNews, type NewsSource } from '../src/app/news/news.ts';
 import { loadNews } from '../src/app/news/panel.ts';
 import { NewsSeen, readSeen, together } from '../src/app/news/seen.ts';
-import { entryProblems, newsFile, newsFiles, newsFilesOf, readEntries } from '../scripts/news-files.mts';
+import { entryProblems, newsFile, newsFiles, newsFilesOf, readEntries, shownEntries } from '../scripts/news-files.mts';
 
 const DIR = 'src/app/news/entries', CODES: readonly string[] = LANGUAGES.map(language => language.code);
 const texts = (say: string): Record<string, string> => Object.fromEntries(CODES.map(code => [code, code === 'en' ? say : `${say} (${code})`]));
@@ -69,7 +69,7 @@ test('the list is newest day first, and within a day new, better, fixed, what ev
 });
 
 test('a build gets a file a language, each in its own words, and the newest ids in the page', () => {
-  const emitted = new Map<string, string>(), plugin = newsFiles(DIR), entries = readEntries(DIR);
+  const emitted = new Map<string, string>(), plugin = newsFiles(DIR), entries = shownEntries(readEntries(DIR), false);
   const { config, generateBundle } = plugin as unknown as { config(): { define: Record<string, string> }; generateBundle(this: { emitFile(file: { type: string; fileName: string; source: string }): void }): void };
   generateBundle.call({ emitFile: ({ type, fileName, source }) => { assert.equal(type, 'asset'); emitted.set(fileName, source); } });
   assert.deepEqual([...emitted.keys()].sort(), CODES.map(code => `news/${code}.json`).sort(), 'the names carry no hash: a page always asks for the same ones');
@@ -80,6 +80,13 @@ test('a build gets a file a language, each in its own words, and the newest ids 
   const ids = JSON.parse(config().define.__NEWS_IDS__!).split(' ');
   assert.deepEqual(ids, builtInIds(entries));
   assert.ok(ids.length <= BUILT_IN_MAX);
+});
+
+test('what only Plus members have is told in a build that reads the Plus layers, and in no other', () => {
+  const all = readEntries(DIR), plus = all.filter(entry => entry.plus);
+  assert.ok(plus.length > 0);
+  assert.equal(shownEntries(all, true).length, all.length);
+  assert.deepEqual(shownEntries(all, false), all.filter(entry => !entry.plus));
 });
 
 test('a list longer than the ids built in: an older entry neither lights the dot nor is marked as coming with the reload', () => {

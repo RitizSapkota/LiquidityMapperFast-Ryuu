@@ -156,6 +156,7 @@ test('the order columns stand only while they hold something, and Ratio only ove
   assert.deepEqual(orderColumns([row(0, 0), row(0, 0)], true, false), { stops: false, tp: false, ratio: false, stopsTp: false });
   assert.deepEqual(orderColumns([row(0, 0), row(0, 5)], true, false), { stops: false, tp: true, ratio: false, stopsTp: false });
   assert.deepEqual(orderColumns([row(3, 5)], true, true), { stops: true, tp: true, ratio: true, stopsTp: true });
+  assert.equal(orderColumns([{ ...row(0, 5), liq: 0 }], true, true).ratio, false, 'nothing forced on any row: no ratio');
   assert.equal(orderColumns([row(3, 5)], false, true).stopsTp, false, 'never one source over another');
 });
 

@@ -22,7 +22,7 @@ export const BAR_CONTROL_IDS = [
   // Market deck
   'market-pair', 'scope', 'venues',
   // Time deck
-  'tf-1m', 'tf-5m', 'tf-15m', 'tf-30m', 'tf-1h', 'tf-4h', 'tf-1d', 'chart-type',
+  'tf-1m', 'tf-5m', 'tf-15m', 'tf-30m', 'tf-1h', 'tf-4h', 'tf-1d', 'tf-3d', 'tf-1w', 'chart-type',
   // Heatmap deck (atomic instrument)
   'heatmap',
   // Panels deck (latched pane toggles)
@@ -70,6 +70,9 @@ export const BAR_CONTROLS: readonly BarControlDef[] = [
   { id: 'tf-1h', homeDeck: 'time', kind: 'tf', label: () => '1h', suggestHide: true },
   { id: 'tf-4h', homeDeck: 'time', kind: 'tf', label: () => '4h', suggestHide: true },
   { id: 'tf-1d', homeDeck: 'time', kind: 'tf', label: () => '1d', suggestHide: true },
+  // Ryuu's longer candles (flag_longtf: toolbar.ts `#availableBarIds`).
+  { id: 'tf-3d', homeDeck: 'time', kind: 'tf', label: () => '3d', suggestHide: true },
+  { id: 'tf-1w', homeDeck: 'time', kind: 'tf', label: () => '1w', suggestHide: true },
   { id: 'chart-type', homeDeck: 'time', kind: 'tf', label: () => t('Chart type'), pinned: true },
   // Heatmap
   { id: 'heatmap', homeDeck: 'heat', kind: 'select', label: () => t('Heatmap'), pinned: true, hasSettings: true },

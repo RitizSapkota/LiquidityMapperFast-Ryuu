@@ -20,6 +20,8 @@ export const ENGLISH_LABELS: Readonly<Record<BarControlId, string>> = {
   'tf-1h': '1h',
   'tf-4h': '4h',
   'tf-1d': '1d',
+  'tf-3d': '3d',
+  'tf-1w': '1w',
   'chart-type': 'Chart type',
   heatmap: 'Heatmap',
   'pane-cvd': 'Flow',

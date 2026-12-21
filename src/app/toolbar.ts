@@ -2286,7 +2286,7 @@ export class Toolbar {
       }
     }
     tfNodes.push(this.#chartType);
-    const cols = Math.max(2, Math.min(4, Math.ceil(tfNodes.length / 2)));
+    const cols = Math.max(2, Math.min(5, Math.ceil(tfNodes.length / 2)));
     this.#timeframes.style.setProperty('--tf-cols', String(cols));
     this.#timeframes.replaceChildren(...tfNodes);
     markSegGrid(this.#timeframes, cols);
@@ -2354,6 +2354,7 @@ export class Toolbar {
     for (const def of BAR_CONTROLS) {
       if (def.id === 'liqLevels' && !liqLevelsUrl()) continue;
       if (def.id === 'positions' && !this.#positions) continue;
+      if ((def.id === 'tf-3d' || def.id === 'tf-1w') && switchedOff('longtf')) continue;
       if (def.id === 'plus' && !plusPlaced()) continue;
       // Hide Install from the UI/catalog when the browser isn't offering it, unless the person explicitly hid it.
       if (def.id === 'install' && this.#install.root.hidden && !activeSpec.hidden.includes('install')) continue;
@@ -2487,7 +2488,7 @@ export class Toolbar {
           }
         }
         tfNodes.push(this.#slotWrap('chart-type', this.#chartType));
-        const cols = Math.max(2, Math.min(4, Math.ceil(tfNodes.length / 2)));
+        const cols = Math.max(2, Math.min(5, Math.ceil(tfNodes.length / 2)));
         this.#timeframes.style.setProperty('--tf-cols', String(cols));
         this.#timeframes.replaceChildren(...tfNodes);
         markSegGrid(this.#timeframes, cols);

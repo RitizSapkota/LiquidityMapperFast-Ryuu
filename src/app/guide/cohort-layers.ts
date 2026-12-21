@@ -174,7 +174,7 @@ export function withNamed(rowsFor: (steps: readonly number[]) => MatrixRow[], na
  */
 export function orderColumns(rows: readonly MatrixRow[], oneSource: boolean, ownTakes: boolean): { stops: boolean; tp: boolean; ratio: boolean; stopsTp: boolean } {
   const stops = rows.some(r => r.stops > 0), tp = rows.some(r => r.tp > 0);
-  return { stops, tp, ratio: ownTakes, stopsTp: oneSource && rows.some(r => r.stops > 0 && r.tp > 0) };
+  return { stops, tp, ratio: ownTakes && rows.some(r => r.liq + r.stops > 0), stopsTp: oneSource && rows.some(r => r.stops > 0 && r.tp > 0) };
 }
 
 /** Density of forced flow per 1 % of move, step by step from the price outwards on each side; badges against that side's average. */

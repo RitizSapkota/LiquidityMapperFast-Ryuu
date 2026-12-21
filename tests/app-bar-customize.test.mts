@@ -283,3 +283,10 @@ test('usage tracker: OFF by default, 90-day bitset + counter expiry, prefAt/clea
   assert.equal(reloaded.rev, 2);
   assert.equal(isDefaultBarSpec(reloaded), true);
 });
+
+test('the longer candles, 3d and 1w, are in the arranged bar: a saved one from before gets them in its Time deck', () => {
+  const old = readBarSpec({ version: 1, decks: [{ id: 'time', items: ['tf-1h', 'tf-4h', 'tf-1d', 'chart-type'] }], hidden: ['pane-lt'], rev: 3 });
+  const time = old.decks.find(deck => deck.id === 'time')!;
+  assert.ok(time.items.includes('tf-3d') && time.items.includes('tf-1w'));
+  assert.match(JSON.stringify(BAR_CONTROLS.map(c => c.id)), /tf-1d","tf-3d","tf-1w","chart-type/);
+});

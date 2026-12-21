@@ -112,7 +112,7 @@ export const DEFAULTS = {
   flag_liqcoins: 'everyone',
   flag_dockpanels: 'everyone',
   // Ryuu (2026-12-21, upstream merge): Bar in the status bar arranges the desktop top bar (src/app/bar/), and scripts' tables on the chart (script/table.ts).
-  flag_barcustom: 'everyone',
+  flag_barcustom: 'off',
   flag_scripttables: 'everyone',
   // Ryuu (2026-12-21, owner): the watchlist with every market, OI and volume, My list / Top markets / All, Pin open (src/app/guide/watchlist-pane.ts).
   flag_watchlist: 'everyone',
