@@ -286,6 +286,17 @@ export class Layout {
    * holds (a pane that was closed keeps its place); one that holds none is not there. All instant: nothing is rebuilt, a pane or a column that
    * is not shown is simply not laid out.
    */
+  /**
+   * Panes that cannot be opened in a column now (News and the Watchlist with the Office's "Panels in the columns" switch off: they open over the
+   * chart instead) get no edge tab: a tab that opens nothing (Tester, 2026-12-21).
+   */
+  #unavailable = new Set<SidePaneId>();
+  setAvailable(id: SidePaneId, on: boolean): void {
+    if (on === !this.#unavailable.has(id)) return;
+    if (on) this.#unavailable.delete(id); else this.#unavailable.add(id);
+    this.#renderSides();
+  }
+
   sides(shown: Readonly<Record<SidePaneId, boolean>>): void {
     // A side pane opened or closed (its switch, [ or ]) gives the screen back, so that what was asked for is seen.
     if (this.#max !== null && (shown.cvd !== this.#shown.cvd || shown.book !== this.#shown.book || shown.news !== this.#shown.news || shown.watch !== this.#shown.watch)) this.#setMax(null);
@@ -310,7 +321,7 @@ export class Layout {
         pane.root.style.flex = open.length > 1 && !isPhone() ? `${this.#plan.weights[id] ?? 1} 1 0px` : '';
         if (vis[id]) above = id;
       }
-      const closed = list.filter(id => !vis[id]);
+      const closed = list.filter(id => !vis[id] && !this.#unavailable.has(id));
       this.#railTabs(side, closed, this.#folded.has(side) ? closed.filter(id => this.#shown[id]) : []);
       nodes.push(this.#rails[side]);
       // Only what is out of place is moved: a pane taken out of the page and put back loses what it scrolls and what it has focused.

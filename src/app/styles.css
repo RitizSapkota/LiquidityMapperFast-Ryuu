@@ -2571,6 +2571,9 @@ html[data-layout^="phone"] .co-matrix.docked .co-mhead.has-tools { padding-right
 .co-badge { display: inline-block; padding: 1px 5px; border-radius: 3px; font-size: 9.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
 .co-badge.overweight { background: color-mix(in srgb, #e0a526 22%, transparent); color: #e0a526; }
 .co-badge.extreme { background: color-mix(in srgb, var(--ask, #ef5350) 24%, transparent); color: var(--ask, #ef5350); }
+/* On a phone the floating table keeps its notes to a short box that scrolls, so the last line is never cut off by the layer's edge (Tester, 2026-12-21). */
+html[data-layout^="phone"] .co-matrix:not(.docked) .co-mbody { max-height: min(360px, 40vh); }
+html[data-layout^="phone"] .co-matrix:not(.docked) .co-foot { max-height: 84px; overflow: auto; overscroll-behavior: contain; }
 .co-foot { margin: 0; padding: 6px 10px 8px; color: var(--muted); font: 10px/1.35 system-ui, sans-serif; }
 .co-empty { margin: 0; padding: 10px; color: var(--muted); }
 .co-win { left: 10px; width: 300px; padding: 6px 8px 0; font: 11px/1.3 var(--mono); }

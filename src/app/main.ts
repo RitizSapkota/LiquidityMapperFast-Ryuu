@@ -1280,6 +1280,7 @@ async function main(): Promise<void> {
     if (positions && positionsPane && positionsJoined) positionsPane.root.hidden = !positions.shown;
     // The two side panels vanish and return at once: nothing is rebuilt, a hidden column is simply not laid out (a closed one leaves an edge tab).
     // A phone's Tape tab shows the column's list with the column switched off too (its Flow tab goes with the switch): there it stays in the page.
+    arrange.setAvailable('news', newsDocked()); arrange.setAvailable('watch', watchDocked());
     arrange.sides({ cvd: s.show.cvd || isPhone(), book: s.show.book, news: s.show.feed && newsDocked(), watch: s.show.watch && watchDocked() });
     arrange.rebuild();
     arrange.refreshPaneItems();
