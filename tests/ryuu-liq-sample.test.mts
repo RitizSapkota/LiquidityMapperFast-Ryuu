@@ -60,6 +60,21 @@ test('a coin Hyperliquid lists in thousands (kPEPE) is read under that name, at 
   assert.equal(sampleLevels(snap, 'SHIB', 2000), null);
 });
 
+test('the cheapest coins read on the page (BONK, a step under 1e-9), and a liquidation price far past the mark is left out (Tester, 2026-12-21)', () => {
+  // kBONK at $0.00191 a thousand (0.00000191 a coin): a long liquidated at 0.0015 a thousand, and a short at 44,520 a thousand, 23 million times the mark.
+  const snap = { pos: { a: [['kBONK', 100_000, 191, 0.0015]], b: [['kBONK', -50_000, 95.5, 44_520]] }, at: 1_797_870_000_000, positionsAt: 1_797_869_000_000, total: 2, read: 2 };
+  const file = sampleLevels(snap, 'BONK', 1_797_870_100_000);
+  assert.ok(file);
+  assert.ok(file.step < 1e-9, `BONK's step is under 1e-9: ${file.step}`);
+  assert.equal(file.bins.length, 1, 'the short 23 million times the mark is not binned');
+  assert.equal(file.bins[0][2], 191);
+  const read = parseLiqLevels(file, 'BONK');
+  assert.ok(read, 'the page reads a step under 1e-9');
+  assert.equal(read.k[0], file.bins[0][0], 'its bin as written, not wrapped round');
+  // A bin past the page's 32-bit bins is refused whole, never read at another price.
+  assert.equal(parseLiqLevels({ ...file, bins: [[2_147_483_648, 0, 1, 0, 0, 0, 1, 0, 0]] }, 'BONK'), null);
+});
+
 test('why another coin has no levels: stocks, not on Hyperliquid, members only (for the visit), none held (that coin)', () => {
   resetSampleRefusals();
   const hl = { hyperliquid: { symbol: 'X', unit: 1 } };

@@ -617,7 +617,8 @@ export function createLevelsControl(source: Store | LevelsModel, o: LevelsOption
     const drawn = pair && one === null ? [pairSummary(pair), ...(sharedScale(pair) ? [oneScaleWords(pairColumns(pair).length, inCoins())] : [])].join(' · ') : null;
     const text = pair ? (drawn ?? levelsSummary(narrowView(pair))) : levelsSummary(member ? s : FREE_VIEW);
     if (sum.textContent !== text) sum.textContent = text;
-    kept.hidden = !heldBack(saved, member);
+    // "liquidations of all traders" is BTC's: on another coin the levels are the tracked wallets' sample (`sampleNote`; Tester, 2026-12-21).
+    kept.hidden = !heldBack(saved, member) || currentCoin().coin !== 'BTC';
     const note = o.hideSplit ? '' : one || keptSplitNote(saved, member) || (lockedNote(chosenNow, shutNow) ?? '');
     if (splitKept.textContent !== note) splitKept.textContent = note;
     splitKept.hidden = !note;

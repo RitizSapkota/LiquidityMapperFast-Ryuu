@@ -36,7 +36,9 @@ export function sampleLevels(snap, coin, now = Date.now()) {
   const mark = value / size, step = stepFor(mark), bins = new Map();
   for (const [lp, usd, long] of rows) {
     const k = Math.floor(lp / step);
-    if (k < 0 || k * step > 1e9) continue;
+    // A liquidation price over 100 times the mark is no level price can reach (a short with next to no margin used: SHIB's at 44.52 near
+    // 0.000003; Tester, 2026-12-21), and its bin would not fit the page's 32-bit bins: left out.
+    if (k < 0 || k * step > 1e9 || k > 2_147_483_647 || lp > mark * 100) continue;
     const b = bins.get(k) || [k, 0, 0, 0, 0, 0, 0, 0, 0];
     // The cohort cron keeps no margin mode: every position is put with cross margin (the levels file's second and fourth parts).
     if (long) { b[2] += usd; b[5]++; b[7] = Math.max(b[7], usd); } else { b[4] += usd; b[6]++; b[8] = Math.max(b[8], usd); }

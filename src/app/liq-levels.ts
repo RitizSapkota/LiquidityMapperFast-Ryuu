@@ -106,7 +106,7 @@ function readBins(bins: unknown, head: Omit<LiqLevels, 'k' | 'longIso' | 'longCr
     const b = bins[i];
     if (!Array.isArray(b) || b.length !== 9) return null;
     const [k, li, lc, si, sc, lw, sw, lt, st] = b as unknown[];
-    if (!Number.isInteger(k) || (k as number) <= last || (k as number) * step > 1e9 || (k as number) < 0) return null;
+    if (!Number.isInteger(k) || (k as number) <= last || (k as number) * step > 1e9 || (k as number) > BIN_MAX || (k as number) < 0) return null;
     if (![li, lc, si, sc].every(v => finite(v, 0, 1e13)) || ![lw, sw].every(v => Number.isInteger(v) && finite(v, 0, 1e7))) return null;
     // A side's largest position is part of that side (rounding aside).
     if (!finite(lt, 0, ((li as number) + (lc as number)) * 1.01 + 1) || !finite(st, 0, ((si as number) + (sc as number)) * 1.01 + 1)) return null;
@@ -116,6 +116,9 @@ function readBins(bins: unknown, head: Omit<LiqLevels, 'k' | 'longIso' | 'longCr
   }
   return out;
 }
+
+/** The largest bin number the page holds (its Int32Array): a bigger one is refused, never wrapped round to another price (Tester, 2026-12-21). */
+export const BIN_MAX = 2_147_483_647;
 
 const attributionOf = (d: Record<string, unknown>): string => typeof d.attribution === 'string' ? d.attribution.slice(0, 80) : '';
 
@@ -128,7 +131,8 @@ export function parseLiqLevels(raw: unknown, coin: string): LiqLevels | null {
   const d = raw as Record<string, unknown>, snap = readSnap(d.snapshot);
   if (d.v !== 2 || d.coin !== coin || !snap) return null;
   const mark = d.mark, step = d.step, positions = d.positions;
-  if (!finite(mark, 1e-9) || !finite(step, 1e-9, 1e6) || !finite(positions, 0, 1e8)) return null;
+  // Down to 1e-12: the cheapest coins traded (BONK near 0.000002, its step 5e-10; Tester, 2026-12-21) read too.
+  if (!finite(mark, 1e-12) || !finite(step, 1e-12, 1e6) || !finite(positions, 0, 1e8)) return null;
   return readBins(d.bins, { coin, kind: 'liq', ...snap, mark, step, positions, attribution: attributionOf(d) });
 }
 
