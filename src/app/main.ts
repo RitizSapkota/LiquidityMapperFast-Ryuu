@@ -1051,7 +1051,7 @@ async function main(): Promise<void> {
     // Ryuu (2026-12-21, owner): the If price gets here table lists the levels the chart names, and stands as a pane under the chart (its ×
     // switches the table off, as its menu button does).
     const matrixDock = {
-      add: (root: HTMLElement, head: HTMLElement) => arrange.addStrip({ id: 'ifprice', root, height: 280, min: 120, head, closeLabel: t('Hide If price gets here') }, 'heat'),
+      add: (root: HTMLElement, head: HTMLElement) => arrange.addStrip({ id: 'ifprice', root, height: 280, min: 120, head, closeLabel: t('Hide If price gets here') }),
       remove: () => arrange.removeStrip('ifprice'),
     };
     const layers = c.mountCohortLayers(store, chart, () => hub.liqLevels.matrixStandings(), () => heat.namedNow, matrixDock);
