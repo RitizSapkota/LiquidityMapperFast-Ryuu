@@ -47,10 +47,12 @@ export function isolateSecondChart(): void {
     return;
   }
   rawGet = key => get.call(ls, key);
+  whole = { get length() { return ls.length; }, key: i => ls.key(i), getItem: key => get.call(ls, key), setItem: (key, value) => set.call(ls, key, value), removeItem: key => remove.call(ls, key) };
   // Ryuu (2026-12-15, owner): Chart tabs that kept settings from older versions read only the perpetual venues. Once, those settings are
-  // cleared (drawings kept), so the tab starts fresh and takes the Desk's venues (`syncVenues`).
+  // cleared (drawings kept), so the tab starts fresh and takes the Desk's venues (`syncVenues`). Not a slot's: slots came later (2026-12-20),
+  // and one put back by a saved workspace has no mark, so its settings were cleared as it opened (review 2026-12-21).
   const RESET = PREFIX + 'ryuu-reset-2026-12-15';
-  if (get.call(ls, RESET) === null) {
+  if (!SLOT && get.call(ls, RESET) === null) {
     const keep = new Set([PREFIX + 'hlm-drawings-v1', PREFIX + 'hlm-ryuu-clean-layouts']), gone: string[] = [];
     for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (k && k.startsWith(PREFIX) && !keep.has(k)) gone.push(k); }
     for (const k of gone) remove.call(ls, k);
@@ -64,6 +66,9 @@ export function isolateSecondChart(): void {
   document.documentElement.classList.add('chart-2');
 }
 
+/** The browser's storage by its real key names, for the backup: a Chart tab's own reads and writes are given its prefix (`isolateSecondChart`). */
+export function wholeStorage(): Pick<Storage, 'length' | 'key' | 'getItem' | 'setItem' | 'removeItem'> { return whole ?? window.localStorage; }
+let whole: ReturnType<typeof wholeStorage> | null = null;
 function read(key: string): string | null { try { return window.localStorage.getItem(key); } catch { return null; } }
 function write(key: string, value: string | null): void { try { if (value === null) window.localStorage.removeItem(key); else window.localStorage.setItem(key, value); } catch { /* storage unavailable */ } }
 
@@ -81,7 +86,12 @@ export function setSimpleView(on: boolean): void { write(SIMPLE, on ? '1' : '0')
 export function applyStartingLook(): void {
   const firstVisit = read(SIMPLE) === null && read('hlm-app-v2') === null;
   if (firstVisit) write(SIMPLE, '1');
-  if (SECOND_CHART && read(STARTED) === null) write(HEAT_OFF, '1');
+  if (SECOND_CHART && read(STARTED) === null) {
+    write(HEAT_OFF, '1');
+    // A slot whose settings a workspace or the account put here has been started before: its panes and layers are the member's, not to be
+    // cleared as a new chart's (review 2026-12-21).
+    if (SLOT && read('hlm-app-v2') !== null) write(STARTED, '1');
+  }
   document.documentElement.classList.toggle('ryuu-simple', simpleView());
   document.documentElement.classList.toggle('heat-off', heatOff());
 }
