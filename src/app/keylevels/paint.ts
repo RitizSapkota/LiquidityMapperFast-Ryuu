@@ -14,6 +14,19 @@ const CODES: Readonly<Record<PeriodKind, { prev: Readonly<Record<'high' | 'low' 
   month: { prev: { high: t('PMH'), low: t('PML'), mid: t('PMM') }, open: t('MO'), sofar: { high: t('MH'), low: t('ML') } },
 };
 
+/** Each line's name in words, for the named tags at the chart's right edge (Ryuu, 2026-12-21: a code alone said nothing to the owner). */
+const NAMES: Readonly<Record<PeriodKind, { prev: Readonly<Record<'high' | 'low' | 'mid', string>>; open: string; sofar: Readonly<Record<'high' | 'low', string>> }>> = {
+  day: { prev: { high: t('Prev. day high'), low: t('Prev. day low'), mid: t('Prev. day mid') }, open: t('Day open'), sofar: { high: t('Day high'), low: t('Day low') } },
+  week: { prev: { high: t('Prev. week high'), low: t('Prev. week low'), mid: t('Prev. week mid') }, open: t('Week open'), sofar: { high: t('Week high'), low: t('Week low') } },
+  month: { prev: { high: t('Prev. month high'), low: t('Prev. month low'), mid: t('Prev. month mid') }, open: t('Month open'), sofar: { high: t('Month high'), low: t('Month low') } },
+};
+export function nameOf(line: Pick<KeyLine, 'period' | 'what' | 'prev'>): string {
+  const c = NAMES[line.period];
+  if (line.what === 'open') return c.open;
+  if (line.prev) return c.prev[line.what];
+  return line.what === 'mid' ? c.prev.mid : c.sofar[line.what];
+}
+
 export function codeOf(line: Pick<KeyLine, 'period' | 'what' | 'prev'>): string {
   const c = CODES[line.period];
   if (line.what === 'open') return c.open;
@@ -33,7 +46,11 @@ export const rankOf = (line: Pick<KeyLine, 'period' | 'what' | 'prev'>): number 
  * A tag on the price axis; `older` for a level of an earlier period still running on (outlined, after the current ones). `color`: another
  * feature's tag placed with these (the VWAP's), in its own colour; the level colour when absent.
  */
-export interface KeyTag extends TagWish { text: string; older: boolean; color?: string }
+export interface KeyTag extends TagWish {
+  text: string; older: boolean; color?: string;
+  /** Ryuu (2026-12-21): the level's price and its name in full ("Prev. week low"), for the named tags at the chart's right edge and the If price gets here table. */
+  price?: number; name?: string;
+}
 export const TAG_H = 14;
 /** How far down the order a level of an earlier period still running on goes: after every line of the periods under way and just ended. */
 const OLDER_RANK = 20;
@@ -53,7 +70,7 @@ export function periodDate(t: number, period: PeriodKind, zone: string): string 
  * earlier period still running on (its period ended before `now`) says which period it is, and gives way to the current ones. Returns the
  * tags wanted on the price axis: one for each line that reaches the right edge.
  */
-export function paintKeyLevels(ctx: CanvasRenderingContext2D, lines: readonly KeyLine[], v: View, pw: number, ph: number, p: Palette, s: KeyLevelSettings, now: number, zone: string, board: LabelBoard = new LabelBoard()): KeyTag[] {
+export function paintKeyLevels(ctx: CanvasRenderingContext2D, lines: readonly KeyLine[], v: View, pw: number, ph: number, p: Palette, s: KeyLevelSettings, now: number, zone: string, board: LabelBoard = new LabelBoard(), named = false): KeyTag[] {
   const tags: KeyTag[] = [], labels: { text: string; x: number; y: number; rank: number; alpha: number }[] = [];
   if (!lines.length) return tags;
   const halo = p.dark ? 'rgba(0,0,0,0.55)' : 'rgba(255,255,255,0.75)';
@@ -68,6 +85,17 @@ export function paintKeyLevels(ctx: CanvasRenderingContext2D, lines: readonly Ke
     const y = Math.round(v.yOf(l.price, ph)) + 0.5; if (y < -2 || y > ph + 2) continue;
     const x0 = Math.max(-4, v.xOf(l.from, pw)), x1 = Math.min(pw + 4, v.xOf(l.to, pw));
     const end = lineEnd(l), right = l.reached === undefined ? x1 : end === Infinity ? pw + 4 : Math.min(pw + 4, v.xOf(end, pw));
+    if (named) {
+      // Ryuu (2026-12-21): every level a dashed line across the whole chart, named at the right edge by the tag stack (heat-pane.ts), never
+      // a stub that stops where its period ended or where price touched it.
+      // A level of a period before the one under way says which period, so two "Prev. day high" lines never read alike.
+      const older = l.to <= now, code = codeOf(l), rank = rankOf(l) + (older ? OLDER_RANK : 0);
+      ctx.globalAlpha = l.prev ? 0.9 : 0.7;
+      stroke(0, pw, y, DASH[l.period].length ? DASH[l.period] : [6, 3], (l.what === 'high' || l.what === 'low') && l.prev ? 1.5 : 1);
+      const name = older ? `${nameOf(l)} · ${periodDate(l.of, l.period, zone)}` : nameOf(l);
+      tags.push({ key: `${code}|${l.window}`, y, rank, text: code, older, price: l.price, name });
+      continue;
+    }
     if (Math.max(x1, right) < 0 || x0 > pw) continue;
     const width = (l.what === 'high' || l.what === 'low') && l.prev ? 1.5 : 1;
     ctx.globalAlpha = l.prev ? (l.what === 'mid' ? 0.75 : 1) : l.what === 'open' ? 0.9 : 0.65;
@@ -76,7 +104,7 @@ export function paintKeyLevels(ctx: CanvasRenderingContext2D, lines: readonly Ke
     const older = l.reached !== undefined && l.to <= now, code = codeOf(l), rank = rankOf(l) + (older ? OLDER_RANK : 0);
     const text = older ? `${code} ${fmtPrice(l.price)} · ${periodDate(l.of, l.period, zone)}` : `${code} ${fmtPrice(l.price)}`;
     if (s.labels && right - Math.max(0, x0) > 60) labels.push({ text, x: Math.min(pw - 2, right - 2), y, rank, alpha: ctx.globalAlpha });
-    if (s.tags && right >= pw - 1) tags.push({ key: `${code}|${l.window}`, y, rank, text: code, older });
+    if (s.tags && right >= pw - 1) tags.push({ key: `${code}|${l.window}`, y, rank, text: code, older, price: l.price, name: older ? `${nameOf(l)} · ${periodDate(l.of, l.period, zone)}` : nameOf(l) });
   }
   ctx.setLineDash([]);
   ctx.font = '600 10px ui-sans-serif, system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
@@ -111,5 +139,31 @@ export function paintKeyTags(ctx: CanvasRenderingContext2D, tags: readonly KeyTa
     // A name wider than the axis (RVWAP 365D, a long translation) is drawn a little narrower rather than cut at the edge.
     ctx.fillText(tag.text, axisX + 6, y + 0.5, Math.max(12, axisW - 8));
   }
+  ctx.restore();
+}
+
+/**
+ * Ryuu (2026-12-21, owner: the lines at the right edge were "short coloured dashes with no names"): the named tags. Each level stacked by
+ * `stackTags` gets its name in a chip at the plot's right edge and its price in a tag on the axis, both at the row the stack gave it; where a
+ * neighbour pushed it off its own price, a short leader at the plot's edge joins the line to its name. `dropped` levels (only when the axis
+ * cannot hold them all) are counted at the foot, never lost without a word.
+ */
+export function paintNamedTags(ctx: CanvasRenderingContext2D, tags: readonly (KeyTag & { at: number })[], dropped: number, pw: number, ph: number, axisX: number, axisW: number, p: Palette): void {
+  if (!tags.length && !dropped) return;
+  ctx.save();
+  ctx.font = '600 10px ui-sans-serif, system-ui, sans-serif'; ctx.textBaseline = 'middle';
+  for (const tag of tags) {
+    const at = Math.round(tag.at), color = tag.color ?? p.level, name = tag.name ?? tag.text;
+    // The leader: from the line's own height to its row, where the stack moved it.
+    if (Math.abs(tag.at - tag.y) > 1.5) { ctx.strokeStyle = color; ctx.globalAlpha = 0.8; ctx.lineWidth = 1; ctx.setLineDash([]); ctx.beginPath(); ctx.moveTo(pw - 1.5, tag.y); ctx.lineTo(pw - 1.5, at); ctx.stroke(); }
+    ctx.globalAlpha = 1;
+    const w = Math.min(pw * 0.45, ctx.measureText(name).width + 10), x0 = pw - 4 - w;
+    ctx.fillStyle = p.panel; ctx.globalAlpha = 0.9; ctx.fillRect(x0, at - TAG_H / 2, w, TAG_H); ctx.globalAlpha = 1;
+    ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.strokeRect(x0 + 0.5, at - TAG_H / 2 + 0.5, w - 1, TAG_H - 1);
+    ctx.fillStyle = color; ctx.textAlign = 'right'; ctx.fillText(name, pw - 9, at + 0.5, w - 8);
+  }
+  ctx.textAlign = 'left';
+  paintKeyTags(ctx, tags.map(tg => ({ ...tg, y: tg.at, text: tg.price !== undefined ? fmtPrice(tg.price) : tg.text })), axisX, axisW, p);
+  if (dropped) { ctx.fillStyle = p.muted; ctx.textAlign = 'right'; ctx.fillText(t('{n} more levels: zoom in to name them', { n: String(dropped) }), pw - 6, ph - 8); }
   ctx.restore();
 }

@@ -1021,7 +1021,15 @@ async function main(): Promise<void> {
   if (!freeDelayMinutes()) void import('./guide/dom-ladder.ts').then(m => m.mountDom(store, take => { const before = hub.onLivePrints; hub.onLivePrints = live => { before(live); take(live); }; }));
   if (!SECOND_CHART && !EMBEDDED) void Promise.all([import('./wallets/bubbles.ts'), import('./guide/cohort-layers.ts')]).then(([m, c]) => {
     const chart = { plotBox: () => heat.plotBox(), yOfPrice: (p: number) => heat.yOfPrice(p), priceAtY: (y: number) => heat.priceAtY(y), mark: () => store.state.mark.price, coin: () => currentCoin().coin };
-    const layers = c.mountCohortLayers(store, chart, () => hub.liqLevels.matrixStandings());
+    // Ryuu (2026-12-21, owner): the If price gets here table lists the levels the chart names, and stands as a pane under the chart (its ×
+    // switches the table off, as its menu button does).
+    const matrixDock = {
+      add: (root: HTMLElement, head: HTMLElement) => arrange.addStrip({ id: 'ifprice', root, height: 280, min: 120, head, closeLabel: t('Hide If price gets here') }, 'heat'),
+      remove: () => arrange.removeStrip('ifprice'),
+    };
+    const layers = c.mountCohortLayers(store, chart, () => hub.liqLevels.matrixStandings(), () => heat.namedNow, matrixDock);
+    const closeBefore = arrange.onClose;
+    arrange.onClose = id => { if (id === 'ifprice') layers.set('matrix', false); else closeBefore(id); };
     const bubbles = m.mountWalletBubbles(store, chart, { barsOn: () => layers.on('bars') });
     const lampOf = (b: HTMLElement, on: boolean): void => { const st = on ? 'on' : 'off'; if (b.dataset.state !== st) b.dataset.state = st; };
     const w = m.bubblesMenuWords(), wb = el('button', { type: 'button', class: 'led-btn ryuu-flag-wbubbles', textContent: w.title, tip: w.sub });

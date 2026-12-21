@@ -2538,10 +2538,21 @@ html[data-layout^="phone"] .ws-tabs { display: none; }
 .co-matrix, .co-win, .co-strip { pointer-events: auto; position: absolute; background: color-mix(in srgb, var(--panel) 94%, transparent); border: 1px solid var(--line); border-radius: var(--radius); color: var(--text); box-shadow: 0 8px 28px rgb(0 0 0 / .28); }
 .co-matrix { width: 520px; max-width: calc(100% - 16px); font: 11.5px/1.3 var(--mono); }
 .co-mhead { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; border-bottom: 1px solid var(--line); cursor: move; user-select: none; font-family: inherit; }
-.co-mhead b { letter-spacing: .04em; text-transform: uppercase; font-size: 11px; }
+.co-mhead strong, .co-mhead b { letter-spacing: .04em; text-transform: uppercase; font-size: 11px; }
 .co-x { background: none; border: 0; color: var(--muted); font-size: 16px; line-height: 1; cursor: pointer; padding: 0 2px; }
 .co-x:hover { color: var(--text); }
 .co-mbody { max-height: 360px; overflow: auto; }
+/* Ryuu (2026-12-21): the table docked as a pane under the chart (fills the pane, scrolls inside), or floating and folded to its title. */
+.co-matrix.docked { position: static; width: auto; max-width: none; height: 100%; display: flex; flex-direction: column; border-radius: 0; box-shadow: none; border-width: 0; }
+.co-matrix.docked .co-mhead { cursor: grab; }
+.co-matrix.docked .co-mbody { max-height: none; flex: 1; min-height: 0; }
+.co-matrix.folded .co-mbody, .co-matrix.folded .co-foot { display: none; }
+.co-mtools { display: inline-flex; gap: 6px; align-items: center; }
+.co-mtools [hidden] { display: none; }
+.co-table tr.named td { border-top: 1px dashed var(--line); }
+.co-name { font-weight: 700; white-space: nowrap; }
+.co-lvl small { color: var(--muted); }
+.co-named-note { margin: 4px 8px; color: var(--muted); font-size: 10.5px; }
 .co-table { width: 100%; border-collapse: collapse; }
 .co-table th { position: sticky; top: 0; background: var(--panel); color: var(--muted); font-weight: 600; text-align: right; padding: 4px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .co-table td { text-align: right; padding: 3px 6px; white-space: nowrap; border-bottom: 1px solid color-mix(in srgb, var(--line) 50%, transparent); }

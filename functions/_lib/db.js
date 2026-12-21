@@ -106,6 +106,7 @@ export const DEFAULTS = {
   flag_replaypro: 'everyone',
   flag_replayfiles: 'everyone',
   flag_tradfi: 'everyone',
+  flag_namedlevels: 'everyone',
   flag_workspaces: 'everyone',
   flag_nodes: 'everyone',
   flag_bigabsorb: 'everyone',

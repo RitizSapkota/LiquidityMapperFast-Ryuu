@@ -110,7 +110,11 @@ interface BandRun { price: number; t0: number; t1: number; strength: number; bid
 const bandColour = (r: BandRun): string => r.rank < 3 ? '#ffd166' : r.rank < 24 ? (r.bid ? '#2bffb0' : '#3ad8ff') : '#2563c9';
 const heldFor = (ms: number): string => { const m = Math.round(ms / 60_000); return m < 60 ? `${m}m` : m < 2880 ? `${Math.round(m / 60)}h` : `${Math.round(m / 1440)}d`; };
 import { latestCommitted } from '../../shared/persistence.ts';
-import { paintKeyLevels, paintKeyTags, periodDate, placeKeyTags, underTag, type KeyTag } from '../keylevels/paint.ts';
+import { paintKeyLevels, paintKeyTags, paintNamedTags, periodDate, placeKeyTags, TAG_H, underTag, type KeyTag } from '../keylevels/paint.ts';
+import { stackTags } from '../keylevels/tags.ts';
+import { switchedOff } from '../guide/announce.ts';
+/** Ryuu (2026-12-21): every level a full-width line named at the right edge (Office switch `namedlevels`; off: the lines and tags as before). */
+export const namedLevels = (): boolean => !switchedOff('namedlevels');
 import { ANCHOR_REACH_MS, anchorBars, candleStartAt, mergeVwapBars, rollingBarMs, rollingFrom, rollingSeries, sessionsOf, vwapBarMs, vwapBarsOf, vwapSeries, whaleSeries, type RollingState, type VwapBar, type VwapPoint } from '../vwap/vwap.ts';
 import { vwapTargets, type VwapMarketState } from '../vwap/markets.ts';
 import { anchorsOf } from '../vwap/settings.ts';
@@ -1052,6 +1056,8 @@ export class HeatPane {
   #hiddenKey = '';
   /** The tags the key levels want on the price axis this frame. */
   #keyTags: KeyTag[] = [];
+  /** Ryuu (2026-12-21): the levels named at the right edge in the last frame, top to bottom (the If price gets here table lists the same). */
+  namedNow: { name: string; price: number; color: string }[] = [];
   #touchSelect: { start: Pt; at: Pt } | null = null;
   /**
    * Right-button drag: zoom about the press point, from the view as it was at press time; `moved` once it has zoomed, `travelled` once it has gone
@@ -2455,8 +2461,8 @@ export class HeatPane {
     this.#valueTags.push(...this.#paintNodes(ctx, state, pw, ph));
     // Big absorption levels over the candles and the profile's lines, so neither hides a break's cross or a level's name (Tester, 2026-12-20).
     this.#paintBigLevels(ctx, state, pw, ph);
-    this.#keyTags = state.keyLevels.on ? paintKeyLevels(ctx, this.#keyLevelLines(state), v, pw, ph, p, state.keyLevels, pageNow(), this.#keyLevelContext(state).zone, this.#labels) : [];
-    this.#vwapTags = state.vwap.on ? paintVwap(ctx, this.#vwapLines(state), v, pw, ph, p, state.vwap, this.#labels, state.vwap.anchors[currentCoin().coin] ?? []) : [];
+    this.#keyTags = state.keyLevels.on ? paintKeyLevels(ctx, this.#keyLevelLines(state), v, pw, ph, p, state.keyLevels, pageNow(), this.#keyLevelContext(state).zone, this.#labels, namedLevels()) : [];
+    this.#vwapTags = state.vwap.on ? paintVwap(ctx, this.#vwapLines(state), v, pw, ph, p, state.vwap, this.#labels, state.vwap.anchors[currentCoin().coin] ?? [], namedLevels()) : [];
     this.scriptLayer?.(ctx, pw, ph);
     this.#drawTags = this.draw ? paintDrawings(ctx, this.draw, this.drawProjection(), p) : [];
     this.positionsOver?.(ctx, pw, ph);
@@ -2494,9 +2500,12 @@ export class HeatPane {
     const markY = Math.min(ph - 8, Math.max(8, v.yOf(mark, ph))), tf = TIMEFRAMES[state.timeframe] ?? 3_600_000;
     const clockText = mark > 0 && this.#pricePainted(state) && !isPhone() ? countdown(pageNow(), tf) : null, clockBelow = markY + 9 + COUNTDOWN_H <= ph;
     const band = { y0: markY - 9 - (clockText && !clockBelow ? COUNTDOWN_H : 0), y1: markY + 9 + (clockText && clockBelow ? COUNTDOWN_H : 0) };
-    const keyTags = placeKeyTags([...this.#drawTags, ...this.#valueTags, ...this.#keyTags, ...this.#vwapTags], mark > 0 ? [band] : [], ph);
+    const allTags = [...this.#drawTags, ...this.#valueTags, ...this.#keyTags, ...this.#vwapTags], named = namedLevels();
+    const stacked = named ? stackTags(allTags, mark > 0 ? [band] : [], TAG_H, ph) : null;
+    this.namedNow = stacked ? stacked.kept.filter(k => k.price !== undefined).map(k => ({ name: k.name ?? k.text, price: k.price!, color: k.color ?? p.level })) : [];
+    const keyTags = stacked ? stacked.kept.map(k => ({ ...k, y: k.at })) : placeKeyTags(allTags, mark > 0 ? [band] : [], ph);
     for (let q = Math.ceil(v.p0 / pStep) * pStep; q <= v.p1; q += pStep) { const y = v.yOf(q, ph); if (y > 6 && y < ph - 6 && !underTag(keyTags, y) && !(mark > 0 && y > band.y0 && y < band.y1)) ctx.fillText(fmtPrice(q, pStep), axisX + 6, y); }
-    paintKeyTags(ctx, keyTags, axisX, AXIS_W, p);
+    if (stacked) paintNamedTags(ctx, stacked.kept, stacked.dropped, pw, ph, axisX, AXIS_W, p); else paintKeyTags(ctx, keyTags, axisX, AXIS_W, p);
     if (mark > 0) {
       const y = Math.min(ph - 8, Math.max(8, v.yOf(mark, ph)));
       ctx.fillStyle = markColor; ctx.fillRect(axisX + 1, y - 9, AXIS_W - 1, 18);
@@ -5097,7 +5106,7 @@ export class HeatPane {
     const many = new Set([...segments, ...carries].map(x => x.kind)).size > 1, code = (kind: LineKind | 'view', what: string, estimate = false): string => { const text = many && kind !== 'view' ? `${KIND_CODE[kind]} ${what}` : what; return estimate ? `≈ ${text}` : text; };
     const weight = (kind: LineKind | 'view'): number => kind === 'year' ? 1.75 : kind === 'month' ? 1.5 : kind === 'week' ? 1.25 : 1;
     const tags: KeyTag[] = [];
-    const tag = (key: string, price: number, text: string, rank: number, older: boolean): void => { if (s.tags) tags.push({ key: `vp|${key}`, y: v.yOf(price, ph), rank, text, older, color: p.poc }); };
+    const tag = (key: string, price: number, text: string, rank: number, older: boolean): void => { if (s.tags || namedLevels()) tags.push({ key: `vp|${key}`, y: v.yOf(price, ph), rank, text, older, color: p.poc, price, name: text }); };
     const halo = p.dark ? 'rgba(0,0,0,0.55)' : 'rgba(255,255,255,0.75)';
     const line = (x0: number, x1: number, price: number, width: number, dash: number[]): void => {
       const y = Math.round(v.yOf(price, ph)) + 0.5; if (y < -2 || y > ph + 2 || x1 <= x0) return;
@@ -5211,7 +5220,7 @@ export class HeatPane {
           if (this.#labels.claim(box)) { ctx.globalAlpha = 0.85; ctx.fillStyle = p.panel; ctx.fillRect(box.x0, box.y0, w, 14); ctx.globalAlpha = 1; ctx.fillStyle = color; ctx.fillText(text, right - 4, y); break; }
         }
       }
-      if (s.tags) tags.push({ key: `node|${node.kind}|${node.price}`, y: v.yOf(node.price, ph), rank: 4 + (1 - node.strength), text: word, older: node.kind === 'lvn', color });
+      if (s.tags || namedLevels()) tags.push({ key: `node|${node.kind}|${node.price}`, y: v.yOf(node.price, ph), rank: 4 + (1 - node.strength), text: word, older: node.kind === 'lvn', color, price: node.price, name: word });
     }
     ctx.restore(); ctx.globalAlpha = 1; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.font = '11px ui-sans-serif, system-ui, sans-serif';
     return tags;

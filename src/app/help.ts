@@ -58,7 +58,8 @@ export const HELP: Readonly<Record<HelpId, HelpTopic>> = {
     tip: t('Lines where the previous day, week and month traded highest and lowest and halfway between, and where the one under way opened: the levels many traders watch.'),
     body: [t('PDH and PDL are the previous day\'s high and low and PDM the middle of the two; DO is where the day opened, and DH and DL how high and low it has traded so far. W and M stand for the week and the month. A day starts at midnight in the zone you choose (the Volume profile\'s), a week on Monday and a month on the 1st.'),
       t('They come from one market\'s hourly candles, read from the exchange: the market on the chart where the page can read its history, else another market of the coin, named in the panel. The hour under way follows the chart\'s own candles. They reach back about two months.'),
-      t('A previous high, low or middle that the next period never traded through stays on, dotted, until price reaches it.')],
+      t('A previous high, low or middle that the next period never traded through stays on, dotted, until price reaches it.'),
+      t('Every level on the chart runs across the whole chart and has its name and price at the right edge; where many crowd together their names stack one under another, with a short line to their own price. The If price gets here table lists the same levels by name.')],
   },
   replay: {
     title: t('Replay'), guide: 'goto',

@@ -383,6 +383,7 @@ export const SECTIONS: readonly Section[] = [
     blocks: [
       { t: 'p', text: '**Key levels** (Chart deck, or [[K]]) draws the levels many traders watch as lines across the map: the previous day\'s high (PDH), low (PDL) and middle (PDM), where the day opened (DO) and how high and low it has traded so far (DH, DL), and the same for the week and the month, with W or M in front.' },
       { t: 'p', text: 'A day starts at midnight in the zone you choose, a week on Monday and a month on the 1st. A previous high, low or middle that the next period never traded through stays on, dotted, until price reaches it. They come from one market\'s hourly candles, read from the exchange about two months back, and the panel names the market.' },
+      { t: 'p', text: '**Named levels.** Every level on the chart (key levels, VWAPs, the Volume profile\'s values and your own level lines) runs across the whole chart, with its name and price in a tag at the right edge. Where several stand close, the names stack one under another, each with a short line to its own price; none is left out. The **If price gets here** table (Cohorts menu) lists the same levels by name between its percentage rows, and docks as a panel under the chart: drag its title bar among the panels, or float it over the chart and fold it to its title.' },
     ],
   },
   {
