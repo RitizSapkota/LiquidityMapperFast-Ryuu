@@ -2545,6 +2545,9 @@ html[data-layout^="phone"] .ws-tabs { display: none; }
 /* Ryuu (2026-12-21): the table docked as a pane under the chart (fills the pane, scrolls inside), or floating and folded to its title. */
 .co-matrix.docked { position: relative; min-height: 0; overflow: hidden; width: auto; max-width: none; display: flex; flex-direction: column; border-radius: 0; box-shadow: none; border-width: 0; }
 .co-matrix.docked .co-mhead { cursor: grab; }
+/* Docked, the layout's buttons (maximize, menu, ×) stand at the header's right end: the table's own fold and float buttons keep clear of them (review 2026-12-21). */
+.co-matrix.docked .co-mhead.has-tools { padding-right: 80px; }
+html[data-layout^="phone"] .co-matrix.docked .co-mhead.has-tools { padding-right: 10px; }
 .co-matrix.docked .co-mbody { max-height: none; flex: 1; min-height: 0; }
 .co-matrix.folded .co-mbody, .co-matrix.folded .co-foot { display: none; }
 .co-mtools { display: inline-flex; gap: 6px; align-items: center; }
