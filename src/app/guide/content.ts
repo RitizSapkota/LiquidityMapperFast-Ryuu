@@ -108,6 +108,7 @@ export const SECTIONS: readonly Section[] = [
       { t: 'fig', id: 'zoom-time', caption: 'Wheel on the chart: time and price zoom together around the live edge and the current price, which stay put. Candles get wider and the footprint appears.' },
       { t: 'fig', id: 'pan', caption: 'Drag to look around. Once the live candle is off the screen the chart stays where you left it; bring it back into view, or press Live, and it follows again.' },
       { t: 'p', text: 'The panes share the time axis, so what you do to it happens to all of them. Drag the splitters between panes to resize them, and a pane by its grip (⠿) to move it. Sizes and places are remembered.' },
+      { t: 'p', text: '**Placing panels.** Drag a panel by its header to move it: a marker shows where it will land. The flow column, the order book, **News** and the **Watchlist** go to the left or right of the chart, above or under one another; the panes under the chart reorder there, since they share its time axis. **Layouts** keeps an arrangement by name, and **Workspaces** puts up to four charts on screen. On a phone, News and the Watchlist open over the chart instead.' },
     ],
   },
   {
@@ -383,6 +384,7 @@ export const SECTIONS: readonly Section[] = [
     blocks: [
       { t: 'p', text: '**Key levels** (Chart deck, or [[K]]) draws the levels many traders watch as lines across the map: the previous day\'s high (PDH), low (PDL) and middle (PDM), where the day opened (DO) and how high and low it has traded so far (DH, DL), and the same for the week and the month, with W or M in front.' },
       { t: 'p', text: 'A day starts at midnight in the zone you choose, a week on Monday and a month on the 1st. A previous high, low or middle that the next period never traded through stays on, dotted, until price reaches it. They come from one market\'s hourly candles, read from the exchange about two months back, and the panel names the market.' },
+      { t: 'p', text: '**Named levels.** Every level on the chart (key levels, VWAPs, the Volume profile\'s values and your own level lines) runs across the whole chart, with its name and price in a tag at the right edge. Where several stand close, the names stack one under another, each with a short line to its own price; none is left out. The **If price gets here** table (Cohorts menu) lists the same levels by name between its percentage rows, and docks as a panel under the chart: drag its title bar among the panels, or float it over the chart and fold it to its title.' },
     ],
   },
   {
@@ -593,6 +595,7 @@ export const SECTIONS: readonly Section[] = [
         "**Stocks, indexes and commodities.** SP500 (the S&P 500), XYZ100 (100 large US companies, close to the Nasdaq-100), NVDA, AAPL, TSLA, GOLD, SILVER, CL (WTI crude oil) and BRENTOIL are perpetual contracts trade[XYZ] runs on Hyperliquid. Their price is Hyperliquid's, not the stock exchange's, the index's or the futures market's, and the coin button marks them **Hyperliquid perp**. The page shows Hyperliquid's trades, open interest, funding and order book for them, and adds nothing from other exchanges. They trade around the clock: while the stock or futures market is closed, their price follows Hyperliquid's own order book.",
         "**What they do not have.** No liquidation levels or GEX levels (Bitcoin only), and no footprint from Binance's trade files in a replay. Hyperliquid keeps only its newest 5,000 candles of each timeframe (about 17 days of 5-minute candles). Our servers record SP500 and XYZ100; the other seven are not recorded, so their older candles are there only where this browser kept them.",
         "**The markets list.** The coin button opens a list with the kinds of market (crypto, stock indexes, stocks, commodities) and the exchanges on the left. Pick one of each to narrow the list, then search within it.",
+        "**The watchlist.** The Watchlist tab on the right edge lists every market with its price, 24 h change, open interest and 24 h volume in dollars; click a column to sort it. **My list** is the markets you starred (up to 30, kept in this browser), **Top markets** the 30 with the most 24 h volume and **All** every market, narrowed by kind or a search. **Pin open** keeps it open after a reload, beside the chart on a wide screen. The numbers are Hyperliquid's, or Bybit's or Binance's for a coin Hyperliquid does not list, every 30 seconds (60 on a phone); Binance gives no open interest, so its rows show –.",
         'A market that does not list the coin shows as such in the **Venues** picker and cannot be ticked.',
       ] },
     ],

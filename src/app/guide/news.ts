@@ -42,10 +42,38 @@ export function ago(ms: number): string {
 let panel: HTMLElement | null = null;
 let onToggle: (open: boolean) => void = () => {};
 
-export function newsOpen(): boolean { return prefs.open; }
+/**
+ * Ryuu (2026-12-21, owner: "place panels wherever they like"): the page can stand the news in a column beside the map (layout.ts side pane
+ * 'news'), dragged by its header to either side, above or under the flow column or the book, instead of the panel over the chart. `open`
+ * flips the page's switch; `host` is where the feed goes, filled once. Not on a phone, nor with the Office switch `dockpanels` off: the panel
+ * over the chart then, as before.
+ */
+export interface NewsDock { open(on: boolean): void; isOpen(): boolean; host: HTMLElement; usable(): boolean }
+let dock: NewsDock | null = null, docked = false;
+const inColumn = (): boolean => !!dock && dock.usable();
+export function dockNews(d: NewsDock): void { dock = d; }
+/** The page's switch changed (the pane's ×, a layout applied): the feed is filled the first time it opens, and the button follows. */
+export function newsDockChanged(): void {
+  // The column not to be used (the Office switch off): the button follows the panel over the chart.
+  if (!inColumn()) { onToggle(prefs.open); return; }
+  // The panel over the chart open (left so before the column could be used, or opened before the column was set up): the column takes it
+  // over, so the two never stand at once (review 2026-12-21).
+  if (prefs.open) { prefs.open = false; save(); if (panel) panel.hidden = true; dock!.open(true); }
+  const open = dock!.isOpen();
+  if (open && !docked) { docked = true; const p = build(); p.classList.add('in-tab', 'in-col'); p.hidden = false; dock!.host.append(p); p.dispatchEvent(new Event('nw-open')); }
+  onToggle(open);
+}
+
+export function newsOpen(): boolean { return inColumn() ? dock!.isOpen() : prefs.open; }
 /** Called by the toolbar's News button so it can light up. */
 export function watchNews(listener: (open: boolean) => void): void { onToggle = listener; listener(prefs.open); }
 export function toggleNews(force?: boolean): void {
+  if (inColumn()) {
+    const want = force ?? !dock!.isOpen();
+    if (panel) panel.hidden = true;
+    dock!.open(want); newsDockChanged();
+    return;
+  }
   const open = force ?? !prefs.open;
   prefs.open = open; save();
   const existed = panel !== null;
@@ -63,7 +91,11 @@ export function mountNewsIn(host: HTMLElement): void {
   p.dispatchEvent(new Event('nw-open'));
 }
 /** Opens the panel again on load when it was open last time. */
-export function restoreNews(): void { if (prefs.open) toggleNews(true); }
+export function restoreNews(): void {
+  // The panel over the chart left open last time opens in its column now, once (the column's switch is kept by the page from then on).
+  if (inColumn()) { if (prefs.open) { prefs.open = false; save(); dock!.open(true); } newsDockChanged(); return; }
+  if (prefs.open) toggleNews(true);
+}
 
 function place(p: HTMLElement): void {
   const bar = [...document.querySelectorAll<HTMLElement>('#app > .cc-bar, #app > .toolbar')].filter(b => b.offsetHeight > 0).pop();

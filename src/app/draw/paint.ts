@@ -275,7 +275,7 @@ export function paintDrawings(ctx: CanvasRenderingContext2D, draw: DrawControlle
   for (const d of list) {
     if (!inView(d, pr)) continue;
     paintDrawing(ctx, d, pr, p);
-    if (d.kind === 'level') tags.push({ key: `draw|${d.id}`, y: pr.y(d.points[0]!.p), rank: -10, text: fmtPrice(d.points[0]!.p), older: false, color: colorOf(d.style.color, p) });
+    if (d.kind === 'level') tags.push({ key: `draw|${d.id}`, y: pr.y(d.points[0]!.p), rank: -10, text: fmtPrice(d.points[0]!.p), older: false, color: colorOf(d.style.color, p), price: d.points[0]!.p, name: d.text.trim() || t('Your level') });
   }
   ctx.restore();
   return tags;

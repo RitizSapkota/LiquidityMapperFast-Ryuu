@@ -4,6 +4,9 @@ import { paletteOf } from '../theme.ts';
 import { pixelRatio } from '../pixel-ratio.ts';
 import { switchedOff } from './announce.ts';
 import { t } from '../i18n.ts';
+import { isPhone } from '../device.ts';
+import { price as fmtPrice } from '../format.ts';
+import type { CandleRow } from '../types.ts';
 import { onTheWay, standingBelow, type LiqStanding } from '../liq-levels.ts';
 import { setMatrixWants } from '../liq-view.ts';
 import { useCohorts, cohortView, cohortVersion, setCohortCoin, mostly, groupIndex, usd, type CohortView, type Exposure, type Trigger } from './cohort-feed.ts';
@@ -31,7 +34,7 @@ export const PARTS: readonly { key: Part; title: string; sub: string }[] = [
   { key: 'sentiment', title: 'Cohort positioning strip', sub: 'Long / short split of five groups and the liquidations 2 % either side, under the chart.' },
 ];
 const KEY = 'ryuu-cc-cohorts-v1';
-type Saved = Record<Part, boolean> & { mx?: number; my?: number };
+type Saved = Record<Part, boolean> & { mx?: number; my?: number; /** Ryuu (2026-12-21): the table floats over the chart (folded or not) only when asked; else it is a pane under the chart. */ float?: boolean; fold?: boolean; /** On a phone the table starts folded; opened there by a tap. */ phoneOpen?: boolean };
 const STEPS = [10, 7.5, 5, 3, 2, 1, -1, -2, -3, -5, -7.5, -10, -12.5, -15];
 const STRIP = ['printer', 'smart', 'leviathan', 'tidal', 'giga'];
 const LIQ = '#e0a526';
@@ -39,11 +42,12 @@ const LIQ = '#e0a526';
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e;
 }
-const fmtPx = (x: number): string => x.toLocaleString('en-US', { maximumFractionDigits: x >= 1000 ? 0 : x >= 1 ? 2 : 5 });
+// The chart's own price format, so a row reads as the price tag on the axis does (review 2026-12-21: 48,147 here, 48,146.9 there).
+const fmtPx = (x: number): string => fmtPrice(x);
 const sum = (a: readonly { usd: number }[]): number => a.reduce((t, x) => t + x.usd, 0);
 const ago = (t: number): string => { if (!t) return 'reading…'; const m = Math.round((Date.now() - t) / 60_000); return m < 1 ? 'just now' : `${m} min ago`; };
 
-export interface MatrixRow { step: number; price: number; liq: number; coin: number; mostly: { name: string; pct: number } | null; stops: number; tp: number; ratio: number | null; badge: '' | 'Overweight' | 'Extreme' }
+export interface MatrixRow { /** A level named on the chart (Ryuu, 2026-12-21): its name and colour; a plain step has none. */ name?: string; color?: string; step: number; price: number; liq: number; coin: number; mostly: { name: string; pct: number } | null; /** The wallet group behind the stops (Ryuu, 2026-12-21). */ stopsMostly?: { name: string; pct: number } | null; stops: number; tp: number; ratio: number | null; badge: '' | 'Overweight' | 'Extreme' }
 
 /** The If Price Gets Here rows: everything between the price and each level, on that side (exported for the tests). */
 export function matrixRows(v: Pick<CohortView, 'price' | 'liqs' | 'triggers'> & Partial<CohortView>, steps: readonly number[] = STEPS): MatrixRow[] {
@@ -53,7 +57,7 @@ export function matrixRows(v: Pick<CohortView, 'price' | 'liqs' | 'triggers'> & 
     const inRange = (p: number): boolean => s > 0 ? p > px && p <= level : p < px && p >= level;
     const l: Exposure[] = v.liqs.filter(x => inRange(x.price)), t: Trigger[] = v.triggers.filter(x => inRange(x.price));
     const liq = sum(l), stops = sum(t.filter(x => x.kind === 'stop')), tp = sum(t.filter(x => x.kind === 'tp'));
-    rows.push({ step: s, price: level, liq, coin: level ? liq / level : 0, mostly: v.groups ? mostly(v as CohortView, l) : null, stops, tp, ratio: tp ? (liq + stops) / tp : null, badge: '' });
+    rows.push({ step: s, price: level, liq, coin: level ? liq / level : 0, mostly: v.groups ? mostly(v as CohortView, l) : null, stopsMostly: v.groups ? mostly(v as CohortView, t.filter(x => x.kind === 'stop')) : null, stops, tp, ratio: tp ? (liq + stops) / tp : null, badge: '' });
   }
   markBadges(rows);
   return rows;
@@ -78,6 +82,43 @@ export function levelRows(st: LevelStandings, px: number, steps: readonly number
   return rows;
 }
 
+/**
+ * Ryuu (2026-12-21, owner: the table of a reference picture, "1% ≈ $X of net buying"): how many dollars of net taker buying a 1 % move has
+ * taken, measured on this chart's own candles: each candle's move in percent against its net taker dollars (bought minus sold, the venue's
+ * own split of its volume, Binance's here), fitted through zero over the last `keep` candles that carry the split. A measure of the past on
+ * one venue's flow, not a law: none where fewer than `least` candles carry it, or where buying did not go with rising prices. Exported for
+ * the tests.
+ */
+export function netBuyPerPct(candles: readonly CandleRow[], keep = 500, least = 50): { usd: number; bars: number } | null {
+  const rows: [number, number][] = [];
+  for (let i = candles.length - 1; i >= 0 && rows.length < keep; i--) {
+    const c = candles[i]!, open = c[1], close = c[4], quote = c[9], bought = c[10];
+    if (!(open > 0) || !(close > 0) || quote === undefined || bought === undefined || !(quote > 0) || !(bought >= 0) || bought > quote) continue;
+    rows.push([(close / open - 1) * 100, 2 * bought - quote]);
+  }
+  if (rows.length < least) return null;
+  let xy = 0, xx = 0;
+  for (const [r, f] of rows) { xy += r * f; xx += f * f; }
+  if (!(xx > 0) || !(xy > 0)) return null;
+  return { usd: xx / xy, bars: rows.length };
+}
+
+/** A level the chart names at its right edge (heat-pane.ts `namedNow`). */
+export interface NamedLevel { name: string; price: number; color: string }
+/**
+ * Ryuu (2026-12-21, owner: the table and the lines must match one to one): the steps of the table and the chart's named levels in one list,
+ * from the highest price down. A named level's row is computed as a step at its own distance from the price; a step within 0.05 % of a named
+ * level is left out (the name says more). Exported for the tests.
+ */
+export function withNamed(rowsFor: (steps: readonly number[]) => MatrixRow[], named: readonly NamedLevel[], px: number, steps: readonly number[] = STEPS): MatrixRow[] {
+  const at = named.filter(n => n.price > 0 && px > 0 && n.price !== px).map(n => ({ n, step: (n.price / px - 1) * 100 }));
+  const plain = steps.filter(st => !at.some(a => Math.abs(a.step - st) < 0.05));
+  const all = [...plain.map(step => ({ step, n: null as NamedLevel | null })), ...at].sort((a, b) => b.step - a.step);
+  const rows = rowsFor(all.map(x => x.step));
+  all.forEach((x, i) => { const r = rows[i]!; if (x.n) { r.name = x.n.name; r.color = x.n.color; r.price = x.n.price; } });
+  return rows;
+}
+
 /** Density of forced flow per 1 % of move, step by step from the price outwards on each side; badges against that side's average. */
 function markBadges(rows: MatrixRow[]): void {
   for (const dir of [1, -1]) {
@@ -91,15 +132,25 @@ function markBadges(rows: MatrixRow[]): void {
 
 export interface CohortLayers { on(part: Part): boolean; set(part: Part, on: boolean): void }
 
-export function mountCohortLayers(store: Store, chart: RiskChart, levels?: () => LevelStandings | null): CohortLayers {
+/** Ryuu (2026-12-21): where the table docks, a pane under the chart (main.ts hands the layout's `addStrip` / `removeStrip`). */
+export interface MatrixDock { add(root: HTMLElement, head: HTMLElement): void; remove(): void }
+
+export function mountCohortLayers(store: Store, chart: RiskChart, levels?: () => LevelStandings | null, named?: () => readonly NamedLevel[], dock?: MatrixDock): CohortLayers {
   const saved: Saved = (() => { try { return { matrix: false, bars: false, winners: false, sentiment: false, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') } as Saved; } catch { return { matrix: false, bars: false, winners: false, sentiment: false }; } })();
   const write = (): void => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch { /* storage off */ } };
 
   const root = h('div', 'co-layers ryuu-flag-cohortchart');
   const bars = h('canvas', 'co-bars'), legend = h('div', 'co-legend');
-  const matrix = h('section', 'co-matrix'), mHead = h('header', 'co-mhead'), mTitle = h('b'), mClose = h('button', 'co-x', '×'), mBody = h('div', 'co-mbody'), mFoot = h('p', 'co-foot');
+  const matrix = h('section', 'co-matrix'), mHead = h('header', 'co-mhead'), mTitle = h('strong'), mClose = h('button', 'co-x', '×'), mBody = h('div', 'co-mbody'), mFoot = h('p', 'co-foot');
   mClose.type = 'button'; mClose.title = t('Hide If price gets here'); mClose.onclick = () => set('matrix', false);
-  mHead.append(mTitle, mClose); matrix.append(mHead, mBody, mFoot);
+  // Ryuu (2026-12-21, owner: the table "floating over the chart and covering it"): docked as a pane under the chart unless asked to float;
+  // floating, it folds to its title bar.
+  const mFloat = h('button', 'co-x co-float'), mFold = h('button', 'co-x co-fold');
+  mFloat.type = 'button'; mFold.type = 'button';
+  mFloat.onclick = () => { saved.float = !saved.float; write(); placeMatrix(); };
+  mFold.onclick = () => { if (isPhone()) saved.phoneOpen = !saved.phoneOpen; else saved.fold = !saved.fold; write(); placeMatrix(); };
+  const mTools = h('span', 'co-mtools'); mTools.append(mFold, mFloat, mClose);
+  mHead.append(mTitle, mTools); matrix.append(mHead, mBody, mFoot);
   const win = h('section', 'co-win'), wHead = h('header', 'co-whead'), wCanvas = h('canvas', 'co-wchart'), wFoot = h('p', 'co-foot');
   win.append(wHead, wCanvas, wFoot);
   const strip = h('section', 'co-strip');
@@ -108,7 +159,7 @@ export function mountCohortLayers(store: Store, chart: RiskChart, levels?: () =>
 
   // The matrix moves by its header; where it was left is kept.
   mHead.onpointerdown = e => {
-    if ((e.target as HTMLElement).closest('button')) return;
+    if ((e.target as HTMLElement).closest('button') || docked) return;
     const r = matrix.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
     mHead.setPointerCapture(e.pointerId);
     const move = (ev: PointerEvent): void => { saved.mx = ev.clientX - dx - chart.plotBox().left; saved.my = ev.clientY - dy - chart.plotBox().top; place(); };
@@ -120,12 +171,33 @@ export function mountCohortLayers(store: Store, chart: RiskChart, levels?: () =>
   const any = (): boolean => saved.matrix || saved.bars || saved.winners || saved.sentiment;
   const live = (): boolean => any() && !switchedOff('cohortchart');
 
+  // Docked: the table is the layout's pane (its header drags it among the panes under the chart, the layout's × closes it).
+  let docked = false, dockHead: HTMLElement | null = null;
+  function placeMatrix(): void {
+    // A phone has no room for a pane under the chart: there the table floats, folded to its title bar until it is opened.
+    const phone = isPhone(), want = !!dock && saved.matrix && live() && !saved.float && !phone && !switchedOff('namedlevels');
+    if (want !== docked) {
+      docked = want;
+      // Docked, the layout dresses a header of its own (its grip, its buttons, its drag): a fresh one each time, taken away whole when the
+      // table floats again, so nothing of the layout's stays on the floating table (review 2026-12-21).
+      if (docked) { dockHead = h('header', 'co-mhead'); dockHead.append(mTitle, mTools); mHead.replaceWith(dockHead); matrix.classList.add('docked'); matrix.style.left = ''; matrix.style.top = ''; dock!.add(matrix, dockHead); }
+      else { dock?.remove(); if (dockHead) { mHead.append(mTitle, mTools); dockHead.replaceWith(mHead); dockHead = null; } matrix.classList.remove('docked'); root.insertBefore(matrix, win); }
+    }
+    const fold = phone ? saved.phoneOpen !== true : !!saved.fold;
+    matrix.classList.toggle('folded', !docked && fold);
+    mFloat.textContent = docked ? '⇱' : '⇲'; mFloat.title = docked ? t('Float the table over the chart') : t('Dock the table under the chart');
+    mFold.hidden = docked; mFold.textContent = fold ? '▢' : '_'; mFold.title = fold ? t('Open the table') : t('Fold the table to its title'); mFloat.hidden = phone;
+    mClose.hidden = docked;
+  }
+
   function place(): void {
     const b = chart.plotBox();
     root.style.left = `${b.left}px`; root.style.top = `${b.top}px`; root.style.width = `${b.width}px`; root.style.height = `${b.height}px`;
     const mw = matrix.offsetWidth || 470, mh = matrix.offsetHeight || 300;
-    const x = Math.max(0, Math.min(b.width - mw, saved.mx ?? 12)), y = Math.max(0, Math.min(b.height - mh, saved.my ?? 40));
-    matrix.style.left = `${x}px`; matrix.style.top = `${y}px`;
+    if (!docked) {
+      const x = Math.max(0, Math.min(b.width - mw, saved.mx ?? 12)), y = Math.max(0, Math.min(b.height - mh, saved.my ?? 40));
+      matrix.style.left = `${x}px`; matrix.style.top = `${y}px`;
+    }
     win.style.bottom = `${saved.sentiment ? 44 : 10}px`;
   }
 
@@ -177,29 +249,44 @@ export function mountCohortLayers(store: Store, chart: RiskChart, levels?: () =>
     mTitle.textContent = `${t('If price gets here')} · ${coin}`;
     const fromLevels = !!st && !!(st.liq || st.stops || st.takes) && px > 0;
     if (!fromLevels && (!v || !v.price)) { mBody.replaceChildren(h('p', 'co-empty', t('Reading the levels…'))); mFoot.textContent = ''; return; }
-    const rows = fromLevels ? levelRows(st!, px) : matrixRows(v!);
+    const list = named?.() ?? [], base = fromLevels ? px : v!.price;
+    const rows = withNamed(steps => fromLevels ? levelRows(st!, px, steps) : matrixRows(v!, steps), list, base);
     // Which wallet group stands behind the liquidations of each row, where the groups are read (cohort-feed.ts): the levels have no names.
-    if (fromLevels && v?.price && v.groups) { const named = matrixRows(v); rows.forEach((r, i) => { r.mostly = named[i]?.mostly ?? null; }); }
+    if (fromLevels && v?.price && v.groups) { const byGroup = matrixRows(v, rows.map(r => r.step)); rows.forEach((r, i) => { r.mostly = byGroup[i]?.mostly ?? null; r.stopsMostly = byGroup[i]?.stopsMostly ?? null; }); }
+    // The net buying (or selling) a move that far has taken, from this chart's own candles, and how much of it the forced orders on the way pay back.
+    const perPct = netBuyPerPct(store.state.candles);
     const tb = h('table', 'co-table'), head = h('tr');
-    for (const c of [t('Level'), t('Price'), t('Liq $'), t('Liq coin'), t('Mostly'), t('Stops'), t('TP'), t('Ratio'), '']) head.append(h('th', '', c));
+    for (const c of [t('Level'), '%', t('Price'), t('Liq $'), t('Liq coin'), t('Mostly'), t('Stops'), t('Mostly'), t('TP'), t('To reach'), t('Pays back'), t('Ratio'), '']) head.append(h('th', '', c));
     tb.append(head);
-    const coinFmt = (n: number): string => n >= 100 ? n.toLocaleString('en-US', { maximumFractionDigits: 0 }) : n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+    const coinFmt = (n: number): string => n > 0 && n < 0.01 ? '<0.01' : n >= 100 ? n.toLocaleString('en-US', { maximumFractionDigits: 0 }) : n.toLocaleString('en-US', { maximumFractionDigits: 2 });
     const badgeWord = (b: MatrixRow['badge']): string => b === 'Extreme' ? t('Extreme') : t('Overweight');
     rows.forEach((r, i) => {
-      if (i > 0 && rows[i - 1]!.step > 0 && r.step < 0) { const now = h('tr', 'co-now'), td = h('td', '', t('Price now {price}', { price: fmtPx(px) })); td.colSpan = 9; now.append(td); tb.append(now); }
-      const tr = h('tr', r.step > 0 ? 'up' : 'down');
-      tr.append(h('td', 'co-lvl', `${r.step > 0 ? '+' : '−'}${Math.abs(r.step)}%`), h('td', '', fmtPx(r.price)), h('td', 'co-liq', r.liq ? usd(r.liq) : '–'), h('td', '', r.liq ? coinFmt(r.coin) : '–'),
-        h('td', 'co-who', r.mostly ? `${r.mostly.name} ${r.mostly.pct}%` : '–'), h('td', 'co-stop', r.stops ? usd(r.stops) : '–'), h('td', 'co-tp', r.tp ? usd(r.tp) : '–'),
+      if (i > 0 && rows[i - 1]!.step > 0 && r.step < 0) { const now = h('tr', 'co-now'), td = h('td', '', t('Price now {price}', { price: fmtPx(px) })); td.colSpan = 13; now.append(td); tb.append(now); }
+      const tr = h('tr', `${r.step > 0 ? 'up' : 'down'}${r.name ? ' named' : ''}`);
+      const pct = `${r.step > 0 ? '+' : '−'}${r.name ? Math.abs(r.step).toFixed(2) : Math.abs(r.step)}%`, lvl = h('td', 'co-lvl');
+      if (r.name) { const nm = h('b', 'co-name', r.name); if (r.color) nm.style.color = r.color; lvl.append(nm); }
+      const reach = perPct ? Math.abs(r.step) * perPct.usd : 0, pays = reach && r.liq + r.stops > 0 ? (r.liq + r.stops) / reach : null;
+      tr.append(lvl, h('td', 'co-pct', pct), h('td', '', fmtPx(r.price)), h('td', 'co-liq', r.liq ? usd(r.liq) : '–'), h('td', '', r.liq ? coinFmt(r.coin) : '–'),
+        h('td', 'co-who', r.mostly ? `${r.mostly.name} ${r.mostly.pct}%` : '–'), h('td', 'co-stop', r.stops ? usd(r.stops) : '–'),
+        h('td', 'co-who', r.stopsMostly ? `${r.stopsMostly.name} ${r.stopsMostly.pct}%` : '–'), h('td', 'co-tp', r.tp ? usd(r.tp) : '–'),
+        h('td', 'co-reach', reach ? `≈${usd(reach)}` : '–'), h('td', '', pays === null ? '–' : pays < 0.01 ? '<0.01×' : `${pays.toFixed(2)}×`),
         h('td', '', r.ratio == null ? (r.liq + r.stops ? t('no TP') : '–') : `${r.ratio.toFixed(1)}×`));
-      const badge = h('td'); if (r.badge) badge.append(h('span', `co-badge ${r.badge.toLowerCase()}`, badgeWord(r.badge))); tr.append(badge);
+      const badge = h('td'); badge.append(r.badge ? h('span', `co-badge ${r.badge.toLowerCase()}`, badgeWord(r.badge)) : h('span', 'co-badge neutral', t('Neutral'))); tr.append(badge);
       tb.append(tr);
     });
     mBody.replaceChildren(tb);
+    if (list.length) mBody.append(h('p', 'co-named-note', t('Named rows are the levels drawn and named at the chart\'s right edge.')));
     const rules = t('Running totals from the price to each level. Ratio: (liquidations + stops) ÷ take profits. Overweight / Extreme: 2× / 4× the average dollars per 1 % of move on that side.');
     const source = fromLevels
       ? `${t('From the chart\'s liquidation, stop and take-profit levels (the traders chosen in Liq levels).')}${st!.stops && st!.takes ? '' : ` ${t('Stops and take profits come with Plus, once they are read.')}`}${v?.groups ? ` ${t('Mostly: the Hyperliquid wallet group behind the liquidations.')}` : ''}`
       : t('The 30 largest accounts of each Hyperliquid wallet group ({read} of {total} read).', { read: String(v!.accountsRead), total: String(v!.accountsTotal) });
-    mFoot.textContent = `${rules} ${source} ${t('A read of the levels, not a forecast. Not financial advice.')}`;
+    const reachRule = perPct
+      ? t('To reach: the net taker buying (above) or selling (below) a move that far has taken, from this chart\'s last {n} {tf} candles on Binance (it changes with the timeframe). Pays back: (liquidations + stops) ÷ To reach.', { n: String(perPct.bars), tf: store.state.timeframe })
+      : t('To reach and Pays back wait for candles that carry the taker buys (Binance).');
+    mFoot.textContent = `${rules} ${reachRule} ${source} ${t('A read of the levels, not a forecast. Not financial advice.')}`;
+    // The line under the table, as the reference keeps it in view: whose liquidations stand where, and the size of a 1 % move in dollars.
+    const lead = h('p', 'co-mlead', `${t('Shorts above, longs below')}${perPct ? ` · ${t('1% ≈ {usd} of net buying', { usd: usd(perPct.usd) })} (${store.state.timeframe})` : ''}`);
+    mBody.append(lead);
   }
 
   function paintWinners(v: CohortView | null): void {
@@ -252,7 +339,7 @@ export function mountCohortLayers(store: Store, chart: RiskChart, levels?: () =>
     root.hidden = false;
     setCohortCoin(chart.coin(), chart.mark);
     const b = chart.plotBox(), v = cohortView(), ver = cohortVersion();
-    place();
+    placeMatrix(); place();
     bars.hidden = !saved.bars; legend.hidden = !saved.bars; matrix.hidden = !saved.matrix; win.hidden = !saved.winners; strip.hidden = !saved.sentiment;
     if (saved.bars) {
       const key = `${b.left}|${b.top}|${b.width}|${b.height}|${Math.round(chart.yOfPrice(v?.price || 1))}|${Math.round(chart.yOfPrice((v?.price || 1) * 1.01))}|${ver}|${store.state.theme}`;
@@ -270,11 +357,14 @@ export function mountCohortLayers(store: Store, chart: RiskChart, levels?: () =>
   const run = (): void => {
     if (live()) { stopFeed ??= useCohorts(() => { /* painted on the next frame */ }); if (!raf) raf = requestAnimationFrame(frame); }
     else { if (stopFeed) { stopFeed(); stopFeed = null; } root.hidden = true; }
+    placeMatrix();
     lastKey = ''; lastVersion = -1;
   };
   function set(part: Part, on: boolean): void { saved[part] = on; write(); run(); }
   // The owner's switch can arrive after the chart opens: look again now and then.
   setInterval(() => { if (any() && (live() !== !!stopFeed)) run(); }, 3000);
+  // The Office switch for the named levels arrives a moment after the page starts, and may change: the table docks or floats with it.
+  new MutationObserver(() => placeMatrix()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-ryuu-off'] });
   run();
   return { on: part => saved[part], set };
 }

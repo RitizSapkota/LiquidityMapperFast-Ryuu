@@ -74,7 +74,7 @@ export const vwapColor = (line: VwapLine, s: Pick<VwapSettings, 'colors'>, p: Pa
  * sells thin and solid in the buy and sell colours (no axis tags: the axis is full enough); the name and price at the right end of the ones
  * running to now. Returns the tags wanted on the price axis (placed with the key levels' tags).
  */
-export function paintVwap(ctx: CanvasRenderingContext2D, lines: readonly VwapLine[], v: View, pw: number, ph: number, p: Palette, s: VwapSettings, board: LabelBoard = new LabelBoard(), anchors: readonly Pick<Anchor, 'id' | 'color'>[] = []): KeyTag[] {
+export function paintVwap(ctx: CanvasRenderingContext2D, lines: readonly VwapLine[], v: View, pw: number, ph: number, p: Palette, s: VwapSettings, board: LabelBoard = new LabelBoard(), anchors: readonly Pick<Anchor, 'id' | 'color'>[] = [], named = false): KeyTag[] {
   const tags: KeyTag[] = [];
   if (!lines.length) return tags;
   const halo = p.dark ? 'rgba(0,0,0,0.55)' : 'rgba(255,255,255,0.75)';
@@ -129,8 +129,8 @@ export function paintVwap(ctx: CanvasRenderingContext2D, lines: readonly VwapLin
     }
     if (!line.live) continue;
     const last = line.points[line.points.length - 1]!, y = v.yOf(last.vwap, ph), code = line.name ?? vwapCode(line), rank = rankOf(line);
-    if (s.labels && v.xOf(last.t, pw) <= pw + 4 && v.xOf(last.t, pw) > 40) labels.push({ text: `${code} ${fmtPrice(last.vwap)}`, y, rank, color });
-    if (s.tags && !whale(line)) tags.push({ key: `vwap|${line.key}`, y, rank, text: line.tag ?? code, older: false, color });
+    if (s.labels && !named && v.xOf(last.t, pw) <= pw + 4 && v.xOf(last.t, pw) > 40) labels.push({ text: `${code} ${fmtPrice(last.vwap)}`, y, rank, color });
+    if ((s.tags || named) && !whale(line)) tags.push({ key: `vwap|${line.key}`, y, rank, text: line.tag ?? code, older: false, color, price: last.vwap, name: code });
   }
   ctx.setLineDash([]); ctx.globalAlpha = 1;
   // The names at the right edge, the session's first; one that would cover another is left out.

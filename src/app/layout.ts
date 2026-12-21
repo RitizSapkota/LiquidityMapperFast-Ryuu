@@ -60,7 +60,7 @@ export class Layout {
   /** Which side pane is where, and how wide each column is (null: it follows the window, as the stylesheet sizes it). */
   #plan: DockPlan;
   /** Which of the side panes are open (the page's switches). */
-  #shown: Record<SidePaneId, boolean> = { cvd: true, book: true };
+  #shown: Record<SidePaneId, boolean> = { cvd: true, book: true, news: false, watch: false };
   /**
    * The side columns folded to their edge tabs to leave the map its plot (`chooseFold`, Karl 2026-11-03: "let desktop minimize side panes if
    * needed"). Not a switch and not the plan: nothing of it is saved, so a narrow window never rewrites a wide one's layout.
@@ -219,9 +219,9 @@ export class Layout {
   /** The side panes laid out: open by the page's switches and not in a folded column. */
   #visible(): Record<SidePaneId, boolean> {
     // A maximized chart takes the whole screen: the flow column and the book are folded away with it (Karl, 2026-11-17), not closed.
-    if (this.#max !== null) return { cvd: false, book: false };
+    if (this.#max !== null) return { cvd: false, book: false, news: false, watch: false };
     const folded = (id: SidePaneId): boolean => this.#folded.has(sideOf(this.#plan, id));
-    return { cvd: this.#shown.cvd && !folded('cvd'), book: this.#shown.book && !folded('book') };
+    return { cvd: this.#shown.cvd && !folded('cvd'), book: this.#shown.book && !folded('book'), news: this.#shown.news && !folded('news'), watch: this.#shown.watch && !folded('watch') };
   }
   /** Which columns the rule folds at this window, the page's switches and its map's columns (none on a phone, or before `plotAt`). */
   #foldRule(): Side[] {
@@ -238,6 +238,8 @@ export class Layout {
   /** Fold what the rule folds (unless a folded tab was pressed and the rule still wants it); true when that changed. */
   #refold(): boolean {
     const rule = this.#foldRule();
+    const asked = this.#askedShow;
+    if (asked !== null && this.#shown[asked]) { this.#askedShow = null; if (rule.includes(sideOf(this.#plan, asked))) this.#foldOff = true; }
     if (!rule.length) this.#foldOff = false;
     const before = [...this.#folded].sort().join();
     this.#folded = new Set(this.#foldOff ? [] : rule);
@@ -264,6 +266,16 @@ export class Layout {
    * the Book dragged to 500 px at 1,500 left the map 285 px; the Flow folded gives it 556). The column dragged is the person's choice: when
    * it is the one the rule would fold, it stays open, as when its folded tab is pressed.
    */
+  /**
+   * A pane opened by its own button elsewhere on the page (the Watchlist's tab, the News button): asked for by name, so it shows even where its
+   * column is folded to leave the map room, as when its folded tab is pressed.
+   */
+  showAnyway(id: SidePaneId): void {
+    // The page's switch may reach `sides` a frame later: the wish waits for it there (`#refold`).
+    this.#askedShow = id;
+    if (this.#shown[id]) this.#relayout();
+  }
+  #askedShow: SidePaneId | null = null;
   #afterDrag(side: Side): void {
     if (this.#foldRule().includes(side)) this.#foldOff = true;
     this.#relayout();
@@ -274,10 +286,21 @@ export class Layout {
    * holds (a pane that was closed keeps its place); one that holds none is not there. All instant: nothing is rebuilt, a pane or a column that
    * is not shown is simply not laid out.
    */
+  /**
+   * Panes that cannot be opened in a column now (News and the Watchlist with the Office's "Panels in the columns" switch off: they open over the
+   * chart instead) get no edge tab: a tab that opens nothing (Tester, 2026-12-21).
+   */
+  #unavailable = new Set<SidePaneId>();
+  setAvailable(id: SidePaneId, on: boolean): void {
+    if (on === !this.#unavailable.has(id)) return;
+    if (on) this.#unavailable.delete(id); else this.#unavailable.add(id);
+    this.#renderSides();
+  }
+
   sides(shown: Readonly<Record<SidePaneId, boolean>>): void {
     // A side pane opened or closed (its switch, [ or ]) gives the screen back, so that what was asked for is seen.
-    if (this.#max !== null && (shown.cvd !== this.#shown.cvd || shown.book !== this.#shown.book)) this.#setMax(null);
-    this.#shown = { cvd: shown.cvd, book: shown.book };
+    if (this.#max !== null && (shown.cvd !== this.#shown.cvd || shown.book !== this.#shown.book || shown.news !== this.#shown.news || shown.watch !== this.#shown.watch)) this.#setMax(null);
+    this.#shown = { cvd: shown.cvd, book: shown.book, news: shown.news, watch: shown.watch };
     this.#renderSides();
   }
 
@@ -298,7 +321,7 @@ export class Layout {
         pane.root.style.flex = open.length > 1 && !isPhone() ? `${this.#plan.weights[id] ?? 1} 1 0px` : '';
         if (vis[id]) above = id;
       }
-      const closed = list.filter(id => !vis[id]);
+      const closed = list.filter(id => !vis[id] && !this.#unavailable.has(id));
       this.#railTabs(side, closed, this.#folded.has(side) ? closed.filter(id => this.#shown[id]) : []);
       nodes.push(this.#rails[side]);
       // Only what is out of place is moved: a pane taken out of the page and put back loses what it scrolls and what it has focused.

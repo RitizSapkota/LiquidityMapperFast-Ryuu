@@ -484,11 +484,40 @@ async function main(): Promise<void> {
     // The Scripts pane's close switches off the scripts drawn in it, not Scripts: the scripts on the map go on (`ScriptPane.switchOffPane`).
     { id: 'script', root: script.root, height: 220, min: 60, head: script.header, closeLabel: t('Switch off the scripts in this panel (they stay in Scripts…)') },
   ];
+  // Ryuu (2026-12-21, owner: "place panels wherever they like"): the News feed as a pane of a column beside the map (guide/news.ts `dockNews`),
+  // dragged by its header to either side, over or under the flow column and the book. Not on a phone, in a pane of the Desk, or with the Office
+  // switch `dockpanels` off: the panel over the chart then, as before.
+  const newsHead = el('div', { class: 'news-col-head' }, el('strong', { textContent: t('News') }));
+  const newsBody = el('div', { class: 'news-col-body' });
+  const newsCol = el('section', { class: 'news-col', ariaLabel: t('News') }, newsHead, newsBody);
+  const newsDocked = (): boolean => !EMBEDDED && !SECOND_CHART && !isPhone() && !switchedOff('dockpanels');
+  // The watchlist the same way (guide/watchlist.ts `dockWatchlist`), at the left by default; with its own Office switch off it is the old panel.
+  const watchHead = el('div', { class: 'news-col-head' }, el('strong', { textContent: t('Watchlist') }));
+  const watchBody = el('div', { class: 'news-col-body watch-col-body' });
+  const watchCol = el('section', { class: 'news-col watch-col', ariaLabel: t('Watchlist') }, watchHead, watchBody);
+  const watchDocked = (): boolean => newsDocked() && !switchedOff('watchlist');
   const arrange = new Layout(main, chart, { left: flowCol, right: side }, strip, [
     // The folded column's strip stands alone, so its tabs name the column (Flow by venue, Flow by size: 2026-12-04); the header's keys sit under it.
     { id: 'cvd', root: cvd.root, head: cvd.controls, title: t('Flow'), views: [{ id: 'flow', title: t('Flow by venue') }, { id: 'sizes', title: t('Flow by size') }, { id: 'trades', title: t('Tape') }] },
     { id: 'book', root: ladder.root, head: ladder.controls, title: t('Order Book') },
+    { id: 'news', root: newsCol, head: newsHead, title: t('News') },
+    { id: 'watch', root: watchCol, head: watchHead, title: t('Watchlist') },
   ]);
+  void import('./guide/watchlist.ts').then(m => {
+    m.dockWatchlist({ open: on => { store.set({ show: { ...store.state.show, watch: on } }); if (on) arrange.showAnyway('watch'); }, isOpen: () => store.state.show.watch, host: watchBody, usable: watchDocked });
+    let was = store.state.show.watch;
+    store.subscribe(() => { if (store.state.show.watch !== was) { was = store.state.show.watch; m.watchDockChanged(); } });
+    new MutationObserver(() => m.watchDockChanged()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-ryuu-off'] });
+    m.watchDockChanged();
+  });
+  void import('./guide/news.ts').then(m => {
+    m.dockNews({ open: on => { store.set({ show: { ...store.state.show, feed: on } }); if (on) arrange.showAnyway('news'); }, isOpen: () => store.state.show.feed, host: newsBody, usable: newsDocked });
+    let was = store.state.show.feed;
+    store.subscribe(() => { if (store.state.show.feed !== was) { was = store.state.show.feed; m.newsDockChanged(); } });
+    m.newsDockChanged();
+    // The Office switches arrive a moment after the page starts: the columns follow them.
+    new MutationObserver(() => { layout(); m.newsDockChanged(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-ryuu-off'] });
+  });
   // What the person does to the layout (layouts/actions.ts): the layouts panel, a pane's close button and the edge tab of a closed side pane (the Panels row in the top bar flips the same switches).
   const layouts = new LayoutActions(store, {
     arrangement: () => arrange.arrangement(), apply: a => arrange.apply(a), defaults: () => arrange.defaults(), swapSides: () => arrange.swapSides(),
@@ -1021,7 +1050,15 @@ async function main(): Promise<void> {
   if (!freeDelayMinutes()) void import('./guide/dom-ladder.ts').then(m => m.mountDom(store, take => { const before = hub.onLivePrints; hub.onLivePrints = live => { before(live); take(live); }; }));
   if (!SECOND_CHART && !EMBEDDED) void Promise.all([import('./wallets/bubbles.ts'), import('./guide/cohort-layers.ts')]).then(([m, c]) => {
     const chart = { plotBox: () => heat.plotBox(), yOfPrice: (p: number) => heat.yOfPrice(p), priceAtY: (y: number) => heat.priceAtY(y), mark: () => store.state.mark.price, coin: () => currentCoin().coin };
-    const layers = c.mountCohortLayers(store, chart, () => hub.liqLevels.matrixStandings());
+    // Ryuu (2026-12-21, owner): the If price gets here table lists the levels the chart names, and stands as a pane under the chart (its ×
+    // switches the table off, as its menu button does).
+    const matrixDock = {
+      add: (root: HTMLElement, head: HTMLElement) => arrange.addStrip({ id: 'ifprice', root, height: 280, min: 120, head, closeLabel: t('Hide If price gets here') }),
+      remove: () => arrange.removeStrip('ifprice'),
+    };
+    const layers = c.mountCohortLayers(store, chart, () => hub.liqLevels.matrixStandings(), () => heat.namedNow, matrixDock);
+    const closeBefore = arrange.onClose;
+    arrange.onClose = id => { if (id === 'ifprice') layers.set('matrix', false); else closeBefore(id); };
     const bubbles = m.mountWalletBubbles(store, chart, { barsOn: () => layers.on('bars') });
     const lampOf = (b: HTMLElement, on: boolean): void => { const st = on ? 'on' : 'off'; if (b.dataset.state !== st) b.dataset.state = st; };
     const w = m.bubblesMenuWords(), wb = el('button', { type: 'button', class: 'led-btn ryuu-flag-wbubbles', textContent: w.title, tip: w.sub });
@@ -1243,7 +1280,8 @@ async function main(): Promise<void> {
     if (positions && positionsPane && positionsJoined) positionsPane.root.hidden = !positions.shown;
     // The two side panels vanish and return at once: nothing is rebuilt, a hidden column is simply not laid out (a closed one leaves an edge tab).
     // A phone's Tape tab shows the column's list with the column switched off too (its Flow tab goes with the switch): there it stays in the page.
-    arrange.sides({ cvd: s.show.cvd || isPhone(), book: s.show.book });
+    arrange.setAvailable('news', newsDocked()); arrange.setAvailable('watch', watchDocked());
+    arrange.sides({ cvd: s.show.cvd || isPhone(), book: s.show.book, news: s.show.feed && newsDocked(), watch: s.show.watch && watchDocked() });
     arrange.rebuild();
     arrange.refreshPaneItems();
     syncMapMax();

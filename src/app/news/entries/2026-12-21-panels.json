@@ -1,0 +1,19 @@
+{
+ "id": "2026-12-21-panels",
+ "date": "2026-12-21",
+ "kind": "new",
+ "text": {
+  "en": "Place panels where you like: drag News and the Watchlist by their header into the columns beside the chart, left or right, above or under the flow column and the order book, as the order book and flow already could. They stay where you leave them. On a phone they open over the chart.",
+  "de": "Panels nach Wunsch platzieren: Zieh News und die Watchlist an ihrer Kopfzeile in die Spalten neben dem Chart, links oder rechts, über oder unter die Flow-Spalte und das Orderbuch. Sie bleiben, wo du sie lässt. Auf dem Handy öffnen sie sich über dem Chart.",
+  "es": "Coloca los paneles donde quieras: arrastra Noticias y la Watchlist por su cabecera a las columnas junto al gráfico, a la izquierda o a la derecha, encima o debajo de la columna de flujo y del libro de órdenes. Se quedan donde los dejes. En el móvil se abren sobre el gráfico.",
+  "fr": "Placez les panneaux où vous voulez : faites glisser Actualités et la Watchlist par leur en-tête dans les colonnes à côté du graphique, à gauche ou à droite, au-dessus ou au-dessous de la colonne de flux et du carnet d’ordres. Ils restent où vous les laissez. Sur un téléphone, ils s’ouvrent par-dessus le graphique.",
+  "it": "Disponi i pannelli dove vuoi: trascina Notizie e la Watchlist dalla loro intestazione nelle colonne accanto al grafico, a sinistra o a destra, sopra o sotto la colonna del flusso e il book degli ordini. Restano dove li lasci. Sul telefono si aprono sopra il grafico.",
+  "ja": "パネルを好きな場所に：ニュースとウォッチリストをヘッダーでドラッグし、チャート横の列の左右、フロー列や板の上下に置けます。置いた場所に残ります。スマホではチャートの上に開きます。",
+  "ko": "패널을 원하는 곳에: 뉴스와 워치리스트를 헤더로 끌어 차트 옆 열의 왼쪽이나 오른쪽, 플로우 열과 호가창의 위나 아래에 두세요. 둔 자리에 그대로 남습니다. 휴대폰에서는 차트 위에 열립니다.",
+  "pt": "Posicione os painéis onde quiser: arraste Notícias e a Watchlist pelo cabeçalho para as colunas ao lado do gráfico, à esquerda ou à direita, acima ou abaixo da coluna de fluxo e do livro de ofertas. Eles ficam onde você os deixar. No celular, abrem sobre o gráfico.",
+  "ru": "Ставьте панели куда удобно: перетащите Новости и Список наблюдения за заголовок в колонки рядом с графиком, слева или справа, над или под колонкой потока и стаканом. Они остаются там, где вы их оставили. На телефоне они открываются поверх графика.",
+  "tr": "Panelleri istediğiniz yere koyun: Haberler'i ve İzleme listesini başlığından sürükleyip grafiğin yanındaki sütunlara, sola ya da sağa, akış sütununun ve emir defterinin üstüne ya da altına yerleştirin. Bıraktığınız yerde kalırlar. Telefonda grafiğin üzerinde açılırlar.",
+  "uk": "Ставте панелі куди зручно: перетягніть Новини і Список спостереження за заголовок у колонки поруч із графіком, ліворуч або праворуч, над або під колонкою потоку і стаканом. Вони лишаються там, де ви їх залишили. На телефоні вони відкриваються поверх графіка.",
+  "zh": "面板随你摆放：按住标题栏把新闻和自选列表拖到图表旁的列中，左侧或右侧，资金流列和订单簿的上方或下方。放在哪里就留在哪里。在手机上它们会覆盖在图表上打开。"
+ }
+}

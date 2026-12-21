@@ -1,0 +1,19 @@
+{
+ "id": "2026-12-21-named-levels",
+ "date": "2026-12-21",
+ "kind": "new",
+ "text": {
+  "en": "Named levels: every level on the chart runs across it with its name and price at the right edge, and crowded names stack instead of disappearing. The If price gets here table lists the same levels by name and docks under the chart instead of covering it. Not financial advice.",
+  "de": "Benannte Levels: Jedes Level läuft über den ganzen Chart, mit Name und Preis am rechten Rand; gedrängte Namen stapeln sich, statt zu verschwinden. Die Tabelle Wenn der Preis hierher kommt listet dieselben Levels mit Namen und dockt unter dem Chart an, statt ihn zu verdecken. Keine Finanzberatung.",
+  "es": "Niveles con nombre: cada nivel cruza el gráfico con su nombre y precio en el borde derecho, y los nombres apretados se apilan en vez de desaparecer. La tabla Si el precio llega aquí lista los mismos niveles por nombre y se acopla bajo el gráfico sin taparlo. No es asesoramiento financiero.",
+  "fr": "Niveaux nommés : chaque niveau traverse le graphique avec son nom et son prix au bord droit, et les noms serrés s'empilent au lieu de disparaître. Le tableau Si le prix arrive ici liste les mêmes niveaux par nom et s'ancre sous le graphique sans le couvrir. Pas un conseil financier.",
+  "it": "Livelli con nome: ogni livello attraversa il grafico con nome e prezzo sul bordo destro, e i nomi vicini si impilano invece di sparire. La tabella Se il prezzo arriva qui elenca gli stessi livelli per nome e si aggancia sotto il grafico senza coprirlo. Non è consulenza finanziaria.",
+  "ja": "名前付きライン：チャート上のすべてのラインが全幅に引かれ、右端に名前と価格が付きます。重なった名前は消えずに縦に並びます。「価格がここまで来たら」の表は同じラインを名前で並べ、チャートを覆わず下に固定されます。投資助言ではありません。",
+  "ko": "이름 있는 레벨: 차트의 모든 레벨이 차트 전체를 가로지르며 오른쪽 끝에 이름과 가격이 붙고, 몰린 이름은 사라지지 않고 쌓입니다. 가격이 여기까지 오면 표는 같은 레벨을 이름으로 보여 주며 차트를 가리지 않고 아래에 고정됩니다. 투자 조언이 아닙니다.",
+  "pt": "Níveis com nome: cada nível atravessa o gráfico com nome e preço na borda direita, e nomes apertados se empilham em vez de sumir. A tabela Se o preço chegar aqui lista os mesmos níveis por nome e se fixa abaixo do gráfico sem cobri-lo. Não é aconselhamento financeiro.",
+  "ru": "Уровни с названиями: каждый уровень идёт через весь график с названием и ценой у правого края, а тесные названия встают друг под другом, а не пропадают. Таблица «Если цена дойдёт сюда» перечисляет те же уровни и закрепляется под графиком, не закрывая его. Не является финансовой рекомендацией.",
+  "tr": "Adlı seviyeler: grafikteki her seviye boydan boya geçer, adı ve fiyatı sağ kenarda yazar; sıkışan adlar kaybolmak yerine alt alta dizilir. Fiyat buraya gelirse tablosu aynı seviyeleri adlarıyla listeler ve grafiği örtmeden altına sabitlenir. Yatırım tavsiyesi değildir.",
+  "uk": "Рівні з назвами: кожен рівень іде через увесь графік із назвою та ціною біля правого краю, а тісні назви стають одна під одною, а не зникають. Таблиця «Якщо ціна дійде сюди» перелічує ті самі рівні й закріплюється під графіком, не закриваючи його. Не є фінансовою порадою.",
+  "zh": "带名称的价位：图表上的每个价位都横贯整张图，右边缘标出名称和价格，拥挤的名称会依次排列而不会消失。“如果价格到达这里”表格按名称列出同样的价位，并停靠在图表下方，不再遮挡图表。不构成投资建议。"
+ }
+}

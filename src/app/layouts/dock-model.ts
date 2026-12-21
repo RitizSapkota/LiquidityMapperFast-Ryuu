@@ -10,11 +10,12 @@ import type { AppState } from '../store.ts';
  */
 export type Side = 'left' | 'right';
 export const SIDES: readonly Side[] = ['left', 'right'];
-export const SIDE_PANES = ['cvd', 'book'] as const;
+/** Ryuu (2026-12-21, owner: "place panels wherever they like"): the News feed stands in a column too, beside the flow column and the book. */
+export const SIDE_PANES = ['cvd', 'book', 'news', 'watch'] as const;
 export type SidePaneId = (typeof SIDE_PANES)[number];
 export const isSidePane = (id: string): id is SidePaneId => (SIDE_PANES as readonly string[]).includes(id);
 /** Where each side pane stands when nothing was chosen: the flow column left of the map, the book right of it. */
-export const HOME_SIDE: Readonly<Record<SidePaneId, Side>> = { cvd: 'left', book: 'right' };
+export const HOME_SIDE: Readonly<Record<SidePaneId, Side>> = { cvd: 'left', book: 'right', news: 'right', watch: 'left' };
 export const otherSide = (side: Side): Side => side === 'left' ? 'right' : 'left';
 
 /** The panes under the map, in the order they stand by default: how tall each starts (px) and the least it is made. The page's panes and the ready-made layouts both read this. */
@@ -26,7 +27,7 @@ export type StripId = (typeof STRIP_PANES)[number]['id'];
 export const stripSize = (id: StripId): { height: number; min: number } => STRIP_PANES.find(p => p.id === id)!;
 
 /** The pane switch (`state.show`) that opens each pane (the map has none: it is always there). */
-export const PANE_SHOW_KEY: Readonly<Record<string, keyof AppState['show']>> = { cvd: 'cvd', book: 'book', bars: 'stats', depth: 'depth', oi: 'oi', delta: 'delta', ls: 'ls', funding: 'funding', lt: 'lt', script: 'script', sizes: 'sizes' };
+export const PANE_SHOW_KEY: Readonly<Record<string, keyof AppState['show']>> = { cvd: 'cvd', book: 'book', news: 'feed', watch: 'watch', bars: 'stats', depth: 'depth', oi: 'oi', delta: 'delta', ls: 'ls', funding: 'funding', lt: 'lt', script: 'script', sizes: 'sizes' };
 
 /**
  * Which side pane is in which column, top to bottom (a closed pane keeps its place, so that opening it puts it back), how wide each column is
@@ -34,7 +35,7 @@ export const PANE_SHOW_KEY: Readonly<Record<string, keyof AppState['show']>> = {
  */
 export interface DockPlan { left: SidePaneId[]; right: SidePaneId[]; leftW: number | null; rightW: number | null; weights: Partial<Record<SidePaneId, number>> }
 
-export function defaultPlan(): DockPlan { return { left: ['cvd'], right: ['book'], leftW: null, rightW: null, weights: {} }; }
+export function defaultPlan(): DockPlan { return { left: ['cvd', 'watch'], right: ['book', 'news'], leftW: null, rightW: null, weights: {} }; }
 export const clonePlan = (p: DockPlan): DockPlan => ({ left: [...p.left], right: [...p.right], leftW: p.leftW, rightW: p.rightW, weights: { ...p.weights } });
 
 export const WIDTH_LIMITS = { min: 150, max: 4_000 } as const;
@@ -81,7 +82,7 @@ export function readPlan(raw: unknown): DockPlan | null {
  */
 export function legacyPlan(flowW: unknown, sideW: unknown, oldFlowW = 300, oldSideW = 420): DockPlan {
   const hand = (w: unknown, was: number): number | null => typeof w === 'number' && w !== was ? readWidth(w) : null;
-  return { left: ['cvd'], right: ['book'], leftW: hand(flowW, oldFlowW), rightW: hand(sideW, oldSideW), weights: {} };
+  return { left: ['cvd', 'watch'], right: ['book', 'news'], leftW: hand(flowW, oldFlowW), rightW: hand(sideW, oldSideW), weights: {} };
 }
 
 export const sideOf = (plan: DockPlan, id: SidePaneId): Side => plan.left.includes(id) ? 'left' : 'right';
@@ -132,9 +133,9 @@ export function columnState(plan: DockPlan, side: Side, shown: Readonly<Record<S
 /** The share of a window the columns may take: the map keeps the rest. Each column alone up to `MAX_COLUMN_SHARE`, both together up to `MAX_BOTH_SHARE`. */
 export const MAX_COLUMN_SHARE = 0.6, MAX_BOTH_SHARE = 0.62;
 /** The narrowest a column is made by a drag: what its panes need to show their controls. */
-export const MIN_COLUMN_W: Readonly<Record<SidePaneId, number>> = { cvd: 200, book: 260 };
+export const MIN_COLUMN_W: Readonly<Record<SidePaneId, number>> = { cvd: 200, book: 260, news: 280, watch: 360 };
 /** The same on a touch screen, whose buttons are 30 px: the flow column's first header line (its name, the "?", the settings key, the menu and the close button) takes 236 px of them. */
-export const MIN_COLUMN_W_TOUCH: Readonly<Record<SidePaneId, number>> = { cvd: 240, book: 260 };
+export const MIN_COLUMN_W_TOUCH: Readonly<Record<SidePaneId, number>> = { cvd: 240, book: 260, news: 280, watch: 360 };
 export const minWidthOf = (ids: readonly SidePaneId[], touch = false): number => { const table = touch ? MIN_COLUMN_W_TOUCH : MIN_COLUMN_W; return ids.reduce((m, id) => Math.max(m, table[id]), 0) || table.cvd; };
 
 /** The widest a column may be made in a window `windowW` wide when the one on the other side is `otherW` wide (0 when it is not laid out), never under its own minimum. */
