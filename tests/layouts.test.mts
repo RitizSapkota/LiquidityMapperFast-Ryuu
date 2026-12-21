@@ -88,6 +88,8 @@ test('names: trimmed, at most 40 characters, the same name (any case) replaces, 
 test('export and import: the same layouts back, a stranger\'s file refused, a full list counted', () => {
   const list = [layout('Scalp', settingsOf(state({ timeframe: '1m' }))), layout('Swing', settingsOf(state({ timeframe: '4h' })))];
   const back = importFile(exportFile(list));
+  assert.match(exportFile(list), /"ryuu-layouts"/); assert.doesNotMatch(exportFile(list), /liquiditymapper/i);
+  assert.deepEqual(importFile(exportFile(list).replace('ryuu-layouts', 'liquiditymapperfast-layouts')), back, 'a file from before 2026-12-21');
   assert.ok('layouts' in back);
   assert.deepEqual(back.layouts, list);
   assert.deepEqual(importFile('{"layouts": []}'), { error: 'not-layouts' });

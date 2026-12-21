@@ -93,6 +93,7 @@ test('a book\'s sample is read at the price', () => {
   const rows = [...Array.from({ length: 9 }, (_, i) => `t,m,${i},${i + 1},5,0,12`), 't,m,9,10,0,5,12'];
   assert.equal(sampleStart('book', rows), 6); assert.equal(sampleStart('book', []), 0); assert.equal(sampleStart('flow', rows), 0);
   assert.match(readme('flow', 'BTC', T, T + DAY_MS, [T]), /Not recorded \(the hours beginning at\):\r\n2026-11-20T10:00:00Z/);
+  for (const set of ['flow', 'book'] as const) assert.doesNotMatch(readme(set, 'BTC', T, T + DAY_MS, [T]), /liquiditymapper|LMF|hypertracker|marketlens|coinglass|^Data:/im, 'no outside name in the file');
 });
 
 test('the days of a download', () => {

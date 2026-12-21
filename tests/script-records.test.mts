@@ -42,6 +42,8 @@ test('a list keeps one script per id, the later one, and at most the maximum', (
 test('Export writes a file Import reads back as it was', () => {
   const list = [script('a-000001', { options: { length: 20 } }), script('b-000001', { on: false })];
   const text = exportFile(list);
+  assert.equal(FILE_FORMAT, 'ryuu-scripts'); assert.doesNotMatch(text, /liquiditymapper/i);
+  assert.deepEqual(importText(text.replace('ryuu-scripts', 'liquiditymapperfast-scripts'), 'x'), importText(text, 'x'), 'a file from before 2026-12-21');
   assert.equal(JSON.parse(text).format, FILE_FORMAT);
   assert.deepEqual(importText(text, 'x'), { scripts: list });
 });
