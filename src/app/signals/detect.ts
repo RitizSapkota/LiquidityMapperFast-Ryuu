@@ -7,10 +7,14 @@
  * - Exhaustion: a swing high or low on a volume climax (at least `climax` times the median bar volume before it), whose aggression turns over
  *   on the next bar (delta changes sign). The side pushing the extreme ran out of market orders there.
  *
+ * A swing is known only once `pivot` bars after it have closed: `at` is the last of those bars, and the mark stands there, never back at the
+ * high or low as if it had been known then (2026-12-21).
+ *
  * Each is a description of what traded, not a forecast.
  */
 export type SignalKind = 'div-bear' | 'div-bull' | 'exh-top' | 'exh-bottom';
-export interface Signal { t: number; price: number; kind: SignalKind; delta: number; volume: number }
+/** `t` and `price`: the swing's bar and its high or low; `at`: the bar whose close confirmed it. */
+export interface Signal { t: number; at: number; price: number; kind: SignalKind; delta: number; volume: number }
 export interface Flow { buy: number; sell: number }
 export interface SignalOptions { pivot: number; lookback: number; climax: number; window: number }
 export const SIGNAL_DEFAULTS: SignalOptions = { pivot: 3, lookback: 40, climax: 2, window: 3 };
@@ -40,19 +44,19 @@ export function detectSignals(candles: readonly Candle[], flowAt: (t: number) =>
       const sd = swingDelta(i);
       if (lastHigh >= 0 && i - lastHigh <= o.lookback && c[2]! > candles[lastHigh]![2]!) {
         const prev = swingDelta(lastHigh);
-        if (sd != null && prev != null && sd < prev) out.push({ t: c[0]!, price: c[2]!, kind: 'div-bear', delta: sd, volume: v ?? 0 });
+        if (sd != null && prev != null && sd < prev) out.push({ t: c[0]!, at: candles[i + o.pivot]![0]!, price: c[2]!, kind: 'div-bear', delta: sd, volume: v ?? 0 });
       }
       lastHigh = i;
-      if (exhausted(i, 1)) out.push({ t: c[0]!, price: c[2]!, kind: 'exh-top', delta: d ?? 0, volume: v ?? 0 });
+      if (exhausted(i, 1)) out.push({ t: c[0]!, at: candles[i + o.pivot]![0]!, price: c[2]!, kind: 'exh-top', delta: d ?? 0, volume: v ?? 0 });
     }
     if (isLow(i)) {
       const sd = swingDelta(i);
       if (lastLow >= 0 && i - lastLow <= o.lookback && c[3]! < candles[lastLow]![3]!) {
         const prev = swingDelta(lastLow);
-        if (sd != null && prev != null && sd > prev) out.push({ t: c[0]!, price: c[3]!, kind: 'div-bull', delta: sd, volume: v ?? 0 });
+        if (sd != null && prev != null && sd > prev) out.push({ t: c[0]!, at: candles[i + o.pivot]![0]!, price: c[3]!, kind: 'div-bull', delta: sd, volume: v ?? 0 });
       }
       lastLow = i;
-      if (exhausted(i, -1)) out.push({ t: c[0]!, price: c[3]!, kind: 'exh-bottom', delta: d ?? 0, volume: v ?? 0 });
+      if (exhausted(i, -1)) out.push({ t: c[0]!, at: candles[i + o.pivot]![0]!, price: c[3]!, kind: 'exh-bottom', delta: d ?? 0, volume: v ?? 0 });
     }
   }
   return out;
@@ -66,4 +70,27 @@ export function detectSignals(candles: readonly Candle[], flowAt: (t: number) =>
     if (before.length < 5) return false;
     return v >= o.climax * median(before) && Math.sign(d) === dir && Math.sign(next) === -dir;
   }
+}
+
+/**
+ * Which buying and selling the signals read, one kind for the whole chart (bars of every venue and of one do not compare): what the page
+ * recorded, where at least 70 % of the candles have it; else the exchange's own taker split (Binance's candles), where that covers them; else
+ * an estimate from the candle's shape, which `estimated` says so the marks carry "≈".
+ */
+export function flowSource(closed: readonly Candle[], recorded: (t: number) => Flow | null, taker: ReadonlyMap<number, Candle> | null): { at: (t: number) => Flow | null; estimated: boolean; kind: 'recorded' | 'taker' | 'estimated' } {
+  const enough = (n: number): boolean => n >= closed.length * 0.7;
+  if (enough(closed.filter(c => recorded(c[0]!)).length)) return { at: recorded, estimated: false, kind: 'recorded' };
+  const split = (t: number): Flow | null => {
+    const c = taker?.get(t); if (!c) return null;
+    const vol = c[5], buy = c[7]; if (vol === undefined || buy === undefined || !(vol >= 0) || !(buy >= 0)) return null;
+    const px = c[4]!; return { buy: buy * px, sell: Math.max(0, vol - buy) * px };
+  };
+  if (taker && enough(closed.filter(c => split(c[0]!)).length)) return { at: split, estimated: false, kind: 'taker' };
+  const byT = new Map(closed.map(c => [c[0]!, c]));
+  return { estimated: true, kind: 'estimated', at: t => {
+    const c = byT.get(t); if (!c) return null;
+    const [, o, h, l, cl, vol] = c as number[]; if (!(vol! > 0) || !(h! >= l!)) return null;
+    const usd = vol! * cl!, pos = h! > l! ? (cl! - l!) / (h! - l!) : 0.5, body = h! > l! ? (cl! - o!) / (h! - l!) : 0, buy = usd * Math.min(1, Math.max(0, 0.5 * pos + 0.25 + 0.25 * body));
+    return { buy, sell: usd - buy };
+  } };
 }

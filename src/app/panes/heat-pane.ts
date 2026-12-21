@@ -41,7 +41,7 @@ import { dayNumber, depthStartLines, depthStartShown } from '../depth-start.ts';
 import { LIQ_PROFILE_ROWS, binsBetween, captionPlace, dollarPriceOf, levelsInCoins, liqCurves, liqProfile, liqStanding, onTheWay, partsBetween, partsSaid, profileMaxima, rowInCoins, rulerMax, beyondView, seamStats, standingBelow, standingBetween, standingBins, standingSaid, TAKE_DASH, type CurvePoint, type Lane, type LiqLevels, type LiqRow, type LiqParts, type LiqSet, type LiqStanding } from '../liq-levels.ts';
 import { SPLIT_COLUMN_W, captionKeepOut, cornerSpan, laneNames, laneNamesStep, liqColumnWidth, ownScalesOf, pinnedCaptions, placeCaptions, scaleRuns, scalesOfRuns, splitHeadsOf, splitWidth, stripePlan, subColumnsOf, subIndexAt, whyLines, type LaneName, type NamesStep, type Rect, type StripePlan, type Sub, type SubScale } from '../liq-split.ts';
 import { MAP_PLOT_FLOOR } from '../layouts/dock-model.ts';
-import { bubbleHidden, bubbleRadius, printPriceLines, readWhole, topPrints, type Print } from '../prints.ts';
+import { bubbleHidden, bubbleRadius, capPerCandle, perCandle, printPriceLines, readWhole, topPrints, type Print } from '../prints.ts';
 import { FlowLink, isPrint, paintLinked, type LinkedMark } from './flow-link.ts';
 import { plotKey, RowPicture, RowPlaces, type RowMark } from './row-marks.ts';
 import { RowReads } from '../cvd/row-reads.ts';
@@ -99,7 +99,7 @@ import { TakerRows } from '../measures/taker-rows.ts';
 import { findWalls, restingIn, WallTracker } from '../keywalls/detect.ts';
 import { paintKeyWalls } from '../keywalls/paint.ts';
 import { LEVEL_PRESETS, LEVEL_STEPS, binGrid, findLevels, levelEnd, levelFloor, levelStep, usdShort, type LevelGrid, type LevelLine } from '../levels/detect.ts';
-import { detectSignals, type Signal } from '../signals/detect.ts';
+import { detectSignals, flowSource, type Signal } from '../signals/detect.ts';
 import { signalsOn } from '../signals/state.ts';
 import { chartNewsOn, newsFor } from '../signals/news.ts';
 import { penStrokes, pickPen, penPicked, clearPen } from '../draw/pen.ts';
@@ -2882,8 +2882,9 @@ export class HeatPane {
     const c = hovered ?? (rows ? rows[rows.length - 1] : state.candles[state.candles.length - 1]);
     const name = state.marketId.replace(':', ' · ');
     const borrowed = state.seriesInstrument && state.seriesInstrument !== state.marketId ? `  ·  ${t('candles from {instrument}', { instrument: state.seriesInstrument.replace(':', ' · ') })}` : '';
-    const zoomed = zoom ? `  ·  ${t('zoomed out: {timeframe} candles', { timeframe: priceTimeframeName(zoom) })}` : '';
-    const title = `${name}  ${state.timeframe}${borrowed}${zoomed}`;
+    // The length drawn comes first (2026-12-21: "1h" stood over 4h candles, with the 4h in small print after it).
+    const length = zoom ? t('{drawn} candles (zoomed out, chart set to {chart})', { drawn: priceTimeframeName(zoom), chart: priceTimeframeName(tf) }) : state.timeframe;
+    const title = `${name}  ${length}${borrowed}`;
     // On a phone the plate has to fit the plot beside a narrow profile: whole prices, and the volume on the title's line.
     const phone = this.plotW < NARROW_PLOT, px = (value: number): string => phone && value >= 1000 ? fmtPrice(value, 1) : fmtPrice(value);
     let detail = '', tail = '', up = true;
@@ -3747,11 +3748,11 @@ export class HeatPane {
    * replay moves its right edge every frame (the replay's moment): it asks afresh.
    */
   #printsInView<T extends { t: number; price: number; usd: number }>(held: { key: string; list: T[] }, book: { readonly items: T[]; readonly version: number }, filters: string, pw: number, limit: number, hidden: (p: T) => boolean): T[] {
-    const v = this.view;
-    if (replaying()) return topPrints(book.items, v.t0, Math.min(v.t1, pageNow()), v.p0, v.p1, limit, hidden);
+    const v = this.view, tf = TIMEFRAMES[this.store.state.timeframe] ?? 3_600_000, most = perCandle((tf / (v.t1 - v.t0)) * pw);
+    if (replaying()) return capPerCandle(topPrints(book.items, v.t0, Math.min(v.t1, pageNow()), v.p0, v.p1, limit, hidden), tf, most);
     const px = (v.t1 - v.t0) / pw, i0 = Math.floor(v.t0 / px), i1 = Math.ceil(v.t1 / px);
-    const key = `${book.version}|${filters}|${px}|${i0}|${i1}|${v.p0}|${v.p1}|${limit}`;
-    if (held.key !== key) { held.list = topPrints(book.items, i0 * px, i1 * px, v.p0, v.p1, limit, hidden); held.key = key; }
+    const key = `${book.version}|${filters}|${px}|${i0}|${i1}|${v.p0}|${v.p1}|${limit}|${tf}|${most}`;
+    if (held.key !== key) { held.list = capPerCandle(topPrints(book.items, i0 * px, i1 * px, v.p0, v.p1, limit, hidden), tf, most); held.key = key; }
     return held.list;
   }
 
@@ -6564,7 +6565,7 @@ export class HeatPane {
    * the live edge says how long it has held. Where the candles met a bar, a node in its colour. A read of the book, nothing predicted.
    */
   #bandCache: { key: string; runs: BandRun[] } | null = null;
-  #keyBandsOn(state: AppState): boolean { return state.heat.style === 'size' && state.heat.scale === 'walls' && state.heat.bands > 0 && this.#groupsScale === 'walls'; }
+  #keyBandsOn(state: AppState): boolean { return !heatOff() && state.heat.style === 'size' && state.heat.scale === 'walls' && state.heat.bands > 0 && this.#groupsScale === 'walls'; }
   #bandRuns(state: AppState): BandRun[] {
     const g = this.#grid, score = this.#score;
     if (!g || !score || score.length !== g.w * g.h) return [];
@@ -6730,48 +6731,50 @@ export class HeatPane {
 
   /**
    * Order-flow signals (Ryuu, 2026-12-15; signals/detect.ts): delta divergence and exhaustion at swing highs and lows, from the Flow history's
-   * bars (each bar's market buying and selling, all markets of the map). A small marker above a high or below a low with a short tag; worked
-   * out again only when the bars or the candles change.
+   * bars (each bar's market buying and selling, all markets of the map) or the exchange's taker split. A small marker with a short tag on the
+   * candle that confirmed it, and a dotted line back to the high or low it is about; worked out again only when the bars or candles change.
    */
-  #signalCache: { key: string; out: Signal[] } | null = null;
+  #signalCache: { key: string; out: Signal[]; estimated: boolean } | null = null;
+  /** The taker split of the candles drawn, asked for only where the page's own record covers too few of them. */
+  #signalTaker(state: AppState, tf: number, rows: readonly CandleRow[]): Map<number, CandleRow> | null {
+    const bars = this.#sizes.bars; let n = 0;
+    for (const c of rows) if (bars.has(c[0])) n++;
+    return n >= rows.length * 0.7 ? null : this.takerRows(state, tf, rows[0]![0]);
+  }
   #paintSignals(ctx: CanvasRenderingContext2D, state: AppState, pw: number, ph: number): void {
     if (!signalsOn() || document.documentElement.dataset.ryuuOff?.split(' ').includes('signals') || !state.show.candles) return;
     const v = this.view, tf = TIMEFRAMES[state.timeframe] ?? 3_600_000, rows = this.candlesDrawn(state), bars = this.#sizes.bars;
-    if (rows.length < 10 || !bars.size || !(v.t1 > v.t0)) return;
-    const last = rows[rows.length - 1]!, key = `${state.timeframe}|${rows.length}|${rows[0]![0]}|${last[0]}|${last[2]}|${last[3]}|${bars.size}|${this.#sizes.answered?.to ?? 0}`;
+    if (rows.length < 10 || !(v.t1 > v.t0)) return;
+    const taker = this.#signalTaker(state, tf, rows), last = rows[rows.length - 1]!, key = `${state.timeframe}|${rows.length}|${rows[0]![0]}|${last[0]}|${last[2]}|${last[3]}|${bars.size}|${this.#sizes.answered?.to ?? 0}|${taker?.size ?? 0}`;
     if (this.#signalCache?.key !== key) {
       // The last candle is still forming: a swing needs the bars after it, so it is left out.
       const closed = rows.slice(0, -1);
-      // Ryuu (2026-12-17, owner: "only works on lower timeframes, nothing on 1h"): the Flow history's bars exist only where flow was
-      // recorded at this bar size. Where fewer than 70% of the candles have them, every candle's flow is estimated from the candle itself
-      // (its volume in dollars, split by where it closed in its range), so the whole chart is read, on every timeframe, the same way.
-      const real = closed.filter(c => bars.has(c[0]!)).length, proxy = real < closed.length * 0.7;
-      const est = (c: readonly (number | undefined)[]): { buy: number; sell: number } | null => {
-        const [, o, h, l, cl, vol] = c as number[]; if (!(vol! > 0) || !(h! >= l!)) return null;
-        const usdV = vol! * cl!, pos = h! > l! ? (cl! - l!) / (h! - l!) : 0.5, body = h! > l! ? (cl! - o!) / (h! - l!) : 0, buy = usdV * Math.min(1, Math.max(0, 0.5 * pos + 0.25 + 0.25 * body));
-        return { buy, sell: usdV - buy };
-      };
-      const byT = new Map(closed.map(c => [c[0]!, c]));
-      this.#signalCache = { key, out: detectSignals(closed, t => { const b = proxy ? undefined : bars.get(t); if (b) return { buy: b.buyUsd, sell: b.sellUsd }; const c = byT.get(t); return c ? est(c) : null; }) };
+      // Ryuu (2026-12-17, owner: "only works on lower timeframes, nothing on 1h"; 2026-12-21: real figures before estimated ones): see `flowSource`.
+      const source = flowSource(closed, t => { const b = bars.get(t); return b ? { buy: b.buyUsd, sell: b.sellUsd } : null; }, taker);
+      this.#signalCache = { key, out: detectSignals(closed, source.at), estimated: source.estimated };
     }
     const p = this.#palette;
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, pw, ph); ctx.clip();
     ctx.font = '600 9px ui-sans-serif, system-ui, sans-serif'; ctx.textAlign = 'center';
     // Ryuu (2026-12-17, owner: the labels ran into each other): two signals on one candle's side stack, 14 px apart, never on top of each other.
     const stacked = new Map<string, number>();
+    const near = this.#signalCache.estimated ? '≈ ' : '', edge = new Map(rows.map(c => [c[0], c]));
     for (const s of this.#signalCache.out) {
-      if (s.t + tf < v.t0 || s.t > v.t1) continue;
-      const top = s.kind === 'div-bear' || s.kind === 'exh-top', slot = `${s.t}|${top ? 1 : 0}`, k = stacked.get(slot) ?? 0;
+      if (s.at + tf < v.t0 || s.t > v.t1) continue;
+      const top = s.kind === 'div-bear' || s.kind === 'exh-top', slot = `${s.at}|${top ? 1 : 0}`, k = stacked.get(slot) ?? 0;
       stacked.set(slot, k + 1);
-      const x = v.xOf(s.t + tf / 2, pw), y = v.yOf(s.price, ph) + (top ? -12 - k * 14 : 12 + k * 14);
+      // On the candle that confirmed it, clear of that candle; a dotted line runs back to the high or low.
+      const own = edge.get(s.at), from = v.yOf(s.price, ph), clear = own ? v.yOf(top ? own[2] : own[3], ph) : from;
+      const x = v.xOf(s.at + tf / 2, pw), y = clear + (top ? -12 - k * 14 : 12 + k * 14);
       const colour = top ? p.ask : p.bid, div = s.kind === 'div-bear' || s.kind === 'div-bull';
+      ctx.globalAlpha = 0.6; ctx.strokeStyle = colour; ctx.lineWidth = 1; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(v.xOf(s.t + tf / 2, pw), from); ctx.lineTo(x, y); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
       ctx.fillStyle = colour; ctx.strokeStyle = p.dark ? '#050709' : '#ffffff'; ctx.lineWidth = 1.5;
       ctx.beginPath();
       if (div) { ctx.moveTo(x, y + (top ? 4 : -4)); ctx.lineTo(x - 4, y + (top ? -3 : 3)); ctx.lineTo(x + 4, y + (top ? -3 : 3)); }
       else { ctx.moveTo(x, y - 4); ctx.lineTo(x + 4, y); ctx.lineTo(x, y + 4); ctx.lineTo(x - 4, y); }
       ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.textBaseline = top ? 'bottom' : 'top';
-      ctx.fillText(div ? t('Δ div') : t('Exh'), x, y + (top ? -5 : 5));
+      ctx.fillText(near + (div ? t('Δ div') : t('Exh')), x, y + (top ? -5 : 5));
     }
     ctx.restore();
   }

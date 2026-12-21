@@ -14,14 +14,12 @@ test('absorption at the low: heavy selling in the bottom rows, close in the uppe
   const rows: Row[] = [[100, 10, 300], [101, 20, 200], [102, 60, 40], [103, 70, 50], [104, 80, 60], [105, 90, 60], [106, 80, 50], [107, 60, 40], [108, 30, 20]];
   const read = readCandle(barOf(rows), 1, [], { open: 103, high: 109, low: 100, close: 107.5 });
   assert.ok(sides(read).includes('buy:Absorption'), sides(read).join());
-  assert.equal(read.lean, 'buy');
 });
 
-test('absorption at the high is the mirror, and leans to sellers', () => {
+test('absorption at the high is the mirror', () => {
   const rows: Row[] = [[100, 20, 30], [101, 40, 60], [102, 50, 80], [103, 50, 90], [104, 60, 80], [105, 60, 70], [106, 50, 60], [107, 200, 20], [108, 300, 10]];
   const read = readCandle(barOf(rows), 1, [], { open: 106, high: 109, low: 100, close: 101.5 });
   assert.ok(sides(read).includes('sell:Absorption'), sides(read).join());
-  assert.equal(read.lean, 'sell');
 });
 
 test('stacked zones are named on their side; divergence reads against the candle', () => {
@@ -39,12 +37,13 @@ test('large orders: the biggest size buckets mostly one side', () => {
   assert.ok(sides(big).includes('buy:Large buys'), sides(big).join());
 });
 
-test('nothing to read in an empty or one-row candle; a balanced candle is mixed', () => {
-  assert.deepEqual(readCandle(barOf([]), 1, []), { lean: 'neutral', reads: [] });
-  assert.deepEqual(readCandle(barOf([[100, 5, 5]]), 1, []), { lean: 'neutral', reads: [] });
-  assert.deepEqual(readLines({ lean: 'neutral', reads: [] }), []);
+test('nothing to read in an empty or one-row candle; each read keeps its own side, with no total', () => {
+  assert.deepEqual(readCandle(barOf([]), 1, []), { reads: [] });
+  assert.deepEqual(readCandle(barOf([[100, 5, 5]]), 1, []), { reads: [] });
+  assert.deepEqual(readLines({ reads: [] }), []);
   const lines = readLines(readCandle(barOf([[100, 0, 0], [100.5, 50, 50], [101, 50, 50], [101.5, 50, 50]]), 0.5, [{ side: 'sell', low: 100.5, high: 102 }]));
-  assert.equal(lines[0]!.color, 'sell');
+  assert.ok(lines.some(l => l.color === 'sell' && l.text.startsWith('▼ Stacked')));
+  assert.ok(!lines.some(l => /leans|mixed/.test(l.text)), 'the reads are not added up into a side');
   assert.match(lines[lines.length - 1]!.text, /Not financial advice/);
 });
 

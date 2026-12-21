@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BUBBLE_DEFAULTS, PrintBook, bubbleHidden, readBubbles, topPrints, type Print } from '../src/app/prints.ts';
+import { BUBBLE_DEFAULTS, PrintBook, bubbleHidden, capPerCandle, perCandle, readBubbles, topPrints, type Print } from '../src/app/prints.ts';
 import { PRINTS_PER_ANSWER, PrintStream, largestPrints } from '../src/shared/prints.ts';
 import { Hub } from '../src/app/hub.ts';
 import { Store, initialState } from '../src/app/store.ts';
@@ -104,4 +104,11 @@ test('the hub asks again for a view zoomed well into a window whose answer was c
     Date.now = () => T0 + 5 * MIN;
     hub.ensurePrints({ t0: T0 - 55 * MIN, t1: T0 + 5 * MIN, p0: 0, p1: 1e6 } as never, 25_000); assert.equal(asked.length, 2, 'the live window is still covered');
   } finally { Date.now = realNow; }
+});
+
+test('one candle carries only its largest marks, more of them on wide candles', () => {
+  const M = 60_000, of = (t: number, usd: number) => ({ t, usd });
+  const items = [of(1, 5), of(2, 9), of(3, 7), of(M + 1, 1)];
+  assert.deepEqual(capPerCandle(items, M, 2), [of(2, 9), of(3, 7), of(M + 1, 1)], 'the two largest of the busy candle, the order kept');
+  assert.deepEqual([4, 12, 30, 500].map(perCandle), [2, 2, 3, 8]);
 });

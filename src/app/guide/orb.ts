@@ -2,10 +2,10 @@ import { pixelRatio } from '../pixel-ratio.ts';
 
 /**
  * Ryuu Capital (2026-12-08, directive 20 §5.1): Astraeus's Neural Core, a monochrome particle sphere (white on dark themes) drawn on a canvas. It turns and breathes; the
- * Market Stress score (log-setup.ts `stressScore`: VPIN, Kyle's lambda, OFI) sets how fast and how densely, and it quickens while Astraeus is
+ * pace is steady, and it quickens while Astraeus is
  * answering. Light work: a few hundred points in 2D, drawn only while on screen, and a still picture for anyone who asks for less motion.
  */
-export interface Orb { el: HTMLCanvasElement; setStress(score: number | null): void; setBusy(busy: boolean): void; destroy(): void }
+export interface Orb { el: HTMLCanvasElement; setBusy(busy: boolean): void; destroy(): void }
 
 export function makeOrb(size = 112): Orb {
   const el = document.createElement('canvas');
@@ -19,14 +19,14 @@ export function makeOrb(size = 112): Orb {
     pts.push([Math.cos(th) * r, y, Math.sin(th) * r]);
   }
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let stress = 0.3, busy = 0, target = 0, angle = 0, t = 0, raf = 0, last = 0, gone = false, ink = '255,255,255', inkAt = 0;
+  const stress = 0.3; let busy = 0, target = 0, angle = 0, t = 0, raf = 0, last = 0, gone = false, ink = '255,255,255', inkAt = 0;
   // The theme's text colour (white on the dark themes, near-black on the light ones), read from CSS now and then.
   const readInk = (): void => { const m = getComputedStyle(el).color.match(/\d+(\.\d+)?/g); if (m && m.length >= 3) ink = m.slice(0, 3).join(','); inkAt = performance.now(); };
 
   const draw = (): void => {
     if (performance.now() - inkAt > 1000) readInk();
     const w = el.width, h = el.height, cx = w / 2, cy = h / 2;
-    const level = Math.max(0, Math.min(1, stress)), pulse = 1 + (0.035 + 0.05 * level + 0.05 * busy) * Math.sin(t * (1.4 + 2.2 * level + 3 * busy));
+    const level = stress, pulse = 1 + (0.035 + 0.05 * level + 0.05 * busy) * Math.sin(t * (1.4 + 2.2 * level + 3 * busy));
     const R = w * 0.33 * pulse, shown = Math.round(N * (0.55 + 0.45 * level + 0.2 * busy));
     c.clearRect(0, 0, w, h);
     const glow = c.createRadialGradient(cx, cy, R * 0.2, cx, cy, R * 1.45);
@@ -52,7 +52,6 @@ export function makeOrb(size = 112): Orb {
   if (still) draw(); else raf = requestAnimationFrame(loop);
   return {
     el,
-    setStress(score) { stress = score == null ? 0.3 : Math.max(0, Math.min(1, score / 100)); if (still) draw(); },
     setBusy(b) { target = b ? 1 : 0; if (still) { busy = target; draw(); } },
     destroy() { gone = true; if (raf) cancelAnimationFrame(raf); },
   };

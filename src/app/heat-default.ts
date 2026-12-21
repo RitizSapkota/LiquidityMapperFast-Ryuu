@@ -1,3 +1,4 @@
+import { siteAnswer } from './guide/shared-calls.ts';
 import type { HeatRampChoice } from './heatmap/lut.ts';
 import type { HeatScale } from './heatmap/scales.ts';
 import type { AppState } from './store.ts';
@@ -42,7 +43,7 @@ export function applyHeatLook(store: Holder, look: HeatLook, firstOnly = false, 
 export function startHeatDefault(store: Holder): void {
   applyHeatLook(store, DEFAULT_HEAT_LOOK, true);
   if (typeof fetch === 'undefined') return;
-  void fetch('/api/site').then(r => r.ok ? r.json() as Promise<{ heatDefault?: unknown }> : null).then(site => {
+  void siteAnswer<{ heatDefault?: unknown }>().then(site => {
     const look = readHeatLook(site?.heatDefault);
     if (look) applyHeatLook(store, look);
   }).catch(() => { /* no back office (a page served from this computer): the built-in look stands */ });

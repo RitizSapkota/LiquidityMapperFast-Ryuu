@@ -56,14 +56,15 @@ test('RYUU DESK monitor: rows from Hyperliquid metaAndAssetCtxs, delisted and pr
   assert.equal(m.payShort[0]!.coin, 'ETH');
 });
 
-test('RYUU DESK calendar: venue rules only, Deribit Friday 08:00 UTC, monthly on the last Friday, CME weekend gap', () => {
+test('RYUU DESK calendar: venue rules only, Deribit Friday 08:00 UTC, monthly on the last Friday, CME trades 24/7', () => {
   const now = Date.UTC(2026, 11, 6, 12, 0); // Sunday 6 Dec 2026, 12:00 UTC
   const ev = calendar(now, 30);
   assert.ok(ev.every((e, i) => i === 0 || e.at >= ev[i - 1]!.at), 'soonest first');
   assert.equal(ev[0]!.what, 'Funding (hourly)');
   assert.equal(ev[0]!.at, Date.UTC(2026, 11, 6, 13));
-  const reopen = ev.find(e => e.what.startsWith('Crypto futures reopen'))!;
-  assert.equal(reopen.at, Date.UTC(2026, 11, 6, 23), 'Sunday 17:00 Chicago is 23:00 UTC in winter');
+  assert.ok(!ev.some(e => /weekend|reopen|gap/i.test(e.what)), 'CME crypto futures no longer close for the weekend');
+  const pause = ev.find(e => e.what.startsWith('Crypto futures maintenance'))!;
+  assert.equal(pause.at, Date.UTC(2026, 11, 12, 8), 'Saturday 02:00 Chicago is 08:00 UTC in winter');
   const opts = ev.filter(e => e.venue === 'Deribit');
   assert.equal(opts[0]!.at, Date.UTC(2026, 11, 11, 8));
   assert.match(opts[0]!.what, /weekly/);

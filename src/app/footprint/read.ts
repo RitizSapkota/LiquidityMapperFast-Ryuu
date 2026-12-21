@@ -8,7 +8,7 @@ import type { InfoColor, InfoLine } from '../infobox.ts';
  * a candle's footprint read in words, from the order-flow patterns the research leans on: absorption (heavy selling at the low that price
  * did not follow, or heavy buying at the high), exhaustion (the last row at an extreme almost empty), stacked imbalances (aggressive buying
  * or selling across several prices in a row), delta against the candle's direction (divergence), where the busiest row sits (P or b shape),
- * unfinished auctions, and the big orders against the small. Each read names a side; the lean adds them up. Reads of what traded, not
+ * unfinished auctions, and the big orders against the small. Each read names a side and stands alone: they are not added up. Reads of what traded, not
  * forecasts: the same pattern fails often enough that none is a signal on its own.
  */
 export type ReadSide = 'buy' | 'sell' | 'neutral';
@@ -19,12 +19,12 @@ export interface CandleOhlc { open: number; high: number; low: number; close: nu
 /** What share of a candle's volume in its bottom (top) quarter of rows counts as heavy there. */
 const EDGE_SHARE = 0.25;
 
-export function readCandle(bar: Bar, step: number, zones: readonly StackedZone[], ohlc?: CandleOhlc): { lean: ReadSide; reads: Read[] } {
+export function readCandle(bar: Bar, step: number, zones: readonly StackedZone[], ohlc?: CandleOhlc): { reads: Read[] } {
   const rows = bar.rows.filter(r => r[1] + r[2] > 0).sort((a, b) => a[0] - b[0]);
   const reads: Read[] = [];
-  if (rows.length < 2) return { lean: 'neutral', reads };
+  if (rows.length < 2) return { reads };
   const buy = rows.reduce((s, r) => s + r[1], 0), sell = rows.reduce((s, r) => s + r[2], 0), vol = buy + sell;
-  if (!(vol > 0)) return { lean: 'neutral', reads };
+  if (!(vol > 0)) return { reads };
   const delta = buy - sell, dShare = delta / vol;
   const low = ohlc?.low ?? rows[0]![0], high = ohlc?.high ?? rows[rows.length - 1]![0] + step, range = high - low;
   const closePos = ohlc && range > 0 ? (ohlc.close - low) / range : null, up = ohlc ? ohlc.close > ohlc.open : null;
@@ -78,10 +78,7 @@ export function readCandle(bar: Bar, step: number, zones: readonly StackedZone[]
   if (last[1] > 0 && last[2] > 0 && last[1] + last[2] >= 0.02 * vol) reads.push({ side: 'neutral', text: t('Unfinished auction at the high: the top row traded both ways. Price often comes back to it.') });
   if (first[1] > 0 && first[2] > 0 && first[1] + first[2] >= 0.02 * vol) reads.push({ side: 'neutral', text: t('Unfinished auction at the low: the bottom row traded both ways. Price often comes back to it.') });
 
-  // Absorption and stacks weigh twice the others: they are the reads with the most behind them.
-  const weight = (r: Read): number => r.tag === t('Absorption') || r.tag === t('Stacked') ? 2 : 1;
-  const score = reads.reduce((s, r) => s + (r.side === 'buy' ? weight(r) : r.side === 'sell' ? -weight(r) : 0), 0);
-  return { lean: score > 0 ? 'buy' : score < 0 ? 'sell' : 'neutral', reads };
+  return { reads };
 }
 
 /** The read of a candle, worked out once per bar and its stacked zones and candle (a frame draws the same bars again and again). */
@@ -95,13 +92,11 @@ export function readCached(bar: Bar, step: number, zones: readonly StackedZone[]
   return read;
 }
 
-/** The read as the footprint popup's first lines: the lean, then each read (wrapped); the row's own figures follow under a rule. */
+/** The read as the footprint popup's first lines: each read (wrapped); the row's own figures follow under a rule. */
 export function readLines(read: ReturnType<typeof readCandle>): InfoLine[] {
   if (!read.reads.length) return [];
   const color = (side: ReadSide): InfoColor => side === 'buy' ? 'buy' : side === 'sell' ? 'sell' : 'muted';
-  const lean = read.lean === 'buy' ? t('Order flow leans to buyers') : read.lean === 'sell' ? t('Order flow leans to sellers') : t('Order flow is mixed');
   return [
-    { text: lean, bold: true, color: color(read.lean) },
     ...read.reads.map((r): InfoLine => ({ text: `${r.side === 'buy' ? '▲' : r.side === 'sell' ? '▼' : '•'} ${r.text}`, color: color(r.side), wrap: true })),
     { text: t('A read of what traded, not a forecast. Not financial advice.'), color: 'muted', wrap: true },
   ];

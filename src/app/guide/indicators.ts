@@ -8,7 +8,7 @@ import { SCRIPT_API, ROW_DEFAULT, type ScriptRecord } from '../script/records.ts
 export interface Indicator { key: string; name: string; about: string; place: 'map' | 'pane'; source: string }
 
 export const INDICATORS: readonly Indicator[] = [
-  { key: 'ofsig', name: 'Order-flow signals', about: 'Labels on the candles from each candle\'s market buying and selling: Absorption, Exhaustion, Bull / Bear divergence and Trapped longs / shorts. Hover a label for what it saw. Patterns, not predictions.', place: 'map', source: `// Order-flow signals (Ryuu): read from each candle's market buying (vbuy) and selling (vsell). Patterns, not predictions.
+  { key: 'ofsig', name: 'Order-flow signals', about: 'Labels on the candles from each candle\'s market buying and selling: Absorption, Exhaustion, Bull / Bear divergence and Trapped longs / shorts. Closed candles only, so a label never comes and goes. Hover a label for what it saw. Patterns, not predictions.', place: 'map', source: `// Order-flow signals (Ryuu): read from each candle's market buying (vbuy) and selling (vsell). Patterns, not predictions.
 // Absorption: heavy volume with one side well ahead, but price did not follow it (the other side soaked it up).
 // Exhaustion: heavy volume pushing to a fresh high (low) of the lookback, then a close back away from it.
 // Divergence: a fresh low where buyers won the candle (bull), or a fresh high where sellers won it (bear).
@@ -34,6 +34,7 @@ var range = hi - lo
 var pos = range > 0 ? (c - lo) / range : 0.5
 var body = Math.abs(c - o)
 var heavy = n > 21 && vol > 0 && vol >= volx * avg[1]
+var done = !renderer.forming
 var newHigh = n > len + 1 && hi > top[1]
 var newLow = n > len + 1 && lo < bottom[1]
 
@@ -46,14 +47,14 @@ var bear = showDiv && newHigh && d < 0 && c < o
 var trapL = showTrap && n > len + 3 && hi[1] > top[2] && d[1] > 0.2 * vol[1] && c < lo[1]
 var trapS = showTrap && n > len + 3 && lo[1] < bottom[2] && d[1] < -0.2 * vol[1] && c > hi[1]
 
-mark(absBid ? lo : NaN, "Absorption", "Heavy selling at market, yet the candle held up: buyers absorbed it.", theme.up, shape=circle, position=below)
-mark(absAsk ? hi : NaN, "Absorption", "Heavy buying at market, yet the candle could not rise: sellers absorbed it.", theme.down, shape=circle, position=above)
-mark(exTop ? hi : NaN, "Exhaustion", "Heavy buying pushed to a fresh " + len + "-candle high, then the close fell back from it.", theme.down, shape=triangleDown, position=above)
-mark(exBot ? lo : NaN, "Exhaustion", "Heavy selling pushed to a fresh " + len + "-candle low, then the close came back up.", theme.up, shape=triangleUp, position=below)
-mark(bull ? lo : NaN, "Bull divergence", "A fresh " + len + "-candle low, but buyers won the candle (positive delta) and it closed up.", theme.up, shape=triangleUp, position=below)
-mark(bear ? hi : NaN, "Bear divergence", "A fresh " + len + "-candle high, but sellers won the candle (negative delta) and it closed down.", theme.down, shape=triangleDown, position=above)
-mark(trapL ? hi : NaN, "Trapped longs", "The candle before bought heavily at a fresh high; this one closed below its low, so those buyers are under water.", theme.down, shape=cross, position=above)
-mark(trapS ? lo : NaN, "Trapped shorts", "The candle before sold heavily at a fresh low; this one closed above its high, so those sellers are under water.", theme.up, shape=cross, position=below)
+mark(done && absBid ? lo : NaN, "Absorption", "Heavy selling at market, yet the candle held up: buyers absorbed it.", theme.up, shape=circle, position=below)
+mark(done && absAsk ? hi : NaN, "Absorption", "Heavy buying at market, yet the candle could not rise: sellers absorbed it.", theme.down, shape=circle, position=above)
+mark(done && exTop ? hi : NaN, "Exhaustion", "Heavy buying pushed to a fresh " + len + "-candle high, then the close fell back from it.", theme.down, shape=triangleDown, position=above)
+mark(done && exBot ? lo : NaN, "Exhaustion", "Heavy selling pushed to a fresh " + len + "-candle low, then the close came back up.", theme.up, shape=triangleUp, position=below)
+mark(done && bull ? lo : NaN, "Bull divergence", "A fresh " + len + "-candle low, but buyers won the candle (positive delta) and it closed up.", theme.up, shape=triangleUp, position=below)
+mark(done && bear ? hi : NaN, "Bear divergence", "A fresh " + len + "-candle high, but sellers won the candle (negative delta) and it closed down.", theme.down, shape=triangleDown, position=above)
+mark(done && trapL ? hi : NaN, "Trapped longs", "The candle before bought heavily at a fresh high; this one closed below its low, so those buyers are under water.", theme.down, shape=cross, position=above)
+mark(done && trapS ? lo : NaN, "Trapped shorts", "The candle before sold heavily at a fresh low; this one closed above its high, so those sellers are under water.", theme.up, shape=cross, position=below)
 ` },
   { key: 'ema', name: 'EMA', about: 'Exponential moving average of the closes (21). Reacts faster than the SMA.', place: 'map', source: `// EMA: exponential moving average of the closes.
 len = option(type=number, default=21, min=1, step=1, label="Length")
@@ -213,7 +214,7 @@ mark(showMin && minTop ? h : NaN, "", "Minor exhaustion of an up-move", top, tit
 mark(showMin && minBot ? l : NaN, "", "Minor exhaustion of a down-move", bot, title="Minor bottom", shape="dot", position="below", size=0.7)
 // The four newest unmitigated major levels a side, dashed to the right edge; a close through one ends it there.
 function lv(v, from, to, col) { level(v, from, to, "", col, title="Exhaustion levels", lineStyle=2, lineWidth=1, endShape="cross") }
-if (project) {
+if (project && done) {
   if (r1 > 0 && c > r1) { lv(r1, r1t, t, top); r1 = NaN }
   if (r2 > 0 && c > r2) { lv(r2, r2t, t, top); r2 = NaN }
   if (r3 > 0 && c > r3) { lv(r3, r3t, t, top); r3 = NaN }

@@ -1,9 +1,10 @@
 /**
  * News on the chart (Ryuu, 2026-12-15, owner): the stories of the live news feed (/api/news: publishers' own feeds, the Fed, the SEC,
  * exchanges' announcements) that concern the coin on the chart, or are macro, regulation or high impact, marked at the time they were
- * published, the latest few written at the chart's top right as they come. Polled every 30 seconds while it is on; per browser.
+ * published, the latest few written at the chart's top right as they come. Read while it is on (one feed for every part, guide/shared-calls.ts); per browser.
  */
 import type { NewsItem } from '../guide/news.ts';
+import { newsFeed } from '../guide/shared-calls.ts';
 
 const KEY = 'ryuu-chartnews-v1', POLL_MS = 30_000;
 export interface ChartNews { t: number; title: string; source: string; impact: NewsItem['impact']; category: NewsItem['category']; symbols: string[]; url: string }
@@ -24,8 +25,7 @@ export function setChartNews(next: boolean): void {
 async function poll(): Promise<void> {
   if (!on || document.hidden) return;
   try {
-    const res = await fetch('/api/news', { cache: 'no-store' });
-    const feed = await res.json() as { items?: NewsItem[] };
+    const feed = await newsFeed<{ items?: NewsItem[] }>();
     if (!Array.isArray(feed.items)) return;
     items = feed.items.map(i => ({ t: Date.parse(i.publishedAt), title: i.title, source: i.source, impact: i.impact, category: i.category, symbols: i.symbols ?? [], url: i.url }))
       .filter(i => Number.isFinite(i.t)).sort((a, b) => a.t - b.t);
