@@ -88,6 +88,7 @@ import { wakeLockSupported } from './wake.ts';
 import { LANGUAGES, language, pickLanguage, saveLanguage, savedLanguage } from './i18n.ts';
 import { t, tn } from './i18n.ts';
 import { coinChoice, currentCoin, scaledUsd, unscaledUsd } from './coin.ts';
+import { perpSentence } from './tradfi.ts';
 import { buildTradedPanel } from './traded/panel.ts';
 import type { ProfileRoom } from './traded/arrange.ts';
 import { venueMark } from './venue-marks.ts';
@@ -227,7 +228,7 @@ function barIcon(name: keyof typeof BAR_ICONS): SVGSVGElement {
 export class Toolbar {
   readonly root = el('header', { class: 'toolbar' });
   /** The coin every view shows; choosing another loads the page again for it (app/coin.ts). */
-  #coin = el('button', { type: 'button', class: 'coin-btn', textContent: currentCoin().coin, ariaLabel: t('Coin'), tip: t('Coin: which coin every view shows. Choosing another loads the page again for it.'), onclick: () => { const liq = this.store.state.liqLevels.on && !!liqLevelsUrl(); void lazy(() => import('./coin-dialog.ts')).then(m => m?.openCoinDialog({ liq, positions: this.positionsOffered?.() ?? false })); } });
+  #coin = el('button', { type: 'button', class: 'coin-btn', textContent: currentCoin().coin, ariaLabel: perpSentence(currentCoin().coin) ?? t('Coin'), tip: perpSentence(currentCoin().coin) ?? t('Coin: which coin every view shows. Choosing another loads the page again for it.'), onclick: () => { const liq = this.store.state.liqLevels.on && !!liqLevelsUrl(); void lazy(() => import('./coin-dialog.ts')).then(m => m?.openCoinDialog({ liq, positions: this.positionsOffered?.() ?? false })); } });
   /** Says once why the page is on BTC when another coin was asked for. */
   #coinNotice = el('div', { class: 'notice info', role: 'status', hidden: true });
   #market = el('select', { class: 'market', ariaLabel: t('Market'), tip: t("Market: whose candles, footprint and open interest the chart shows. The heatmap always combines every enabled venue's book, whatever is chosen here.") });
@@ -704,6 +705,8 @@ export class Toolbar {
   }
 
   constructor(private store: Store, private venueControl: VenueControl) {
+    // A Hyperliquid perp on a stock, index or commodity says so on the button itself, in every layout the button is placed in (tradfi.ts).
+    if (perpSentence(currentCoin().coin)) this.#coin.append(el('span', { class: 'coin-perp', textContent: t('Hyperliquid perp') }));
     // Whether a press is under way, for a refresh of the open panel that waits for one to end (`refreshOpenPanel`).
     window.addEventListener('pointerdown', () => { this.#pressing = true; }, true);
     for (const end of ['pointerup', 'pointercancel'] as const) window.addEventListener(end, () => { this.#pressing = false; }, true);

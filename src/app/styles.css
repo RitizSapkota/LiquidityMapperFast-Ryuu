@@ -825,6 +825,7 @@ html:is([data-layout^="phone"], [data-bar="compact"]) .panel-grip { display: non
 dialog.venues h3 { cursor: grab; touch-action: none; user-select: none; }
 /* The coin picker: a search over the coin list, one row per coin (name, markets, 24 h volume). */
 .coin-btn { font-weight: 700; letter-spacing: .02em; white-space: nowrap; }
+.coin-perp { margin-left: 6px; padding: 0 5px; border: 1px solid color-mix(in srgb, var(--ui) 60%, transparent); border-radius: 999px; font-size: 10px; font-weight: 600; letter-spacing: 0; color: var(--muted); vertical-align: 1px; }
 .coin-btn::after { content: ""; display: inline-block; width: 0; height: 0; margin-left: 6px; vertical-align: 2px; border: 4px solid transparent; border-top-color: currentColor; border-bottom-width: 0; opacity: .7; }
 dialog.coins { width: min(480px, 92vw); }
 dialog.coins input[type=search] { width: 100%; box-sizing: border-box; margin: 8px 0 6px; }
@@ -840,6 +841,26 @@ dialog.coins p.coin-liq-note { margin: 4px 0 2px; padding-left: 8px; border-left
 .coin-tag { padding: 0 6px; border: 1px solid color-mix(in srgb, var(--muted) 50%, transparent); border-radius: 999px; font-size: 11px; font-weight: 500; color: var(--muted); white-space: nowrap; }
 .coin-volume { text-align: right; }
 dialog.coins p { margin: 4px 0; max-width: 46ch; }
+/* The markets list (coin-dialog.ts, owner 2026-12-20: the ATAS-style view): kinds of market and exchanges on the left, the list on the right;
+   on a narrow screen the two lists become rows of chips above the list. */
+dialog.coins.markets { width: min(700px, 94vw); }
+dialog.coins.markets p { max-width: 80ch; }
+.coin-browse { display: grid; grid-template-columns: 170px 1fr; gap: 10px; align-items: start; }
+.coin-browse .coin-list { margin: 0; }
+.coin-side { display: flex; flex-direction: column; gap: 1px; max-height: min(52vh, 460px); overflow-y: auto; padding-right: 4px; border-right: 1px solid var(--line); }
+.coin-side h4 { margin: 6px 0 2px; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.coin-side h4:first-child { margin-top: 0; }
+.coin-pick { display: flex; justify-content: space-between; gap: 8px; text-align: left; border: 0; border-radius: 0; background: none; padding: 3px 6px; font-size: 12px; }
+.coin-pick:hover, .coin-pick:focus-visible { background: color-mix(in srgb, var(--text) 8%, transparent); }
+.coin-pick.on { background: color-mix(in srgb, var(--ui) 18%, var(--panel)); color: var(--text); font-weight: 650; box-shadow: inset 2px 0 0 var(--ui); }
+@media (max-width: 600px) {
+  .coin-browse { grid-template-columns: 1fr; }
+  .coin-side { flex-direction: row; flex-wrap: wrap; gap: 4px; max-height: none; border-right: 0; padding: 0; }
+  .coin-side h4 { flex-basis: 100%; margin: 2px 0 0; }
+  .coin-pick { border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent); border-radius: 999px; padding: 1px 8px; font-size: 11px; }
+  .coin-pick.on { box-shadow: none; border-color: var(--ui); }
+  .coin-browse .coin-list { max-height: 38vh; }
+}
 .guide-head { cursor: grab; touch-action: none; user-select: none; }
 .guide-head :is(button, select, a) { cursor: pointer; }
 .panel-head h3 { margin: 0; flex: 1; font-size: 13px; font-weight: 650; letter-spacing: .005em; }

@@ -13,7 +13,7 @@ import { forCoin, tierFor } from '../src/app/coin.ts';
 import { price as fmtPrice, stepDecimals } from '../src/app/format.ts';
 import { GROUPS, groupsFor } from '../src/app/panes/ladder-zoom.ts';
 import { sizeBucketLabels } from '../src/app/panes/bar-stats.ts';
-import { matchCoins, scaleText } from '../src/app/coin-dialog.ts';
+import { browse, inGroup, matchCoins, offered, scaleText } from '../src/app/coin-dialog.ts';
 import { keptChoice } from '../src/app/browser-source.ts';
 import { restoreSelection } from '../src/shared/venues.ts';
 
@@ -267,10 +267,27 @@ test('the order book steps, the size buckets and the coin search follow the coin
   // The stock-index markets are found by the names other places give them, after the coins the words match themselves.
   for (const asked of ['NAS100', 'nasdaq', 'QQQ', 'ndx', 'xyz 100']) assert.equal(matchCoins(shipped.coins, asked).at(-1)?.coin, 'XYZ100', asked);
   for (const asked of ['S&P', 'US500', 'spx', 'SP 500', 's&p 500']) assert.equal(matchCoins(shipped.coins, asked).at(-1)?.coin, 'SP500', asked);
+  // TradFi (owner, 2026-12-20): the stocks, metals and oils by their everyday names too.
+  for (const [asked, coin] of [['nvidia', 'NVDA'], ['apple', 'AAPL'], ['tesla', 'TSLA'], ['xau', 'GOLD'], ['XAG', 'SILVER'], ['wti', 'CL'], ['brent', 'BRENTOIL']] as const) assert.ok(matchCoins(shipped.coins, asked).some(c => c.coin === coin), asked);
+  assert.deepEqual(matchCoins(shipped.coins, 'oil').filter(c => c.coin === 'CL' || c.coin === 'BRENTOIL').map(c => c.coin).sort(), ['BRENTOIL', 'CL'], 'both oils for "oil"');
   assert.equal(scaleText(0.1), '×0.1'); assert.equal(scaleText(0.04), '×0.04');
   assert.deepEqual(BROWSER_VENUES.map(v => v.id).sort(), [...COIN_VENUES, ...OPTIONAL_VENUES].sort(), 'the eleven of the coin list, and the optional ones');
 });
 
+
+test('the markets list (owner, 2026-12-20): kinds of market and exchanges narrow the list; the Office switch off leaves out the seven it added', () => {
+  const all = offered(shipped.coins, true), plain = offered(shipped.coins, false);
+  assert.deepEqual(all.filter(c => !plain.includes(c)).map(c => c.coin).sort(), ['AAPL', 'BRENTOIL', 'CL', 'GOLD', 'NVDA', 'SILVER', 'TSLA']);
+  assert.ok(plain.some(c => c.coin === 'SP500') && plain.some(c => c.coin === 'XYZ100'), 'the indexes stay with the switch off');
+  assert.deepEqual(browse(all, 'stock', null).map(c => c.coin).sort(), ['AAPL', 'NVDA', 'TSLA']);
+  assert.deepEqual(browse(all, 'commodity', null).map(c => c.coin).sort(), ['BRENTOIL', 'CL', 'GOLD', 'SILVER']);
+  assert.deepEqual(browse(all, 'index', null).map(c => c.coin).sort(), ['SP500', 'XYZ100']);
+  assert.ok(browse(all, 'crypto', null).every(c => inGroup(c.coin, 'crypto')) && browse(all, 'crypto', null).some(c => c.coin === 'BTC'));
+  assert.equal(browse(all, 'all', null).length, all.length);
+  assert.deepEqual(browse(all, 'commodity', 'binance'), [], 'none of them is on Binance');
+  assert.equal(browse(all, 'commodity', 'hyperliquid').length, 4);
+  assert.ok(browse(all, 'all', 'deribit').every(c => !!c.markets.deribit) && browse(all, 'all', 'deribit').some(c => c.coin === 'BTC'));
+});
 
 test('MEXC: the best 20 levels and trades on one socket, sizes in contracts of 0.0001 BTC, optional, and no probe a page cannot read', () => {
   const mexc = new MexcConnector(), got = trades(mexc);

@@ -1,0 +1,19 @@
+{
+ "id": "2026-12-20-tradfi",
+ "date": "2026-12-20",
+ "kind": "new",
+ "text": {
+  "en": "Stocks, gold, silver and oil: NVDA, AAPL, TSLA, GOLD, SILVER, CL (WTI) and BRENTOIL join SP500 and XYZ100. Each is a Hyperliquid perp, with Hyperliquid's price, not the exchange's. The coin button opens a markets list by kind and exchange. No liquidation or GEX levels on them. Not financial advice.",
+  "de": "Aktien, Gold, Silber und Öl: NVDA, AAPL, TSLA, GOLD, SILVER, CL (WTI) und BRENTOIL kommen zu SP500 und XYZ100. Jeder ist ein Hyperliquid-Perp zum Preis von Hyperliquid, nicht der Börse. Die Coin-Schaltfläche öffnet die Märkte nach Art und Börse. Keine Liquidations- oder GEX-Levels. Keine Finanzberatung.",
+  "es": "Acciones, oro, plata y petróleo: NVDA, AAPL, TSLA, GOLD, SILVER, CL (WTI) y BRENTOIL se suman a SP500 y XYZ100. Cada uno es un perpetuo de Hyperliquid, con su precio y no el de la bolsa. El botón de moneda abre los mercados por tipo y exchange. Sin niveles de liquidación ni GEX. No es asesoramiento financiero.",
+  "fr": "Actions, or, argent et pétrole : NVDA, AAPL, TSLA, GOLD, SILVER, CL (WTI) et BRENTOIL rejoignent SP500 et XYZ100. Chacun est un perp Hyperliquid, au prix d'Hyperliquid et non de la bourse. Le bouton de la crypto ouvre les marchés par type et plateforme. Pas de niveaux de liquidation ni GEX. Pas un conseil financier.",
+  "it": "Azioni, oro, argento e petrolio: NVDA, AAPL, TSLA, GOLD, SILVER, CL (WTI) e BRENTOIL si aggiungono a SP500 e XYZ100. Ognuno è un perp Hyperliquid, al prezzo di Hyperliquid e non della borsa. Il pulsante della moneta apre i mercati per tipo ed exchange. Niente livelli di liquidazione o GEX. Non è consulenza finanziaria.",
+  "ja": "株・金・銀・原油：NVDA、AAPL、TSLA、GOLD、SILVER、CL（WTI）、BRENTOIL が SP500・XYZ100 に加わりました。いずれも Hyperliquid の無期限で、価格は取引所ではなく Hyperliquid のものです。コインボタンで種類と取引所別のマーケット一覧が開きます。清算・GEX レベルはありません。投資助言ではありません。",
+  "ko": "주식, 금, 은, 원유: NVDA, AAPL, TSLA, GOLD, SILVER, CL(WTI), BRENTOIL이 SP500, XYZ100에 더해졌습니다. 모두 Hyperliquid 무기한이며 가격은 거래소가 아닌 Hyperliquid의 가격입니다. 코인 버튼은 종류와 거래소별 마켓 목록을 엽니다. 청산·GEX 레벨은 없습니다. 투자 조언이 아닙니다.",
+  "pt": "Ações, ouro, prata e petróleo: NVDA, AAPL, TSLA, GOLD, SILVER, CL (WTI) e BRENTOIL juntam-se a SP500 e XYZ100. Cada um é um perpétuo da Hyperliquid, ao preço da Hyperliquid e não da bolsa. O botão da moeda abre os mercados por tipo e corretora. Sem níveis de liquidação nem GEX. Não é aconselhamento financeiro.",
+  "ru": "Акции, золото, серебро и нефть: NVDA, AAPL, TSLA, GOLD, SILVER, CL (WTI) и BRENTOIL добавились к SP500 и XYZ100. Каждый — бессрочный контракт Hyperliquid с ценой Hyperliquid, а не биржи. Кнопка монеты открывает список рынков по виду и бирже. Уровней ликвидаций и GEX нет. Не является финансовой рекомендацией.",
+  "tr": "Hisseler, altın, gümüş ve petrol: NVDA, AAPL, TSLA, GOLD, SILVER, CL (WTI) ve BRENTOIL, SP500 ve XYZ100'e katıldı. Her biri Hyperliquid perp'tir; fiyat borsanın değil, Hyperliquid'indir. Coin düğmesi türe ve borsaya göre bir piyasa listesi açar. Likidasyon ve GEX seviyeleri yok. Yatırım tavsiyesi değildir.",
+  "uk": "Акції, золото, срібло й нафта: NVDA, AAPL, TSLA, GOLD, SILVER, CL (WTI) і BRENTOIL додалися до SP500 і XYZ100. Кожен — безстроковий контракт Hyperliquid з ціною Hyperliquid, а не біржі. Кнопка монети відкриває список ринків за видом і біржею. Рівнів ліквідацій і GEX немає. Не є фінансовою порадою.",
+  "zh": "股票、黄金、白银和原油：NVDA、AAPL、TSLA、GOLD、SILVER、CL（WTI）和 BRENTOIL 加入 SP500 和 XYZ100。每个都是 Hyperliquid 永续，价格是 Hyperliquid 的，不是交易所的。币种按钮打开按类型和交易所分类的市场列表。它们没有清算水平和 GEX 水平。不构成投资建议。"
+ }
+}
