@@ -85,7 +85,8 @@ export function mountRadar(box: HTMLElement, store: Store, feed: RadarFeed): voi
     above.textContent = line(read.above, px, '↑'); below.textContent = line(read.below, px, '↓');
     const pull = read.pull === null ? t('Pull –') : Math.abs(read.pull - 0.5) < 0.05 ? t('Pull even') : read.pull >= 0.5 ? t('Pull ↑ {pct}%', { pct: String(Math.round(read.pull * 100)) }) : t('Pull ↓ {pct}%', { pct: String(Math.round((1 - read.pull) * 100)) });
     const regime = !gex || gex.flip === null ? '' : px < gex.flip ? ` · ${t('−γ moves can run')}` : ` · ${t('+γ moves damped')}`;
-    state.textContent = pull + regime;
+    // Any coin but BTC: its liquidations are the tracked wallets' (liq-url.ts `SAMPLE_ATTRIBUTION`), said here as on the chart.
+    state.textContent = pull + regime + (liq && !btc ? ` · ${t('sample')}` : '');
     state.dataset.state = read.pull === null ? 'flat' : read.pull > 0.6 ? 'up' : read.pull < 0.4 ? 'down' : 'flat';
 
     // The strip: −5 % at the left, the price in the middle, +5 % at the right.

@@ -69,7 +69,7 @@ async function chartFacts(): Promise<Record<string, unknown>> {
   const s = store!.state, coin = currentCoin().coin;
   const market = s.markets.find(m => m.id === s.marketId);
   const layers = Object.entries(s.show).filter(([, on]) => on).map(([k]) => k);
-  if (s.liqLevels.on) layers.push('liquidation levels');
+  if (s.liqLevels.on) layers.push(coin === 'BTC' ? 'liquidation levels' : 'liquidation levels (tracked wallets only: a sample, not the whole market)');
   if (!heatOff()) layers.push('heatmap');
   const indicators = [...document.querySelectorAll<HTMLElement>('[id^="ryuu-ind-"]')].map(n => n.id.slice('ryuu-ind-'.length));
   const verdict = [...document.querySelectorAll<HTMLElement>('.liq-verdict')].find(n => n.offsetHeight > 0)?.innerText.trim();

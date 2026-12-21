@@ -22,13 +22,17 @@ export function sampleLevels(snap, coin, now = Date.now()) {
   let value = 0, size = 0, wallets = 0;
   // Hyperliquid lists some coins in thousands (kPEPE, kSHIB, kBONK…: the price of 1,000 coins, sizes in thousands; Tester, 2026-12-21): read
   // under that name, and put back to one coin's price and size, as the page shows the coin.
-  const lists = Object.values(snap.pos || {}), held = (name) => lists.some((list) => (list || []).some((x) => x[0] === name));
+  const accounts = Object.entries(snap.pos || {}), lists = accounts.map(([, list]) => list), held = (name) => lists.some((list) => (list || []).some((x) => x[0] === name));
   const name = held(coin) ? coin : held(`k${coin}`) ? `k${coin}` : coin, unit = name === coin ? 1 : 1000;
-  for (const list of lists) {
+  let oldest = Infinity;
+  for (const [address, list] of accounts) {
     const p = (list || []).find((x) => x[0] === name);
     if (!p) continue;
     const szi = (Number(p[1]) || 0) * unit, usd = Math.abs(Number(p[2]) || 0), lp = Number(p[3]) / unit;
     if (!szi || !usd) continue;
+    // When this wallet was read: the file stands as of the oldest of those it holds, so a level the price crossed since is taken away by the
+    // page's own candles, never kept because another wallet was read later (review 2026-12-21).
+    oldest = Math.min(oldest, Number(snap.posTimes?.[address]) || Infinity);
     wallets++; value += usd; size += Math.abs(szi);
     if (lp > 0 && Number.isFinite(lp)) rows.push([lp, usd, szi > 0]);
   }
@@ -44,7 +48,7 @@ export function sampleLevels(snap, coin, now = Date.now()) {
     if (long) { b[2] += usd; b[5]++; b[7] = Math.max(b[7], usd); } else { b[4] += usd; b[6]++; b[8] = Math.max(b[8], usd); }
     bins.set(k, b);
   }
-  const at = snap.positionsAt || snap.at || now;
+  const at = Number.isFinite(oldest) ? oldest : snap.positionsAt || snap.at || now;
   return {
     v: 2, coin, venue: 'hyperliquid', attribution: SAMPLE_ATTRIBUTION,
     sample: { wallets: snap.total || 0, read: snap.read || 0, holding: wallets },

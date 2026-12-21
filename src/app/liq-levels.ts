@@ -52,6 +52,9 @@ const MAX_BINS = 40_000;
  */
 export type LevelsKind = 'liq' | 'stops' | 'takes' | 'both';
 
+/** A sample's wallets: those read, and those of them holding the coin. */
+export interface LiqSample { read: number; holding: number }
+
 /** One snapshot's levels, bins sorted by price: bin `k[i]` covers prices [k*step, (k+1)*step). */
 export interface LiqLevels {
   coin: string;
@@ -67,6 +70,8 @@ export interface LiqLevels {
   /** Positions (liquidations), orders (stops, take profits), or both added (both). */
   positions: number;
   attribution: string;
+  /** The tracked wallets behind a sample (functions/_lib/liq-sample.js); the levels service's whole files carry none. */
+  sample?: LiqSample;
   k: Int32Array;
   /**
    * Each side's dollars in two parts that add up to all of it: isolated and cross margin (liquidations); whole-position orders and orders
@@ -133,7 +138,8 @@ export function parseLiqLevels(raw: unknown, coin: string): LiqLevels | null {
   const mark = d.mark, step = d.step, positions = d.positions;
   // Down to 1e-12: the cheapest coins traded (BONK near 0.000002, its step 5e-10; Tester, 2026-12-21) read too.
   if (!finite(mark, 1e-12) || !finite(step, 1e-12, 1e6) || !finite(positions, 0, 1e8)) return null;
-  return readBins(d.bins, { coin, kind: 'liq', ...snap, mark, step, positions, attribution: attributionOf(d) });
+  const s = d.sample as Record<string, unknown> | null | undefined, sample = s && typeof s === 'object' && finite(s.read, 0, 1e6) && finite(s.holding, 0, 1e6) ? { read: s.read, holding: s.holding } : null;
+  return readBins(d.bins, { coin, kind: 'liq', ...snap, mark, step, positions, attribution: attributionOf(d), ...(sample ? { sample } : {}) });
 }
 
 /**
@@ -1569,9 +1575,9 @@ export class LiqLevelsSource implements LiqSet {
    * Ryuu (2026-12-18, owner: "our if price gets here don't work"): the view's traders' liquidations, stops and take profits each apart,
    * whatever the view draws, for the If price gets here table (guide/cohort-layers.ts); each null while it is not held.
    */
-  matrixStandings(): { liq: LiqStanding | null; stops: LiqStanding | null; takes: LiqStanding | null } {
+  matrixStandings(): { liq: LiqStanding | null; stops: LiqStanding | null; takes: LiqStanding | null; sample: LiqSample | null } {
     const l = this.#liqLayer(), o = this.#orders();
-    return { liq: l ? l.derive(this.candles).standing : null, stops: o ? o.stops.derive(this.candles).standing : null, takes: o ? o.takes.derive(this.candles).standing : null };
+    return { liq: l ? l.derive(this.candles).standing : null, stops: o ? o.stops.derive(this.candles).standing : null, takes: o ? o.takes.derive(this.candles).standing : null, sample: l?.levels.sample ?? null };
   }
   /** Liquidations and stops apart while the view adds them up (see `LiqParts`), else null. */
   partStandings(): LiqParts | null {

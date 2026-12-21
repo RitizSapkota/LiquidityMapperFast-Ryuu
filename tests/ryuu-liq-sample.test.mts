@@ -92,3 +92,12 @@ test('why another coin has no levels: stocks, not on Hyperliquid, members only (
   assert.equal(liqOtherWhy({ coin: 'BTC', markets: {} }), null);
   resetSampleRefusals();
 });
+
+test('the file stands as of the oldest read among the wallets that hold the coin, and the page keeps whose sample it is (review 2026-12-21)', () => {
+  const posTimes = { '0xa': 1_797_868_400_000, '0xb': 1_797_868_900_000, '0xc': 1_797_868_800_000, '0xd': 1_797_868_700_000, '0xe': 1_797_860_000_000 };
+  const file = sampleLevels({ ...snap, posTimes }, 'ETH', snap.at);
+  assert.equal(file.snapshot.asOf, posTimes['0xa'], 'the oldest of the four that hold ETH, not SOL\'s older one, not the newest');
+  assert.equal(file.snapshot.fetchedAt, snap.at);
+  assert.deepEqual(parseLiqLevels(file, 'ETH')!.sample, { read: 465, holding: 4 });
+  assert.equal(parseLiqLevels({ ...file, sample: undefined }, 'ETH')!.sample, undefined, 'a whole file carries none');
+});

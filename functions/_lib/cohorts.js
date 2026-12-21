@@ -58,8 +58,9 @@ export async function cohortRun(env, origin) {
   return { read: ok.length, failed: slice.length - ok.length, orders: ook.length, total: all.length };
 }
 
-/** Everything stored, as one snapshot: positions and trigger orders by address, with how fresh they are. */
-export async function cohortSnapshot(env) {
+/** Everything stored, as one snapshot: positions and trigger orders by address, with how fresh they are; `times` adds when each account's
+ *  positions were read (the levels file's `asOf`). */
+export async function cohortSnapshot(env, { times = false } = {}) {
   const d = await db(env); if (!d) return null;
   const now = Date.now();
   const [p, o, m] = await Promise.all([
@@ -68,8 +69,8 @@ export async function cohortSnapshot(env) {
     d.prepare('SELECT k, v FROM cohort_meta').all(),
   ]);
   const kv = Object.fromEntries((m.results ?? []).map((r) => [r.k, Number(r.v)]));
-  const pos = {}, ord = {}; let posAt = 0, ordAt = 0;
-  for (const r of p.results ?? []) { try { pos[r.a] = JSON.parse(r.body); posAt = Math.max(posAt, r.at); } catch { /* skip */ } }
+  const pos = {}, ord = {}, posTimes = {}; let posAt = 0, ordAt = 0;
+  for (const r of p.results ?? []) { try { pos[r.a] = JSON.parse(r.body); posTimes[r.a] = r.at; posAt = Math.max(posAt, r.at); } catch { /* skip */ } }
   for (const r of o.results ?? []) { try { ord[r.a] = JSON.parse(r.body); ordAt = Math.max(ordAt, r.at); } catch { /* skip */ } }
-  return { at: now, lastRun: kv.last_run || 0, read: Object.keys(pos).length, total: kv.total || 0, positionsAt: posAt, ordersAt: ordAt, pos, ord };
+  return { at: now, lastRun: kv.last_run || 0, read: Object.keys(pos).length, total: kv.total || 0, positionsAt: posAt, ordersAt: ordAt, pos, ord, ...(times ? { posTimes } : {}) };
 }

@@ -15,7 +15,7 @@ export async function onRequestGet({ env, request, params }) {
   const key = new Request(`https://ryuu-cache.internal/levels/${coin}`);
   const hit = await caches.default.match(key).catch(() => null);
   if (hit) { const r = new Response(hit.body, hit); r.headers.set('Cache-Control', 'private, no-store'); return r; }
-  const snap = await cohortSnapshot(env).catch((e) => { console.error('levels', e); return null; });
+  const snap = await cohortSnapshot(env, { times: true }).catch((e) => { console.error('levels', e); return null; });
   if (!snap) return json({ ok: false, error: 'The cohort cache is not connected.' }, 503);
   const file = sampleLevels(snap, coin);
   // A coin no tracked wallet holds is kept a minute too (Tester, 2026-12-21: each ask read the whole snapshot again).
