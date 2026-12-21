@@ -9,7 +9,7 @@ import type { ProfileAnswer, RangeAnswer, SizesAnswer, ValueAreaAnswer } from '.
 import type { OiProfileAnswer } from '../shared/oi-profile.ts';
 import type { AbsorptionAnswer, AbsorptionGroup, AbsorptionMinute, AbsorptionProfileAnswer } from '../shared/absorption.ts';
 import type { CoverageAnswer, CoverageMetric } from '../shared/coverage.ts';
-import type { RecoveryReport, RecoveryRequest } from '../shared/engine.ts';
+import type { FeedTimes, RecoveryReport, RecoveryRequest, VenueTrades } from '../shared/engine.ts';
 import type { PriceHistoryAnswer } from '../shared/price-history.ts';
 import type { ColumnsFrame, LevelsFrame, LtFrame } from './wire.ts';
 import type { Bar } from './footprint/types.ts';
@@ -35,6 +35,8 @@ export interface LiveHandlers {
   /** `failures` counts the connections lost since the last one that worked; `host` is the place being tried. */
   onOpen(): void; onClose(failures: number, host: string): void;
   onLevels(frame: LevelsFrame): void; onTick(tick: TickMessage): void; onLayers(message: LayersMessage): void;
+  /** How fresh each running market is (the browser engine's word; a server sends none). */
+  onFeeds?(feeds: FeedTimes[]): void;
   /** New large trades, as wire rows (check each with `fromWire`). */
   onPrints(items: unknown[]): void;
   /** New liquidations, as wire rows (check each with shared/liquidations.ts `fromWire`). */
@@ -86,6 +88,8 @@ export interface VenueEntry {
   status: string;
   /** What `status` says, for styling: a venue that refuses this location is told apart from one that is only failing. */
   state?: 'live' | 'connecting' | 'off' | 'error' | 'blocked' | 'upcoming';
+  /** Its trades on their own, where the source says (`state` is its book's): `reconnecting` while they are refused, lost or silent beyond the market's pace. */
+  trades?: VenueTrades;
 }
 export interface VenueCatalog {
   venues: VenueEntry[];

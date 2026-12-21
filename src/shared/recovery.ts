@@ -285,6 +285,61 @@ export async function runRecovery(jobs: readonly RecoveryJob[], fetcher: History
   return { results, pages, rows: rowsRead, ms: now() - start, stoppedBy, failed: [...failed] };
 }
 
+// ---- When to recover ----------------------------------------------------------------------------------------------------------------
+
+/**
+ * What the engine recovers on its own (`Engine.autoRecover`): the holes of the last `lookbackMs`, `settleMs` after a market's recording began
+ * or began again (so the markets that come back together are read in one action), an action at most every `restMs` and `perHour` an hour, each
+ * within `RECOVERY_BUDGET`. A hole one action did not finish is asked for again, up to `actions` in all; what is left then stays a hole.
+ */
+export interface AutoRecovery { lookbackMs: number; settleMs: number; restMs: number; actions: number; perHour: number }
+export const AUTO_RECOVERY: Readonly<AutoRecovery> = Object.freeze({ lookbackMs: 30 * MINUTE, settleMs: 4_000, restMs: 65_000, actions: 3, perHour: 20 });
+
+/** When the next automatic action is due, and for which markets. It holds no timer: the engine's loop asks it. */
+export class RecoverySchedule {
+  readonly #waiting = new Map<string, number>();
+  #dueAt = Infinity; #lastAt = -Infinity; readonly #ran: number[] = [];
+  constructor(private readonly rules: AutoRecovery = AUTO_RECOVERY, private readonly random: () => number = Math.random) {}
+
+  /** `id`'s recording began, or began again after a hole: its holes are looked for, with as many actions as a new hole gets. */
+  opened(id: string, now: number): void { this.#want(id, 1, now + this.rules.settleMs * (1 + this.random())); }
+  #want(id: string, action: number, at: number): void {
+    this.#waiting.set(id, action);
+    // The first of several markets sets the time, so one that comes and goes never holds the others up.
+    this.#dueAt = Math.max(Math.min(this.#dueAt, at), this.#lastAt + this.rules.restMs);
+  }
+  /** The markets to recover now, each with the number of its action (none: not yet). */
+  take(now: number): Map<string, number> | null {
+    if (!this.#waiting.size || now < this.#dueAt) return null;
+    while (this.#ran.length && now - this.#ran[0]! >= HOUR) this.#ran.shift();
+    if (this.#ran.length >= this.rules.perHour) return null;
+    const out = new Map(this.#waiting);
+    this.#waiting.clear(); this.#dueAt = Infinity; this.#lastAt = now; this.#ran.push(now);
+    return out;
+  }
+  /** An action ended: `asked` nothing (no hole) costs nothing; the markets in `left` still have holes worth another try. */
+  done(taken: ReadonlyMap<string, number>, asked: boolean, left: readonly string[], now: number): void {
+    if (!asked) { this.#ran.pop(); this.#lastAt = -Infinity; return; }
+    for (const id of left) { const n = taken.get(id) ?? 1; if (n < this.rules.actions && !this.#waiting.has(id)) this.#want(id, n + 1, now + this.rules.restMs); }
+  }
+}
+
+/**
+ * The holes of a market after a restart, without the parts that hold trades already. The ids of trades recorded before the start are not known
+ * any more, so one of them read back would count twice: `heldTo` is the time of the newest trade held from before (0: none). A hole that ends
+ * by then belongs to the earlier session, which had its own tries at it. One that reaches past it begins after its last held trade: at once
+ * where that trade is the one the stretch before the hole ends with, else (trades taken while no stretch was open) at `heldTo`.
+ */
+export function holesSince(gaps: readonly CoverGap[], heldTo: number, sessionFrom: number): CoverGap[] {
+  return gaps.flatMap(g => {
+    if (g.from >= sessionFrom || heldTo <= 0) return [g];
+    if (g.to <= heldTo) return [];
+    if (g.before ? heldTo < g.before.t + 1_000 : heldTo < g.from) return [g];
+    const from = Math.max(g.from, heldTo + 1);
+    return g.to > from ? [{ from, to: g.to, before: null, after: g.after }] : [];
+  });
+}
+
 // ---- Planning -----------------------------------------------------------------------------------------------------------------------
 
 /** How many requests a venue's gap of a few minutes takes, roughly: the one-page venues first, then the full pages, OKX's hundred rows last. */

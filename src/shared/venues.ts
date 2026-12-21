@@ -6,6 +6,7 @@ import { BookSide } from './book-side.ts';
 import { hyperliquidBookStep, hyperliquidLevelBounds } from './hyperliquid-bounds.ts';
 import { BINANCE_ROUTES, PERP_SOCKET_API, Route, SPOT_REST, SPOT_STREAM, answeredBy, onRoute, spotHostOf } from './binance-routes.ts';
 import { socketRequest } from './history.ts';
+import { Cadence, TradeWatch, bookLimit } from './feed-health.ts';
 
 /**
  * The venues the browser connects to itself: public order-book and trade feeds for one coin (BTC unless the page was opened on another).
@@ -36,8 +37,21 @@ abstract class TradeFeed extends MarketBook {
 
 /** Binance aggregate trades. The two markets differ only by address: spot on stream.binance.com, USD-M futures on the /market path (the legacy /ws path still serves depth but is silent for aggTrade and markPrice). */
 abstract class BinanceTrades extends TradeFeed {
+  /**
+   * The stream is chosen by the address and never confirmed, and a small coin's says nothing for minutes, so the socket is asked for its
+   * subscriptions now and then: the answer (0.3 s on spot, its market-data host and futures alike, 2026-12-21) shows that the connection
+   * lives. It repeats back even a market that does not exist, so only a trade shows that the trades do (`TradeWatch.weak`).
+   */
+  protected override watchTrades() { return new TradeWatch(true, true); }
+  protected open(send: (p: unknown) => void) { send({ method: 'LIST_SUBSCRIPTIONS', id: 1 }); }
+  override keepalive() { return { everyMs: 30_000, frame: () => ({ method: 'LIST_SUBSCRIPTIONS', id: 1 }) }; }
   onMessage(text: string) {
     const m = JSON.parse(text) as Record<string, unknown>;
+    if (m.id === 1 && Array.isArray(m.result)) {
+      if (!m.result.includes(`${this.symbol.toLowerCase()}@aggTrade`)) { this.fail('trades: not subscribed'); return; }
+      this.alive(); this.trades?.answered(Date.now());
+      return;
+    }
     if (m.e !== 'aggTrade') return;
     const price = num(m.p), amount = num(m.q), t = num(m.T);
     if (!(price > 0) || !(amount > 0) || !Number.isFinite(t)) return;
@@ -55,7 +69,6 @@ export class BinanceSpotTrades extends BinanceTrades {
   constructor(market: Market = btc('binancespot')) { super(market); }
   /** On the host the spot streams' route picks as each connection starts. */
   protected url() { return `${SPOT_STREAM[BINANCE_ROUTES.spotStream.pick()]}/ws/${this.symbol.toLowerCase()}@aggTrade`; }
-  protected open() { /* the stream is chosen by the address */ }
   protected override socketOpened(url: string) { spotStreamOpened(url); }
   protected override socketEnded(url: string, opened: boolean) { spotStreamEnded(url, opened); }
 }
@@ -63,7 +76,6 @@ export class BinancePerpTrades extends BinanceTrades {
   readonly id = 'binance'; readonly name = 'Binance'; readonly quote = 'USDT'; readonly marketType = 'perpetual' as const;
   constructor(market: Market = btc('binance')) { super(market); }
   protected url() { return `wss://fstream.binance.com/market/ws/${this.symbol.toLowerCase()}@aggTrade`; }
-  protected open() { /* the stream is chosen by the address */ }
 }
 
 /**
@@ -296,6 +308,8 @@ abstract class BybitBook extends MarketBook {
   #mode: 'full' | 'socket' = 'full';
   #send: ((p: unknown) => void) | null = null;
   #u = 0; #socketEpoch = 0; #rechecking = false;
+  /** The pace of the socket's own book, which has no heartbeat below its top level: what its silence is judged by. */
+  readonly #socketPace = new Cadence();
   protected url() { return `wss://stream.bybit.com/v5/public/${this.category}`; }
   /** Topics this market subscribes that carry open interest: the perpetual's ticker (spot has none). */
   protected oiTopics(): string[] { return []; }
@@ -311,19 +325,23 @@ abstract class BybitBook extends MarketBook {
     if (this.bookRead && this.#mode === 'full') this.#later(BYBIT_SNAPSHOT_FIRST_MS);
   }
   override keepalive() { return { everyMs: 20_000, frame: () => ({ op: 'ping' }) }; }
+  protected override watchTrades() { return new TradeWatch(); }
+  protected override askTrades(send: (p: unknown) => void) { for (const op of ['unsubscribe', 'subscribe']) send({ op, req_id: 'trades', args: [`publicTrade.${this.symbol}`] }); }
+  protected override stalled() { this.#socketPace.pause(); }
   /**
    * Drawn only while synchronised and fresh by its own deltas (a quiet book's empty ones included): trades say nothing about the book. The
-   * socket's book is drawn once its snapshot came, with no freshness of its own (`socketTopic`: a quiet one may send nothing).
+   * socket's book is drawn once its snapshot came, for as long as its silence is one its own pace explains (`socketTopic`: a quiet one may
+   * send nothing for a while).
    */
   protected override bookReady(now: number): boolean {
-    if (this.#mode === 'socket') return this.#u > 0;
+    if (this.#mode === 'socket') return this.#u > 0 && now - this.#bookFrameAt <= bookLimit(this.#socketPace);
     return this.#full.live && now - this.#full.appliedAt <= BYBIT_BOOK_STALL_MS;
   }
   protected override bookEpoch(): number { return this.#mode === 'socket' ? this.#socketEpoch : this.#full.coverageEpoch; }
   /**
    * The book channel has stopped: no frame of its topic (not even a quiet book's empty one) for `BYBIT_BOOK_STALL_MS`, while the book
    * was live, loading or withdrawn: other topics keeping the socket alive do not hide it. The socket is dropped and connected again.
-   * The socket's book has no such deadline (`socketTopic`). Also where a live market follows its route (`BYBIT_REST`): to the socket's
+   * The socket's book has the deadline of its own pace (`bookReady`). Also where a live market follows its route (`BYBIT_REST`): to the socket's
    * book when the other market's refusals moved it, back to the full book once the REST answers, and where a due recheck asks Bybit's clock.
    */
   override check(now: number = Date.now()): void {
@@ -334,6 +352,7 @@ abstract class BybitBook extends MarketBook {
       else if (BYBIT_REST.route.on === 'other' && !this.#full.live) this.#toSocket();
       return;
     }
+    if (now - this.#bookFrameAt > bookLimit(this.#socketPace)) { this.fail(`book silent ${Math.round((now - this.#bookFrameAt) / 1000)} s`); return; }
     if (BYBIT_REST.route.on === 'usual') this.#toFull();
     else if (!this.#rechecking && BYBIT_REST.route.pick() === 'usual') void this.#recheck();
   }
@@ -347,7 +366,14 @@ abstract class BybitBook extends MarketBook {
   onMessage(text: string) {
     const m = this.record(JSON.parse(text)); if (!m) return;
     // A refused subscription is a broken connection (an unknown symbol, a topic the venue no longer serves): retried with backoff.
-    if (m.op === 'subscribe') { if (m.success === false) this.fail(`subscription refused: ${String(m.ret_msg ?? '')}`.slice(0, 160)); return; }
+    // The trades asked for again on their own (`askTrades`) are refused on their own; "already subscribed" is a yes.
+    if (m.op === 'subscribe') {
+      const why = String(m.ret_msg ?? '');
+      if (m.success !== false || (m.req_id === 'trades' && why.includes('already subscribed'))) { if (m.req_id !== 'book') this.trades?.answered(Date.now()); }
+      else if (m.req_id === 'trades') this.trades?.refuse(`trades refused: ${why}`, Date.now());
+      else this.fail(`subscription refused: ${why}`.slice(0, 160));
+      return;
+    }
     const topic = String(m.topic ?? '');
     if (topic === socketTopic(this.symbol)) { if (this.bookRead && this.#mode === 'socket') this.#socketFrame(m); return; }
     if (topic === fullTopic(this.symbol)) {
@@ -483,13 +509,13 @@ abstract class BybitBook extends MarketBook {
   }
 
   /** The socket's book starts empty, on sides of its own (never the full book's, which its synchronisation replaces whole). */
-  #socketBook(): void { this.bids = new BookSide(); this.asks = new BookSide(); this.#u = 0; this.#socketEpoch = nextCoverage(); }
+  #socketBook(): void { this.bids = new BookSide(); this.asks = new BookSide(); this.#u = 0; this.#socketEpoch = nextCoverage(); this.#socketPace.pause(); }
   /** One frame of the socket's own book: a snapshot replaces it whole, and each delta must follow the last `u` by one (a gap drops the socket). */
   #socketFrame(m: Record<string, unknown>): void {
     const d = this.record(m.data); if (!d) return;
     const u = num(d.u);
     if (!Number.isSafeInteger(u) || u <= 0) { this.fail('book: unreadable frame'); return; }
-    this.#bookFrameAt = Date.now();
+    this.#bookFrameAt = Date.now(); this.#socketPace.mark(this.#bookFrameAt);
     if (m.type === 'snapshot') {
       this.replace(this.bids, this.rows(d.b)); this.replace(this.asks, this.rows(d.a));
       this.#u = u; this.#socketEpoch = nextCoverage(); this.touch();
@@ -509,7 +535,7 @@ abstract class BybitBook extends MarketBook {
     if (this.#retry) clearTimeout(this.#retry); this.#retry = null;
     this.#asking = null; this.#pause = 0; this.#full.reset();
     this.#mode = 'socket'; this.#socketBook(); this.#bookFrameAt = Date.now();
-    try { send({ op: 'unsubscribe', args: [fullTopic(this.symbol)] }); send({ op: 'subscribe', args: [socketTopic(this.symbol)] }); }
+    try { send({ op: 'unsubscribe', args: [fullTopic(this.symbol)] }); send({ op: 'subscribe', req_id: 'book', args: [socketTopic(this.symbol)] }); }
     catch { this.fail('book: could not move to the socket\'s book'); }
   }
   /** Back to the full book on this connection (the REST serves this visitor again: `BYBIT_REST`), its snapshot asked for as on connecting. */
@@ -517,7 +543,7 @@ abstract class BybitBook extends MarketBook {
     const send = this.#send;
     if (this.#mode === 'full' || !send || this.state === 'stopped') return;
     this.#mode = 'full'; this.#u = 0; this.#full.reset(); this.#sides(); this.#pause = 0; this.#bookFrameAt = Date.now();
-    try { send({ op: 'unsubscribe', args: [socketTopic(this.symbol)] }); send({ op: 'subscribe', args: [fullTopic(this.symbol)] }); }
+    try { send({ op: 'unsubscribe', args: [socketTopic(this.symbol)] }); send({ op: 'subscribe', req_id: 'book', args: [fullTopic(this.symbol)] }); }
     catch { this.fail('book: could not move back to the full book'); return; }
     this.#later(BYBIT_SNAPSHOT_FIRST_MS);
   }
@@ -555,6 +581,21 @@ abstract class OkxBook extends MarketBook {
   protected url() { return 'wss://ws.okx.com/ws/v5/public'; }
   protected open(send: (p: unknown) => void) { send({ op: 'subscribe', args: [{ channel: 'books', instId: this.symbol }, { channel: 'trades', instId: this.symbol }] }); }
   override keepalive() { return { everyMs: 20_000, frame: () => 'ping' }; }
+  protected override watchTrades() { return new TradeWatch(); }
+  protected override askTrades(send: (p: unknown) => void) { for (const op of ['unsubscribe', 'subscribe']) send({ op, args: [{ channel: 'trades', instId: this.symbol }] }); }
+  /**
+   * OKX's answer to a subscription. An error names its channel only inside its words ("...wrong URL or channel:trades,instId:... doesn't
+   * exist", measured 2026-12-21). Without the book the connection is no use; without trades the book goes on and they are asked for again;
+   * a refused open interest is read from REST instead (shared/engine.ts), and refused liquidations have no other source.
+   */
+  #answer(event: unknown, channel: unknown, m: Record<string, unknown>): void {
+    if (event === 'subscribe') { if (channel === 'trades') this.trades?.answered(Date.now()); return; }
+    if (event !== 'error') return;
+    const why = String(m.msg ?? m.code ?? ''), named = typeof channel === 'string' ? channel : /channel:([\w-]+)/.exec(why)?.[1];
+    if (named === 'trades') this.trades?.refuse(`trades refused: ${why}`, Date.now());
+    else if (named === 'books' || (named === undefined && this.state !== 'live')) this.fail(`subscription refused: ${why}`.slice(0, 160));
+    else console.warn(`${this.name}: ${why}`.slice(0, 200));
+  }
   protected override usdOf(price: number, size: number) { return price * size * this.contract; }
   /** The books channel stops at 400 levels (7 bp on the BTC swap); `books-full` gives 5 000 beyond them. */
   protected override farBook() { return farSource(this.instrumentId); }
@@ -562,6 +603,7 @@ abstract class OkxBook extends MarketBook {
     if (text === 'pong') return;
     const m = this.record(JSON.parse(text)); if (!m) return;
     const channel = this.record(m.arg)?.channel;
+    if (m.event !== undefined) { this.#answer(m.event, channel, m); return; }
     const data = Array.isArray(m.data) ? m.data : [];
     if (channel === 'liquidation-orders') {
       // Every swap's liquidations come on this one channel: this market's are the ones whose instId is its own. `posSide` is the side
@@ -644,13 +686,22 @@ abstract class BitgetBook extends MarketBook {
   protected url() { return 'wss://ws.bitget.com/v2/ws/public'; }
   protected open(send: (p: unknown) => void) { send({ op: 'subscribe', args: [{ instType: this.instType, channel: 'books', instId: this.symbol }, { instType: this.instType, channel: 'trade', instId: this.symbol }] }); }
   override keepalive() { return { everyMs: 25_000, frame: () => 'ping' }; }
+  protected override watchTrades() { return new TradeWatch(); }
+  protected override askTrades(send: (p: unknown) => void) { for (const op of ['unsubscribe', 'subscribe']) send({ op, args: [{ instType: this.instType, channel: 'trade', instId: this.symbol }] }); }
   onMessage(text: string) {
     if (text === 'pong') return;
     const m = this.record(JSON.parse(text)); if (!m) return;
     const channel = this.record(m.arg)?.channel;
+    // Its answer to each subscription names the channel, an error too: refused trades are asked for again beside the book, a refused book ends the connection.
+    if (m.event !== undefined) {
+      if (m.event === 'subscribe' && channel === 'trade') this.trades?.answered(Date.now());
+      else if (m.event === 'error' && channel === 'trade') this.trades?.refuse(`trades refused: ${String(m.msg ?? m.code)}`, Date.now());
+      else if (m.event === 'error' && (channel === 'books' || this.state !== 'live')) this.fail(`subscription refused: ${String(m.msg ?? m.code)}`.slice(0, 160));
+      return;
+    }
     const data = Array.isArray(m.data) ? m.data : [];
     if (channel === 'trade') {
-      if (m.action === 'snapshot') return;
+      if (m.action === 'snapshot') { this.trades?.answered(Date.now()); return; }
       for (const item of data) {
         const d = this.record(item); if (!d) continue;
         const price = num(d.price), amount = num(d.size), t = num(d.ts), side = d.side === 'buy' ? 'buy' : d.side === 'sell' ? 'sell' : null;
@@ -682,16 +733,22 @@ export class BitgetSpotConnector extends BitgetBook {
 
 // ---- Coinbase -----------------------------------------------------------------------------------------------------------------------
 
-/** Coinbase Exchange (BTC-USD and the like): level2_batch (snapshot then l2update changes), matches and heartbeat (keeps quiet markets alive). The match side is the maker's, so the taker is the other one. */
+/** Coinbase Exchange (BTC-USD and the like): level2_batch (snapshot then l2update changes), matches and heartbeat. The match side is the maker's, so the taker is the other one. The heartbeat comes every second whatever the market does: it shows that the connection lives (a quiet market is not reconnected for it), never that the book does, which has the deadline of its own pace. */
 export class CoinbaseConnector extends MarketBook {
   readonly id = 'coinbase'; readonly name = 'Coinbase'; readonly quote = 'USD'; readonly marketType = 'spot' as const;
   constructor(market: Market = btc('coinbase')) { super(market); }
   protected url() { return 'wss://ws-feed.exchange.coinbase.com'; }
   protected open(send: (p: unknown) => void) { send({ type: 'subscribe', product_ids: [this.symbol], channels: ['level2_batch', 'matches', 'heartbeat'] }); }
+  protected override watchTrades() { return new TradeWatch(); }
+  protected override askTrades(send: (p: unknown) => void) { for (const type of ['unsubscribe', 'subscribe']) send({ type, product_ids: [this.symbol], channels: ['matches'] }); }
+  /** A frozen book is not drawn, nor its price read, however steady the heartbeat. */
+  protected override get bookPaced() { return true; }
   onMessage(text: string) {
     const m = this.record(JSON.parse(text)); if (!m) return;
     if (m.type === 'error') { this.fail(String(m.reason || m.message || 'subscription error').slice(0, 160)); return; }
     if (m.type === 'heartbeat') { if (this.state === 'live') this.alive(); return; }
+    // Every subscription there is now, after each request: without the trades it answers the leaving, not the asking again (`askTrades`).
+    if (m.type === 'subscriptions') { if (Array.isArray(m.channels) && m.channels.some(c => this.record(c)?.name === 'matches')) this.trades?.answered(Date.now()); return; }
     if (m.type === 'snapshot') { this.replace(this.bids, this.rows(m.bids)); this.replace(this.asks, this.rows(m.asks)); this.touch(); return; }
     if (m.type === 'l2update') {
       for (const change of Array.isArray(m.changes) ? m.changes : []) {
@@ -707,7 +764,7 @@ export class CoinbaseConnector extends MarketBook {
       const price = num(m.price), amount = num(m.size), t = iso(m.time);
       const side = m.side === 'sell' ? 'buy' : m.side === 'buy' ? 'sell' : null;
       const order = typeof m.taker_order_id === 'string' && m.taker_order_id ? m.taker_order_id : undefined;
-      if (side && price > 0 && amount > 0 && Number.isFinite(t)) this.emitTrade({ tradeId: String(m.trade_id), side, price, amount, notionalUsd: price * amount, t, ...(order ? { order } : {}) });
+      if (side && price > 0 && amount > 0 && Number.isFinite(t)) this.emitTrade({ tradeId: String(m.trade_id), side, price, amount, notionalUsd: price * amount, t, ...(order ? { order } : {}) }, m.type === 'last_match');
     }
   }
 }
@@ -734,6 +791,17 @@ export class DeribitConnector extends MarketBook {
    * small request a minute keeps it open. Its answer carries no `params` and is passed over.
    */
   override keepalive() { return { everyMs: 60_000, frame: () => ({ jsonrpc: '2.0', id: 2, method: 'public/test' }) }; }
+  protected override watchTrades() { return new TradeWatch(); }
+  protected override askTrades(send: (p: unknown) => void) { for (const [id, method] of [[4, 'public/unsubscribe'], [3, 'public/subscribe']]) send({ jsonrpc: '2.0', id, method, params: { channels: [`trades.${this.symbol}.100ms`] } }); }
+  /**
+   * The answer to a subscription (1: both channels, 3: the trades again) lists the channels it took: one it refuses is only missing from
+   * the list (measured 2026-12-21), and an error refuses them all.
+   */
+  #answer(m: Record<string, unknown>): void {
+    const took = Array.isArray(m.result) ? m.result : [], why = String(this.record(m.error)?.message ?? 'not among the channels subscribed');
+    if (m.id === 1 && !took.includes(`book.${this.symbol}.100ms`)) { this.fail(`subscription refused: ${why}`.slice(0, 160)); return; }
+    if (took.includes(`trades.${this.symbol}.100ms`)) this.trades?.answered(Date.now()); else this.trades?.refuse(`trades refused: ${why}`, Date.now());
+  }
   protected override usdOf(price: number, size: number) { return this.market.inverse ? size : price * size; }
   /**
    * A full-book side as [price, amount] rows: a deleted level is 0, which takes it away. A row that cannot be read throws (the frame is
@@ -750,7 +818,9 @@ export class DeribitConnector extends MarketBook {
   }
   protected override reset() { super.reset(); this.#changeId = -1; }
   onMessage(text: string) {
-    const m = this.record(JSON.parse(text)); const params = this.record(m?.params); if (!params) return;
+    const m = this.record(JSON.parse(text));
+    if (m && (m.id === 1 || m.id === 3)) { this.#answer(m); return; }
+    const params = this.record(m?.params); if (!params) return;
     // Only this instrument's channels: another one's book or trades would put its prices here.
     const channel = String(params.channel ?? '');
     if (channel === `book.${this.symbol}.100ms`) {
@@ -816,6 +886,17 @@ export class HyperliquidConnector extends MarketBook {
     send({ method: 'subscribe', subscription: { type: 'trades', coin: this.market.symbol } });
   }
   override keepalive() { return { everyMs: 30_000, frame: () => ({ method: 'ping' }) }; }
+  protected override watchTrades() { return new TradeWatch(); }
+  protected override askTrades(send: (p: unknown) => void) { for (const method of ['unsubscribe', 'subscribe']) send({ method, subscription: { type: 'trades', coin: this.market.symbol } }); }
+  /** The next trades frame is the last thirty trades sent again, minutes or hours old on a quiet coin: every subscription starts with it (measured 2026-12-21). */
+  #resent = false;
+  protected override reset() { super.reset(); this.#resent = false; }
+  /** An error quotes the subscription it is about: "Already subscribed" is a yes, "Already unsubscribed" answers the leaving before asking again. */
+  #refused(why: string): void {
+    if (why.startsWith('Already unsubscribed')) return;
+    if (/"type":\s*"trades"/.test(why)) { if (why.startsWith('Already subscribed')) this.trades?.answered(Date.now()); else this.trades?.refuse(`trades refused: ${why}`, Date.now()); }
+    else if (/"type":\s*"l2Book"/.test(why) && !why.startsWith('Already subscribed')) this.fail(`subscription refused: ${why}`.slice(0, 160));
+  }
   onMessage(text: string) {
     const m = this.record(JSON.parse(text)); if (!m) return;
     if (m.channel === 'l2Book') {
@@ -830,14 +911,21 @@ export class HyperliquidConnector extends MarketBook {
       this.setOrders(this.bidOrders, counts(levels[0]), true); this.setOrders(this.askOrders, counts(levels[1]), true);
       this.touch(); return;
     }
+    if (m.channel === 'subscriptionResponse') {
+      const d = this.record(m.data);
+      if (d?.method === 'subscribe' && this.record(d.subscription)?.type === 'trades') { this.#resent = true; this.trades?.answered(Date.now()); }
+      return;
+    }
+    if (m.channel === 'error') { this.#refused(String(m.data ?? '')); return; }
     if (m.channel === 'trades') {
+      const resent = this.#resent; this.#resent = false;
       for (const item of Array.isArray(m.data) ? m.data : []) {
         const d = this.record(item); if (!d || d.coin !== this.market.symbol) continue;
         const price = num(d.px), amount = num(d.sz), t = num(d.time), side = d.side === 'B' ? 'buy' : d.side === 'A' ? 'sell' : null;
         // The fills of one market order share its transaction hash (a batch of orders sent in one transaction shares it too: there is no
         // public taker order id); about one row in seven has an all-zero hash, which names nothing.
         const order = typeof d.hash === 'string' && !/^0x0*$/i.test(d.hash) ? d.hash : undefined;
-        if (side && price > 0 && amount > 0 && Number.isFinite(t)) this.emitTrade({ tradeId: `${t}:${this.market.symbol}:${String(d.tid)}`, side, price, amount, notionalUsd: price * amount, t, ...(order ? { order } : {}) });
+        if (side && price > 0 && amount > 0 && Number.isFinite(t)) this.emitTrade({ tradeId: `${t}:${this.market.symbol}:${String(d.tid)}`, side, price, amount, notionalUsd: price * amount, t, ...(order ? { order } : {}) }, resent);
       }
     }
   }
@@ -861,10 +949,13 @@ export class MexcConnector extends MarketBook {
     send({ method: 'sub.deal', param: { symbol: this.symbol } });
   }
   override keepalive() { return { everyMs: 15_000, frame: () => ({ method: 'ping' }) }; }
+  protected override watchTrades() { return new TradeWatch(); }
+  protected override askTrades(send: (p: unknown) => void) { for (const method of ['unsub.deal', 'sub.deal']) send({ method, param: { symbol: this.symbol } }); }
   protected override usdOf(price: number, size: number) { return price * size * this.contract; }
   onMessage(text: string) {
     const m = this.record(JSON.parse(text)); if (!m) return;
     if (m.channel === 'rs.error') { this.fail(`subscription refused: ${String(m.data ?? '')}`.slice(0, 160)); return; }
+    if (m.channel === 'rs.sub.deal') { this.trades?.answered(Date.now()); return; }
     if (m.symbol !== undefined && m.symbol !== this.symbol) return;
     if (m.channel === 'push.depth.full') {
       const d = this.record(m.data); if (!d) return;

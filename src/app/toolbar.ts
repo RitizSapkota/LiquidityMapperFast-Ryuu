@@ -12,6 +12,7 @@ import { buildBackup, newBackupState } from './backup-panel.ts';
 import { AVAILABLE_LAYERS, autoTheme, flippedTheme, prefersDark, readCellDetails, themeChange, type Store, type AppState, type Layer, type PhoneTape } from './store.ts';
 import { VPN_HINT, VenueNotice, blockedVenues, idleText, idleVenues } from './venue-notice.ts';
 import type { VenueEntry } from './source.ts';
+import { familyKey, venueOfInstrument } from './cvd/families.ts';
 import { clock, usd, zoneName } from './format.ts';
 import { coinText } from './units.ts';
 import { venueLabel } from './panes/ladder-pane.ts';
@@ -304,11 +305,13 @@ export class Toolbar {
   #themeMenu(): HTMLElement { return dropMenu(t('Theme'), [{ title: t('Theme'), items: this.#designs }, { title: t('Options'), items: [this.#keyStrip] }], 'rm-theme', t('The look of the terminal: point at one to preview it')); }
   #paintHealth(entries: readonly VenueEntry[]): void {
     const h = [...exchangeHealth(entries)], live = h.filter(([, s]) => s === 'live').length;
-    const worst = h.some(([, s]) => s === 'stale') ? 'stale' : h.some(([, s]) => s === 'catching') ? 'catching' : h.some(([, s]) => s === 'blocked') ? 'blocked' : 'live';
+    // An exchange whose book is live and whose trades are not says so here: its missing trades would otherwise read as a quiet market.
+    const tradeless = new Set(entries.filter(e => e.selected && e.state === 'live' && e.trades === 'reconnecting').map(e => familyKey(venueOfInstrument(e.id))));
+    const worst = h.some(([, s]) => s === 'stale') ? 'stale' : tradeless.size || h.some(([, s]) => s === 'catching') ? 'catching' : h.some(([, s]) => s === 'blocked') ? 'blocked' : 'live';
     this.#healthPill.dataset.state = worst;
     this.#healthPill.textContent = `● ${live}/${h.length}`;
     const words: Record<string, string> = { live: t('Live'), catching: t('Catching up'), stale: t('Stale'), blocked: t('Blocked here') };
-    this.#healthList.replaceChildren(...h.map(([k, s]) => el('div', { class: 'vh-row' }, el('i', { class: `vm-health ${s}` }), el('span', { textContent: venueLabel(k) }), el('small', { textContent: words[s] ?? s }))));
+    this.#healthList.replaceChildren(...h.map(([k, s]) => el('div', { class: 'vh-row' }, el('i', { class: `vm-health ${s === 'live' && tradeless.has(k) ? 'catching' : s}` }), el('span', { textContent: venueLabel(k) }), el('small', { textContent: s === 'live' && tradeless.has(k) ? t('trades reconnecting') : words[s] ?? s }))));
     if (!this.#healthPill.onclick) {
       this.#healthPill.onclick = (e) => { e.stopPropagation(); const open = this.#healthList.hidden; this.#healthList.hidden = !open; this.#healthPill.setAttribute('aria-expanded', String(open)); };
       document.addEventListener('pointerdown', (e) => { if (!this.#healthList.hidden && !this.#healthList.contains(e.target as Node) && e.target !== this.#healthPill) { this.#healthList.hidden = true; this.#healthPill.setAttribute('aria-expanded', 'false'); } });

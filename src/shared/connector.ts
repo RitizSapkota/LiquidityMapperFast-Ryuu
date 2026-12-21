@@ -7,6 +7,7 @@ import { FarPoller, beyond, freshFar, pageShown, type FarBook, type FarSource } 
 import { answeredBy } from './binance-routes.ts';
 
 import { priceFactor } from './quote-align.ts';
+import { BOOK_SILENCE_EARLY_MOST_MS, BOOK_SILENCE_EARLY_MS, Cadence, TradeWatch, bookLimit, jittered } from './feed-health.ts';
 export type ConnectorState = 'stopped' | 'connecting' | 'live' | 'error';
 /**
  * `lastError` clears once the venue is live again; `lastFailure` keeps the reason for the most recent reconnect. `everLive` says the venue
@@ -47,6 +48,12 @@ const STARTUP_MS = 30_000;
  * busy or starved process): the frames that arrived meanwhile wait in the socket behind the timers, so that look judges nothing.
  */
 const WATCHDOG_MS = 5_000;
+/**
+ * A connection has to stay live this long before the next failure starts the reconnect pauses from the shortest again. Going live alone is not
+ * enough: a feed that delivers one frame and fails (a book that breaks at once, a server that closes on us) was asked again every second for ever.
+ * Shorter than any silence limit: a small coin's quiet book that ran into its limit is read again at once, as it was, not after a growing pause.
+ */
+export const STEADY_MS = 15_000;
 
 const num = (value: unknown): number => Number(value);
 const record = (value: unknown): Record<string, unknown> | null => value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
@@ -103,6 +110,11 @@ export abstract class BookConnector {
   lastError: string | null = null;
   lastFailure: string | null = null;
   lastUpdate = 0;
+  /** When the book last changed and when a trade last came, on this machine's clock (0: not yet): `lastUpdate` is the socket's, whatever it carried. */
+  lastBookAt = 0;
+  lastTradeAt = 0;
+  /** The life of the trades on this connector (shared/feed-health.ts), or null where nothing is known of them but the connection. */
+  readonly trades: TradeWatch | null = this.watchTrades();
   reconnects = 0;
   /** Delivered data at least once since start, and connections lost since it last did. */
   everLive = false;
@@ -116,6 +128,8 @@ export abstract class BookConnector {
   /** Receives the open-interest readings the venue's socket carries, where it does (Bybit's ticker, OKX's open-interest channel). */
   onOi: (event: OiEvent) => void = () => {};
   #socket: WebSocket | null = null;
+  /** Sends on the open socket (null between connections). */
+  #sender: ((payload: unknown) => void) | null = null;
   #ping: ReturnType<typeof setInterval> | null = null;
   #pending: unknown = null;
   #flush: ReturnType<typeof setTimeout> | null = null;
@@ -123,7 +137,8 @@ export abstract class BookConnector {
   #watchdog: ReturnType<typeof setInterval> | null = null;
   /** When the watchdog last looked, and whether that look was passed over as late (`watchdogTick`). */
   #lookedAt = 0; #lookPassed = false;
-  #attempt = 0;
+  /** Reconnects tried since the connection was last steady (`STEADY_MS`), and when this one went live (0: not yet). */
+  #attempt = 0; #liveAt = 0;
   /** Bumped whenever a connection ends or a new one starts, so what an old connection left in flight (a REST snapshot, an open event) can tell it is stale. */
   #generation = 0; #connectAt = 0;
   #version = 0; #cachedVersion = -1; #cached: ValuedBook | null = null; #cachedAt = 0;
@@ -155,6 +170,18 @@ export abstract class BookConnector {
     return null;
   }
 
+  /** For a connector whose trades are watched on their own: their watch (called once, as the connector is made). */
+  protected watchTrades(): TradeWatch | null { return null; }
+  /** Subscribe the trades again on the open socket, leaving the old subscription first; only where `watchTrades` gives a watch that is not `alone`. */
+  protected askTrades(_send: (payload: unknown) => void): void { /* no trades of their own */ }
+  /** Whether trades are being received now: the connection is live and, where they are watched, they are too. */
+  get tradesLive(): boolean { return this.state === 'live' && (this.trades === null || this.trades.state === 'live'); }
+  /**
+   * Up to when the trades were listened to, for the coverage record once they are not live: a connection's last message, or, while the
+   * connection lives on without them, their last trade (the time since says nothing: 1 when none ever came).
+   */
+  get tradesThrough(): number { return this.state === 'live' && this.trades && this.trades.state !== 'live' ? this.trades.lastTrade || 1 : this.lastUpdate; }
+
   /** How long the feed may stay silent before it is reconnected; the book is withheld a little after that. */
   protected silenceMs(): number { return SILENCE_MS; }
   /** How long a new connection may stay without its first data before it is reconnected. */
@@ -182,9 +209,13 @@ export abstract class BookConnector {
    */
   protected get coarse(): boolean { return false; }
   protected band(_price: number, _side: 'bid' | 'ask', _touch: { bid: number; ask: number }): { lo: number; hi: number } { return { lo: _price, hi: _price }; }
-  /** Report a trade parsed from this venue's frames (price and amount as listed: they are converted to one coin here). */
-  protected emitTrade(trade: Omit<TradeEvent, 'instrumentId'>): void {
+  /**
+   * Report a trade parsed from this venue's frames (price and amount as listed: they are converted to one coin here). `resent`: one the venue
+   * sends again as it subscribes, which shows that the channel answers and not that the market trades now.
+   */
+  protected emitTrade(trade: Omit<TradeEvent, 'instrumentId'>, resent = false): void {
     const unit = this.unit, at = Date.now(), held = this.#lastTrade;
+    if (resent) this.trades?.answered(at); else { this.lastTradeAt = at; this.trades?.traded(at); }
     // Only a trade stamped within the window of its arrival says where the touch is now: the recent trades a venue sends again on a reconnect
     // arrive now but happened before (and a stamp far ahead is a bad clock). The newest of those by its own time.
     if (trade.price > 0 && Math.abs(at - trade.t) <= TOUCH_HINT_MS && (!held || trade.t >= held.t)) this.#lastTrade = { price: trade.price, t: trade.t, at };
@@ -237,18 +268,41 @@ export abstract class BookConnector {
   watchdogTick(now: number = Date.now()): void {
     const late = this.#lookedAt > 0 && now - this.#lookedAt > 2 * WATCHDOG_MS && !this.#lookPassed;
     this.#lookedAt = now; this.#lookPassed = late;
-    if (!late) this.check(now);
+    if (late) { this.trades?.stalled(now); this.stalled(); } else this.check(now);
+  }
+  /** The loop stood still (`watchdogTick`): the time until now is no silence of the book's. */
+  protected stalled(): void { this.#pace.pause(); }
+  /**
+   * For a connector whose socket is proven alive by something other than its book (Coinbase's heartbeat): the book is judged by the pace of its
+   * own changes, or a frozen one would be drawn, and priced, for as long as the rest goes on. Off where only the book proves the socket
+   * (`silenceMs` is its limit then: trades beside it never count) or the venue keeps a rule of its own (Bybit's `bookReady`).
+   */
+  protected get bookPaced(): boolean { return false; }
+  /** The pace of the book's changes, and the books in a row that never changed after they were read again: such a one waits longer each time. */
+  readonly #pace = new Cadence(); #still = 0;
+  /** How long the book has been silent beyond what its pace explains (null: it is not), from when it last changed or this connection went live. */
+  #bookSilent(now: number): number | null {
+    const silent = now - Math.max(this.lastBookAt, this.#liveAt);
+    return silent > bookLimit(this.#pace, Math.min(BOOK_SILENCE_EARLY_MOST_MS, BOOK_SILENCE_EARLY_MS * 2 ** this.#still)) ? silent : null;
   }
   /**
    * One look at the feed: a live one that has gone quiet, or a new one that has not delivered its first data in time (an open socket whose
-   * subscription was never answered stays "connecting" for ever otherwise), is dropped and reconnected. Public so a test can say what time it is.
+   * subscription was never answered stays "connecting" for ever otherwise), is dropped and reconnected. Trades that are refused, unanswered or
+   * silent are asked for again beside a book that goes on (`TradeWatch`). Public so a test can say what time it is.
    */
   check(now: number = Date.now()): void {
     if (this.state === 'live' && now - this.lastUpdate > this.silenceMs()) this.fail(`no data for ${Math.round(this.silenceMs() / 1000)} s`);
     else if (this.state === 'connecting' && this.#socket !== null && now - this.#connectAt > this.startupMs()) this.fail(`no data ${Math.round(this.startupMs() / 1000)} s after connecting`);
+    if (this.state !== 'live') return;
+    const frozen = this.bookPaced && this.bookRead ? this.#bookSilent(now) : null;
+    if (frozen !== null) { this.#still++; this.fail(`book silent ${Math.round(frozen / 1000)} s`); return; }
+    if (!this.trades) return;
+    const action = this.trades.check(now);
+    if (action?.do === 'reopen') this.fail(action.reason);
+    else if (action && this.#sender) { try { this.askTrades(this.#sender); } catch { /* socket closing; onclose handles it */ } }
   }
   stop(): void {
-    this.state = 'stopped'; this.#generation++; this.reset(); this.#stopPing(); this.#dropPending();
+    this.state = 'stopped'; this.#generation++; this.reset(); this.#stopPing(); this.#dropPending(); this.#sender = null; this.#attempt = 0; this.#liveAt = 0;
     if (this.#retry) clearTimeout(this.#retry); this.#retry = null;
     if (this.#watchdog) clearInterval(this.#watchdog); this.#watchdog = null;
     this.#far?.stop();
@@ -257,11 +311,11 @@ export abstract class BookConnector {
   /** Drop the book and reconnect (sequence gap, bad frame, silence). */
   fail(reason: string): void {
     this.failures++; this.#generation++;
-    this.lastError = reason; this.lastFailure = reason; this.reset(); this.#stopPing(); this.#dropPending();
+    this.lastError = reason; this.lastFailure = reason; this.reset(); this.#stopPing(); this.#dropPending(); this.#sender = null;
     const socket = this.#socket; this.#socket = null; try { socket?.close(); } catch { /* already closed */ }
     this.#scheduleReconnect();
   }
-  protected reset(): void { this.bids.clear(); this.asks.clear(); this.bidOrders.clear(); this.askOrders.clear(); this.#lastTrade = null; this.#version++; this.#cached = null; }
+  protected reset(): void { this.#pace.pause(); this.bids.clear(); this.asks.clear(); this.bidOrders.clear(); this.askOrders.clear(); this.#lastTrade = null; this.#version++; this.#cached = null; }
   /**
    * Ryuu (2026-12-10, Epic 2 item 3): how many orders rest at each price, where the venue publishes it (Hyperliquid's `n`, the 4th field of
    * OKX's books); empty for every other venue, which publishes no count (nothing is ever guessed). Kept beside `bids` / `asks`, same keys.
@@ -299,17 +353,22 @@ export abstract class BookConnector {
     return { bids: side(this.bids, this.bidOrders, true), asks: side(this.asks, this.askOrders, false) };
   }
   /** The book changed (and the socket is alive). */
-  protected touch(): void { this.#version++; this.alive(); }
+  protected touch(): void {
+    const now = Date.now();
+    this.#version++; this.lastBookAt = now;
+    if (this.bookPaced) { if (this.#pace.mark(now)) this.#still = 0; }
+    this.alive();
+  }
   /**
    * The socket delivered a frame of a topic it subscribed (a trade, a ticker, a book change): it is live. A venue whose book synchronises on
    * its own (`bookReady`) marks trades this way, so a socket carrying trades stays live while its book is still loading.
    */
-  protected alive(): void { this.lastUpdate = Date.now(); if (this.state === 'connecting') { this.state = 'live'; this.#attempt = 0; this.lastError = null; this.everLive = true; this.failures = 0; } }
+  protected alive(): void { this.lastUpdate = Date.now(); if (this.state === 'connecting') { this.state = 'live'; this.#liveAt = this.lastUpdate; this.lastError = null; this.everLive = true; this.failures = 0; } }
   /**
    * Whether the book is the venue's now. Most venues' books are whole as soon as their socket is live; one that synchronises from a
-   * separate snapshot (Bybit's full depth) says here when it is, so a live socket carrying trades never makes an unsynchronised book drawn.
+   * separate snapshot (Bybit's full depth) says here when it is, and one whose socket something else keeps alive is not the venue's any more once frozen (`bookPaced`), so a live socket carrying trades never makes an unsynchronised book drawn.
    */
-  protected bookReady(_now: number): boolean { return true; }
+  protected bookReady(now: number): boolean { return !this.bookPaced || this.#bookSilent(now) === null; }
   /**
    * What the book covers, as a number that changes when that changes (a book seeded again, or one whose coverage grew): 0 for a venue
    * whose book is whole as it comes. It travels on the valued book (`ValuedBook.epoch`), so what compares a book over time starts again.
@@ -331,6 +390,8 @@ export abstract class BookConnector {
         if (this.#socket !== socket) return; // the connection was stopped or replaced while it was opening: it must not subscribe now
         opened = true; this.socketOpened(url);
         const send = (payload: unknown) => socket.send(typeof payload === 'string' ? payload : JSON.stringify(payload)); // a string is sent as it is (Bitget's "ping")
+        this.#sender = send;
+        this.trades?.opened(Date.now());
         this.open(send);
         const ka = this.keepalive();
         if (ka) { this.#stopPing(); this.#ping = setInterval(() => { try { send(ka.frame()); } catch { /* socket closing; onclose handles it */ } }, ka.everyMs); (this.#ping as { unref?: () => void }).unref?.(); }
@@ -356,7 +417,9 @@ export abstract class BookConnector {
   #scheduleReconnect(): void {
     if (this.state === 'stopped' || this.#retry) return;
     this.state = 'error'; this.reconnects++;
-    const delay = Math.min(30_000, 1_000 * 2 ** Math.min(this.#attempt++, 5));
+    if (this.#liveAt && Date.now() - this.#liveAt >= STEADY_MS) this.#attempt = 0;
+    this.#liveAt = 0;
+    const delay = jittered(Math.min(30_000, 1_000 * 2 ** Math.min(this.#attempt++, 5)));
     this.#retry = setTimeout(() => { this.#retry = null; if (this.state !== 'stopped') this.#connect(); }, delay);
     (this.#retry as { unref?: () => void }).unref?.();
   }
