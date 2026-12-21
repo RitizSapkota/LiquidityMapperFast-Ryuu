@@ -5123,7 +5123,6 @@
  "24 h volume in dollars, on the exchange the row is read from. Click to sort.": "24時間出来高（ドル建て）。その行のデータ元の取引所のものです。クリックで並べ替え。",
  "Watchlist views": "ウォッチリストの表示",
  "Kinds of market": "マーケットの種類",
- "Hyperliquid, Binance and Bybit public data, every 10 s. Not financial advice.": "Hyperliquid、Binance、Bybit の公開データ、10秒ごと。投資助言ではありません。",
  "My list holds {n} markets. Remove one first.": "マイリストは最大 {n} マーケットです。先に1つ外してください。",
  "Remove {coin} from My list": "{coin} をマイリストから外す",
  "Add {coin} to My list": "{coin} をマイリストに追加",
@@ -5131,7 +5130,6 @@
  "Open {coin}": "{coin} を開く",
  "No markets in My list yet. Star one (☆) in Top markets or All, or with the star beside the coin name.": "マイリストにはまだマーケットがありません。上位マーケットかすべてで ☆ を付けるか、コイン名の横の星を使ってください。",
  "No market matches.": "一致するマーケットはありません。",
- "Prices could not be read just now. Trying again in 10 s.": "価格を読み込めませんでした。10秒後に再試行します。",
  "Add a coin (BTC, SOL, HYPE…)": "コインを追加（BTC、SOL、HYPE…）",
  "Add a coin": "コインを追加",
  "Prices from Binance and Bybit public tickers, every 10 s. Kept in this browser. Not financial advice.": "Binance と Bybit の公開ティッカーの価格、10秒ごと。このブラウザに保存されます。投資助言ではありません。",
@@ -5145,5 +5143,7 @@
  "Remove {coin} from your watchlist": "{coin} をウォッチリストから外す",
  "Add {coin} to your watchlist": "{coin} をウォッチリストに追加",
  "Watchlist: every market with price, 24 h change, open interest and volume, and your own list. Click one to open it.": "ウォッチリスト：すべてのマーケットの価格、24時間変化率、建玉、出来高と、あなたのリスト。クリックで開きます。",
- "Watchlist: the coins you starred, with price and 24 h change. Click one to open it.": "ウォッチリスト：星を付けたコインの価格と24時間変化率。クリックで開きます。"
+ "Watchlist: the coins you starred, with price and 24 h change. Click one to open it.": "ウォッチリスト：星を付けたコインの価格と24時間変化率。クリックで開きます。",
+ "Hyperliquid, Binance and Bybit public data, read every 30 s while shown (60 s on a phone). Not financial advice.": "Hyperliquid・Binance・Bybitの公開データ。表示中は30秒ごと（スマホは60秒）に取得。投資助言ではありません。",
+ "Prices could not be read just now. Trying again shortly.": "今は価格を取得できませんでした。まもなく再試行します。"
 }

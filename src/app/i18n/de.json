@@ -5369,7 +5369,6 @@
  "24 h volume in dollars, on the exchange the row is read from. Click to sort.": "24-h-Volumen in Dollar, an der Börse, von der die Zeile stammt. Klicken zum Sortieren.",
  "Watchlist views": "Watchlist-Ansichten",
  "Kinds of market": "Marktarten",
- "Hyperliquid, Binance and Bybit public data, every 10 s. Not financial advice.": "Öffentliche Daten von Hyperliquid, Binance und Bybit, alle 10 s. Keine Finanzberatung.",
  "My list holds {n} markets. Remove one first.": "Meine Liste fasst {n} Märkte. Entferne zuerst einen.",
  "Remove {coin} from My list": "{coin} aus Meiner Liste entfernen",
  "Add {coin} to My list": "{coin} zu Meiner Liste hinzufügen",
@@ -5377,7 +5376,6 @@
  "Open {coin}": "{coin} öffnen",
  "No markets in My list yet. Star one (☆) in Top markets or All, or with the star beside the coin name.": "Noch keine Märkte in Meiner Liste. Markiere einen (☆) unter Top-Märkte oder Alle oder mit dem Stern neben dem Coin-Namen.",
  "No market matches.": "Kein Markt passt.",
- "Prices could not be read just now. Trying again in 10 s.": "Preise konnten gerade nicht gelesen werden. Neuer Versuch in 10 s.",
  "Add a coin (BTC, SOL, HYPE…)": "Coin hinzufügen (BTC, SOL, HYPE…)",
  "Add a coin": "Coin hinzufügen",
  "Prices from Binance and Bybit public tickers, every 10 s. Kept in this browser. Not financial advice.": "Preise aus den öffentlichen Tickern von Binance und Bybit, alle 10 s. In diesem Browser gespeichert. Keine Finanzberatung.",
@@ -5391,5 +5389,7 @@
  "Remove {coin} from your watchlist": "{coin} aus deiner Watchlist entfernen",
  "Add {coin} to your watchlist": "{coin} zu deiner Watchlist hinzufügen",
  "Watchlist: every market with price, 24 h change, open interest and volume, and your own list. Click one to open it.": "Watchlist: jeder Markt mit Preis, 24-h-Änderung, Open Interest und Volumen, dazu deine eigene Liste. Klicke einen an, um ihn zu öffnen.",
- "Watchlist: the coins you starred, with price and 24 h change. Click one to open it.": "Watchlist: die markierten Coins mit Preis und 24-h-Änderung. Klicke einen an, um ihn zu öffnen."
+ "Watchlist: the coins you starred, with price and 24 h change. Click one to open it.": "Watchlist: die markierten Coins mit Preis und 24-h-Änderung. Klicke einen an, um ihn zu öffnen.",
+ "Hyperliquid, Binance and Bybit public data, read every 30 s while shown (60 s on a phone). Not financial advice.": "Öffentliche Daten von Hyperliquid, Binance und Bybit, alle 30 s gelesen, solange sichtbar (am Handy 60 s). Keine Finanzberatung.",
+ "Prices could not be read just now. Trying again shortly.": "Preise konnten gerade nicht gelesen werden. Gleich neuer Versuch."
 }

@@ -5560,7 +5560,6 @@
  "24 h volume in dollars, on the exchange the row is read from. Click to sort.": "Обсяг за 24 год у доларах, на біржі, з якої взято рядок. Натисніть, щоб відсортувати.",
  "Watchlist views": "Види списку",
  "Kinds of market": "Види ринків",
- "Hyperliquid, Binance and Bybit public data, every 10 s. Not financial advice.": "Публічні дані Hyperliquid, Binance і Bybit, кожні 10 с. Не є фінансовою порадою.",
  "My list holds {n} markets. Remove one first.": "У Моєму списку не більше {n} ринків. Спершу приберіть один.",
  "Remove {coin} from My list": "Прибрати {coin} з Мого списку",
  "Add {coin} to My list": "Додати {coin} до Мого списку",
@@ -5568,7 +5567,6 @@
  "Open {coin}": "Відкрити {coin}",
  "No markets in My list yet. Star one (☆) in Top markets or All, or with the star beside the coin name.": "У Моєму списку ще немає ринків. Позначте ринок (☆) у Топі ринків або у Всіх чи зірочкою біля назви монети.",
  "No market matches.": "Жоден ринок не підходить.",
- "Prices could not be read just now. Trying again in 10 s.": "Не вдалося отримати ціни. Повтор через 10 с.",
  "Add a coin (BTC, SOL, HYPE…)": "Додати монету (BTC, SOL, HYPE…)",
  "Add a coin": "Додати монету",
  "Prices from Binance and Bybit public tickers, every 10 s. Kept in this browser. Not financial advice.": "Ціни з публічних тикерів Binance і Bybit, кожні 10 с. Зберігається в цьому браузері. Не є фінансовою порадою.",
@@ -5582,5 +5580,7 @@
  "Remove {coin} from your watchlist": "Прибрати {coin} зі списку спостереження",
  "Add {coin} to your watchlist": "Додати {coin} до списку спостереження",
  "Watchlist: every market with price, 24 h change, open interest and volume, and your own list. Click one to open it.": "Список спостереження: усі ринки з ціною, зміною за 24 год, відкритим інтересом і обсягом, і ваш власний список. Натисніть на ринок, щоб відкрити його.",
- "Watchlist: the coins you starred, with price and 24 h change. Click one to open it.": "Список спостереження: позначені монети з ціною та зміною за 24 год. Натисніть на монету, щоб відкрити її."
+ "Watchlist: the coins you starred, with price and 24 h change. Click one to open it.": "Список спостереження: позначені монети з ціною та зміною за 24 год. Натисніть на монету, щоб відкрити її.",
+ "Hyperliquid, Binance and Bybit public data, read every 30 s while shown (60 s on a phone). Not financial advice.": "Публічні дані Hyperliquid, Binance і Bybit, читаються кожні 30 с, поки видно (60 с на телефоні). Не є фінансовою порадою.",
+ "Prices could not be read just now. Trying again shortly.": "Зараз не вдалося прочитати ціни. Незабаром спробуємо знову."
 }

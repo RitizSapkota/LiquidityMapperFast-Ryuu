@@ -5467,7 +5467,6 @@
  "24 h volume in dollars, on the exchange the row is read from. Click to sort.": "Volume sur 24 h en dollars, sur la plateforme d'où vient la ligne. Cliquez pour trier.",
  "Watchlist views": "Vues de la watchlist",
  "Kinds of market": "Types de marché",
- "Hyperliquid, Binance and Bybit public data, every 10 s. Not financial advice.": "Données publiques de Hyperliquid, Binance et Bybit, toutes les 10 s. Pas un conseil financier.",
  "My list holds {n} markets. Remove one first.": "Ma liste contient au plus {n} marchés. Retirez-en un d'abord.",
  "Remove {coin} from My list": "Retirer {coin} de Ma liste",
  "Add {coin} to My list": "Ajouter {coin} à Ma liste",
@@ -5475,7 +5474,6 @@
  "Open {coin}": "Ouvrir {coin}",
  "No markets in My list yet. Star one (☆) in Top markets or All, or with the star beside the coin name.": "Aucun marché dans Ma liste pour l'instant. Marquez-en un (☆) dans Principaux marchés ou Tous, ou avec l'étoile à côté du nom de la crypto.",
  "No market matches.": "Aucun marché ne correspond.",
- "Prices could not be read just now. Trying again in 10 s.": "Les prix n'ont pas pu être lus. Nouvel essai dans 10 s.",
  "Add a coin (BTC, SOL, HYPE…)": "Ajouter une crypto (BTC, SOL, HYPE…)",
  "Add a coin": "Ajouter une crypto",
  "Prices from Binance and Bybit public tickers, every 10 s. Kept in this browser. Not financial advice.": "Prix des tickers publics de Binance et Bybit, toutes les 10 s. Conservé dans ce navigateur. Pas un conseil financier.",
@@ -5489,5 +5487,7 @@
  "Remove {coin} from your watchlist": "Retirer {coin} de votre watchlist",
  "Add {coin} to your watchlist": "Ajouter {coin} à votre watchlist",
  "Watchlist: every market with price, 24 h change, open interest and volume, and your own list. Click one to open it.": "Watchlist : tous les marchés avec prix, variation sur 24 h, intérêt ouvert et volume, et votre propre liste. Cliquez sur un marché pour l'ouvrir.",
- "Watchlist: the coins you starred, with price and 24 h change. Click one to open it.": "Watchlist : les cryptos marquées, avec prix et variation sur 24 h. Cliquez sur une crypto pour l'ouvrir."
+ "Watchlist: the coins you starred, with price and 24 h change. Click one to open it.": "Watchlist : les cryptos marquées, avec prix et variation sur 24 h. Cliquez sur une crypto pour l'ouvrir.",
+ "Hyperliquid, Binance and Bybit public data, read every 30 s while shown (60 s on a phone). Not financial advice.": "Données publiques de Hyperliquid, Binance et Bybit, lues toutes les 30 s tant qu’elles sont affichées (60 s sur téléphone). Pas un conseil financier.",
+ "Prices could not be read just now. Trying again shortly.": "Les prix n’ont pas pu être lus pour l’instant. Nouvel essai sous peu."
 }

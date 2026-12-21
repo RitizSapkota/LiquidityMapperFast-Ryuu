@@ -5357,7 +5357,6 @@
  "24 h volume in dollars, on the exchange the row is read from. Click to sort.": "Dolar cinsinden 24 saatlik hacim, satırın okunduğu borsada. Sıralamak için tıklayın.",
  "Watchlist views": "İzleme listesi görünümleri",
  "Kinds of market": "Piyasa türleri",
- "Hyperliquid, Binance and Bybit public data, every 10 s. Not financial advice.": "Hyperliquid, Binance ve Bybit herkese açık verileri, 10 sn'de bir. Yatırım tavsiyesi değildir.",
  "My list holds {n} markets. Remove one first.": "Listem en fazla {n} piyasa alır. Önce birini çıkarın.",
  "Remove {coin} from My list": "{coin} Listemden çıkar",
  "Add {coin} to My list": "{coin} Listeme ekle",
@@ -5365,7 +5364,6 @@
  "Open {coin}": "{coin} aç",
  "No markets in My list yet. Star one (☆) in Top markets or All, or with the star beside the coin name.": "Listemde henüz piyasa yok. En büyük piyasalar veya Tümü'nde birini yıldızlayın (☆) ya da coin adının yanındaki yıldızı kullanın.",
  "No market matches.": "Eşleşen piyasa yok.",
- "Prices could not be read just now. Trying again in 10 s.": "Fiyatlar şu an okunamadı. 10 sn sonra yeniden denenecek.",
  "Add a coin (BTC, SOL, HYPE…)": "Coin ekle (BTC, SOL, HYPE…)",
  "Add a coin": "Coin ekle",
  "Prices from Binance and Bybit public tickers, every 10 s. Kept in this browser. Not financial advice.": "Fiyatlar Binance ve Bybit herkese açık ticker'larından, 10 sn'de bir. Bu tarayıcıda saklanır. Yatırım tavsiyesi değildir.",
@@ -5379,5 +5377,7 @@
  "Remove {coin} from your watchlist": "{coin} izleme listenden çıkar",
  "Add {coin} to your watchlist": "{coin} izleme listene ekle",
  "Watchlist: every market with price, 24 h change, open interest and volume, and your own list. Click one to open it.": "İzleme listesi: her piyasa fiyat, 24 saatlik değişim, açık pozisyon ve hacimle, ayrıca kendi listen. Açmak için birine tıkla.",
- "Watchlist: the coins you starred, with price and 24 h change. Click one to open it.": "İzleme listesi: yıldızladığın coinler, fiyat ve 24 saatlik değişimle. Açmak için birine tıkla."
+ "Watchlist: the coins you starred, with price and 24 h change. Click one to open it.": "İzleme listesi: yıldızladığın coinler, fiyat ve 24 saatlik değişimle. Açmak için birine tıkla.",
+ "Hyperliquid, Binance and Bybit public data, read every 30 s while shown (60 s on a phone). Not financial advice.": "Hyperliquid, Binance ve Bybit herkese açık verileri, görünürken 30 sn'de bir okunur (telefonda 60 sn). Yatırım tavsiyesi değildir.",
+ "Prices could not be read just now. Trying again shortly.": "Fiyatlar şu an okunamadı. Birazdan yeniden denenecek."
 }

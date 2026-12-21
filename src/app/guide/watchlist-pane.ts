@@ -18,13 +18,27 @@ import {
  * 30 with the most 24 h volume; All), the kinds of market of the coin picker, a search, and five columns: market, price, 24 h change, open
  * interest and 24 h volume in dollars, each sortable both ways. A row opens its market; its star adds it to My list or takes it off.
  *
- * Numbers come from public answers every 10 s while the pane is in view and the tab is visible: Hyperliquid's `metaAndAssetCtxs` for its own
+ * Numbers come from public answers every 30 s (60 s on a phone) while the pane is in view and the tab is visible: Hyperliquid's `metaAndAssetCtxs` for its own
  * perpetuals and trade[XYZ]'s (the stocks, indexes and commodities), then Bybit's tickers for a coin Hyperliquid does not list (they carry open
  * interest), then Binance's (they do not: its open interest stays "–"). Each row's numbers are of the one exchange it is read from.
  */
 
 const HL = 'https://api.hyperliquid.xyz/info', BYBIT = 'https://api.bybit.com/v5/market/tickers?category=linear', BINANCE = 'https://fapi.binance.com/fapi/v1/ticker/24hr';
-const STATE_KEY = 'ryuu-watchlist-view', EVERY_MS = 10_000;
+const STATE_KEY = 'ryuu-watchlist-view';
+/**
+ * How often the list is read while it is on screen and the tab is in front (review 2026-12-21: every 10 s, with Bybit's whole list each time,
+ * came to about 118 MB an hour pinned; Hyperliquid sends its lists uncompressed, about 72.6 KB and 71.0 KB). Every 30 s, every 60 s on a phone,
+ * and Bybit's list (183 KB compressed, for the few coins Hyperliquid does not list) at most every 120 s: about 22.7 MB an hour pinned, 14.1 on a phone.
+ */
+const everyMs = (): number => (document.documentElement.dataset.layout ?? '').startsWith('phone') ? 60_000 : 30_000;
+export const BYBIT_EVERY_MS = 120_000;
+let bybitKept: { at: number; body: unknown } | null = null;
+async function bybitList(): Promise<unknown> {
+  if (bybitKept && Date.now() - bybitKept.at < BYBIT_EVERY_MS) return bybitKept.body;
+  const body = await getJson(BYBIT);
+  if (body) bybitKept = { at: Date.now(), body };
+  return body ?? bybitKept?.body ?? null;
+}
 
 async function getJson(url: string, body?: object): Promise<unknown> {
   try {
@@ -38,7 +52,7 @@ async function readQuotes(coins: readonly Coin[]): Promise<{ sources: Map<string
   const [own, xyz] = await Promise.all([getJson(HL, { type: 'metaAndAssetCtxs' }), getJson(HL, { type: 'metaAndAssetCtxs', dex: XYZ_DEX })]);
   const sources = [parseHyperliquid(own, coins), parseHyperliquid(xyz, coins)];
   const forBybit = stillMissing(coins, sources, 'bybit');
-  if (forBybit.length) sources.push(parseBybit(await getJson(BYBIT), forBybit));
+  if (forBybit.length) sources.push(parseBybit(await bybitList(), forBybit));
   const forBinance = stillMissing(coins, sources, 'binance');
   if (forBinance.length) sources.push(parseBinance(await getJson(BINANCE), forBinance));
   return { sources, ok: sources.some(m => m.size > 0) };
@@ -81,7 +95,7 @@ export function mountWatchlistPane(host: HTMLElement): WatchlistPane {
   const head = el('div', { class: 'wlp-row wlp-head', role: 'row' });
   const body = el('div', { class: 'wlp-body', role: 'rowgroup' });
   const note = el('p', { class: 'wlp-note', role: 'status' });
-  const foot = el('p', { class: 'wlp-foot', textContent: t('Hyperliquid, Binance and Bybit public data, every 10 s. Not financial advice.') });
+  const foot = el('p', { class: 'wlp-foot', textContent: t('Hyperliquid, Binance and Bybit public data, read every 30 s while shown (60 s on a phone). Not financial advice.') });
   host.replaceChildren(views, chips, search, el('div', { class: 'wlp-table', role: 'table', ariaLabel: t('Watchlist') }, head, body), note, foot);
 
   let coins: Coin[] = [], all: WlRow[] = [], loaded = false, failed = false, busy = false, lastRead = 0, timer = 0, dead = false;
@@ -178,13 +192,13 @@ export function mountWatchlistPane(host: HTMLElement): WatchlistPane {
       if (dead) return;
       lastRead = Date.now();
       if (ok || !all.length) all = buildRows(coins.map(c => c.coin), sources);
-      if (!ok) { if (!failed) say(t('Prices could not be read just now. Trying again in 10 s.')); }
+      if (!ok) { if (!failed) say(t('Prices could not be read just now. Trying again shortly.')); }
       failed = !ok; loaded = true;
       paint();
     } finally { busy = false; }
   };
   const tick = (): void => { if (inView()) void refresh(); };
-  const onVisible = (): void => { if (document.visibilityState === 'visible' && Date.now() - lastRead >= EVERY_MS) tick(); };
+  const onVisible = (): void => { if (document.visibilityState === 'visible' && Date.now() - lastRead >= everyMs()) tick(); };
   const onList = (): void => paint();
   const onStorage = (e: StorageEvent): void => { if (e.key === LIST_KEY) paint(); };
   search.oninput = () => { f.query = search.value; paint(); };
@@ -192,7 +206,8 @@ export function mountWatchlistPane(host: HTMLElement): WatchlistPane {
   document.addEventListener('visibilitychange', onVisible);
   addEventListener('ryuu-watchlist', onList);
   addEventListener('storage', onStorage);
-  timer = window.setInterval(tick, EVERY_MS);
+  // A timer each second that reads when the time has come: the pace follows the layout (a phone reads less often) without a new timer.
+  timer = window.setInterval(() => { if (Date.now() - lastRead >= everyMs() - 500) tick(); }, 1000);
   paint();
   void refresh();
 
