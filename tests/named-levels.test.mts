@@ -7,7 +7,7 @@ import type { KeyLine } from '../src/app/keylevels/levels.ts';
 import { paintVwap } from '../src/app/vwap/paint.ts';
 import { VWAP_DEFAULTS } from '../src/app/vwap/settings.ts';
 import { View } from '../src/app/view.ts';
-import { withNamed, levelRows, netBuyPerPct, type MatrixRow } from '../src/app/guide/cohort-layers.ts';
+import { withNamed, levelRows, netBuyPerPct, netBuyCurve, curveReach, type MatrixRow } from '../src/app/guide/cohort-layers.ts';
 import type { CandleRow } from '../src/app/types.ts';
 import type { Palette } from '../src/app/theme.ts';
 
@@ -108,4 +108,24 @@ test('1% in dollars of net buying: measured from the candles that carry the take
   assert.equal(netBuyPerPct(nets.map((n, i) => candle(i, n, -1))), null, 'buying that went with falling prices is no measure');
   const bare: CandleRow[] = nets.map((_, i) => [i, 1, 1, 1, 1, 1]);
   assert.equal(netBuyPerPct(bare), null, 'no taker split: nothing is made up');
+});
+
+test('To reach as a curve: straight where the flow moved the price in proportion, none where too few stretches or no taker split', () => {
+  // A chain of candles where each $100M of net buying moved the price 1 % (each candle opens where the last closed).
+  const chain = (nets: number[]): CandleRow[] => {
+    let open = 40_000;
+    return nets.map((net, i) => {
+      const close = open * (1 + net / 100e6 / 100), quote = 1e9, c: CandleRow = [i, open, Math.max(open, close), Math.min(open, close), close, 0, 0, 0, 0, quote, (quote + net) / 2];
+      open = close; return c;
+    });
+  };
+  const nets = Array.from({ length: 800 }, (_, i) => ((i * 37) % 21 - 10) * 7e6 + ((i * 13) % 5 - 2) * 3e6);
+  const got = netBuyCurve(chain(nets))!;
+  assert.ok(got, 'a curve from 800 candles');
+  assert.ok(Math.abs(got.b - 1) < 0.05, `in proportion: b = ${got.b}`);
+  assert.ok(Math.abs(curveReach(got, 1) / 100e6 - 1) < 0.1, `1 % ≈ $100M: ${curveReach(got, 1)}`);
+  assert.ok(got.upTo > 0);
+  assert.equal(curveReach({ a: 2, b: 1.5 }, -4), 16, 'a move down reads by its size');
+  assert.equal(netBuyCurve(chain(nets.slice(0, 100))), null, 'fewer than 3 stretch lengths with 30 stretches');
+  assert.equal(netBuyCurve(nets.map((_, i) => [i, 1, 1, 1, 1, 1] as CandleRow)), null, 'no taker split: nothing is made up');
 });

@@ -5152,5 +5152,11 @@
  "To reach and Pays back wait for candles that carry the taker buys (Binance).": "到达所需和回补比正在等待带有主动买入数据的K线（币安）。",
  "Shorts above, longs below": "上方为空头，下方为多头",
  "1% ≈ {usd} of net buying": "1% ≈ {usd} 净买入",
- "To reach: the net taker buying (above) or selling (below) a move that far has taken, from this chart's last {n} {tf} candles on Binance (it changes with the timeframe). Pays back: (liquidations + stops) ÷ To reach.": "到达所需：走到这么远所需的主动净买入（上方）或净卖出（下方），按本图表在币安的最近 {n} 根 {tf} K线计算（随时间周期变化）。回补比：（清算 + 止损）÷ 到达所需。"
+ "To reach: the net taker buying (above) or selling (below) a move that far has taken, from this chart's last {n} {tf} candles on Binance (it changes with the timeframe). Pays back: (liquidations + stops) ÷ To reach.": "到达所需：走到这么远所需的主动净买入（上方）或净卖出（下方），按本图表在币安的最近 {n} 根 {tf} K线计算（随时间周期变化）。回补比：（清算 + 止损）÷ 到达所需。",
+ "+Stops": "+止损",
+ "−TP": "−止盈",
+ "Stops ÷ TP": "止损 ÷ 止盈",
+ "+Stops: stop orders the move would set off on the way; they buy going up and sell going down, so they add to the move. −TP: take-profit orders the move would fill on the way; they trade against it. Stops ÷ TP: the first against the second.": "+止损：行情途中会触发的止损单；上涨时买入、下跌时卖出，因此会推动行情。−止盈：行情途中会成交的止盈单；与行情反向交易。止损 ÷ 止盈：前者与后者之比。",
+ "+Stops and −TP: a sample, the open stop and take-profit orders of the {n} most active tracked Hyperliquid wallets, not the whole market.": "+止损和−止盈：样本数据，来自所追踪的最活跃的 {n} 个 Hyperliquid 钱包的未成交止损和止盈单，并非整个市场。",
+ "To reach follows a curve, $ = a × move^{b}, fitted to stretches of 1 to 16 candles of the same chart, whose typical moves reach {upTo} %; rows farther away extend it.": "到达所需沿曲线 $ = a × 涨跌幅^{b}，拟合自同一图表 1 至 16 根K线的区段，其典型涨跌幅达 {upTo}%；更远的行为曲线外推。"
 }

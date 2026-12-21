@@ -5496,5 +5496,11 @@
  "To reach and Pays back wait for candles that carry the taker buys (Binance).": "Para chegar e Devolve aguardam velas com as compras de takers (Binance).",
  "Shorts above, longs below": "Shorts acima, longs abaixo",
  "1% ≈ {usd} of net buying": "1% ≈ {usd} de compra líquida",
- "To reach: the net taker buying (above) or selling (below) a move that far has taken, from this chart's last {n} {tf} candles on Binance (it changes with the timeframe). Pays back: (liquidations + stops) ÷ To reach.": "Para chegar: a compra (acima) ou venda (abaixo) líquida de takers que um movimento desse tamanho exigiu, pelas últimas {n} velas de {tf} deste gráfico na Binance (muda com o timeframe). Devolve: (liquidações + stops) ÷ Para chegar."
+ "To reach: the net taker buying (above) or selling (below) a move that far has taken, from this chart's last {n} {tf} candles on Binance (it changes with the timeframe). Pays back: (liquidations + stops) ÷ To reach.": "Para chegar: a compra (acima) ou venda (abaixo) líquida de takers que um movimento desse tamanho exigiu, pelas últimas {n} velas de {tf} deste gráfico na Binance (muda com o timeframe). Devolve: (liquidações + stops) ÷ Para chegar.",
+ "+Stops": "+Stops",
+ "−TP": "−TP",
+ "Stops ÷ TP": "Stops ÷ TP",
+ "+Stops: stop orders the move would set off on the way; they buy going up and sell going down, so they add to the move. −TP: take-profit orders the move would fill on the way; they trade against it. Stops ÷ TP: the first against the second.": "+Stops: ordens stop que o movimento acionaria no caminho; compram na subida e vendem na queda, por isso somam ao movimento. −TP: ordens de take profit que o movimento preencheria no caminho; operam contra ele. Stops ÷ TP: o primeiro contra o segundo.",
+ "+Stops and −TP: a sample, the open stop and take-profit orders of the {n} most active tracked Hyperliquid wallets, not the whole market.": "+Stops e −TP: uma amostra, as ordens stop e de take profit abertas das {n} carteiras Hyperliquid acompanhadas mais ativas, não o mercado inteiro.",
+ "To reach follows a curve, $ = a × move^{b}, fitted to stretches of 1 to 16 candles of the same chart, whose typical moves reach {upTo} %; rows farther away extend it.": "Para chegar segue uma curva, $ = a × movimento^{b}, ajustada a trechos de 1 a 16 velas do mesmo gráfico, cujos movimentos típicos chegam a {upTo} %; as linhas mais distantes a prolongam."
 }

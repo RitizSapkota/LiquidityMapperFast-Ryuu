@@ -5386,5 +5386,11 @@
  "To reach and Pays back wait for candles that carry the taker buys (Binance).": "Ulaşmak için ve Geri öder, taker alımlarını taşıyan mumları (Binance) bekliyor.",
  "Shorts above, longs below": "Shortlar yukarıda, longlar aşağıda",
  "1% ≈ {usd} of net buying": "%1 ≈ {usd} net alım",
- "To reach: the net taker buying (above) or selling (below) a move that far has taken, from this chart's last {n} {tf} candles on Binance (it changes with the timeframe). Pays back: (liquidations + stops) ÷ To reach.": "Ulaşmak için: bu kadar bir hareketin gerektirdiği net taker alımı (yukarıda) ya da satışı (aşağıda), bu grafiğin Binance'teki son {n} {tf} mumundan (zaman dilimiyle değişir). Geri öder: (likidasyonlar + stoplar) ÷ Ulaşmak için."
+ "To reach: the net taker buying (above) or selling (below) a move that far has taken, from this chart's last {n} {tf} candles on Binance (it changes with the timeframe). Pays back: (liquidations + stops) ÷ To reach.": "Ulaşmak için: bu kadar bir hareketin gerektirdiği net taker alımı (yukarıda) ya da satışı (aşağıda), bu grafiğin Binance'teki son {n} {tf} mumundan (zaman dilimiyle değişir). Geri öder: (likidasyonlar + stoplar) ÷ Ulaşmak için.",
+ "+Stops": "+Stoplar",
+ "−TP": "−TP",
+ "Stops ÷ TP": "Stoplar ÷ TP",
+ "+Stops: stop orders the move would set off on the way; they buy going up and sell going down, so they add to the move. −TP: take-profit orders the move would fill on the way; they trade against it. Stops ÷ TP: the first against the second.": "+Stoplar: hareketin yolda tetikleyeceği stop emirleri; yükselişte alır, düşüşte satar, böylece harekete katkı verir. −TP: hareketin yolda dolduracağı kâr al emirleri; ona karşı işlem yapar. Stoplar ÷ TP: birincinin ikinciye oranı.",
+ "+Stops and −TP: a sample, the open stop and take-profit orders of the {n} most active tracked Hyperliquid wallets, not the whole market.": "+Stoplar ve −TP: bir örneklem; izlenen en aktif {n} Hyperliquid cüzdanının açık stop ve kâr al emirleri, piyasanın tamamı değil.",
+ "To reach follows a curve, $ = a × move^{b}, fitted to stretches of 1 to 16 candles of the same chart, whose typical moves reach {upTo} %; rows farther away extend it.": "Ulaşmak için bir eğriyi izler, $ = a × hareket^{b}; aynı grafiğin 1 ila 16 mumluk bölümlerine uydurulmuştur ve tipik hareketleri {upTo} %'ye kadar uzanır; daha uzak satırlar eğriyi uzatır."
 }
