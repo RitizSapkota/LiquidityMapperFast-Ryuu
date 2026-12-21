@@ -3212,7 +3212,7 @@ html:is([data-layout^="phone"], [data-bar="compact"]) .toolbar .deck-maptools .m
 .dm-btn:hover, .dm-sel:hover { color: var(--text); }
 .dm-cols, .dm-row { display: grid; grid-template-columns: 1fr 1.1fr 1.2fr 1.1fr 1fr .9fr; }
 .dm-cols { color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: 4px; text-align: center; }
-.dm-body { flex: 1 1 auto; min-height: 0; overflow: hidden; display: flex; flex-direction: column; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.dm-body { contain: strict; flex: 1 1 auto; min-height: 0; overflow: hidden; display: flex; flex-direction: column; font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .dm-row { flex: 1 1 0; min-height: 13px; max-height: 20px; border-bottom: 1px solid color-mix(in srgb, var(--line) 45%, transparent); }
 .dm-row > span { position: relative; display: flex; align-items: center; justify-content: center; padding: 0 3px; overflow: hidden; white-space: nowrap; }
 .dm-row > span::before { content: ""; position: absolute; top: 1px; bottom: 1px; left: 0; right: 0; transform: scaleX(var(--w, 0)); opacity: .28; }
@@ -3423,10 +3423,10 @@ html[data-layout="desktop"] .pane.ladder > .pane-head > .fit-cells:not(.fit-meas
 .dm-stack.dm-fa { animation: dm-stack .7s ease-out; } .dm-stack.dm-fb { animation: dm-stack-b .7s ease-out; }
 .dm-pull.dm-fa { animation: dm-pull .7s ease-out; } .dm-pull.dm-fb { animation: dm-pull-b .7s ease-out; }
 .dm-hit.dm-fa { animation: dm-hit .55s ease-out; } .dm-hit.dm-fb { animation: dm-hit-b .55s ease-out; }
-@keyframes dm-stack { 0% { background: color-mix(in srgb, var(--bid) 55%, transparent); } 100% { background: transparent; } }
+@keyframes dm-stack { 0% { background: color-mix(in srgb, var(--bid) 55%, transparent); color: var(--text); } 100% { background: transparent; } }
 @keyframes dm-pull { 0% { background: color-mix(in srgb, var(--ask) 55%, transparent); color: var(--text); } 100% { background: transparent; } }
 @keyframes dm-hit { 0% { background: color-mix(in srgb, var(--text) 30%, transparent); transform: scale(1.06); } 100% { background: transparent; transform: none; } }
-@keyframes dm-stack-b { 0% { background: color-mix(in srgb, var(--bid) 55%, transparent); } 100% { background: transparent; } }
+@keyframes dm-stack-b { 0% { background: color-mix(in srgb, var(--bid) 55%, transparent); color: var(--text); } 100% { background: transparent; } }
 @keyframes dm-pull-b { 0% { background: color-mix(in srgb, var(--ask) 55%, transparent); color: var(--text); } 100% { background: transparent; } }
 @keyframes dm-hit-b { 0% { background: color-mix(in srgb, var(--text) 30%, transparent); transform: scale(1.06); } 100% { background: transparent; transform: none; } }
 .dm-imb { position: relative; display: flex; height: 16px; overflow: hidden; border: 1px solid var(--line); background: var(--bg); }

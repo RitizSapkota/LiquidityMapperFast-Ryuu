@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DomTrades, bookRows, domStep, heldStep, rowChanges, tooWide, type DomSnap } from '../src/app/guide/dom-ladder.ts';
+import { DomTrades, bookRows, domStep, balance, heldStep, rowChanges, tooWide, type DomSnap } from '../src/app/guide/dom-ladder.ts';
 import { TapeRing, BLOCK } from '../src/app/tape/ring.ts';
 import { packTape } from '../src/shared/tape.ts';
 
@@ -73,4 +73,11 @@ test('DOM: trades missed on a reconnect, and trades the tape let go of, are said
   ring.add(batch(1, order('a:x', 100, 1, 'buy', 5_000)), 2, 0); trades.read(ring, 1, all, 6_000, 1);
   assert.equal(trades.gapAt, 5_000);
   assert.deepEqual(trades.rows.get(100), { sold: 0, bought: 2 }, 'what was counted stays');
+});
+
+test('DOM: the balance is read over as many rows under the price as over it', () => {
+  const even = Array.from({ length: 60 }, (_, i) => i + 1);
+  const b = { bids: side(even.map(i => [100 - i, 100 - i, 10])), asks: side(even.map(i => [100 + i, 100 + i, 10])) };
+  assert.deepEqual(balance([b], 1, 100), { bid: 200, ask: 200 }, '20 rows of 10 on each side');
+  assert.deepEqual(balance([b], 1, 100, 5), { bid: 50, ask: 50 });
 });

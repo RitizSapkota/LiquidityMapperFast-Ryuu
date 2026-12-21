@@ -139,6 +139,17 @@ export class DomTrades {
 
 const ROWS = 41, WINDOW_MS = 5_000;
 /** How long the books may be silent before the ladder says so, and how old one venue's book may be before it is left out. */
+/**
+ * How the resting orders split, over the same number of rows under the price as over it: read from the rows on the screen, the side with more
+ * of them shown (the price is seldom in the middle) looked the stronger for that alone.
+ */
+export function balance(books: readonly Book[], step: number, here: number, reach = 20): { bid: number; ask: number } {
+  const { bids, asks } = bookRows(books, step, here, reach);
+  let bid = 0, ask = 0;
+  for (const [r, x] of bids) if (r <= here && r >= here - reach) bid += x;
+  for (const [r, x] of asks) if (r >= here && r <= here + reach) ask += x;
+  return { bid, ask };
+}
 const SILENT_MS = 4_000, OLD_BOOK_MS = 60_000;
 
 export function mountDom(store: Store, tape: { ring: () => TapeRing | null; want: (on: boolean) => void }): void {
@@ -172,7 +183,11 @@ export function mountDom(store: Store, tape: { ring: () => TapeRing | null; want
   }
   // Only what changed is written, and a cell flashes by changing between two names of one animation: reading the layout to start it again
   // (`offsetWidth`) made the browser lay the page out about 60 times a second while the panel was open (measured 2026-12-21; 4 closed).
-  const put = (n: HTMLElement, text: string): void => { if (n.textContent !== text) n.textContent = text; };
+  const put = (n: HTMLElement, text: string): void => {
+    if (n.textContent === text) return;
+    const words = n.firstChild;   // written in place: a new text node each time is taken out of the layout and put back
+    if (words && words === n.lastChild && words.nodeType === 3) words.nodeValue = text; else n.textContent = text;
+  };
   const cls = (n: HTMLElement, name: string): void => { if (n.dataset.c !== name) { n.dataset.c = name; const f = n.dataset.f; n.className = f ? `${name} ${f}` : name; } };
   const wide = (n: HTMLElement, share: number): void => { const w = (Math.round(share * 100) / 100).toString(); if (n.dataset.w !== w) { n.dataset.w = w; n.style.setProperty('--w', w); } };
   const flash = (n: HTMLElement, name: string): void => {
@@ -219,16 +234,17 @@ export function mountDom(store: Store, tape: { ring: () => TapeRing | null; want
     let bestBid = -Infinity, bestAsk = Infinity;
     for (const r of bids.keys()) if (r <= here && r > bestBid) bestBid = r;
     for (const r of asks.keys()) if (r >= here && r < bestAsk) bestAsk = r;
-    let maxSize = 1, maxTraded = 1, sumBid = 0, sumAsk = 0;
+    let maxSize = 1, maxTraded = 1;
     const sizes: number[] = [];
     for (let i = 0; i < ROWS; i++) {
       const r = top - i, b = bidAt(r), a = askAt(r);
-      maxSize = Math.max(maxSize, b, a); sumBid += b; sumAsk += a; if (b || a) sizes.push(Math.max(b, a));
+      maxSize = Math.max(maxSize, b, a);  if (b || a) sizes.push(Math.max(b, a));
       const tr = trades.rows.get(r); if (tr) maxTraded = Math.max(maxTraded, tr.sold, tr.bought);
     }
     // A wall: a row over three times the median row shown (lit like the order book's walls).
     sizes.sort((x, y) => x - y);
     const wallAt = (sizes[sizes.length >> 1] ?? Infinity) * 3;
+    const { bid: sumBid, ask: sumAsk } = balance(books, step, here);
     const share = sumBid + sumAsk > 0 ? sumBid / (sumBid + sumAsk) : 0.5;
     imbBid.style.transform = `scaleX(${share.toFixed(3)})`; imbAsk.style.transform = `scaleX(${(1 - share).toFixed(3)})`;
     put(imbText, `${t('Bid')} ${Math.round(share * 100)}% · ${usd(sumBid)} | ${usd(sumAsk)} · ${Math.round((1 - share) * 100)}% ${t('Ask')}`);
