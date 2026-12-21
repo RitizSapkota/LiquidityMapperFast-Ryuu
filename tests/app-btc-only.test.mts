@@ -14,11 +14,11 @@ test('the coin picker says it above the list and names the levels on BTC\'s row,
   assert.match(dialog, /export async function openCoinDialog\(opts: \{ liq\?: boolean; positions\?: boolean \} = \{\}\): Promise<void>/);
   // Ryuu (2026-12-21): with other Hyperliquid coins' levels on (liqcoins), the note says where they come from; BTC alone when the Office has them off.
   assert.match(dialog, /const liqBtcOnly = opts\.liq && liqBeyondBtcOff\(\);/);
-  assert.match(dialog, /const btcNote = liqBtcOnly && opts\.positions \? t\('Liquidation levels and \+PnL positions are for BTC only for now\.'\) : liqBtcOnly \? t\('Liquidation levels are for BTC only for now\.'\)/);
+  assert.match(dialog, /const btcNote = liqBtcOnly && opts\.positions \? t\('Liquidation levels and PnL positions are for BTC only for now\.'\) : liqBtcOnly \? t\('Liquidation levels are for BTC only for now\.'\)/);
   assert.match(dialog, /opts\.liq \? t\('Liquidation levels: BTC in full, other Hyperliquid coins from the tracked wallets only \(a sample\)\.'\) : ''/);
   // With the markets list on (flag_tradfi), the list sits beside the kinds of market and exchanges: the note is still above both.
   assert.match(dialog, /dialog\.replaceChildren\(el\('h3', \{ textContent: tradfi \? t\('Markets'\) : t\('Coin'\) \}\), \.\.\.\(btcNote \? \[el\('p', \{ class: 'coin-liq-note', textContent: btcNote \}\)\] : \[\]\), search,\s+tradfi \? el\('div', \{ class: 'coin-browse' \}, side, rows\) : rows,/, 'above the search and the list, not under sixty rows');
-  assert.match(dialog, /const btcOnly = \[\.\.\.\(liqBtcOnly \? \[t\('Liq levels'\)\] : \[\]\), \.\.\.\(opts\.positions \? \[t\('\+PnL positions'\)\] : \[\]\)\];/);
+  assert.match(dialog, /const btcOnly = \[\.\.\.\(liqBtcOnly \? \[t\('Liq levels'\)\] : \[\]\), \.\.\.\(opts\.positions \? \[t\('PnL positions'\)\] : \[\]\)\];/);
   assert.match(dialog, /coin === 'BTC' \? btcOnly : isSingleMarket\(coin\)/);
   assert.match(dialog, /tags\(c\.coin\)\.map\(textContent => el\('span', \{ class: 'coin-tag', textContent \}\)\)/);
   // The condition is the Liq tab's own: the levels on, with an address to be read from.

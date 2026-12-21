@@ -4,7 +4,7 @@ import { EMBEDDED, SECOND_CHART, cleanSecondChart, syncVenues, heatOff, setHeatO
 import { Hub, TIMEFRAMES } from './hub.ts';
 import { ServerSource } from './server-source.ts';
 import { BrowserSource } from './browser-source.ts';
-import { chooseCoin, currentCoin, forCoin, keepCoinRecordings, scaledUsd, type CoinChoice } from './coin.ts';
+import { chooseCoin, currentCoin, forCoin, keepCoinRecordings, requestedCoin, scaledUsd, type CoinChoice } from './coin.ts';
 import { BTC, instrumentIdFor } from '../shared/coins.ts';
 import { MAX_ANCHORS, changeAnchor, putBackAnchor, withAnchor } from './vwap/settings.ts';
 import { ruleName } from './anchors/anchors.ts';
@@ -37,6 +37,7 @@ import { lazy, preload } from './lazy.ts';
 import { watchBuild } from './update-check.ts';
 import { ScreenWake } from './wake.ts';
 import { HeatPane, TIME_H, gutter, gutterAt, leftGutter } from './panes/heat-pane.ts';
+import { positionSpot } from './panes/go-to.ts';
 import { LadderPane } from './panes/ladder-pane.ts';
 import { CvdPane } from './panes/cvd-pane.ts';
 import { TNS_LOOKBACK_MS } from './tns/model.ts';
@@ -77,6 +78,7 @@ import { TabTitle } from './tab-title.ts';
 import { ScriptPane } from './panes/script-pane.ts';
 import { CandlePane } from './panes/candle-pane.ts';
 import { foldPatch, matchShortcut, scopePatch, showPatch, timeframePatch, togglePatch } from './shortcuts.ts';
+import { paneControlId, tfControlId } from './bar/catalog.ts';
 import { KEYS_KEY, keyCaps, keysFromStorage, shortcuts } from './keys.ts';
 import { SEEN_KEY } from './news/news.ts';
 import { newsSeen } from './news/seen.ts';
@@ -113,7 +115,7 @@ import './plus/key.css';
 import './mobile.css';
 import './chrome.css';
 import './ryuu-skin.css';
-import { t } from './i18n.ts';
+import { language, t } from './i18n.ts';
 import { setSignals, signalsOn } from './signals/state.ts';
 import { chartNewsOn, setChartNews } from './signals/news.ts';
 import type { ToolRow } from './guide/phone-tools.ts';
@@ -125,6 +127,10 @@ import { entOf, plus, plusEnt } from './plus/pass.ts';
 import { setPlusDoors, setPlusHeal } from './plus/panel.ts';
 import { PLUS_ENT, PLUS_LEVELS_FROM, plusTiers } from './plus/config.ts';
 import { Positions } from './positions/positions.ts';
+import { TraderCard } from './positions/trader/card.ts';
+import { TraderSource } from './positions/trader/source.ts';
+import { FavouriteStore } from './positions/trader/favourites.ts';
+import { FavouriteSource, favouritesActive } from './positions/trader/favourite-source.ts';
 import { PositionsPrefs } from './positions/settings.ts';
 import { PositionsSource, positionsUrls } from './positions/source.ts';
 import { LivesReads, LivesSource, livesPreview, livesUrls } from './positions/lives-source.ts';
@@ -196,9 +202,9 @@ function priceLook(state: Pick<AppState, 'marketId' | 'seriesInstrument' | 'cand
  * `?source=server` chooses explicitly (`?persist=0` keeps a browser-source session from saving recordings). The server records BTC only,
  * so a page on another coin reads the exchanges itself wherever it is served from.
  */
-async function chooseSource(params: URLSearchParams, choice: CoinChoice, phoneHistory: PhoneHistory): Promise<DataSource> {
+async function chooseSource(params: URLSearchParams, choice: CoinChoice, phoneHistory: PhoneHistory, serverProbe: Promise<boolean> | null = null): Promise<DataSource> {
   const wanted = params.get('source');
-  if (choice.coin.coin === 'BTC' && (wanted === 'server' || (wanted !== 'browser' && !fileHost() && await serverAnswers()))) return new ServerSource();
+  if (choice.coin.coin === 'BTC' && (wanted === 'server' || (wanted !== 'browser' && !fileHost() && await (serverProbe ?? serverAnswers())))) return new ServerSource();
   // A phone in the hand reads a few hours of the recorded history, not the day, and a phone or a tablet no more of it, or of its own
   // recordings, than its memory holds (app/history-window.ts).
   const historyHoursToRead = historyHours(isHandheldPhone(), phoneHistory, savesData(), compactBar());
@@ -207,6 +213,8 @@ async function chooseSource(params: URLSearchParams, choice: CoinChoice, phoneHi
 }
 
 async function main(): Promise<void> {
+  // Overlap independent startup fetches immediately: WebAssembly kernels (and on BTC, the local server probe) need nothing from coin or store setup.
+  const kernelsPromise = loadKernels();
   // Under the tiers, the way back from Patreon's login first: its fragment taken out of the address before anything reads or rewrites it (the
   // coin's own address below), its claim traded for a key; what came of it is said in the Plus panel when the visitor opens it (patreon.ts).
   // A login of theirs that left Plus off says so in a line at the foot of the page too: nothing on the map would tell them.
@@ -216,6 +224,8 @@ async function main(): Promise<void> {
   // Binance's market-data hosts where its usual ones refuse this visitor's country (shared/binance-routes.ts; the server never moves).
   useBinanceRoutes();
   const params = new URLSearchParams(location.search);
+  const wantedSource = params.get('source');
+  const serverProbe = wantedSource !== 'browser' && wantedSource !== 'server' && !fileHost() && requestedCoin(params) === 'BTC' ? serverAnswers() : null;
   // The coin first: everything after it is built for that coin (BTC needs no list, so a BTC page does not wait for one).
   const choice = await chooseCoin(params);
   // The person's own themes before the saved settings are read: a saved theme of their own must be one the page knows.
@@ -245,9 +255,8 @@ async function main(): Promise<void> {
   installTips(document, keyCaps);
   installTouchSelects();
   installClassicSelects();
-  const kernels = await loadKernels();
   keepCoinRecordings();
-  const source = await chooseSource(params, choice, store.state.phoneHistory);
+  const [kernels, source] = await Promise.all([kernelsPromise, chooseSource(params, choice, store.state.phoneHistory, serverProbe)]);
   // Local server heatmap gap-healing: fills unrecorded BTC downtime windows from the archive's depth + LT tiles (fill-only, lazy).
   const tileHealer = source.kind === 'server' && choice.coin.coin === 'BTC' && historyUrl('BTC') ? new TileGapHealer(source, { base: historyUrl('BTC') }) : null;
   const hub = new Hub(store, source, { paced: true });
@@ -326,8 +335,9 @@ async function main(): Promise<void> {
   const meter = new FpsMeter(store);
   statusbar.placeMeter(meter.root);
   meter.setGraphics(heat.gl instanceof HeatCanvas ? heat.gl.cause : 'webgl2');
+  heat.onGraphicsFailed = () => meter.setGraphics('failed');
   toolbar.placeRecenter(heat.root);
-  // The +PnL positions (positions/), under the tiers only (`PLUS_TIERS`): without them nothing of it is built, asked for or drawn, and the
+  // The PnL positions (positions/), under the tiers only (`PLUS_TIERS`): without them nothing of it is built, asked for or drawn, and the
   // Chart deck is as it was. Read with a pass of Plus's level alone; the gate's refusal hands the pass back as the Depth history does.
   // The level is read once per pass (the switch and the reader ask several times a frame), as tiers.ts reads it for the Depth history.
   let levelHeld = { pass: '', ent: 0 };
@@ -347,7 +357,30 @@ async function main(): Promise<void> {
   const groupFlows = positions ? new GroupFlows(linkedWebFetch, now => { const pass = plus().pass(now); return pass !== null && levelOf(pass) >= PLUS_ENT ? pass : null; }, liqLevelsUrl) : null;
   // Shared live-flows reader for Market orders by group in the positions pane (Plus, BTC only, asked only when that view is shown).
   const liveFlows = positions ? new LiveFlows(linkedWebFetch, now => { const pass = plus().pass(now); return pass !== null && levelOf(pass) >= PLUS_ENT ? pass : null; }, liqLevelsUrl, pass => { plus().refused(pass); }) : null;
-  const positionsToggle = positions ? createPositionsToggle(positions, () => positionsStatus(positions)) : null;
+  // Favourite traders (positions/trader/favourites.ts): shared source with the card, 60 s refresh timer only while active.
+  const traderSource = positions?.lives ? new TraderSource(positions.lives.reads, positions.lives) : null;
+  const favouriteStore = traderSource ? new FavouriteStore() : null;
+  const favouriteSource = traderSource && favouriteStore ? new FavouriteSource({
+    store: favouriteStore,
+    ask: address => traderSource.ask(address),
+    pass: () => plusPass(Date.now()),
+  }) : null;
+  let favTimer: ReturnType<typeof setInterval> | null = null;
+  let traderCard: TraderCard | null = null;
+  const syncFavourites = (): void => {
+    if (!positions || !favouriteSource) return;
+    const active = favouritesActive(positions.drawn, currentCoin().coin, plusPass(Date.now()));
+    favouriteSource.sync(active);
+    if (active && favTimer === null) favTimer = setInterval(syncFavourites, 60_000);
+    else if (!active && favTimer !== null) { clearInterval(favTimer); favTimer = null; }
+  };
+  if (positions && favouriteSource) {
+    favouriteSource.onChange(() => { positions.setFavouriteRings(favouriteSource.rings); heat.invalidate(); });
+  }
+  const positionsToggle = positions ? createPositionsToggle(positions, () => positionsStatus(positions), favouriteStore && favouriteSource ? {
+    store: favouriteStore, source: favouriteSource, sync: syncFavourites,
+    open: address => { if (currentCoin().coin === 'BTC' && plusPass(Date.now()) !== null) traderCard?.showWallet(address); },
+  } : undefined) : null;
   if (positions && positionsToggle) {
     toolbar.placePositions(positionsToggle.root);
     toolbar.positionsOffered = () => positions.offered;
@@ -362,6 +395,25 @@ async function main(): Promise<void> {
     heat.positionsDrawn = () => positions.drawn;
     heat.bubbleKnown = print => positions.knows(print);
     heat.positionsDot = (x, y, pw, ph, touch) => positions.dotAt(x, y, heat.view, pw, ph, touch);
+    // A click on a followed position's circle: its trader's card (positions/trader/card.ts), with Plus.
+    if (positions.lives && traderSource && favouriteStore) {
+      const lives = positions.lives, onlyKey = 'lmf.traderOnly';
+      const card = new TraderCard({
+        source: traderSource, favourites: favouriteStore, anchor: () => heat.overlay, palette: () => positions.palette,
+        // BTC's alone: the card is BTC's, and it closes when the chart leaves BTC (below).
+        minutes: (from, to, loaded) => { if (currentCoin().coin !== 'BTC') return false; const target = priceTarget(currentCoin(), store.state.marketId, 'perp'); return target ? hub.spanRead({ ...target, own: target.id === store.state.marketId }, 60_000, from, to, loaded) : false; },
+        rings: r => { positions.setTraderRings(r); heat.invalidate(); },
+        show: life => { const spot = positionSpot(life); heat.goTo(spot.t, spot.price); },
+        only: { get: () => { try { return localStorage.getItem(onlyKey) === '1'; } catch { return false; } }, set: on => { try { localStorage.setItem(onlyKey, on ? '1' : '0'); } catch { /* not kept */ } } },
+      }, key => lives.life(key.day, key.id));
+      traderCard = card;
+      positions.onTrader = c => { if (currentCoin().coin !== 'BTC' || plusPass(Date.now()) === null) return false; card.show(c); return true; };
+      store.subscribe((_, changed) => {
+        if (changed.has('marketId') && card.open && currentCoin().coin !== 'BTC') card.close();
+        if (changed.has('marketId') || changed.has('replay')) syncFavourites();
+      });
+      heat.positionsClick = (x, y, pw, ph, touch, at) => positions.click(x, y, heat.view, pw, ph, touch, at);
+    }
     heat.positionsHover = (x, y, pw, ph, touch) => positions.hover(x, y, heat.view, pw, ph, touch);
     heat.bubbleTold = (print, x, y, r, pw, ph) => positions.bubble(print, x, y, r, heat.view, pw, ph);
     heat.bubbleRings = () => positions.rings();
@@ -381,7 +433,7 @@ async function main(): Promise<void> {
   // trades, as Market orders, the groups' on Hyperliquid, lights their positions' circles. A bar clicked in one lets go of the other's.
   // So does a row of the flow column while the pointer is on it (cvd/row-pick.ts): the newest pointed at, over a bar held by a click, which comes back after.
   let column: CvdPane | null = null;
-  heat.flowPick = () => column?.pick ?? sizes.pick;
+  heat.flowPick = () => column?.pick ?? sizes.pick; heat.rowSums = (pick, count) => column?.rowSums(pick, count) ?? null;
   heat.paneBar = () => { if (column?.pick) return column.bar ?? positions?.bar ?? null; const bar = sizes.pick, other = positions?.bar ?? null; return bar && (bar.kind !== 'empty' || !other) ? bar : other; };
   heat.onFlowLit = (pick, lit) => { const row = pick?.row ? pick : null; sizes.said(row ? null : pick, lit); if (row) column?.said(row, lit); };
   heat.onRowLit = on => { if (column) column.rowLit = on; positions?.hush(on); };
@@ -414,13 +466,15 @@ async function main(): Promise<void> {
   heat.scriptLayer = (ctx, pw, ph) => script.paintOnMap(ctx, pw, ph); heat.candleColor = t => script.candleColorAt(t); script.onMapChanged = () => heat.invalidate();
   heat.scriptHover = (t, y, touch) => script.mapHoverLines(t, y, touch); heat.scriptMarkAt = (x, y, touch) => script.mapMarkAt(x, y, touch);
   // The map's legend lists the scripts drawn on it, each with its buttons (open, switch off) in a layer over the map.
-  heat.scriptLegend = (t, valued) => script.mapLegend(t, valued); heat.onScriptLegend = places => script.placeLegendTools(places); heat.root.append(script.legendTools);
+  heat.scriptLegend = (t, valued) => script.mapLegend(t, valued); heat.onScriptLegend = (places, sheet) => script.placeLegendTools(places, sheet); heat.root.append(script.legendTools);
+  heat.scriptsFolded = () => script.legendFolded; heat.onScriptFold = at => script.placeLegendFold(at); script.onLegendFold = () => heat.invalidate();
+  heat.onTable = { spot: (id, spot) => script.setTableSpot(id, spot), fold: id => script.foldTable(id), open: (id, anchor) => script.openTable(id, anchor) };
   // The Scripts lamp and key in the top bar: the key opens the panel (from the pane's own button too), the lamp says what the scripts do.
   toolbar.onOpenScripts = anchor => script.openPanel(anchor); script.onStatus = (note, name) => toolbar.setScriptsStatus(note, name);
   script.panelAnchor = () => toolbar.scriptsAnchor;
   // Tools an agent in the browser may call (agent/): read the chart and the scripts, try one, show one as a draft. Only a browser with page
   // tools loads them; nothing they do saves a script.
-  if ('modelContext' in document) void lazy(() => import('./agent/register.ts')).then(m => { m?.registerAgentTools(store, script); });
+  if ('modelContext' in document) void lazy(() => import('./agent/register.ts')).then(m => { m?.registerAgentTools(store, script, toolbar); });
   /** Whether the Scripts pane has rows to show: Scripts is on and a script that is on draws in a row (one on the map needs no pane). */
   const scriptRows = (_s: typeof store.state): boolean => script.hasRows;
   const ladder = new LadderPane(side, store, kernels, hub);
@@ -527,7 +581,8 @@ async function main(): Promise<void> {
     env: () => ({ width: window.innerWidth, height: chart.clientHeight || Math.max(400, window.innerHeight - 200), held: scriptRows(store.state) ? ['script' as const] : [] }),
   });
   arrange.onClose = id => { if (id === 'script') script.switchOffPane(); else if (isDepthPane(id)) closeDepthPane(id); else layouts.hide(id, arrange.title(id)); }; arrange.onOpen = id => layouts.setPane(id, true);
-  // The positions' pane; its close switches the layer off, as the Chart deck's button does. It joins the layout after the first `layout()`
+  // The positions' pane; its close puts away the pane alone (Karl, 2026-12-16): the circles stay on the map, the Chart deck's button stays lit, and the
+  // button's settings bring the pane back (a page whose Plus has gone shows no circles: there the close switches the layer off). It joins the layout after the first `layout()`
   // (below), out of sight until then.
   if (positions) {
     const pane = positionsPane = new PositionsPane(chart, store, heat.view, heat, positions, groupFlows, liveFlows);
@@ -535,8 +590,13 @@ async function main(): Promise<void> {
     pane.onHold = () => { sizes.letGo(); };
     pane.flowHeld = () => sizes.held;
     const closeOthers = arrange.onClose;
-    arrange.onClose = id => { if (id === 'positions') positions.prefs.set({ on: false }); else closeOthers(id); };
-    positions.source.listen(() => { heat.invalidate(); pane.invalidate(); positionsToggle?.offer(); });
+    arrange.onClose = id => { 
+      if (id !== 'positions') { closeOthers(id); return; }
+      if (positions.absent === 'locked') { positions.prefs.set({ on: false }); return; }
+      positions.prefs.set({ pane: false });
+      toast(t('The pane is closed, the positions stay on the chart. The settings beside the PnL positions button bring it back.'), { action: { label: t('Undo'), run: () => { positions.prefs.set({ pane: true }); } } });
+    };
+    positions.source.listen(() => { heat.invalidate(); pane.invalidate(); positionsToggle?.offer(); syncFavourites(); });
     groupFlows?.subscribe(() => { pane.invalidate(); pane.syncGroups(); });
     liveFlows?.subscribe(() => { pane.invalidate(); });
     positions.listen(() => { heat.invalidate(); });
@@ -647,7 +707,7 @@ async function main(): Promise<void> {
   const range = new RangeTool(store, hub); range.anchorOf = () => toolbar.rangeButton; range.mapWindow = () => ({ t0: heat.view.t0, t1: heat.view.t1 });
   heat.range = range; cvd.range = range; for (const pane of [depth, oi, delta, ls, funding, lt, bars, script]) pane.useRange(range);
   toolbar.onRange = () => range.toggle();
-  // The +PnL positions first in the panel while they are drawn, and the pane's own summary: whole 6-hour blocks (positions/range-card.ts).
+  // The PnL positions first in the panel while they are drawn, and the pane's own summary: whole 6-hour blocks (positions/range-card.ts).
   if (positions && positionsPane) {
     const pane = positionsPane, prices = new DayPrices(() => priceTarget(currentCoin(), store.state.marketId, 'perp')?.id ?? '',
       (id, from, to) => hub.source.priceHistory ? hub.source.priceHistory(id, '1h', from, to).then(a => a.candles) : Promise.resolve([]), () => { range.refreshHeld(); heat.invalidate(); });
@@ -664,8 +724,8 @@ async function main(): Promise<void> {
     pane.useRange(range); range.lead = card; card.onChosen = () => range.redraw();
     range.useProvider({
       pane: 'positions',
-      title: () => positions.prefs.value.view === 'flow' ? t('Market orders') : t('+PnL positions'),
-      shown: () => positions.shown,
+      title: () => positions.prefs.value.view === 'flow' ? t('Market orders') : t('PnL positions'),
+      shown: () => positions.paneShown,
       barMs: () => positions.prefs.value.view === 'flow' ? pane.flowBarMs() : BLOCK_MS,
       lines: (sel, shown) => {
         if (positions.prefs.value.view !== 'flow') return card.paneLines(sel);
@@ -959,6 +1019,7 @@ async function main(): Promise<void> {
     })));
   }
   toolbar.onPreviewChartType = id => { heat.previewChartType = id; heat.invalidate(); };
+  heat.onDrawn = drawn => toolbar.setDrawn(drawn);
   toolbar.onPreviewHeatScale = scale => heat.previewScale(scale);
   toolbar.onWarmHeatScales = hold => heat.warmScales(hold);
   toolbar.onHeatPanelClose = () => heat.heatPanelClosed();
@@ -1204,9 +1265,16 @@ async function main(): Promise<void> {
   // The Plus window too while Plus is sold: pressed while the page's own server sent the chart's history, it opened 11 s later (2026-12-07).
   if (plusTiers()) window.setTimeout(() => preload(() => import('./plus/sheet-entry.ts')), 5_000);
   if (plusTiers()) window.setTimeout(() => toolbar.greetPlus(), 4_000);
-  // A tab goes on with the build it was opened with: when the site serves a newer one, the page says so, and only the person reloads
-  // (update-check.ts, update-notice.ts).
-  const update = watchBuild(meaning => toolbar.answerBuild(meaning));
+  // A tab goes on with the build it was opened with: when the site serves a newer one, the page says so, quietly prewarms its changed
+  // startup assets into the browser cache, and only the person reloads (update-check.ts, update-notice.ts).
+  const update = watchBuild((meaning, deployed) => toolbar.answerBuild(meaning, deployed), document, {
+    prewarm: {
+      language,
+      includeFeedsWorker: () => source.kind === 'browser',
+      mayOffer: () => toolbar.mayOfferBuild(),
+    },
+  });
+  toolbar.onDismissBuild(() => update.cancelPrewarm());
 
   // The keyboard shortcuts (shortcuts.ts: the table, and when a key is left alone).
   // Placing an anchor (the VWAP's or the profile's), from the keyboard: Esc stops, the arrows step the candle it would take (from the one under
@@ -1233,33 +1301,38 @@ async function main(): Promise<void> {
   window.addEventListener('keydown', e => {
     // The drawing tools' keys first (Esc, Delete, Undo and Redo), when no field or window has them.
     const inPanel = document.activeElement instanceof HTMLElement && document.activeElement.closest('.panel') !== null;
-    if (draw.key(e, document.querySelector('dialog[open]') !== null || openedSheet() !== null || inPanel)) { e.preventDefault(); return; }
-    const hit = matchShortcut(e, document.querySelector('dialog[open]') !== null, shortcuts());
+    if (draw.key(e, document.querySelector('dialog[open]') !== null || openedSheet() !== null || inPanel || toolbar.isCustomizingBar)) { e.preventDefault(); return; }
+    const hit = matchShortcut(e, document.querySelector('dialog[open]') !== null || toolbar.isCustomizingBar, shortcuts());
     if (!hit) return;
     // The map's menu opens only while the map has the keyboard; elsewhere the key is the browser's or the control's.
     if (hit.action.kind === 'menu') { if (heat.keyMenu()) e.preventDefault(); return; }
     e.preventDefault();
     const a = hit.action;
     // Ryuu (2026-12-10): keys 8 and 9 (3D, 1W) do nothing while the back office switches long candles off.
-    if (a.kind === 'timeframe' && !((a.tf === '3d' || a.tf === '1w') && switchedOff('longtf'))) store.set({ timeframe: a.tf });
+    if (a.kind === 'timeframe' && !((a.tf === '3d' || a.tf === '1w') && switchedOff('longtf'))) { store.set({ timeframe: a.tf }); const id = tfControlId(a.tf); if (id) toolbar.noteControlUse(id); }
     else if (a.kind === 'recenter') toolbar.onRecenter();
     else if (a.kind === 'now') heat.jumpToNow();
     else if (a.kind === 'zoom') heat.zoomStep(a.dir);
-    else if (a.kind === 'toggle') { store.set(togglePatch(store.state, a.feature)); toolbar.refreshOpenPanel(); }
-    else if (a.kind === 'fold') { store.set(foldPatch(store.state)); toolbar.refreshOpenPanel(); }
+    else if (a.kind === 'toggle') { store.set(togglePatch(store.state, a.feature)); toolbar.noteControlUse(a.feature); toolbar.refreshOpenPanel(); }
+    else if (a.kind === 'fold') { store.set(foldPatch(store.state)); toolbar.noteControlUse('tpo'); toolbar.refreshOpenPanel(); }
     else if (a.kind === 'column') layouts.toggleColumn(a.side);
     else if (a.kind === 'range') range.toggle();
     else if (a.kind === 'draw') drawBar.toggle();
     else if (a.kind === 'goto') toolbar.openGoTo();
     else if (a.kind === 'maximize') { const id = arrange.maximized ?? arrange.pointed; if (id) arrange.toggleMax(id); }
-    else if (a.kind === 'screenshot') void lazy(() => import('./screenshot/editor.ts')).then(m => m?.startScreenshot());
-    else if (a.kind === 'show') { store.set(showPatch(store.state, a.key)); toolbar.refreshOpenPanel(); }
+    else if (a.kind === 'screenshot') { toolbar.noteControlUse('shot'); void lazy(() => import('./screenshot/editor.ts')).then(m => m?.startScreenshot()); }
+    else if (a.kind === 'show') {
+      store.set(showPatch(store.state, a.key));
+      const id = a.key === 'script' ? 'scripts' : paneControlId(a.key);
+      if (id) toolbar.noteControlUse(id);
+      toolbar.refreshOpenPanel();
+    }
     else if (a.kind === 'step') store.set(timeframePatch(store.state, a.dir));
-    else if (a.kind === 'scope') store.set(scopePatch(store.state));
-    else if (a.kind === 'sounds') { toolbar.toggleSounds(); toolbar.refreshOpenPanel(); }
-    else if (a.kind === 'waves') { toolbar.toggleWaves(); toolbar.refreshOpenPanel(); }
+    else if (a.kind === 'scope') { store.set(scopePatch(store.state)); toolbar.noteControlUse('scope'); }
+    else if (a.kind === 'sounds') { toolbar.toggleSounds(); toolbar.noteControlUse('sound'); toolbar.refreshOpenPanel(); }
+    else if (a.kind === 'waves') { toolbar.toggleWaves(); toolbar.noteControlUse('waves'); toolbar.refreshOpenPanel(); }
     else if (a.kind === 'shade') toolbar.flipTheme();
-    else if (a.kind === 'coin') toolbar.openCoins();
+    else if (a.kind === 'coin') { toolbar.noteControlUse('market-pair'); toolbar.openCoins(); }
     else toolbar.openShortcuts();
   });
 
@@ -1282,8 +1355,8 @@ async function main(): Promise<void> {
     if (!isPhone() && !depthIds.includes('depth')) depth.root.hidden = true;
     for (const [n, pane] of depthCopies) pane.root.hidden = !s.show.depth || isPhone() || !depthIds.includes(depthCopyId(n));
     script.root.hidden = !scriptRows(s);
-    // The positions' pane stands while its layer is on, on a desktop (positions/switch.ts), once it has joined the layout.
-    if (positions && positionsPane && positionsJoined) positionsPane.root.hidden = !positions.shown;
+    // The positions' pane stands while its layer is on and it was not closed alone, on a desktop (positions/switch.ts), once it has joined the layout.
+    if (positions && positionsPane && positionsJoined) positionsPane.root.hidden = !positions.paneShown;
     // The two side panels vanish and return at once: nothing is rebuilt, a hidden column is simply not laid out (a closed one leaves an edge tab).
     // A phone's Tape tab shows the column's list with the column switched off too (its Flow tab goes with the switch): there it stays in the page.
     arrange.setAvailable('news', newsDocked()); arrange.setAvailable('watch', watchDocked());
@@ -1474,8 +1547,8 @@ async function main(): Promise<void> {
   // The positions' pane joins the layout now that every pane stands as its switch says, right under the map (or where a saved order put it).
   // Joining saves the layout: joined while every pane was still open, it fitted them all into the column and saved each at its least height.
   if (positions && positionsPane) {
-    positionsPane.root.hidden = !positions.shown;
-    arrange.addStrip({ id: 'positions', root: positionsPane.root, height: isCoarse() ? 100 : 90 /* a finger's taller header leaves the table room for its headings */, min: 76, head: positionsPane.header, closeLabel: t('Switch off +PnL positions') }, arrange.asked('positions') ? null : 'heat');
+    positionsPane.root.hidden = !positions.paneShown;
+    arrange.addStrip({ id: 'positions', root: positionsPane.root, height: isCoarse() ? 100 : 90 /* a finger's taller header leaves the table room for its headings */, min: 76, head: positionsPane.header, closeLabel: t('Close this pane. The positions stay on the chart.') }, arrange.asked('positions') ? null : 'heat');
     positionsJoined = true;
     layout();
   }

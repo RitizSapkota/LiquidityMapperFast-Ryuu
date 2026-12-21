@@ -338,15 +338,19 @@ export function themeVars(palette: Palette): Record<string, string> {
     'candle-up': palette.candleUp, 'candle-down': palette.candleDown, ...chromeFor(palette) };
 }
 
+/** Non-sensitive boot surface hint (background, dark flag, browser theme-color) read inline by `index.html` to avoid a white flash on reload. */
+export const BOOT_SURFACE_KEY = 'hlm-boot-surface';
+
 /** The colour of the browser's own bars (a phone's status bar and address bar): the page's, and in the bevel frame the grey of the top bar, so the two meet. */
 export function themeColorOf(palette: Palette): string { return palette.frame === 'bevel' ? chromeFor(palette).face : palette.bg; }
 
 /**
  * `preview` (a theme under the pointer, 2026-12-07): its colours only. The frame and the palette name stay the shown theme's, because they
  * change the layout (Jade's bevel frame, Desk's function-key strip): previewing them moved the menu or button under the pointer, the click
- * missed and the screen flashed back. The whole theme comes with the click.
+ * missed and the screen flashed back. The whole theme comes with the click. `persist` keeps the page's surface for the next load's first
+ * paint (BOOT_SURFACE_KEY); a preview never does.
  */
-export function applyTheme(name: string, preview = false): Palette {
+export function applyTheme(name: string, preview = false, persist = !preview): Palette {
   const palette = paletteOf(name);
   const root = document.documentElement;
   for (const [key, value] of Object.entries(themeVars(palette))) root.style.setProperty(`--${key.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`)}`, value);
@@ -356,7 +360,13 @@ export function applyTheme(name: string, preview = false): Palette {
   root.dataset.palette = name;
   // Ryuu Capital: the house themes draw the flat institutional skin (ryuu-skin.css) instead of the boxed decks.
   if (RYUU_SKIN.has(name)) root.dataset.skin = 'ryuu'; else delete root.dataset.skin;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', themeColorOf(palette));
+  const barColor = themeColorOf(palette);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', barColor);
+  if (persist) {
+    try {
+      localStorage.setItem(BOOT_SURFACE_KEY, JSON.stringify({ bg: palette.bg, dark: palette.dark, color: barColor }));
+    } catch { /* storage unavailable */ }
+  }
   return palette;
 }
 export function rgb(hex: string): [number, number, number] {

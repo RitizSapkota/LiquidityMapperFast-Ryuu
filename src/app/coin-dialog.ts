@@ -64,9 +64,9 @@ export async function openCoinDialog(opts: { liq?: boolean; positions?: boolean 
   if (!dialog.isConnected) return;
   const here = currentCoin().coin, total = COIN_VENUES.length;
   const search = el('input', { type: 'search', placeholder: t('Search coins'), ariaLabel: t('Search coins'), autocomplete: 'off', spellcheck: false });
-  // Ryuu (2026-12-21): other Hyperliquid coins have levels too (the tracked wallets'), unless the Office has them off: BTC's tag then is +PnL only.
+  // Ryuu (2026-12-21): other Hyperliquid coins have levels too (the tracked wallets'), unless the Office has them off: BTC's tag then is PnL only.
   const liqBtcOnly = opts.liq && liqBeyondBtcOff();
-  const btcOnly = [...(liqBtcOnly ? [t('Liq levels')] : []), ...(opts.positions ? [t('+PnL positions')] : [])];
+  const btcOnly = [...(liqBtcOnly ? [t('Liq levels')] : []), ...(opts.positions ? [t('PnL positions')] : [])];
   const tradfi = !switchedOff('tradfi'), coins = offered(list.coins, tradfi);
   if (tradfi) { search.placeholder = t('Search markets'); search.ariaLabel = t('Search markets'); }
   // What each single market follows; the row says it is a Hyperliquid perpetual: its price is Hyperliquid's, never the exchange's or the index's.
@@ -112,8 +112,8 @@ export async function openCoinDialog(opts: { liq?: boolean; positions?: boolean 
       ...(tradfi ? [el('p', { class: 'muted', textContent: t('On these there are no liquidation levels or GEX levels (BTC only). Hyperliquid keeps only its newest 5,000 candles of each timeframe (about 17 days of 5-minute candles), so older candles are there only where our recording or this browser kept them.') })] : []));
   } else notes.push(el('p', { class: 'muted', textContent: t('The coin list could not be read, so only BTC is offered.') }));
   if (here !== 'BTC') notes.push(el('p', { class: 'muted', textContent: t("Size settings (trade bubbles, absorption, sounds, size rows) follow the coin's volume: on {coin} they are {factor} of BTC's.", { coin: here, factor: scaleText(sizeScale()) }) }));
-  const btcNote = liqBtcOnly && opts.positions ? t('Liquidation levels and +PnL positions are for BTC only for now.') : liqBtcOnly ? t('Liquidation levels are for BTC only for now.')
-    : [opts.liq ? t('Liquidation levels: BTC in full, other Hyperliquid coins from the tracked wallets only (a sample).') : '', opts.positions ? t('+PnL positions are for BTC only for now.') : ''].filter(Boolean).join(' ');
+  const btcNote = liqBtcOnly && opts.positions ? t('Liquidation levels and PnL positions are for BTC only for now.') : liqBtcOnly ? t('Liquidation levels are for BTC only for now.')
+    : [opts.liq ? t('Liquidation levels: BTC in full, other Hyperliquid coins from the tracked wallets only (a sample).') : '', opts.positions ? t('PnL positions are for BTC only for now.') : ''].filter(Boolean).join(' ');
   if (tradfi) dialog.classList.add('markets');
   dialog.replaceChildren(el('h3', { textContent: tradfi ? t('Markets') : t('Coin') }), ...(btcNote ? [el('p', { class: 'coin-liq-note', textContent: btcNote })] : []), search,
     tradfi ? el('div', { class: 'coin-browse' }, side, rows) : rows, ...notes, el('div', { class: 'row' }, close));
