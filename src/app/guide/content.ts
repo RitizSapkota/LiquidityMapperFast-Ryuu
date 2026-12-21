@@ -108,6 +108,7 @@ export const SECTIONS: readonly Section[] = [
       { t: 'fig', id: 'zoom-time', caption: 'Wheel on the chart: time and price zoom together around the live edge and the current price, which stay put. Candles get wider and the footprint appears.' },
       { t: 'fig', id: 'pan', caption: 'Drag to look around. Once the live candle is off the screen the chart stays where you left it; bring it back into view, or press Live, and it follows again.' },
       { t: 'p', text: 'The panes share the time axis, so what you do to it happens to all of them. Drag the splitters between panes to resize them, and a pane by its grip (⠿) to move it. Sizes and places are remembered.' },
+      { t: 'p', text: '**Placing panels.** Drag a panel by its header to move it: a marker shows where it will land. The flow column, the order book, **News** and the **Watchlist** go to the left or right of the chart, above or under one another; the panes under the chart reorder there, since they share its time axis. **Layouts** keeps an arrangement by name, and **Workspaces** puts up to four charts on screen. On a phone, News and the Watchlist open over the chart instead.' },
     ],
   },
   {

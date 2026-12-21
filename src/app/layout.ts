@@ -238,6 +238,8 @@ export class Layout {
   /** Fold what the rule folds (unless a folded tab was pressed and the rule still wants it); true when that changed. */
   #refold(): boolean {
     const rule = this.#foldRule();
+    const asked = this.#askedShow;
+    if (asked !== null && this.#shown[asked]) { this.#askedShow = null; if (rule.includes(sideOf(this.#plan, asked))) this.#foldOff = true; }
     if (!rule.length) this.#foldOff = false;
     const before = [...this.#folded].sort().join();
     this.#folded = new Set(this.#foldOff ? [] : rule);
@@ -264,6 +266,16 @@ export class Layout {
    * the Book dragged to 500 px at 1,500 left the map 285 px; the Flow folded gives it 556). The column dragged is the person's choice: when
    * it is the one the rule would fold, it stays open, as when its folded tab is pressed.
    */
+  /**
+   * A pane opened by its own button elsewhere on the page (the Watchlist's tab, the News button): asked for by name, so it shows even where its
+   * column is folded to leave the map room, as when its folded tab is pressed.
+   */
+  showAnyway(id: SidePaneId): void {
+    // The page's switch may reach `sides` a frame later: the wish waits for it there (`#refold`).
+    this.#askedShow = id;
+    if (this.#shown[id]) this.#relayout();
+  }
+  #askedShow: SidePaneId | null = null;
   #afterDrag(side: Side): void {
     if (this.#foldRule().includes(side)) this.#foldOff = true;
     this.#relayout();

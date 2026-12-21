@@ -141,3 +141,10 @@ test('the Office has a switch for the watchlist, on for everyone by default', as
   assert.equal(db.DEFAULTS.flag_watchlist, 'everyone');
   assert.match(fs.readFileSync('site/office.html', 'utf8'), /name="flag_watchlist"/);
 });
+
+test('review 2026-12-21: the search lists names that start with it first, so Enter opens the one meant', () => {
+  const cs: Coin[] = ['NEAR', 'ARB', 'HBAR', 'AR'].map(n => coin(n, { binance: { symbol: `${n}USDT` } } as Coin['markets']));
+  const rows = cs.map(c => row(c.coin, 1));
+  const shown = pickRows(rows, [], { view: 'all', group: 'all', query: 'ar', sort: null, dir: 'desc' }, cs).map(r => r.coin);
+  assert.ok(shown.indexOf('ARB') < shown.indexOf('NEAR') && shown.indexOf('AR') < shown.indexOf('NEAR'), shown.join(','));
+});

@@ -504,12 +504,12 @@ async function main(): Promise<void> {
     { id: 'watch', root: watchCol, head: watchHead, title: t('Watchlist') },
   ]);
   void import('./guide/watchlist.ts').then(m => {
-    m.dockWatchlist({ open: on => store.set({ show: { ...store.state.show, watch: on } }), isOpen: () => store.state.show.watch, host: watchBody, usable: watchDocked });
+    m.dockWatchlist({ open: on => { store.set({ show: { ...store.state.show, watch: on } }); if (on) arrange.showAnyway('watch'); }, isOpen: () => store.state.show.watch, host: watchBody, usable: watchDocked });
     let was = store.state.show.watch;
     store.subscribe(() => { if (store.state.show.watch !== was) { was = store.state.show.watch; m.watchDockChanged(); } });
   });
   void import('./guide/news.ts').then(m => {
-    m.dockNews({ open: on => store.set({ show: { ...store.state.show, feed: on } }), isOpen: () => store.state.show.feed, host: newsBody, usable: newsDocked });
+    m.dockNews({ open: on => { store.set({ show: { ...store.state.show, feed: on } }); if (on) arrange.showAnyway('news'); }, isOpen: () => store.state.show.feed, host: newsBody, usable: newsDocked });
     let was = store.state.show.feed;
     store.subscribe(() => { if (store.state.show.feed !== was) { was = store.state.show.feed; m.newsDockChanged(); } });
     m.newsDockChanged();

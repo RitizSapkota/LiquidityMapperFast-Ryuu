@@ -159,7 +159,7 @@ export function mountWatchlistPane(host: HTMLElement): WatchlistPane {
     const shown = pickRows(rows, list, f, coins);
     const mine = new Set(list), here = currentCoin().coin;
     if (!shown.length) {
-      const text = f.view === 'mine' && !list.length ? t('No markets in My list yet. Star one (☆) in Top markets or All, or with the star beside the coin name.') : t('No market matches.');
+      const text = f.view === 'mine' && !loadList().length ? t('No markets in My list yet. Star one (☆) in Top markets or All, or with the star beside the coin name.') : t('No market matches.');
       body.replaceChildren(el('p', { class: 'wlp-empty', textContent: text }));
       return;
     }

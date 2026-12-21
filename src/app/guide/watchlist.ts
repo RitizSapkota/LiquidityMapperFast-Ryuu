@@ -137,12 +137,13 @@ export function mountWatchlist(starHost?: Element | null): void {
 
   let pinned = false;
   const isOpen = (): boolean => panel.classList.contains('open');
-  const setPinned = (on: boolean): void => {
+  // `keep`: the pin let go for a while (the Office switch off, the column taking over), not by the person: what they chose is kept for later.
+  const setPinned = (on: boolean, keep = false): void => {
     const was = pinned;
     pinned = on && proWanted();
     pin.classList.toggle('on', pinned); pin.ariaPressed = String(pinned);
     document.documentElement.classList.toggle('wl-pinned', pinned);
-    try { localStorage.setItem(PIN_KEY, pinned ? '1' : '0'); } catch { /* private mode */ }
+    if (!keep) try { localStorage.setItem(PIN_KEY, pinned ? '1' : '0'); } catch { /* private mode */ }
     // The chart takes the room the panel leaves it, or gives it back.
     if (was !== pinned) dispatchEvent(new Event('resize'));
   };
@@ -156,8 +157,13 @@ export function mountWatchlist(starHost?: Element | null): void {
     mode = want;
     panel.classList.toggle('wl-pro', want === 'pro');
     pin.hidden = want !== 'pro';
-    if (want === 'simple') { setPinned(false); stopSimple = mountSimple(content, here, isOpen); }
-    else void import('./watchlist-pane.ts').then(m => { if (mode === 'pro' && !pane) pane = m.mountWatchlistPane(content); });
+    if (want === 'simple') { setPinned(false, true); stopSimple = mountSimple(content, here, isOpen); }
+    else {
+      // Back on: the pin the person left is theirs again.
+      let was = false; try { was = localStorage.getItem(PIN_KEY) === '1'; } catch { /* private mode */ }
+      if (was && !phone() && !useCol()) setPinned(true);
+      void import('./watchlist-pane.ts').then(m => { if (mode === 'pro' && !pane) pane = m.mountWatchlistPane(content); });
+    }
   };
   const paintTab = (): void => {
     tab.dataset.tip = proWanted() ? t('Watchlist: every market with price, 24 h change, open interest and volume, and your own list. Click one to open it.')

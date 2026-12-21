@@ -162,8 +162,10 @@ export function pickRows(rows: readonly WlRow[], mine: readonly string[], f: WlF
   if (f.query.trim()) {
     const known = new Map(catalogue.map(c => [c.coin, c]));
     const asCoins = out.map(r => known.get(r.coin) ?? { coin: r.coin, markets: {}, volumeUsd: 0, price: 0, tier: 0 });
-    const found = new Set(matchCoins(asCoins, f.query).map(c => c.coin));
-    out = out.filter(r => found.has(r.coin));
+    // In the order the search finds them (names that start with it first), as the coin picker lists them: Enter opens the first, the one meant
+    // (review 2026-12-21: "ar" opened NEAR before ARB).
+    const inOut = new Map(out.map(r => [r.coin, r]));
+    out = matchCoins(asCoins, f.query).map(c => inOut.get(c.coin)).filter((r): r is WlRow => !!r);
   }
   return f.sort ? sortRows(out, f.sort, f.dir) : out;
 }
