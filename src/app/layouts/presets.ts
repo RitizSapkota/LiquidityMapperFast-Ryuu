@@ -96,7 +96,7 @@ export function buildPreset(def: PresetDef, env: PresetEnv): BuiltPreset {
   const rest = STRIP_PANES.map(p => p.id).filter(id => !ids.includes(id));
   const wide = defaultColumns(env.width);
   const columnShare = (s: number | undefined, min: number, max: number): number | null => s === undefined ? null : Math.round(Math.max(min, Math.min(max, env.width * s)));
-  const dock: DockPlan = { left: ['cvd'], right: ['book'], leftW: columnShare(def.leftShare, 260, 520), rightW: columnShare(def.rightShare, 350, 620), weights: {} };
+  const dock: DockPlan = { left: ['cvd'], right: ['book', 'news'], leftW: columnShare(def.leftShare, 260, 520), rightW: columnShare(def.rightShare, 350, 620), weights: {} };
   const arrangement: PaneArrangement = { order: ['heat', ...ids, ...rest], heights, flowW: dock.leftW ?? wide.flowW, sideW: dock.rightW ?? wide.sideW, dock };
   return { arrangement, show };
 }

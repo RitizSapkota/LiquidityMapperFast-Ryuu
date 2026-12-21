@@ -484,11 +484,25 @@ async function main(): Promise<void> {
     // The Scripts pane's close switches off the scripts drawn in it, not Scripts: the scripts on the map go on (`ScriptPane.switchOffPane`).
     { id: 'script', root: script.root, height: 220, min: 60, head: script.header, closeLabel: t('Switch off the scripts in this panel (they stay in Scripts…)') },
   ];
+  // Ryuu (2026-12-21, owner: "place panels wherever they like"): the News feed as a pane of a column beside the map (guide/news.ts `dockNews`),
+  // dragged by its header to either side, over or under the flow column and the book. Not on a phone, in a pane of the Desk, or with the Office
+  // switch `dockpanels` off: the panel over the chart then, as before.
+  const newsHead = el('div', { class: 'news-col-head' }, el('strong', { textContent: t('News') }));
+  const newsBody = el('div', { class: 'news-col-body' });
+  const newsCol = el('section', { class: 'news-col', ariaLabel: t('News') }, newsHead, newsBody);
+  const newsDocked = (): boolean => !EMBEDDED && !SECOND_CHART && !isPhone() && !switchedOff('dockpanels');
   const arrange = new Layout(main, chart, { left: flowCol, right: side }, strip, [
     // The folded column's strip stands alone, so its tabs name the column (Flow by venue, Flow by size: 2026-12-04); the header's keys sit under it.
     { id: 'cvd', root: cvd.root, head: cvd.controls, title: t('Flow'), views: [{ id: 'flow', title: t('Flow by venue') }, { id: 'sizes', title: t('Flow by size') }, { id: 'trades', title: t('Tape') }] },
     { id: 'book', root: ladder.root, head: ladder.controls, title: t('Order Book') },
+    { id: 'news', root: newsCol, head: newsHead, title: t('News') },
   ]);
+  void import('./guide/news.ts').then(m => {
+    m.dockNews({ open: on => store.set({ show: { ...store.state.show, feed: on } }), isOpen: () => store.state.show.feed, host: newsBody, usable: newsDocked });
+    let was = store.state.show.feed;
+    store.subscribe(() => { if (store.state.show.feed !== was) { was = store.state.show.feed; m.newsDockChanged(); } });
+    m.newsDockChanged();
+  });
   // What the person does to the layout (layouts/actions.ts): the layouts panel, a pane's close button and the edge tab of a closed side pane (the Panels row in the top bar flips the same switches).
   const layouts = new LayoutActions(store, {
     arrangement: () => arrange.arrangement(), apply: a => arrange.apply(a), defaults: () => arrange.defaults(), swapSides: () => arrange.swapSides(),
@@ -1251,7 +1265,7 @@ async function main(): Promise<void> {
     if (positions && positionsPane && positionsJoined) positionsPane.root.hidden = !positions.shown;
     // The two side panels vanish and return at once: nothing is rebuilt, a hidden column is simply not laid out (a closed one leaves an edge tab).
     // A phone's Tape tab shows the column's list with the column switched off too (its Flow tab goes with the switch): there it stays in the page.
-    arrange.sides({ cvd: s.show.cvd || isPhone(), book: s.show.book });
+    arrange.sides({ cvd: s.show.cvd || isPhone(), book: s.show.book, news: s.show.feed && newsDocked() });
     arrange.rebuild();
     arrange.refreshPaneItems();
     syncMapMax();

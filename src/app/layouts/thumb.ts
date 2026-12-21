@@ -8,7 +8,7 @@ import type { PresetEnv } from './presets.ts';
  * lays itself out with, taken down to a sketch: the columns as wide as they would be in a window `env.width` wide, the map with the panes under it
  * as tall as they would be in a column `env.height` tall (the map keeps at least `MAP_MIN` of it), the panes in a column sharing its height by their weights.
  */
-export interface ThumbBox { kind: 'map' | 'cvd' | 'book' | 'strip'; id: string; x: number; y: number; w: number; h: number }
+export interface ThumbBox { kind: 'map' | 'cvd' | 'book' | 'news' | 'strip'; id: string; x: number; y: number; w: number; h: number }
 
 /** The gap between boxes, and the least of the column the map keeps. */
 export const GAP = 0.018, MAP_MIN = 0.3;

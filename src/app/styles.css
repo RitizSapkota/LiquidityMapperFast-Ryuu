@@ -2703,6 +2703,13 @@ html.popout .ws-tabs { display: none; }
 .dk-table.dk-cal tr.dk-macro td { color: var(--field, var(--accent)); font-weight: 700; }
 .nw-panel.in-tab { position: absolute !important; inset: 0 !important; top: 0 !important; width: auto !important; max-width: none !important; height: auto !important; border: 0; box-shadow: none; }
 .nw-panel.in-tab :is(.nw-grip, .nw-dock, .nw-close) { display: none !important; }
+/* Ryuu (2026-12-21): the News feed as a pane of a column beside the map (main.ts news-col): a header the layout drags it by, the feed filling the rest. */
+.news-col { display: flex; flex-direction: column; min-height: 0; height: 100%; background: var(--panel); }
+.news-col[hidden] { display: none; }
+.news-col-head { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-bottom: 1px solid var(--line); font: 600 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+.news-col-body { position: relative; flex: 1; min-height: 0; }
+.nw-panel.in-col { z-index: auto; }
+.nw-panel.in-col .nw-head > b { display: none; }
 .ws-tabs .ws-member { margin-left: auto; align-self: center; padding: 0 10px; font-size: 12px; color: var(--muted); text-decoration: none; white-space: nowrap; }
 .ws-tabs .ws-member:hover { color: var(--accent); }
 
