@@ -18,7 +18,7 @@ export const MAX_FILE_CHARS = 200_000;
 export const COLOR_KEYS = ['bg', 'panel', 'text', 'muted', 'line', 'accent', 'ui', 'bid', 'bidSoft', 'ask', 'askSoft', 'candleUp', 'candleDown', 'poc', 'level', 'vwap'] as const;
 export type ColorKey = (typeof COLOR_KEYS)[number];
 /** A palette's own frame tones (Classic 95's grey and navy), carried by a copy so it keeps its look; not edited, but read from a file as strictly. */
-const PIN_KEYS = ['edge', 'edgeLit', 'hi', 'lo', 'face', 'title', 'well', 'bar', 'barText'] as const;
+const PIN_KEYS = ['edge', 'edgeLit', 'hi', 'lo', 'face', 'title', 'well', 'bar', 'barText', 'edgeTab'] as const;
 type PinKey = (typeof PIN_KEYS)[number];
 
 export interface CustomTheme {
