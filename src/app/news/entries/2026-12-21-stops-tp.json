@@ -1,0 +1,19 @@
+{
+ "id": "2026-12-21-stops-tp",
+ "date": "2026-12-21",
+ "kind": "new",
+ "text": {
+  "en": "If price gets here: +Stops (stop orders a move would set off, adding to it) and −TP (take profits it would fill, against it), with Stops ÷ TP. Without Plus they come from the 48 most active tracked wallets, said as a sample. To reach follows a curve measured on the chart's candles where it holds. Not financial advice.",
+  "de": "Wenn der Preis hierher kommt: +Stops (Stop-Orders, die eine Bewegung auslöst und verstärken) und −TP (Take-Profits, die sie füllt, gegen sie), mit Stops ÷ TP. Ohne Plus aus den 48 aktivsten verfolgten Wallets, als Stichprobe gekennzeichnet. Bis dahin folgt einer an den Kerzen gemessenen Kurve. Keine Finanzberatung.",
+  "es": "Si el precio llega aquí: +Stops (órdenes stop que un movimiento activaría, sumándose) y −TP (tomas de ganancias que llenaría, en contra), con Stops ÷ TP. Sin Plus vienen de las 48 wallets seguidas más activas, indicado como muestra. Para llegar sigue una curva medida en las velas. No es asesoramiento financiero.",
+  "fr": "Si le prix arrive ici : +Stops (ordres stop qu'un mouvement déclencherait, en sa faveur) et −TP (prises de profit qu'il remplirait, contre lui), avec Stops ÷ TP. Sans Plus : les 48 wallets suivis les plus actifs, indiqué comme échantillon. Pour y aller suit une courbe mesurée sur les bougies. Pas un conseil financier.",
+  "it": "Se il prezzo arriva qui: +Stop (ordini stop che un movimento farebbe scattare, a suo favore) e −TP (take profit che eseguirebbe, contro), con Stop ÷ TP. Senza Plus: i 48 wallet seguiti più attivi, indicato come campione. Per arrivarci segue una curva misurata sulle candele. Non è una consulenza finanziaria.",
+  "ja": "価格がここまで来たら：+ストップ（値動きが発動させ後押しするストップ注文）と−利確（値動きに逆らって約定する利確注文）、ストップ ÷ 利確 を追加。Plusなしでは最も活発な追跡ウォレット48個のサンプルと明記。到達に必要はローソク足で測った曲線に従います。投資助言ではありません。",
+  "ko": "가격이 여기까지 오면: +손절(움직임이 발동시켜 키우는 손절 주문)과 −익절(움직임과 반대로 체결되는 익절 주문), 손절 ÷ 익절 추가. Plus가 없으면 가장 활발한 추적 지갑 48개의 표본으로 표시됩니다. 도달 필요는 캔들로 측정한 곡선을 따릅니다. 투자 조언이 아닙니다.",
+  "pt": "Se o preço chegar aqui: +Stops (ordens stop que um movimento acionaria, somando-se) e −TP (take profits que preencheria, contra ele), com Stops ÷ TP. Sem Plus vêm das 48 carteiras acompanhadas mais ativas, indicado como amostra. Para chegar segue uma curva medida nas velas. Não é aconselhamento financeiro.",
+  "ru": "Если цена дойдёт сюда: +Стопы (стоп-ордера, которые движение запустит и усилит) и −ТП (тейк-профиты, исполняемые против него), со Стопы ÷ ТП. Без Plus — из 48 самых активных отслеживаемых кошельков, помечено как выборка. «Чтобы дойти» следует кривой по свечам. Не является финансовой рекомендацией.",
+  "tr": "Fiyat buraya gelirse: +Stoplar (hareketin tetikleyip güçlendireceği stop emirleri) ve −TP (ona karşı dolacak kâr almalar), Stoplar ÷ TP ile. Plus olmadan en aktif 48 izlenen cüzdandan gelir, örneklem olarak belirtilir. Ulaşmak için mumlarda ölçülen bir eğriyi izler. Yatırım tavsiyesi değildir.",
+  "uk": "Якщо ціна дійде сюди: +Стопи (стоп-ордери, які рух запустить й посилить) і −ТП (тейк-профіти, що виконуються проти нього), зі Стопи ÷ ТП. Без Plus — з 48 найактивніших відстежуваних гаманців, позначено як вибірку. «Щоб дійти» йде кривою за свічками. Не є фінансовою порадою.",
+  "zh": "如果价格到达这里：新增 +止损（行情会触发并推动的止损单）和 −止盈（与行情反向成交的止盈单）以及止损 ÷ 止盈。没有 Plus 时来自最活跃的 48 个追踪钱包，并标明为样本。到达所需沿按K线测得的曲线计算。不构成投资建议。"
+ }
+}

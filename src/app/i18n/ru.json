@@ -5335,7 +5335,7 @@
  "Extreme": "Экстрим",
  "Overweight": "Перевес",
  "Price now {price}": "Цена сейчас {price}",
- "no TP": "нет TP",
+ "no TP": "нет ТП",
  "Running totals from the price to each level. Ratio: (liquidations + stops) ÷ take profits. Overweight / Extreme: 2× / 4× the average dollars per 1 % of move on that side.": "Нарастающие итоги от цены до каждого уровня. Соотношение: (ликвидации + стопы) ÷ тейк-профиты. Перевес / Экстрим: 2× / 4× от среднего числа долларов на 1 % движения в эту сторону.",
  "From the chart's liquidation, stop and take-profit levels (the traders chosen in Liq levels).": "По уровням ликвидаций, стопов и тейк-профитов графика (трейдеры, выбранные в уровнях ликвидаций).",
  "Stops and take profits come with Plus, once they are read.": "Стопы и тейк-профиты появятся с Plus, когда будут загружены.",
@@ -5584,5 +5584,13 @@
  "To reach and Pays back wait for candles that carry the taker buys (Binance).": "«Чтобы дойти» и «Окупает» ждут свечей с покупками тейкеров (Binance).",
  "Shorts above, longs below": "Шорты выше, лонги ниже",
  "1% ≈ {usd} of net buying": "1% ≈ {usd} чистых покупок",
- "To reach: the net taker buying (above) or selling (below) a move that far has taken, from this chart's last {n} {tf} candles on Binance (it changes with the timeframe). Pays back: (liquidations + stops) ÷ To reach.": "Чтобы дойти: чистые покупки (выше) или продажи (ниже) тейкеров, которых стоило такое движение, по последним {n} свечам {tf} этого графика на Binance (зависит от таймфрейма). Окупает: (ликвидации + стопы) ÷ Чтобы дойти."
+ "To reach: the net taker buying (above) or selling (below) a move that far has taken, from this chart's last {n} {tf} candles on Binance (it changes with the timeframe). Pays back: (liquidations + stops) ÷ To reach.": "Чтобы дойти: чистые покупки (выше) или продажи (ниже) тейкеров, которых стоило такое движение, по последним {n} свечам {tf} этого графика на Binance (зависит от таймфрейма). Окупает: (ликвидации + стопы) ÷ Чтобы дойти.",
+ "+Stops": "+Стопы",
+ "−TP": "−ТП",
+ "Stops ÷ TP": "Стопы ÷ ТП",
+ "+Stops: stop orders the move would set off on the way; they buy going up and sell going down, so they add to the move. −TP: take-profit orders the move would fill on the way; they trade against it. Stops ÷ TP: the first against the second.": "+Стопы: стоп-ордера, которые движение запустит по пути; при росте они покупают, при падении продают и поэтому усиливают движение. −ТП: ордера тейк-профита, которые движение исполнит по пути; они торгуют против него. Стопы ÷ ТП: первое против второго.",
+ "+Stops and −TP: a sample, the open stop and take-profit orders of the {n} most active tracked Hyperliquid wallets, not the whole market.": "+Стопы и −ТП: выборка — открытые стоп- и тейк-профит-ордера {n} самых активных отслеживаемых кошельков Hyperliquid, а не весь рынок.",
+ "To reach follows a curve, $ = a × move^{b}, fitted to stretches of 1 to 16 candles of the same chart, whose typical moves reach {upTo} %; rows farther away extend it.": "«Чтобы дойти» следует кривой $ = a × движение^{b}, подобранной по отрезкам из 1–16 свечей этого же графика, типичные движения которых доходят до {upTo} %; более дальние строки её продолжают.",
+ "A table of what stands between the price and each level: liquidations, stops, take profits, and the net buying a move that far has taken.": "Таблица того, что стоит между ценой и каждым уровнем: ликвидации, стопы, тейк-профиты и чистые покупки, которых потребовало такое движение.",
+ "Ratio, Pays back and the badges leave the sample out.": "Соотношение, «Окупает» и метки выборку не учитывают."
 }

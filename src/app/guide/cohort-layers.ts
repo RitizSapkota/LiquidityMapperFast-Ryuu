@@ -103,6 +103,44 @@ export function netBuyPerPct(candles: readonly CandleRow[], keep = 500, least = 
   return { usd: xx / xy, bars: rows.length };
 }
 
+/**
+ * Ryuu (2026-12-21, owner: To reach as in the reference, which grows faster than the move): the net taker dollars a move of x % has taken,
+ * as a curve $ = a·x^b, measured on the same candles over longer stretches: for k = 1, 2, 4, 8, 16 candles, the moves of non-overlapping
+ * stretches of k candles against their net taker dollars, each fitted through zero (dollars per 1 % at that stretch's typical move), then a
+ * straight line through those points on log scales. None (the straight line is used) where fewer than 3 stretch lengths have at least `least`
+ * stretches, where buying did not go with rising prices at one of them, or where the fit does not rise with the move. Exported for the tests.
+ */
+export function netBuyCurve(candles: readonly CandleRow[], keep = 1000, least = 30): { a: number; b: number; bars: number; upTo: number } | null {
+  const rows: [number, number, number][] = [];
+  for (let i = candles.length - 1; i >= 0 && rows.length < keep; i--) {
+    const c = candles[i]!, open = c[1], close = c[4], quote = c[9], bought = c[10];
+    if (!(open > 0) || !(close > 0) || quote === undefined || bought === undefined || !(quote > 0) || !(bought >= 0) || bought > quote) continue;
+    rows.push([open, close, 2 * bought - quote]);
+  }
+  rows.reverse();
+  const pts: [number, number][] = [];
+  for (const k of [1, 2, 4, 8, 16]) {
+    let xy = 0, xx = 0, moved = 0, n = 0;
+    for (let i = rows.length - k; i >= 0; i -= k) {
+      const r = (rows[i + k - 1]![1] / rows[i]![0] - 1) * 100;
+      let f = 0; for (let j = i; j < i + k; j++) f += rows[j]![2];
+      xy += r * f; xx += f * f; moved += Math.abs(r); n++;
+    }
+    if (n < least) continue;
+    if (!(xx > 0) || !(xy > 0)) return null;
+    pts.push([Math.log(moved / n), Math.log(xx / xy)]);
+  }
+  if (pts.length < 3) return null;
+  const mx = pts.reduce((t, p) => t + p[0], 0) / pts.length, my = pts.reduce((t, p) => t + p[1], 0) / pts.length;
+  let sxy = 0, sxx = 0; for (const [x, y] of pts) { sxy += (x - mx) * (y - my); sxx += (x - mx) ** 2; }
+  if (!(sxx > 0)) return null;
+  const g = sxy / sxx, b = 1 + g;
+  if (!(b > 0) || !Number.isFinite(b)) return null;
+  return { a: Math.exp(my - g * mx), b, bars: rows.length, upTo: Math.exp(Math.max(...pts.map(p => p[0]))) };
+}
+/** The net taker dollars a move of `pct` % has taken on the curve (`netBuyCurve`). */
+export const curveReach = (c: { a: number; b: number }, pct: number): number => c.a * Math.abs(pct) ** c.b;
+
 /** A level the chart names at its right edge (heat-pane.ts `namedNow`). */
 export interface NamedLevel { name: string; price: number; color: string }
 /**
@@ -252,40 +290,56 @@ export function mountCohortLayers(store: Store, chart: RiskChart, levels?: () =>
     const list = named?.() ?? [], base = fromLevels ? px : v!.price;
     const rows = withNamed(steps => fromLevels ? levelRows(st!, px, steps) : matrixRows(v!, steps), list, base);
     // Which wallet group stands behind the liquidations of each row, where the groups are read (cohort-feed.ts): the levels have no names.
-    if (fromLevels && v?.price && v.groups) { const byGroup = matrixRows(v, rows.map(r => r.step)); rows.forEach((r, i) => { r.mostly = byGroup[i]?.mostly ?? null; r.stopsMostly = byGroup[i]?.stopsMostly ?? null; }); }
+    // Without Plus's stop and take-profit levels, the open stops and take profits of the most active tracked wallets fill those columns, said as a
+    // sample (owner, 2026-12-21: "the TP and SL data like on the pic"; cohorts.js reads the trigger orders of the 48 most active accounts).
+    const ordersFromSample = fromLevels && !(st!.stops && st!.takes) && !!v?.price && !!v.triggers.length && !switchedOff('levelorders');
+    // Ratio, Pays back and the badges stay on the levels' own figures: a sample's orders are never set against the whole market's liquidations
+    // (Tester, 2026-12-21: $78.3M of liquidations over a $946k sample take profit read "82.7×"). Stops ÷ TP only where both are of one source.
+    const ownStops = rows.map(r => r.stops);
+    let oneSource = true;
+    if (fromLevels && v?.price && v.groups) {
+      const byGroup = matrixRows(v, rows.map(r => r.step));
+      oneSource = !ordersFromSample || (!st!.stops && !st!.takes);
+      rows.forEach((r, i) => {
+        const g = byGroup[i]; r.mostly = g?.mostly ?? null; r.stopsMostly = g?.stopsMostly ?? null;
+        if (ordersFromSample && g) { if (!st!.stops) r.stops = g.stops; if (!st!.takes) r.tp = g.tp; }
+      });
+    }
     // The net buying (or selling) a move that far has taken, from this chart's own candles, and how much of it the forced orders on the way pay back.
-    const perPct = netBuyPerPct(store.state.candles);
+    const perPct = netBuyPerPct(store.state.candles), curve = switchedOff('levelorders') ? null : netBuyCurve(store.state.candles);
     const tb = h('table', 'co-table'), head = h('tr');
-    for (const c of [t('Level'), '%', t('Price'), t('Liq $'), t('Liq coin'), t('Mostly'), t('Stops'), t('Mostly'), t('TP'), t('To reach'), t('Pays back'), t('Ratio'), '']) head.append(h('th', '', c));
+    for (const c of [t('Level'), '%', t('Price'), t('Liq $'), t('Liq coin'), t('Mostly'), t('+Stops'), t('Mostly'), t('−TP'), t('To reach'), t('Pays back'), t('Ratio'), t('Stops ÷ TP'), '']) head.append(h('th', '', c));
     tb.append(head);
     const coinFmt = (n: number): string => n > 0 && n < 0.01 ? '<0.01' : n >= 100 ? n.toLocaleString('en-US', { maximumFractionDigits: 0 }) : n.toLocaleString('en-US', { maximumFractionDigits: 2 });
     const badgeWord = (b: MatrixRow['badge']): string => b === 'Extreme' ? t('Extreme') : t('Overweight');
     rows.forEach((r, i) => {
-      if (i > 0 && rows[i - 1]!.step > 0 && r.step < 0) { const now = h('tr', 'co-now'), td = h('td', '', t('Price now {price}', { price: fmtPx(px) })); td.colSpan = 13; now.append(td); tb.append(now); }
+      if (i > 0 && rows[i - 1]!.step > 0 && r.step < 0) { const now = h('tr', 'co-now'), td = h('td', '', t('Price now {price}', { price: fmtPx(px) })); td.colSpan = 14; now.append(td); tb.append(now); }
       const tr = h('tr', `${r.step > 0 ? 'up' : 'down'}${r.name ? ' named' : ''}`);
       const pct = `${r.step > 0 ? '+' : '−'}${r.name ? Math.abs(r.step).toFixed(2) : Math.abs(r.step)}%`, lvl = h('td', 'co-lvl');
       if (r.name) { const nm = h('b', 'co-name', r.name); if (r.color) nm.style.color = r.color; lvl.append(nm); }
-      const reach = perPct ? Math.abs(r.step) * perPct.usd : 0, pays = reach && r.liq + r.stops > 0 ? (r.liq + r.stops) / reach : null;
+      const reach = curve ? curveReach(curve, r.step) : perPct ? Math.abs(r.step) * perPct.usd : 0, own = fromLevels ? r.liq + (ownStops[i] ?? 0) : r.liq + r.stops, pays = reach && own > 0 ? own / reach : null;
       tr.append(lvl, h('td', 'co-pct', pct), h('td', '', fmtPx(r.price)), h('td', 'co-liq', r.liq ? usd(r.liq) : '–'), h('td', '', r.liq ? coinFmt(r.coin) : '–'),
-        h('td', 'co-who', r.mostly ? `${r.mostly.name} ${r.mostly.pct}%` : '–'), h('td', 'co-stop', r.stops ? usd(r.stops) : '–'),
-        h('td', 'co-who', r.stopsMostly ? `${r.stopsMostly.name} ${r.stopsMostly.pct}%` : '–'), h('td', 'co-tp', r.tp ? usd(r.tp) : '–'),
+        h('td', 'co-who', r.mostly ? `${r.mostly.name} ${r.mostly.pct}%` : '–'), h('td', 'co-stop', r.stops ? `+${usd(r.stops)}` : '–'),
+        h('td', 'co-who', r.stopsMostly ? `${r.stopsMostly.name} ${r.stopsMostly.pct}%` : '–'), h('td', 'co-tp', r.tp ? `−${usd(r.tp)}` : '–'),
         h('td', 'co-reach', reach ? `≈${usd(reach)}` : '–'), h('td', '', pays === null ? '–' : pays < 0.01 ? '<0.01×' : `${pays.toFixed(2)}×`),
-        h('td', '', r.ratio == null ? (r.liq + r.stops ? t('no TP') : '–') : `${r.ratio.toFixed(1)}×`));
+        h('td', '', !own ? '–' : r.ratio == null ? t('no TP') : `${r.ratio.toFixed(1)}×`),
+        h('td', '', oneSource && r.tp && r.stops ? `${(r.stops / r.tp).toFixed(2)}×` : '–'));
       const badge = h('td'); badge.append(r.badge ? h('span', `co-badge ${r.badge.toLowerCase()}`, badgeWord(r.badge)) : h('span', 'co-badge neutral', t('Neutral'))); tr.append(badge);
       tb.append(tr);
     });
     mBody.replaceChildren(tb);
     if (list.length) mBody.append(h('p', 'co-named-note', t('Named rows are the levels drawn and named at the chart\'s right edge.')));
-    const rules = t('Running totals from the price to each level. Ratio: (liquidations + stops) ÷ take profits. Overweight / Extreme: 2× / 4× the average dollars per 1 % of move on that side.');
+    const rules = `${t('Running totals from the price to each level. Ratio: (liquidations + stops) ÷ take profits. Overweight / Extreme: 2× / 4× the average dollars per 1 % of move on that side.')} ${t('+Stops: stop orders the move would set off on the way; they buy going up and sell going down, so they add to the move. −TP: take-profit orders the move would fill on the way; they trade against it. Stops ÷ TP: the first against the second.')}`;
+    const sample = ordersFromSample || (!fromLevels && !!v?.triggers.length) ? ` ${t('+Stops and −TP: a sample, the open stop and take-profit orders of the {n} most active tracked Hyperliquid wallets, not the whole market.', { n: '48' })}${ordersFromSample ? ` ${t('Ratio, Pays back and the badges leave the sample out.')}` : ''}` : '';
     const source = fromLevels
       ? `${t('From the chart\'s liquidation, stop and take-profit levels (the traders chosen in Liq levels).')}${st!.stops && st!.takes ? '' : ` ${t('Stops and take profits come with Plus, once they are read.')}`}${v?.groups ? ` ${t('Mostly: the Hyperliquid wallet group behind the liquidations.')}` : ''}`
       : t('The 30 largest accounts of each Hyperliquid wallet group ({read} of {total} read).', { read: String(v!.accountsRead), total: String(v!.accountsTotal) });
     const reachRule = perPct
-      ? t('To reach: the net taker buying (above) or selling (below) a move that far has taken, from this chart\'s last {n} {tf} candles on Binance (it changes with the timeframe). Pays back: (liquidations + stops) ÷ To reach.', { n: String(perPct.bars), tf: store.state.timeframe })
+      ? `${t('To reach: the net taker buying (above) or selling (below) a move that far has taken, from this chart\'s last {n} {tf} candles on Binance (it changes with the timeframe). Pays back: (liquidations + stops) ÷ To reach.', { n: String(perPct.bars), tf: store.state.timeframe })}${curve ? ` ${t('To reach follows a curve, $ = a × move^{b}, fitted to stretches of 1 to 16 candles of the same chart, whose typical moves reach {upTo} %; rows farther away extend it.', { b: curve.b.toFixed(2), upTo: curve.upTo.toFixed(2) })}` : ''}`
       : t('To reach and Pays back wait for candles that carry the taker buys (Binance).');
-    mFoot.textContent = `${rules} ${reachRule} ${source} ${t('A read of the levels, not a forecast. Not financial advice.')}`;
+    mFoot.textContent = `${rules} ${reachRule} ${source}${sample} ${t('A read of the levels, not a forecast. Not financial advice.')}`;
     // The line under the table, as the reference keeps it in view: whose liquidations stand where, and the size of a 1 % move in dollars.
-    const lead = h('p', 'co-mlead', `${t('Shorts above, longs below')}${perPct ? ` · ${t('1% ≈ {usd} of net buying', { usd: usd(perPct.usd) })} (${store.state.timeframe})` : ''}`);
+    const lead = h('p', 'co-mlead', `${t('Shorts above, longs below')}${perPct ? ` · ${t('1% ≈ {usd} of net buying', { usd: usd(curve ? curveReach(curve, 1) : perPct.usd) })} (${store.state.timeframe})` : ''}`);
     mBody.append(lead);
   }
 
