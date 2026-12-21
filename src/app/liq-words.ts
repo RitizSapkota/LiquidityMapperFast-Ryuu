@@ -9,7 +9,7 @@ import { coinText, inCoins, unitName } from './units.ts';
 import type { LevelsKind, LiqLevelsSource, LiqSet } from './liq-levels.ts';
 import type { LiqFamily } from './liq-history.ts';
 import { curveOf, groupName, groupTitle, kindName, kindTitle, ownTakes, pairApart, pairColumns, takesBeside, type LiqCurve, type LiqPair, type LiqView } from './liq-view.ts';
-import type { LiqGroup, LiqSplit } from './liq-url.ts';
+import type { LiqGroup, LiqOtherWhy, LiqSplit } from './liq-url.ts';
 import { LIVE_ATTRIBUTION, traderSplit, SAMPLE_ATTRIBUTION } from './liq-url.ts';
 import { ryuuOnly } from './i18n.ts';
 import type { HeadLine } from './map-top.ts';
@@ -228,12 +228,22 @@ export function staleOfAll(sets: readonly { view: LiqView; liqOld(): boolean; or
  * Why nothing of the view is drawn (the column, the Liq tab), or '' when it is: loading, not read, out of date, or not in the snapshot (no
  * groups or stops there yet). A view of both says which part is missing.
  */
-export function liqWhy(src: Pick<LiqLevelsSource, 'state' | 'view' | 'levels' | 'missing' | 'blame'>, newest: number | null): string {
+/** Why a coin has no liquidation levels, said where the levels would be (the column, the Liq tab, the Levels menu). */
+export function otherCoinText(why: LiqOtherWhy): string {
+  switch (why) {
+    case 'tradfi': return t('Stocks, indexes and commodities have no liquidation levels.');
+    case 'market': return t('Liquidation levels are for BTC and the coins traded on Hyperliquid.');
+    case 'members': return t('Liquidation levels of coins other than BTC are for members.');
+    case 'none': return t('No tracked wallet holds this coin with a liquidation price.');
+    default: return t('Liquidation levels are for BTC only for now.');
+  }
+}
+export function liqWhy(src: Pick<LiqLevelsSource, 'state' | 'view' | 'levels' | 'missing' | 'blame'> & { otherWhy?: () => LiqOtherWhy }, newest: number | null): string {
   // The order file's part is named by what the view draws of it: take profits on alone, else stops.
   const orders = src.blame() === 'orders', takes = orders && curveOf(src.view) === 'takes';
   switch (src.state) {
     case 'ready': return '';
-    case 'other-coin': return t('Liquidation levels are for BTC only for now.');
+    case 'other-coin': return otherCoinText(src.otherWhy?.() ?? 'off');
     case 'unavailable': return takes ? t('Take-profit levels could not be read.') : orders ? t('Stop levels could not be read.') : t('Liquidation levels could not be read.');
     case 'stale': return newest !== null ? t('Liquidation levels are out of date: the newest are from {time}.', { time: clock(newest) }) : t('Liquidation levels are loading.');
     case 'missing': {

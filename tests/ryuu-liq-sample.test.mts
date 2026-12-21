@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseLiqLevels } from '../src/app/liq-levels.ts';
-import { SAMPLE_ATTRIBUTION as PAGE_ATTRIBUTION } from '../src/app/liq-url.ts';
+import { SAMPLE_ATTRIBUTION as PAGE_ATTRIBUTION, liqOtherWhy, noteSampleRefused, resetSampleRefusals } from '../src/app/liq-url.ts';
 
 /**
  * Ryuu (2026-12-21, owner: liquidation levels beyond BTC): another coin's levels from the tracked wallets' positions, in the levels file's
@@ -46,4 +46,34 @@ test('the step is a round number near a 4,000th of the price', () => {
   assert.equal(stepFor(3_000), 1);
   assert.equal(stepFor(160), 0.05);
   assert.equal(stepFor(0.2), 0.00005);
+});
+
+test('a coin Hyperliquid lists in thousands (kPEPE) is read under that name, at one coin\'s price and size', () => {
+  // kPEPE at $0.0123 a thousand: a long of 2,000 (thousands) worth $24.6, liquidated at $0.0100 a thousand.
+  const snap = { pos: { a: [['kPEPE', 2000, 24.6, 0.01]], b: [['kPEPE', -1000, 12.3, 0.015]] }, positionsAt: 1000, total: 2, read: 2 };
+  const file = sampleLevels(snap, 'PEPE', 2000);
+  assert.ok(file);
+  assert.equal(file.coin, 'PEPE');
+  assert.equal(file.mark, Number((36.9 / 3_000_000).toPrecision(8)), 'value over size in coins: $0.0000123');
+  const step = file.step;
+  assert.deepEqual(file.bins.map((b: number[]) => [b[0], b[2], b[4]]), [[Math.floor(0.01 / 1000 / step), 25, 0], [Math.floor(0.015 / 1000 / step), 0, 12]]);
+  assert.equal(sampleLevels(snap, 'SHIB', 2000), null);
+});
+
+test('why another coin has no levels: stocks, not on Hyperliquid, members only (for the visit), none held (that coin)', () => {
+  resetSampleRefusals();
+  const hl = { hyperliquid: { symbol: 'X', unit: 1 } };
+  assert.equal(liqOtherWhy({ coin: 'BTC', markets: {} }), null);
+  assert.equal(liqOtherWhy({ coin: 'ETH', markets: hl }), null);
+  assert.equal(liqOtherWhy({ coin: 'NVDA', markets: hl }), 'tradfi');
+  assert.equal(liqOtherWhy({ coin: 'XYZ', markets: {} }), 'market');
+  noteSampleRefused('ZEC', 404, 'none');
+  assert.equal(liqOtherWhy({ coin: 'ZEC', markets: hl }), 'none');
+  assert.equal(liqOtherWhy({ coin: 'ETH', markets: hl }), null, 'none is for that coin only');
+  noteSampleRefused('ETH', 404, 'off');
+  assert.equal(liqOtherWhy({ coin: 'ETH', markets: hl }), null, 'a 404 for another reason is not a refusal');
+  noteSampleRefused('ETH', 403, 'members');
+  assert.equal(liqOtherWhy({ coin: 'SOL', markets: hl }), 'members', 'members only holds for every coin');
+  assert.equal(liqOtherWhy({ coin: 'BTC', markets: {} }), null);
+  resetSampleRefusals();
 });

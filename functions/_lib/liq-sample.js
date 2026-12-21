@@ -20,10 +20,14 @@ export function stepFor(mark) {
 export function sampleLevels(snap, coin, now = Date.now()) {
   const rows = [];
   let value = 0, size = 0, wallets = 0;
-  for (const list of Object.values(snap.pos || {})) {
-    const p = (list || []).find((x) => x[0] === coin);
+  // Hyperliquid lists some coins in thousands (kPEPE, kSHIB, kBONK…: the price of 1,000 coins, sizes in thousands; Tester, 2026-12-21): read
+  // under that name, and put back to one coin's price and size, as the page shows the coin.
+  const lists = Object.values(snap.pos || {}), held = (name) => lists.some((list) => (list || []).some((x) => x[0] === name));
+  const name = held(coin) ? coin : held(`k${coin}`) ? `k${coin}` : coin, unit = name === coin ? 1 : 1000;
+  for (const list of lists) {
+    const p = (list || []).find((x) => x[0] === name);
     if (!p) continue;
-    const szi = Number(p[1]) || 0, usd = Math.abs(Number(p[2]) || 0), lp = Number(p[3]);
+    const szi = (Number(p[1]) || 0) * unit, usd = Math.abs(Number(p[2]) || 0), lp = Number(p[3]) / unit;
     if (!szi || !usd) continue;
     wallets++; value += usd; size += Math.abs(szi);
     if (lp > 0 && Number.isFinite(lp)) rows.push([lp, usd, szi > 0]);

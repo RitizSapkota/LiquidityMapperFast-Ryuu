@@ -5,6 +5,7 @@ import { resolveConfiguredUrl, resolveLoopbackUrl } from './env-url.ts';
  * feature's code).
  */
 import { pageHost, standInsAllowed } from './plus/config.ts';
+import { isSingleMarket } from '../shared/coins.ts';
 
 /**
  * What the levels show (one choice for the whole page: the map's stripe and column, the phone's Liq tab, the Depth pane's history): three
@@ -32,7 +33,31 @@ export const SAMPLE_ATTRIBUTION = 'ryuu-tracked-wallets';
 /** The Office's switch for levels beyond BTC (`liqcoins`), as the page sets it (guide/announce.ts `switchedOff`). */
 export const liqBeyondBtcOff = (): boolean => typeof document !== 'undefined' && (document.documentElement.dataset.ryuuOff ?? '').split(' ').includes('liqcoins');
 /** Whether a coin has liquidation levels: BTC (the levels service), or a Hyperliquid coin (the tracked wallets) while the Office lets them. */
-export const liqCovered = (coin: { coin: string; markets: { hyperliquid?: unknown } }): boolean => coin.coin === 'BTC' || (!!coin.markets.hyperliquid && !liqBeyondBtcOff());
+/**
+ * Why a coin has no levels (Tester, 2026-12-21): the Office has them off (`off`); a stock, index or commodity (`tradfi`: Hyperliquid's xyz
+ * markets, which the tracked wallets do not hold); not on Hyperliquid (`market`); the levels are for members and the visitor is not one
+ * (`members`, the server's 403: never asked again this visit); no tracked wallet holds it with a liquidation price (`none`, the server's 404).
+ */
+export type LiqOtherWhy = 'off' | 'tradfi' | 'market' | 'members' | 'none';
+let membersOnly = false;
+const noneFor = new Set<string>();
+/** What the server answered for a coin's sample levels: a refusal that holds for the visit (members only) or for the coin (none held). */
+export function noteSampleRefused(coin: string, status: number, error: string): void {
+  if (status === 403) membersOnly = true;
+  else if (status === 404 && error === 'none') noneFor.add(coin);
+}
+/** Forget the refusals (tests). */
+export function resetSampleRefusals(): void { membersOnly = false; noneFor.clear(); }
+export function liqOtherWhy(coin: { coin: string; markets: { hyperliquid?: unknown } }): LiqOtherWhy | null {
+  if (coin.coin === 'BTC') return null;
+  if (liqBeyondBtcOff()) return 'off';
+  if (isSingleMarket(coin.coin)) return 'tradfi';
+  if (!coin.markets.hyperliquid) return 'market';
+  if (membersOnly) return 'members';
+  if (noneFor.has(coin.coin)) return 'none';
+  return null;
+}
+export const liqCovered = (coin: { coin: string; markets: { hyperliquid?: unknown } }): boolean => liqOtherWhy(coin) === null;
 export const sampleLevelsUrl = (coin: string, origin: string = typeof location === 'undefined' ? '' : location.origin): string => `${origin}/api/levels/${coin.toLowerCase()}`;
 export const isLive = (l: { asOf: number; createdAt: number }): boolean => l.asOf === l.createdAt;
 /**

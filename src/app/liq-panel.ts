@@ -6,7 +6,7 @@ import type { LiqLevelsSource } from './liq-levels.ts';
 import type { LiqLevelSettings } from './liq-url.ts';
 import { replaying } from './replay/clock.ts';
 import { liveView } from './liq-view.ts';
-import { liqNote, liqWhy } from './liq-words.ts';
+import { liqNote, liqWhy, otherCoinText } from './liq-words.ts';
 import { createLevelsControl, type LevelsControl } from './levels-control.ts';
 import { togglePlus } from './plus/panel.ts';
 
@@ -36,7 +36,7 @@ export function buildLiqLevelPanel(store: Store, tools: HTMLElement, body: HTMLE
   // What the map leaves unsaid, it being on by default: why nothing shows.
   const view = liveView(s);
   if (replaying()) body.append(note(t('Liquidation levels show the live market only.')));
-  else if (source?.state === 'other-coin') body.append(note(t('Liquidation levels are for BTC only for now.')));
+  else if (source?.state === 'other-coin') body.append(note(otherCoinText(source.otherWhy())));
   else if (source) {
     const levels = source.levels;
     body.append(note(levels && source.state === 'ready' ? liqNote(source, view, levels.asOf) : liqWhy(source, source.asOfs().liq) || t('Liquidation levels are loading.')));

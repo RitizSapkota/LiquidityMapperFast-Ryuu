@@ -11,7 +11,7 @@ import { BTC, instrumentIdFor, type Coin } from '../shared/coins.ts';
 import { webGet, type Fetcher } from '../shared/history.ts';
 import { KeyLevelHistory, type HistoryTarget } from './keylevels/history.ts';
 import { MAX_LEAD_MS, ON_TIME_MS, clockSetBack, nextAskAt, pageHidden, placeSnapshot } from './liq-schedule.ts';
-import { LIVE_ASK_MS, isLive, liqCovered, liqLevelsUrl, plusUrls, sampleLevelsUrl } from './liq-url.ts';
+import { LIVE_ASK_MS, isLive, liqCovered, liqLevelsUrl, liqOtherWhy, noteSampleRefused, plusUrls, sampleLevelsUrl, type LiqOtherWhy } from './liq-url.ts';
 import { isRefusal, linkedWebFetch, type LiqFetch } from './liq-history.ts';
 import { wasUnauthenticated } from './plus/link.ts';
 import { RULER_ROWS, localStrengths, positiveMedian, rulerSpan, shadingHeat, type LaneShading } from './liq-math.ts';
@@ -1083,6 +1083,9 @@ export class LiqLevelsSource implements LiqSet {
   /** Liquidations and stops added together, one per group (a split of everyone beside the profitable traders draws both). */
   #both = new Map<LiqView['group'], SumLayer>();
   #target: HistoryTarget | null = null;
+  #otherWhy: LiqOtherWhy | null = null;
+  /** Why the coin on screen has no levels (state `other-coin`): liq-words.ts `otherCoinText`. */
+  otherWhy(): LiqOtherWhy { return this.#otherWhy ?? 'off'; }
   /** The coin the levels held are of (BTC's from the levels service, any other's from the tracked wallets: `sampleLevelsUrl`). */
   #coin: Coin = BTC;
   /** Which part of the view the state is about: the liquidations' or the orders' (`#settle`). */
@@ -1299,7 +1302,8 @@ export class LiqLevelsSource implements LiqSet {
     // Ryuu (2026-12-21, owner: "do it for ETH, HYPE and other majors where possible"): another Hyperliquid coin's levels come from the tracked
     // wallets (a sample, said so where they are drawn), unless the Office has them off; BTC keeps the levels service's full file.
     const btc = coin.coin === BTC.coin;
-    if (!liqCovered(coin)) { this.state = 'other-coin'; this.#rightState = 'other-coin'; return; }
+    this.#otherWhy = liqOtherWhy(coin);
+    if (this.#otherWhy) { this.state = 'other-coin'; this.#rightState = 'other-coin'; return; }
     const url = btc ? service : sampleLevelsUrl(coin.coin);
     if (url !== this.#url) {
       this.#url = url; this.#coin = coin; this.#target = null; this.#free = null; this.#both.clear(); this.#nextAt = 0; this.#created = 0; this.#lead = 0; this.#offset = null; this.#askedAt = -Infinity; this.#failed = false; this.version++;
@@ -1342,7 +1346,19 @@ export class LiqLevelsSource implements LiqSet {
         // A Plus file the view needs follows the snapshot the free file brought (it is asked for at once, not on the next frame).
         this.#askPlus(onChange);
         onChange();
-      }, () => { if (asked === this.#url) this.#fail(onChange); }).finally(() => { this.#pending = false; });
+      }, (error: unknown) => {
+        if (asked !== this.#url) return;
+        // Another coin's sample refused (members only, or no tracked wallet holds it): said as the reason, never asked again (Tester, 2026-12-21:
+        // a visitor saw "could not be read" on every coin but BTC, asked again every 30 s).
+        const e = error as { status?: number; body?: string } | null;
+        if (!btc && e && (e.status === 403 || e.status === 404)) {
+          let why = '';
+          try { why = String((JSON.parse(e.body ?? '{}') as { error?: unknown }).error ?? ''); } catch { /* not JSON */ }
+          noteSampleRefused(this.#coin.coin, e.status, why);
+          if (!liqCovered(this.#coin)) { this.#url = ''; this.#otherWhy = liqOtherWhy(this.#coin); this.state = 'other-coin'; this.#rightState = 'other-coin'; this.version++; onChange(); return; }
+        }
+        this.#fail(onChange);
+      }).finally(() => { this.#pending = false; });
     }
     this.#askPlus(onChange);
     this.#settle();

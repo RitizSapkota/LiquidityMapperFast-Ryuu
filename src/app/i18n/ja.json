@@ -5153,5 +5153,12 @@
  "Shorts above, longs below": "上はショート、下はロング",
  "1% ≈ {usd} of net buying": "1% ≈ 純買い {usd}",
  "To reach: the net taker buying (above) or selling (below) a move that far has taken, from this chart's last {n} {tf} candles on Binance (it changes with the timeframe). Pays back: (liquidations + stops) ÷ To reach.": "到達に必要：その距離の値動きに要したテイカーの純買い（上）または純売り（下）。このチャートのBinance上の直近{n}本の{tf}足から算出（時間足で変わります）。回収率：（清算＋ストップ）÷到達に必要。",
- "tracked wallets only, a sample, not the whole market": "追跡ウォレットのみ、サンプルで市場全体ではありません"
+ "tracked wallets only, a sample, not the whole market": "追跡ウォレットのみ、サンプルで市場全体ではありません",
+ "Liquidation levels: BTC in full, other Hyperliquid coins from the tracked wallets only (a sample).": "清算レベル：BTC はすべて、ほかの Hyperliquid のコインは追跡中のウォレットの分だけ（サンプル）。",
+ "On {coin}: the tracked wallets only, a sample, not the whole market.": "{coin}：追跡中のウォレットだけのサンプルで、市場全体ではありません。",
+ "Stocks, indexes and commodities have no liquidation levels.": "株式・指数・商品には清算レベルはありません。",
+ "Liquidation levels are for BTC and the coins traded on Hyperliquid.": "清算レベルは BTC と Hyperliquid で取引されているコインが対象です。",
+ "Liquidation levels of coins other than BTC are for members.": "BTC 以外のコインの清算レベルはメンバー向けです。",
+ "No tracked wallet holds this coin with a liquidation price.": "このコインを清算価格付きで保有している追跡中のウォレットはありません。",
+ "The liquidation history is for BTC only for now.": "清算の履歴は今のところ BTC のみです。"
 }

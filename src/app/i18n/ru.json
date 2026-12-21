@@ -5585,5 +5585,12 @@
  "Shorts above, longs below": "Шорты выше, лонги ниже",
  "1% ≈ {usd} of net buying": "1% ≈ {usd} чистых покупок",
  "To reach: the net taker buying (above) or selling (below) a move that far has taken, from this chart's last {n} {tf} candles on Binance (it changes with the timeframe). Pays back: (liquidations + stops) ÷ To reach.": "Чтобы дойти: чистые покупки (выше) или продажи (ниже) тейкеров, которых стоило такое движение, по последним {n} свечам {tf} этого графика на Binance (зависит от таймфрейма). Окупает: (ликвидации + стопы) ÷ Чтобы дойти.",
- "tracked wallets only, a sample, not the whole market": "только отслеживаемые кошельки, выборка, не весь рынок"
+ "tracked wallets only, a sample, not the whole market": "только отслеживаемые кошельки, выборка, не весь рынок",
+ "Liquidation levels: BTC in full, other Hyperliquid coins from the tracked wallets only (a sample).": "Уровни ликвидаций: по BTC все, по другим монетам Hyperliquid только отслеживаемых кошельков (выборка).",
+ "On {coin}: the tracked wallets only, a sample, not the whole market.": "По {coin}: только отслеживаемые кошельки, выборка, а не весь рынок.",
+ "Stocks, indexes and commodities have no liquidation levels.": "У акций, индексов и сырья нет уровней ликвидаций.",
+ "Liquidation levels are for BTC and the coins traded on Hyperliquid.": "Уровни ликвидаций есть для BTC и монет, торгуемых на Hyperliquid.",
+ "Liquidation levels of coins other than BTC are for members.": "Уровни ликвидаций монет, кроме BTC, доступны участникам.",
+ "No tracked wallet holds this coin with a liquidation price.": "Ни один отслеживаемый кошелёк не держит эту монету с ценой ликвидации.",
+ "The liquidation history is for BTC only for now.": "История ликвидаций пока есть только для BTC."
 }

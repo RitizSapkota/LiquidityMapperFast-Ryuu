@@ -5497,5 +5497,12 @@
  "Shorts above, longs below": "Shorts au-dessus, longs en dessous",
  "1% ≈ {usd} of net buying": "1 % ≈ {usd} d’achat net",
  "To reach: the net taker buying (above) or selling (below) a move that far has taken, from this chart's last {n} {tf} candles on Binance (it changes with the timeframe). Pays back: (liquidations + stops) ÷ To reach.": "Pour y aller : l’achat (au-dessus) ou la vente (en dessous) nette des takers qu’un tel mouvement a demandé, d’après les {n} dernières bougies {tf} de ce graphique sur Binance (cela change avec l’unité de temps). Rembourse : (liquidations + stops) ÷ Pour y aller.",
- "tracked wallets only, a sample, not the whole market": "wallets suivis seulement, un échantillon, pas tout le marché"
+ "tracked wallets only, a sample, not the whole market": "wallets suivis seulement, un échantillon, pas tout le marché",
+ "Liquidation levels: BTC in full, other Hyperliquid coins from the tracked wallets only (a sample).": "Niveaux de liquidation : le BTC en entier, les autres coins de Hyperliquid seulement des wallets suivis (un échantillon).",
+ "On {coin}: the tracked wallets only, a sample, not the whole market.": "Sur {coin} : seulement les wallets suivis, un échantillon, pas tout le marché.",
+ "Stocks, indexes and commodities have no liquidation levels.": "Les actions, indices et matières premières n’ont pas de niveaux de liquidation.",
+ "Liquidation levels are for BTC and the coins traded on Hyperliquid.": "Les niveaux de liquidation sont pour le BTC et les coins traités sur Hyperliquid.",
+ "Liquidation levels of coins other than BTC are for members.": "Les niveaux de liquidation des coins autres que le BTC sont réservés aux membres.",
+ "No tracked wallet holds this coin with a liquidation price.": "Aucun wallet suivi ne détient ce coin avec un prix de liquidation.",
+ "The liquidation history is for BTC only for now.": "L’historique des liquidations est pour le BTC seulement pour l’instant."
 }

@@ -13,6 +13,7 @@
  * A labelled dialog, not a menu: switches are switches, groups picked several at a time are toggle buttons, one choice is a radio group with
  * arrow keys, Escape closes and gives the focus back.
  */
+import { currentCoin } from './coin.ts';
 import type { Store } from './store.ts';
 import { isPhone } from './device.ts';
 import { el } from './dom.ts';
@@ -479,7 +480,9 @@ export function createLevelsControl(source: Store | LevelsModel, o: LevelsOption
   }
   const sub = (at: string, text: string): HTMLElement => el('p', { class: 'lv-sub', id: at, textContent: text });
   const sideSec = o.hideSplit ? null : el('div', { class: 'lv-sec' }, sub(sideId, t('Liquidations and stops')), sideSeg);
-  const tradersSec = el('div', { class: 'lv-sec' }, sub(tradersId, t('Traders')), seg, ...(o.hideSplit ? [] : [presetSeg, grid, gridSum, compare, ...surfaces.map(x => x.b)]));
+  // Another coin's levels are the tracked wallets' (Tester, 2026-12-21: "Everyone" read as the whole market): said under the traders.
+  const sampleNote = el('p', { class: 'lv-kept lv-sample', hidden: true });
+  const tradersSec = el('div', { class: 'lv-sec' }, sub(tradersId, t('Traders')), seg, sampleNote, ...(o.hideSplit ? [] : [presetSeg, grid, gridSum, compare, ...surfaces.map(x => x.b)]));
   const scaleSec = o.hideSplit ? null : el('div', { class: 'lv-sec', hidden: true }, sub(scaleId, t('Profile scale')), scaleSeg);
   // How the dollars become length and shade (`levels-look.ts`), for the page's own choice: the map's column and lanes and the phone's Liq tab
   // are what it changes, so not in the Plus demo or a Depth pane's copy.
@@ -519,6 +522,7 @@ export function createLevelsControl(source: Store | LevelsModel, o: LevelsOption
     el('div', { class: 'lv-foot' }, sum, splitKept, act, kept, flash, how, howText));
 
   const sync = (): void => {
+    { const c = currentCoin().coin; sampleNote.hidden = c === 'BTC'; if (c !== 'BTC') sampleNote.textContent = t('On {coin}: the tracked wallets only, a sample, not the whole market.', { coin: c }); }
     // Under the comparison lock the control shows what is drawn (a saved split of traders as its left group, `lockedChoice`), as it shows the free
     // view without Plus; the split chosen stays in the setting and its note says so (`lockedNote`). An opener that draws one series of its own
     // whatever the split (the first Depth pane: everyone's, `depthView`; its `oneSeries` says so) is named as it draws: the split as chosen, its

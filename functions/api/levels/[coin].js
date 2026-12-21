@@ -18,8 +18,8 @@ export async function onRequestGet({ env, request, params }) {
   const snap = await cohortSnapshot(env).catch((e) => { console.error('levels', e); return null; });
   if (!snap) return json({ ok: false, error: 'The cohort cache is not connected.' }, 503);
   const file = sampleLevels(snap, coin);
-  if (!file) return json({ ok: false, error: 'none' }, 404);
-  const body = JSON.stringify(file);
-  await caches.default.put(key, new Response(body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'max-age=60' } })).catch(() => {});
-  return new Response(body, { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'private, no-store' } });
+  // A coin no tracked wallet holds is kept a minute too (Tester, 2026-12-21: each ask read the whole snapshot again).
+  const status = file ? 200 : 404, body = JSON.stringify(file ?? { ok: false, error: 'none' });
+  await caches.default.put(key, new Response(body, { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'max-age=60' } })).catch(() => {});
+  return new Response(body, { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'private, no-store' } });
 }
