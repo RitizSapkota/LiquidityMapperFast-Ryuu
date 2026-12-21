@@ -5584,5 +5584,6 @@
  "To reach and Pays back wait for candles that carry the taker buys (Binance).": "«Чтобы дойти» и «Окупает» ждут свечей с покупками тейкеров (Binance).",
  "Shorts above, longs below": "Шорты выше, лонги ниже",
  "1% ≈ {usd} of net buying": "1% ≈ {usd} чистых покупок",
- "To reach: the net taker buying (above) or selling (below) a move that far has taken, from this chart's last {n} {tf} candles on Binance (it changes with the timeframe). Pays back: (liquidations + stops) ÷ To reach.": "Чтобы дойти: чистые покупки (выше) или продажи (ниже) тейкеров, которых стоило такое движение, по последним {n} свечам {tf} этого графика на Binance (зависит от таймфрейма). Окупает: (ликвидации + стопы) ÷ Чтобы дойти."
+ "To reach: the net taker buying (above) or selling (below) a move that far has taken, from this chart's last {n} {tf} candles on Binance (it changes with the timeframe). Pays back: (liquidations + stops) ÷ To reach.": "Чтобы дойти: чистые покупки (выше) или продажи (ниже) тейкеров, которых стоило такое движение, по последним {n} свечам {tf} этого графика на Binance (зависит от таймфрейма). Окупает: (ликвидации + стопы) ÷ Чтобы дойти.",
+ "tracked wallets only, a sample, not the whole market": "только отслеживаемые кошельки, выборка, не весь рынок"
 }

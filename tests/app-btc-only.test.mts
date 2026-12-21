@@ -25,13 +25,14 @@ test('the coin picker says it above the list and names the levels on BTC\'s row,
 
 test('the Liq tab on another coin shows the reason and the way back to BTC, none of its buttons, upright and sideways', () => {
   const pane = read('src/app/panes/liq-pane.ts'), css = read('src/app/mobile.css');
-  assert.match(pane, /if \(currentCoin\(\)\.coin !== BTC\.coin\) \{/);
+  // Ryuu (2026-12-21): a coin without levels, BTC's or the tracked wallets' (liq-url.ts liqCovered).
+  assert.match(pane, /if \(!liqCovered\(currentCoin\(\)\)\) \{/);
   assert.match(pane, /el\('button', \{ type: 'button', class: 'liq-to-btc', textContent: t\('Switch to BTC'\), onclick: \(\) => switchCoin\(BTC\.coin\) \}\)/);
   assert.match(pane, /this\.root\.classList\.add\('other-coin'\);/);
   assert.match(css, /\.pane\.liq\.other-coin > :not\(\.liq-head, \.liq-other-coin\) \{ display: none !important; \}/, 'over the sideways display: contents too');
   assert.match(css, /html\[data-layout="phone-landscape"\] main\[data-tab="liq"\]:not\(\[data-tab="map"\]\) \.pane\.liq\.other-coin \.liq-other-coin \{ grid-column: 3; grid-row: 4 \/ -1; \}/);
   // The source says the same for the levels themselves: another coin than BTC is "other-coin".
-  assert.match(read('src/app/liq-levels.ts'), /if \(coin\.coin !== BTC\.coin\) \{ this\.state = 'other-coin';/);
+  assert.match(read('src/app/liq-levels.ts'), /if \(!liqCovered\(coin\)\) \{ this\.state = 'other-coin';/);
 });
 
 test('every language has the way back to BTC', () => {

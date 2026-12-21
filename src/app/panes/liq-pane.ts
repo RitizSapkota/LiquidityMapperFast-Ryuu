@@ -19,7 +19,7 @@ import { RIM_PX, type Box, type LadderFrame } from '../glass/liq-rim.ts';
 import { positiveMedian } from '../liq-math.ts';
 import { phoneProbeFacts, probeBoxLines, probeColumnsLines, probeWrap, type ProbeFacts } from '../liq-box.ts';
 import { groupStep, keptSplitNote, lastOnTip, toggleLevels } from '../levels-control.ts';
-import { traderSplit, type LiqSplit } from '../liq-url.ts';
+import { liqCovered, traderSplit, type LiqSplit } from '../liq-url.ts';
 import { chipState, isGroupCell, lockedCell, paidChip, phoneColumns, phoneSplit, pressWhat, pressWho, WHAT_CHIPS, WHO_CELLS, type ChipPress, type WhatChip, type WhoCell } from '../liq-chips.ts';
 import { togglePlus } from '../plus/panel.ts';
 import { PLUS_NAME } from '../plus/name.ts';
@@ -255,7 +255,8 @@ export class LiqPane {
     this.#summary.hidden = true; this.#tpSummary.hidden = true; this.#pulse.hidden = true;
     // Another coin than BTC has no levels to choose among, so none of the buttons: the reason and the way to BTC's levels (Karl, 2026-11-30:
     // the buttons stood live-looking over "BTC only for now"). The coin is the page's for its whole life: choosing another loads it again.
-    if (currentCoin().coin !== BTC.coin) {
+    // Ryuu (2026-12-21): every Hyperliquid coin has levels now (the tracked wallets'), unless the Office has them off.
+    if (!liqCovered(currentCoin())) {
       this.#other.append(el('p', { textContent: t('Liquidation levels are for BTC only for now.') }),
         el('button', { type: 'button', class: 'liq-to-btc', textContent: t('Switch to BTC'), onclick: () => switchCoin(BTC.coin) }));
       this.#other.hidden = false;

@@ -24,6 +24,16 @@ export const LIVE_ATTRIBUTION = 'Powered by MarketLens and HyperTracker';
 /** The credit liquiditymapper.com's terms ask for wherever its levels appear, on or beside the chart (Ryuu Capital fork). */
 export const DATA_CREDIT = 'Data: liquiditymapper.com';
 export const LIVE_ASK_MS = 60_000;
+/**
+ * Ryuu (2026-12-21, owner: liquidation levels beyond BTC): the levels of other coins, from the tracked wallets' positions
+ * (functions/_lib/liq-sample.js, GET /api/levels/<coin>): a sample, said so wherever they are drawn. Never the levels service's.
+ */
+export const SAMPLE_ATTRIBUTION = 'ryuu-tracked-wallets';
+/** The Office's switch for levels beyond BTC (`liqcoins`), as the page sets it (guide/announce.ts `switchedOff`). */
+export const liqBeyondBtcOff = (): boolean => typeof document !== 'undefined' && (document.documentElement.dataset.ryuuOff ?? '').split(' ').includes('liqcoins');
+/** Whether a coin has liquidation levels: BTC (the levels service), or a Hyperliquid coin (the tracked wallets) while the Office lets them. */
+export const liqCovered = (coin: { coin: string; markets: { hyperliquid?: unknown } }): boolean => coin.coin === 'BTC' || (!!coin.markets.hyperliquid && !liqBeyondBtcOff());
+export const sampleLevelsUrl = (coin: string, origin: string = typeof location === 'undefined' ? '' : location.origin): string => `${origin}/api/levels/${coin.toLowerCase()}`;
 export const isLive = (l: { asOf: number; createdAt: number }): boolean => l.asOf === l.createdAt;
 /**
  * Whose levels: every position (`all`); HyperTracker's profitable traders (`profitable`, +PnL: its four cohorts with a positive all-time perp

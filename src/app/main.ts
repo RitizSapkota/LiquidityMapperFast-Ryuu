@@ -46,7 +46,7 @@ import { LiquidationDays } from './liq-days.ts';
 import { SizeHistoryPane } from './panes/size-history-pane.ts';
 import { LiqPane } from './panes/liq-pane.ts';
 import { setTourDemo } from './tour/demo.ts';
-import { liqLevelsUrl } from './liq-url.ts';
+import { liqCovered, liqLevelsUrl } from './liq-url.ts';
 import { linkedWebFetch } from './liq-history.ts';
 import { GroupFlows } from './group-flows.ts';
 import { DeltaPane, deltaHeldKey } from './panes/delta-pane.ts';
@@ -1290,7 +1290,7 @@ async function main(): Promise<void> {
     // The Liq tab is there while Liquidation levels are on and have an address to be read from; a phone opens on it where they are there for
     // the coin on screen (BTC only for now), else on the Tape.
     const liqOn = s.liqLevels.on && !!liqLevelsUrl();
-    dock.sync({ ...s.show, script: scriptRows(s), liq: liqOn, liqHere: liqOn && currentCoin().coin === BTC.coin });
+    dock.sync({ ...s.show, script: scriptRows(s), liq: liqOn, liqHere: liqOn && liqCovered(currentCoin()) });
   };
   script.onRowsChanged = () => layout();
 

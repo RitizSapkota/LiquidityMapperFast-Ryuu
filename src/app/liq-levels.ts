@@ -11,7 +11,7 @@ import { BTC, instrumentIdFor, type Coin } from '../shared/coins.ts';
 import { webGet, type Fetcher } from '../shared/history.ts';
 import { KeyLevelHistory, type HistoryTarget } from './keylevels/history.ts';
 import { MAX_LEAD_MS, ON_TIME_MS, clockSetBack, nextAskAt, pageHidden, placeSnapshot } from './liq-schedule.ts';
-import { LIVE_ASK_MS, isLive, liqLevelsUrl, plusUrls } from './liq-url.ts';
+import { LIVE_ASK_MS, isLive, liqCovered, liqLevelsUrl, plusUrls, sampleLevelsUrl } from './liq-url.ts';
 import { isRefusal, linkedWebFetch, type LiqFetch } from './liq-history.ts';
 import { wasUnauthenticated } from './plus/link.ts';
 import { RULER_ROWS, localStrengths, positiveMedian, rulerSpan, shadingHeat, type LaneShading } from './liq-math.ts';
@@ -1083,6 +1083,8 @@ export class LiqLevelsSource implements LiqSet {
   /** Liquidations and stops added together, one per group (a split of everyone beside the profitable traders draws both). */
   #both = new Map<LiqView['group'], SumLayer>();
   #target: HistoryTarget | null = null;
+  /** The coin the levels held are of (BTC's from the levels service, any other's from the tracked wallets: `sampleLevelsUrl`). */
+  #coin: Coin = BTC;
   /** Which part of the view the state is about: the liquidations' or the orders' (`#settle`). */
   #blame: 'liq' | 'orders' = 'liq';
 
@@ -1292,11 +1294,15 @@ export class LiqLevelsSource implements LiqSet {
     this.#also = also; this.#warm = warm;
     if (viewKey(view) !== viewKey(this.#view)) { this.#view = view; this.version++; }
     if ((right ? viewKey(right) : '') !== (this.#right ? viewKey(this.#right) : '')) { this.#right = right; this.version++; }
-    const url = this.url();
-    if (!url) { this.state = 'off'; this.#rightState = 'off'; return; }
-    if (coin.coin !== BTC.coin) { this.state = 'other-coin'; this.#rightState = 'other-coin'; return; }
+    const service = this.url();
+    if (!service) { this.state = 'off'; this.#rightState = 'off'; return; }
+    // Ryuu (2026-12-21, owner: "do it for ETH, HYPE and other majors where possible"): another Hyperliquid coin's levels come from the tracked
+    // wallets (a sample, said so where they are drawn), unless the Office has them off; BTC keeps the levels service's full file.
+    const btc = coin.coin === BTC.coin;
+    if (!liqCovered(coin)) { this.state = 'other-coin'; this.#rightState = 'other-coin'; return; }
+    const url = btc ? service : sampleLevelsUrl(coin.coin);
     if (url !== this.#url) {
-      this.#url = url; this.#free = null; this.#both.clear(); this.#nextAt = 0; this.#created = 0; this.#lead = 0; this.#offset = null; this.#askedAt = -Infinity; this.#failed = false; this.version++;
+      this.#url = url; this.#coin = coin; this.#target = null; this.#free = null; this.#both.clear(); this.#nextAt = 0; this.#created = 0; this.#lead = 0; this.#offset = null; this.#askedAt = -Infinity; this.#failed = false; this.version++;
       this.#groups = plusPart(); this.#triggers = plusPart(); this.#orderGroups = plusPart();
       this.#losing = null; this.#losingOrders = null; this.#losingTried = [null, null]; this.#losingOrdersTried = [null, null];
       this.#recent = { free: [], groups: [], orders: [], own: [] };
@@ -1316,7 +1322,7 @@ export class LiqLevelsSource implements LiqSet {
       // zone default did to four hours (2026-11-01).
       void this.get(url, { cache: 'no-cache' }).then(raw => {
         if (asked !== this.#url || steps !== this.#steps) return;
-        const levels = parseLiqLevels(raw, BTC.coin);
+        const levels = parseLiqLevels(raw, this.#coin.coin);
         if (!levels) { this.#fail(onChange); return; }
         this.#failed = false;
         // Never back to an older snapshot: an edge can hold an older copy for a moment.
@@ -1348,7 +1354,7 @@ export class LiqLevelsSource implements LiqSet {
       ...[...(other ? [other] : []), ...this.#also].flatMap(v => [this.#mainOf(v), takesBeside(v) ? this.#orders(v)?.takes ?? null : null])]
       .reduce((m, layer) => layer ? Math.min(m, layer instanceof SumLayer ? Math.min(layer.a.levels.asOf, layer.b.levels.asOf) : layer.levels.asOf) : m, Infinity);
     if (Number.isFinite(from)) {
-      const id = instrumentIdFor('hyperliquid', BTC), listing = BTC.markets.hyperliquid;
+      const id = instrumentIdFor('hyperliquid', this.#coin), listing = this.#coin.markets.hyperliquid;
       if (id && listing) {
         this.#target ??= { id, listing, own: false };
         this.candles.ensure(this.#target, from - MINUTE, MINUTE, onChange);

@@ -14,8 +14,8 @@ test('every window opens on the chart, a phone too (Ryuu owner, 2026-12-18: "sta
   assert.equal(defaultTab('desktop', false), 'map');
   // The key is new with the choice, so a phone that kept another tab opens on the chart once.
   assert.match(fs.readFileSync('src/app/dock.ts', 'utf8'), /const KEY = 'hlm-dock-tab-v5'/);
-  // main.ts says where the levels are there: on, with an address, and the coin on screen BTC.
-  assert.match(fs.readFileSync('src/app/main.ts', 'utf8'), /dock\.sync\(\{ \.\.\.s\.show, script: scriptRows\(s\), liq: liqOn, liqHere: liqOn && currentCoin\(\)\.coin === BTC\.coin \}\);/);
+  // main.ts says where the levels are there: on, with an address, and the coin on screen one with levels (BTC, or a Hyperliquid coin's sample).
+  assert.match(fs.readFileSync('src/app/main.ts', 'utf8'), /dock\.sync\(\{ \.\.\.s\.show, script: scriptRows\(s\), liq: liqOn, liqHere: liqOn && liqCovered\(currentCoin\(\)\) \}\);/);
 });
 
 test('a saved Liq tab does not open on another coin: that visit opens on the default, the saved choice stays (Karl, 2026-11-30)', () => {

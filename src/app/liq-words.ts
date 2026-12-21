@@ -10,7 +10,7 @@ import type { LevelsKind, LiqLevelsSource, LiqSet } from './liq-levels.ts';
 import type { LiqFamily } from './liq-history.ts';
 import { curveOf, groupName, groupTitle, kindName, kindTitle, ownTakes, pairApart, pairColumns, takesBeside, type LiqCurve, type LiqPair, type LiqView } from './liq-view.ts';
 import type { LiqGroup, LiqSplit } from './liq-url.ts';
-import { LIVE_ATTRIBUTION, traderSplit } from './liq-url.ts';
+import { LIVE_ATTRIBUTION, traderSplit, SAMPLE_ATTRIBUTION } from './liq-url.ts';
 import { ryuuOnly } from './i18n.ts';
 import type { HeadLine } from './map-top.ts';
 import { BALANCED_RATIO, ratioText } from './mirror.ts';
@@ -285,6 +285,9 @@ export function liqNote(src: Pick<LiqLevelsSource, 'view' | 'takesState' | 'asOf
   // The data's credit, on the chart beside the levels, as liquiditymapper.com's terms ask: right after whose data it is, or at the head's end.
   const head = said;
   const parts = [head], orders = src.asOfs().orders, absent = src.ordersAbsent();
+  // Ryuu (2026-12-21): another coin's levels are the tracked wallets' positions (liq-url.ts `SAMPLE_ATTRIBUTION`): said, so they are never read
+  // as the whole market's.
+  if (src.attribution?.() === SAMPLE_ATTRIBUTION) parts.push(t('tracked wallets only, a sample, not the whole market'));
   // Liquidations older than OLD_MS are drawn still: said so, right after when they stood.
   const stale = staleWords({ view, liqOld: () => !!src.liqOld?.(), ordersOutOfDate: () => !!src.ordersOutOfDate?.() });
   if (stale) parts.push(named(stale));

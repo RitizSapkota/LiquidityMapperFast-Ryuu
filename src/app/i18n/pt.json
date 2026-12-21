@@ -5496,5 +5496,6 @@
  "To reach and Pays back wait for candles that carry the taker buys (Binance).": "Para chegar e Devolve aguardam velas com as compras de takers (Binance).",
  "Shorts above, longs below": "Shorts acima, longs abaixo",
  "1% ≈ {usd} of net buying": "1% ≈ {usd} de compra líquida",
- "To reach: the net taker buying (above) or selling (below) a move that far has taken, from this chart's last {n} {tf} candles on Binance (it changes with the timeframe). Pays back: (liquidations + stops) ÷ To reach.": "Para chegar: a compra (acima) ou venda (abaixo) líquida de takers que um movimento desse tamanho exigiu, pelas últimas {n} velas de {tf} deste gráfico na Binance (muda com o timeframe). Devolve: (liquidações + stops) ÷ Para chegar."
+ "To reach: the net taker buying (above) or selling (below) a move that far has taken, from this chart's last {n} {tf} candles on Binance (it changes with the timeframe). Pays back: (liquidations + stops) ÷ To reach.": "Para chegar: a compra (acima) ou venda (abaixo) líquida de takers que um movimento desse tamanho exigiu, pelas últimas {n} velas de {tf} deste gráfico na Binance (muda com o timeframe). Devolve: (liquidações + stops) ÷ Para chegar.",
+ "tracked wallets only, a sample, not the whole market": "só carteiras acompanhadas, uma amostra, não o mercado inteiro"
 }

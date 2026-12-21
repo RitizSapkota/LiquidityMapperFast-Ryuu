@@ -5152,5 +5152,6 @@
  "To reach and Pays back wait for candles that carry the taker buys (Binance).": "도달 필요와 회수율은 테이커 매수가 담긴 캔들(바이낸스)을 기다리는 중입니다.",
  "Shorts above, longs below": "위는 숏, 아래는 롱",
  "1% ≈ {usd} of net buying": "1% ≈ 순매수 {usd}",
- "To reach: the net taker buying (above) or selling (below) a move that far has taken, from this chart's last {n} {tf} candles on Binance (it changes with the timeframe). Pays back: (liquidations + stops) ÷ To reach.": "도달 필요: 그만큼 움직이는 데 든 테이커 순매수(위) 또는 순매도(아래). 이 차트의 바이낸스 최근 {tf} 캔들 {n}개 기준(시간 프레임에 따라 달라짐). 회수율: (청산 + 스톱) ÷ 도달 필요."
+ "To reach: the net taker buying (above) or selling (below) a move that far has taken, from this chart's last {n} {tf} candles on Binance (it changes with the timeframe). Pays back: (liquidations + stops) ÷ To reach.": "도달 필요: 그만큼 움직이는 데 든 테이커 순매수(위) 또는 순매도(아래). 이 차트의 바이낸스 최근 {tf} 캔들 {n}개 기준(시간 프레임에 따라 달라짐). 회수율: (청산 + 스톱) ÷ 도달 필요.",
+ "tracked wallets only, a sample, not the whole market": "추적 지갑만, 표본이며 시장 전체가 아님"
 }
