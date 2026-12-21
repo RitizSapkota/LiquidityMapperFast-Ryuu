@@ -104,16 +104,16 @@ export function formingCandle(track: PriceTrack, start: number, at: number): Can
   const s0 = Math.floor(start / 1000), s1 = track.settled ? track.settled(Math.floor(at / 1000) - 1) : Math.floor(at / 1000) - 1;
   if (s1 < s0) return null;
   let open = NaN, high = -Infinity, low = Infinity, close = NaN;
-  const see = (p: number): void => { if (!(p > 0)) return; if (open !== open) open = p; if (p > high) high = p; if (p < low) low = p; };
+  const reach = (p: number): void => { if (!(p > 0)) return; if (open !== open) open = p; if (p > high) high = p; if (p < low) low = p; };
   // The minutes first (they come before the seconds): each at its end, the only second of it that has a price.
   let s = s0;
-  while (s <= s1 && track.settled && track.settled(s) !== s) { const end = track.settled(s) + 60; if (end <= s1) see(track.priceAt(end)); s = end + 1; }
+  while (s <= s1 && track.settled && track.settled(s) !== s) { const end = track.settled(s) + 60; if (end <= s1) reach(track.priceAt(end)); s = end + 1; }
   const n = s1 - s + 1;
   if (n > 0 && track.priceColumns) {
     if (seconds.length < n) seconds = new Float64Array(n);
     track.priceColumns(s, s1 + 1, n, seconds);
-    for (let i = 0; i < n; i++) see(seconds[i]!);
-  } else for (; s <= s1; s++) see(track.priceAt(s));
+    for (let i = 0; i < n; i++) reach(seconds[i]!);
+  } else for (; s <= s1; s++) reach(track.priceAt(s));
   const last = track.priceAt(s1);
   if (last > 0) { close = last; high = Math.max(high, last); low = Math.min(low, last); }
   if (!(open === open && close === close)) return null;
