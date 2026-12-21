@@ -507,6 +507,8 @@ async function main(): Promise<void> {
     m.dockWatchlist({ open: on => { store.set({ show: { ...store.state.show, watch: on } }); if (on) arrange.showAnyway('watch'); }, isOpen: () => store.state.show.watch, host: watchBody, usable: watchDocked });
     let was = store.state.show.watch;
     store.subscribe(() => { if (store.state.show.watch !== was) { was = store.state.show.watch; m.watchDockChanged(); } });
+    new MutationObserver(() => m.watchDockChanged()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-ryuu-off'] });
+    m.watchDockChanged();
   });
   void import('./guide/news.ts').then(m => {
     m.dockNews({ open: on => { store.set({ show: { ...store.state.show, feed: on } }); if (on) arrange.showAnyway('news'); }, isOpen: () => store.state.show.feed, host: newsBody, usable: newsDocked });

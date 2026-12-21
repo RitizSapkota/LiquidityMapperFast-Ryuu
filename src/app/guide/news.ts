@@ -54,7 +54,11 @@ const inColumn = (): boolean => !!dock && dock.usable();
 export function dockNews(d: NewsDock): void { dock = d; }
 /** The page's switch changed (the pane's ×, a layout applied): the feed is filled the first time it opens, and the button follows. */
 export function newsDockChanged(): void {
-  if (!inColumn()) return;
+  // The column not to be used (the Office switch off): the button follows the panel over the chart.
+  if (!inColumn()) { onToggle(prefs.open); return; }
+  // The panel over the chart open (left so before the column could be used, or opened before the column was set up): the column takes it
+  // over, so the two never stand at once (review 2026-12-21).
+  if (prefs.open) { prefs.open = false; save(); if (panel) panel.hidden = true; dock!.open(true); }
   const open = dock!.isOpen();
   if (open && !docked) { docked = true; const p = build(); p.classList.add('in-tab', 'in-col'); p.hidden = false; dock!.host.append(p); p.dispatchEvent(new Event('nw-open')); }
   onToggle(open);

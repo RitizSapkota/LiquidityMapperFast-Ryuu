@@ -186,6 +186,8 @@ export function mountWatchlist(starHost?: Element | null): void {
   const useCol = (): boolean => !!dock && dock.usable() && proWanted();
   let colPane: WatchlistPane | null = null;
   const colSync = (): void => {
+    // Docked, the column has its own edge tab when closed (the layout's): the slide-over's tab goes (review 2026-12-21: it stood over the book).
+    document.documentElement.classList.toggle('wl-docked', useCol());
     if (!useCol()) { if (!isOpen()) tab.classList.remove('on'); return; }
     if (pinned || isOpen()) { setPinned(false); toggle(false); dock!.open(true); }
     const open = dock!.isOpen();
