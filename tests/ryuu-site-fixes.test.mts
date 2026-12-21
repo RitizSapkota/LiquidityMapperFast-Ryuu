@@ -51,3 +51,8 @@ test('the Office overview checks the film by its first bytes, never by downloadi
   assert.match(read('assets/office.js'), /videoCheck\(current\.hero_video \|\| DEFAULT_TOUR, true\)/);
   assert.match(read('assets/office.js'), /const audio = quick \? null :/);
 });
+
+test('the Money flow switch names only the places it controls', () => {
+  assert.doesNotMatch(read('members.html'), /data-flag="flows"/);
+  assert.doesNotMatch(read('office.html'), /live flow page and its card on the member page/);
+});
