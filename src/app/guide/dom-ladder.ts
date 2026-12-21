@@ -174,7 +174,7 @@ export function mountDom(store: Store, tape: { ring: () => TapeRing | null; want
   // (`offsetWidth`) made the browser lay the page out about 60 times a second while the panel was open (measured 2026-12-21; 4 closed).
   const put = (n: HTMLElement, text: string): void => { if (n.textContent !== text) n.textContent = text; };
   const cls = (n: HTMLElement, name: string): void => { if (n.dataset.c !== name) { n.dataset.c = name; const f = n.dataset.f; n.className = f ? `${name} ${f}` : name; } };
-  const wide = (n: HTMLElement, share: number): void => { const w = `${Math.round(share * 100)}%`; if (n.dataset.w !== w) { n.dataset.w = w; n.style.setProperty('--w', w); } };
+  const wide = (n: HTMLElement, share: number): void => { const w = (Math.round(share * 100) / 100).toString(); if (n.dataset.w !== w) { n.dataset.w = w; n.style.setProperty('--w', w); } };
   const flash = (n: HTMLElement, name: string): void => {
     const next = n.dataset.f === `${name} dm-fa` ? `${name} dm-fb` : `${name} dm-fa`;
     n.dataset.f = next; n.className = `${n.dataset.c ?? ''} ${next}`;
@@ -229,7 +229,7 @@ export function mountDom(store: Store, tape: { ring: () => TapeRing | null; want
     sizes.sort((x, y) => x - y);
     const wallAt = (sizes[sizes.length >> 1] ?? Infinity) * 3;
     const share = sumBid + sumAsk > 0 ? sumBid / (sumBid + sumAsk) : 0.5;
-    imbBid.style.width = `${share * 100}%`; imbAsk.style.width = `${(1 - share) * 100}%`;
+    imbBid.style.transform = `scaleX(${share.toFixed(3)})`; imbAsk.style.transform = `scaleX(${(1 - share).toFixed(3)})`;
     put(imbText, `${t('Bid')} ${Math.round(share * 100)}% · ${usd(sumBid)} | ${usd(sumAsk)} · ${Math.round((1 - share) * 100)}% ${t('Ask')}`);
     const nowMoved = new Map<string, number>();
     for (let i = 0; i < ROWS; i++) {

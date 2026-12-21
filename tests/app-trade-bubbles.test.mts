@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BUBBLE_DEFAULTS, PrintBook, bubbleHidden, capPerCandle, perCandle, readBubbles, topPrints, type Print } from '../src/app/prints.ts';
+import { BUBBLE_DEFAULTS, PrintBook, bubbleHidden, capPerCandle, markScale, perCandle, readBubbles, topPrints, type Print } from '../src/app/prints.ts';
 import { PRINTS_PER_ANSWER, PrintStream, largestPrints } from '../src/shared/prints.ts';
 import { Hub } from '../src/app/hub.ts';
 import { Store, initialState } from '../src/app/store.ts';
@@ -110,5 +110,6 @@ test('one candle carries only its largest marks, more of them on wide candles', 
   const M = 60_000, of = (t: number, usd: number) => ({ t, usd });
   const items = [of(1, 5), of(2, 9), of(3, 7), of(M + 1, 1)];
   assert.deepEqual(capPerCandle(items, M, 2), [of(2, 9), of(3, 7), of(M + 1, 1)], 'the two largest of the busy candle, the order kept');
-  assert.deepEqual([4, 12, 30, 500].map(perCandle), [2, 2, 3, 8]);
+  assert.deepEqual([4, 12, 30, 500].map(perCandle), [1, 2, 3, 8]);
+  assert.deepEqual([0, 16, 32, 500].map(markScale), [0.5, 0.75, 1, 1]);
 });

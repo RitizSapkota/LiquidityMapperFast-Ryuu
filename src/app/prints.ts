@@ -236,11 +236,13 @@ export function readBubbles(saved: unknown): BubbleSettings {
 export const bubbleHidden = (p: Print, s: BubbleSettings): boolean => p.usd < scaledUsd(s.minUsd) || (s.side !== 'both' && p.side !== s.side);
 
 /**
- * How many marks (trade bubbles, liquidations) one candle `px` wide may carry: two on the narrow candles of a long view, one more for every
+ * How many marks (trade bubbles, liquidations) one candle `px` wide may carry: one on the narrow candles of a long view, one more for every
  * 12 px, eight at most. The live minutes hold far more recorded orders than the hours before them, and without a cap the largest few hundred
  * in view all stood on the newest candles and hid them (2026-12-21).
  */
-export const perCandle = (px: number): number => Math.max(2, Math.min(8, 1 + Math.floor(px / 12)));
+export const perCandle = (px: number): number => Math.max(1, Math.min(8, 1 + Math.floor(px / 12)));
+/** The size of a mark on a candle `px` wide: half on the thinnest, full from 32 px on. */
+export const markScale = (px: number): number => Math.max(0.5, Math.min(1, 0.5 + px / 64));
 /** `items` with at most `most` in one candle of `tf` ms, the largest kept, in the order given. */
 export function capPerCandle<T extends { t: number; usd: number }>(items: readonly T[], tf: number, most: number): T[] {
   const seen = new Map<number, number>(), kept = new Set<T>();

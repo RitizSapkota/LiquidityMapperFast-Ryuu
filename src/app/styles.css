@@ -182,6 +182,8 @@ html[data-frame="textmode"] .toolbar.cockpit .led-btn::before { left: 5px; }
    taller than the window (four optional panes on a short screen) paints beyond its own box, and the bar must stay readable. */
 .statusbar { position: relative; z-index: 6; display: none; align-items: center; gap: 4px 16px; min-height: 24px; padding: 2px 12px; border-top: 1px solid var(--line); background: var(--panel); font-size: 11px; color: var(--muted); }
 html[data-layout="desktop"] .statusbar { display: flex; }
+/* A tablet upright: the buttons at the end were wider than the bar, so the last was cut off. The theme's button keeps its colours alone. */
+@media (max-width: 860px) { .statusbar { gap: 4px 8px; } .statusbar .theme-btn > span:not(.swatch) { display: none; } }
 .statusbar .spacer { flex: 1; min-width: 0; }
 .statusbar .status-item[hidden] { display: none; }
 /* One line each, cut with an ellipsis where the bar is short: a longer language wrapped its words and made the bar taller (Russian at 1024 px). */
@@ -3209,8 +3211,8 @@ html:is([data-layout^="phone"], [data-bar="compact"]) .toolbar .deck-maptools .m
 .dm-body { flex: 1 1 auto; min-height: 0; overflow: hidden; display: flex; flex-direction: column; font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .dm-row { flex: 1 1 0; min-height: 13px; max-height: 20px; border-bottom: 1px solid color-mix(in srgb, var(--line) 45%, transparent); }
 .dm-row > span { position: relative; display: flex; align-items: center; justify-content: center; padding: 0 3px; overflow: hidden; white-space: nowrap; }
-.dm-row > span::before { content: ""; position: absolute; top: 1px; bottom: 1px; width: var(--w, 0%); opacity: .28; }
-.dm-bid::before, .dm-sold::before { right: 0; } .dm-ask::before, .dm-bought::before { left: 0; }
+.dm-row > span::before { content: ""; position: absolute; top: 1px; bottom: 1px; left: 0; right: 0; transform: scaleX(var(--w, 0)); opacity: .28; }
+.dm-bid::before, .dm-sold::before { transform-origin: 100% 50%; } .dm-ask::before, .dm-bought::before { transform-origin: 0 50%; }
 .dm-bid::before { background: var(--bid); } .dm-ask::before { background: var(--ask); }
 .dm-sold::before { background: var(--ask); opacity: .18; } .dm-bought::before { background: var(--bid); opacity: .18; }
 .dm-bid { color: var(--bid); } .dm-ask { color: var(--ask); }
@@ -3402,7 +3404,7 @@ html[data-layout="desktop"] .pane.ladder > .pane-head > .fit-cells:not(.fit-meas
 .pane.ladder > .ladder-legend::-webkit-scrollbar { display: none; }
 /* Ryuu (2026-12-17, owner: "make DOM more visual and animated, like our order book"): bars that glide, walls lit, flashes when size is
    stacked or pulled and when a trade hits a row, the last price pulsing, and the bid / ask balance on top. Theme variables only. */
-.dm-row > span::before { opacity: .38; transition: width .28s ease-out; border-radius: 1px; }
+.dm-row > span::before { opacity: .38; transition: transform .28s ease-out; border-radius: 1px; }
 .dm-bid::before { background: linear-gradient(to left, var(--bid), color-mix(in srgb, var(--bid) 35%, transparent)); }
 .dm-ask::before { background: linear-gradient(to right, var(--ask), color-mix(in srgb, var(--ask) 35%, transparent)); }
 .dm-row { transition: background .3s; }
@@ -3419,15 +3421,15 @@ html[data-layout="desktop"] .pane.ladder > .pane-head > .fit-cells:not(.fit-meas
 .dm-hit.dm-fa { animation: dm-hit .55s ease-out; } .dm-hit.dm-fb { animation: dm-hit-b .55s ease-out; }
 @keyframes dm-stack { 0% { background: color-mix(in srgb, var(--bid) 55%, transparent); } 100% { background: transparent; } }
 @keyframes dm-pull { 0% { background: color-mix(in srgb, var(--ask) 55%, transparent); color: var(--text); } 100% { background: transparent; } }
-@keyframes dm-hit { 0% { background: color-mix(in srgb, var(--text) 40%, transparent); color: var(--bg); transform: scale(1.06); } 100% { background: transparent; transform: none; } }
+@keyframes dm-hit { 0% { background: color-mix(in srgb, var(--text) 30%, transparent); transform: scale(1.06); } 100% { background: transparent; transform: none; } }
 @keyframes dm-stack-b { 0% { background: color-mix(in srgb, var(--bid) 55%, transparent); } 100% { background: transparent; } }
 @keyframes dm-pull-b { 0% { background: color-mix(in srgb, var(--ask) 55%, transparent); color: var(--text); } 100% { background: transparent; } }
-@keyframes dm-hit-b { 0% { background: color-mix(in srgb, var(--text) 40%, transparent); color: var(--bg); transform: scale(1.06); } 100% { background: transparent; transform: none; } }
+@keyframes dm-hit-b { 0% { background: color-mix(in srgb, var(--text) 30%, transparent); transform: scale(1.06); } 100% { background: transparent; transform: none; } }
 .dm-imb { position: relative; display: flex; height: 16px; overflow: hidden; border: 1px solid var(--line); background: var(--bg); }
-.dm-imb > i { display: block; height: 100%; transition: width .4s ease-out; }
+.dm-imb > i { position: absolute; inset: 0; transform: scaleX(0); transform-origin: 0 50%; transition: transform .4s ease-out; } .dm-imb > .dm-imb-a { transform-origin: 100% 50%; }
 .dm-imb-b { background: linear-gradient(to right, color-mix(in srgb, var(--bid) 70%, transparent), color-mix(in srgb, var(--bid) 30%, transparent)); }
 .dm-imb-a { background: linear-gradient(to left, color-mix(in srgb, var(--ask) 70%, transparent), color-mix(in srgb, var(--ask) 30%, transparent)); }
-.dm-imb-t { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 600 9.5px/1 var(--mono); color: var(--text); text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg); white-space: nowrap; }
+.dm-imb-t { position: absolute; z-index: 1; inset: 0; display: flex; align-items: center; justify-content: center; font: 600 9.5px/1 var(--mono); color: var(--text); text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .dm-row > span::before, .dm-imb > i { transition: none; } .dm-px.last, .dm-row > :is(.dm-stack, .dm-pull, .dm-hit) { animation: none; } }
 
 /* Ryuu (2026-12-17, owner): the Pulse box (guide/pulse.ts) in the toolbar's free room: four live readings and a mood needle, theme variables only. */
