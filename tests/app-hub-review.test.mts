@@ -51,13 +51,13 @@ test('a market that is not the reference has its mark moved by its own live cand
   assert.equal(store.state.mark.price, 21, 'a candle that is minutes old is not a price of now');
 });
 
-test('what the local server says of itself as the page connects reaches the self-healing and the membership for AI apps (Karl, 2026-12-15)', async () => {
+test('what the local server says of itself as the page connects reaches the self-healing (the page has no membership for AI apps)', async () => {
   const { hub, handlers } = await rig(), said: boolean[] = [];
   hub.onServer = server => { said.push(server.heals); };
   handlers().onServer!({ heals: false }); handlers().onServer!({ heals: true });
   assert.deepEqual(said, [false, true]);
   const main = fs.readFileSync(path.join(process.cwd(), 'src', 'app', 'main.ts'), 'utf8');
-  assert.ok(main.includes('hub.onServer = serverSays(healMember, aiMember);'));
+  assert.ok(main.includes('hub.onServer = serverSays(healMember, null);'));
   assert.ok(main.indexOf('hub.onServer = serverSays(') < main.indexOf('await hub.start('), 'listening before the socket opens');
 });
 
