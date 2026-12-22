@@ -5,7 +5,8 @@
 //   chat_people  everyone who has opened the chat: their shown name, role (member | desk), mute end, ban, last seen (online count)
 //   chat_conf    the owner's settings: per channel mode (open | readonly | locked) and slow mode, and the blocked word list
 // Who may use it: the Office switch flag_chat (everyone | members: all members; owner: the owner only, for testing; off: nobody).
-// Visitors never get messages (they see a locked preview in the terminal). A product-review session reads but cannot post.
+// Visitors never get messages (they see a locked preview in the terminal). A product-review session sees the channels and a note, never
+// what members write, their names or how many are online (2026-12-22), and cannot post.
 
 export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS chat_msg (id INTEGER PRIMARY KEY AUTOINCREMENT, ch TEXT NOT NULL, who TEXT NOT NULL, name TEXT NOT NULL,
