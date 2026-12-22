@@ -70,9 +70,24 @@ export function blockedWord(text, words) {
 /** A shown name: the member's own (letters, digits, spaces, . _ -; 2 to 24 characters), else "Member" and a short tag from their id. */
 export async function displayName(chosen, who) {
   const own = String(chosen ?? '').replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 24);
-  const seen = plainLetters(own);
-  if (own.length >= 2 && !/^(owner|admin|administrator|desk|moderator|support|official)\b/.test(seen) && !lookOf(own).includes(lookOf('ryuu'))) return own;
+  if (own.length >= 2 && readable(own) && !likeStaff(own)) return own;
   return `Member ${await tagOf(who)}`;
+}
+// 2026-12-22: names are written in one everyday alphabet. A word that mixes alphabets, or uses rare letters drawn like everyday ones, is only
+// good for looking like somebody else.
+const ALPHABETS = /^[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Devanagari}\p{Script=Bengali}\p{Script=Gurmukhi}\p{Script=Gujarati}\p{Script=Tamil}\p{Script=Telugu}\p{Script=Thai}\p{Script=Georgian}\p{Script=Armenian}ー々]$/u;
+const readable = (name) => name.split(/[^\p{L}\p{N}]+/u).every((word) => {
+  const letters = [...word.normalize('NFKD')].filter((ch) => /\p{L}/u.test(ch));
+  if (!letters.every((ch) => ALPHABETS.test(ch) && (!/\p{Script=Latin}/u.test(ch) || /[A-Za-zßæøđłıŋþðœħəÆØĐŁŊÞÐŒĦƏẞ]/.test(ch)))) return false;
+  return [/\p{Script=Latin}/u, /\p{Script=Cyrillic}/u, /\p{Script=Greek}/u, /\p{Script=Armenian}/u].filter((a) => letters.some((ch) => a.test(ch))).length < 2;
+});
+const STAFF = ['owner', 'admin', 'administrator', 'desk', 'moderator', 'support', 'official'];
+/** A name with digits and letter pairs read as the letters they stand for. */
+const readAs = (name) => lookOf(String(name).replace(/3/g, 'e').replace(/4/g, 'a').replace(/5/g, 's').replace(/7/g, 't').replace(/8/g, 'b')).replace(/rn/g, 'm').replace(/v/g, 'u');
+/** Whether a name reads as the desk's or as Ryuu's: a staff word on its own anywhere in it, or the whole name once the gaps are closed. */
+function likeStaff(name) {
+  const staff = STAFF.map(readAs), whole = readAs(name);
+  return whole.includes(readAs('ryuu')) || staff.includes(whole) || name.split(/[^\p{L}\p{N}]+/u).some((w) => staff.includes(readAs(w)));
 }
 /** A short tag from an id, for a name that is missing or already taken. */
 export async function tagOf(who) {

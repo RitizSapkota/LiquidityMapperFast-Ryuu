@@ -273,7 +273,7 @@ test('chat names: nobody can look like Ryuu Capital or like another member, and 
   const n1 = cookieOf(await member.memberCookie(env, 'cus_n1', 's1')), n2 = cookieOf(await member.memberCookie(env, 'cus_n2', 's2'));
   assert.equal((await call(n1, 'heads=1')).j.me.name, 'Sasha');
   const second = (await call(n2, 'heads=1')).j.me.name;
-  assert.match(second, /^Sаsha [0-9a-f]{4}$/);
+  assert.match(second, /^Member [0-9a-f]{4}$/);
   const since = (await call(owner, '', { action: 'post', ch: 'general-desk', body: 'morning' })).j.message.id;
   await call(owner, '', { action: 'post', ch: 'general-desk', body: `hello @${second}` });
   assert.deepEqual((await call(n1, `heads=1&since=${since}`)).j.mentions, []);
