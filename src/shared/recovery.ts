@@ -40,6 +40,8 @@ export interface HistorySource {
   readonly mode: 'forward' | 'back' | 'latest';
   /** Trade ids are whole numbers that rise with time, so a seam can be drawn by id. */
   readonly ordered: boolean;
+  /** The live feed's one row can stand for several of the history's (OKX): a seam says whether it names the first of them (`SeamTrade.exact`). */
+  readonly merged?: true;
   /** The fewest ms between two requests to the venue, well inside its published limit. */
   readonly paceMs: number;
   /** Rows of a full page. */
@@ -58,6 +60,11 @@ export function compareIds(a: string, b: string): number {
   return x.length !== y.length ? x.length - y.length : x < y ? -1 : x > y ? 1 : 0;
 }
 const isWhole = (id: string): boolean => /^\d+$/.test(id);
+/** The id of the first fill of a row that stands for `count` fills with consecutive ids up to `id`; null when the row does not say. */
+export function firstFillId(id: string, count: unknown): string | null {
+  const n = Number(count);
+  return isWhole(id) && count !== undefined && count !== '' && Number.isSafeInteger(n) && n >= 1 && BigInt(id) >= BigInt(n) ? (BigInt(id) - BigInt(n - 1)).toString() : null;
+}
 const nextId = (id: string): string => (BigInt(id) + 1n).toString();
 
 // ---- The venues ---------------------------------------------------------------------------------------------------------------------
@@ -93,7 +100,7 @@ export function historySource(venue: string, listing: Pick<Listing, 'symbol' | '
       const base = `https://www.okx.com/api/v5/market/history-trades?instId=${sym}&limit=100`, contract = venue === 'okx' ? listing.contract ?? 1 : 1;
       return {
         // 20 requests in 2 s.
-        venue, bucket: 'okx-history-trades', mode: 'back', ordered: true, pageRows: 100, paceMs: 150,
+        venue, bucket: 'okx-history-trades', mode: 'back', ordered: true, merged: true, pageRows: 100, paceMs: 150,
         request: c => ({ url: c && 'olderThan' in c ? `${base}&type=1&after=${c.olderThan}` : base }),
         parse: body => { const b = rec(body); return b && b.code === '0' ? rows(b.data, r => trade(r.tradeId, r.side === 'buy' ? 'buy' : r.side === 'sell' ? 'sell' : null, num(r.px), num(r.sz), num(r.ts), unit, contract)) : null; },
       };
@@ -156,8 +163,10 @@ export interface RecoveryResult { job: RecoveryJob; rows: HistoryTrade[]; covere
 /** Whether a row is older than the gap (by id where they rise with time, else by time), or newer than it. */
 const below = (job: RecoveryJob, r: HistoryTrade): boolean => job.before && job.source.ordered && isWhole(r.tradeId) && isWhole(job.before.id) ? compareIds(r.tradeId, job.before.id) <= 0
   : job.before ? r.t < job.before.t || (r.t === job.before.t && r.tradeId === job.before.id) : r.t < job.from;
-const above = (job: RecoveryJob, r: HistoryTrade): boolean => job.after && job.source.ordered && isWhole(r.tradeId) && isWhole(job.after.id) ? compareIds(r.tradeId, job.after.id) >= 0
-  : job.after ? r.t > job.after.t || r.tradeId === job.after.id : r.t >= job.to;
+/** A seam that does not say it is a row's first fill (recorded by an older build, or read from a recorded hour): the row's fills share its time, so nothing from that time on is taken. */
+const inRow = (job: RecoveryJob, r: HistoryTrade): boolean => job.source.merged === true && job.after !== null && !job.after.exact && r.t >= job.after.t;
+const above = (job: RecoveryJob, r: HistoryTrade): boolean => inRow(job, r) || (job.after && job.source.ordered && isWhole(r.tradeId) && isWhole(job.after.id) ? compareIds(r.tradeId, job.after.id) >= 0
+  : job.after ? r.t > job.after.t || r.tradeId === job.after.id : r.t >= job.to);
 
 /** Rows in exchange-time order, ties by id where ids rise with time. */
 export function chronological(list: readonly HistoryTrade[], ordered: boolean): HistoryTrade[] {

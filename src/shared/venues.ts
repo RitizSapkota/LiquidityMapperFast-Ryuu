@@ -7,6 +7,7 @@ import { hyperliquidBookStep, hyperliquidLevelBounds } from './hyperliquid-bound
 import { BINANCE_ROUTES, PERP_SOCKET_API, Route, SPOT_REST, SPOT_STREAM, answeredBy, onRoute, spotHostOf } from './binance-routes.ts';
 import { socketRequest } from './history.ts';
 import { Cadence, TradeWatch, bookLimit } from './feed-health.ts';
+import { firstFillId } from './recovery.ts';
 
 /**
  * The venues the browser connects to itself: public order-book and trade feeds for one coin (BTC unless the page was opened on another).
@@ -624,7 +625,10 @@ abstract class OkxBook extends MarketBook {
       for (const item of data) {
         const d = this.record(item); if (!d) continue;
         const price = num(d.px), amount = num(d.sz) * this.contract, t = num(d.ts), side = d.side === 'buy' ? 'buy' : d.side === 'sell' ? 'sell' : null;
-        if (side && price > 0 && amount > 0 && Number.isFinite(t)) this.emitTrade({ tradeId: String(d.tradeId), side, price, amount, notionalUsd: price * amount, t });
+        // One row is one or more fills of a taker's order at one price: `count` of them, their ids consecutive up to `tradeId` (measured
+        // 2026-12-22: 8,624 rows, 3,661 of several fills). The venue's history lists them one by one (shared/recovery.ts).
+        const tradeId = String(d.tradeId), firstId = firstFillId(tradeId, d.count);
+        if (side && price > 0 && amount > 0 && Number.isFinite(t)) this.emitTrade({ tradeId, side, price, amount, notionalUsd: price * amount, t, ...(firstId === null ? {} : { firstId }) });
       }
       return;
     }

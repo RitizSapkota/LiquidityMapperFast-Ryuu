@@ -768,10 +768,22 @@ export class Engine {
     this.flows.ingest([row]);
     // A trade seen before (a feed that replays after a reconnect) is in the footprint already, and must not count twice in the candle either.
     if (this.footprints.ingest([row]) === 0) return false;
-    this.tradeCoverage.trade(trade.instrumentId, trade.tradeId, trade.t, now);
+    this.tradeCoverage.trade(trade.instrumentId, trade.tradeId, trade.t, now, trade.firstId);
+    if (trade.firstId !== undefined && trade.firstId !== trade.tradeId) this.#holdRow(trade.instrumentId, Number(trade.firstId), Number(trade.tradeId), trade.t);
     // The fill joins its market order; prints and size statistics are taken from orders once they are complete (`step`).
     for (const f of orders.add([{ ...row, order: trade.order }], now)) { this.#committedTrade(f.price, f.usd); this.absorption.add(f.instrumentId, f.t, f.price, f.usd, f.side); this.iceberg.fill(f.instrumentId, f.side, f.price, f.usd, f.t, this.#displayedAt(f.instrumentId, f.side, f.price)); }
     return true;
+  }
+
+  /**
+   * The live rows that stand for several fills (OKX), by their first and last id: a recovery leaves those fills out, also of rows no stretch
+   * names (the ones between a reconnect and the first pass that finds the feed live). Kept as long as an automatic recovery looks back, twice.
+   */
+  readonly #rows = new Map<string, [first: number, last: number, t: number][]>();
+  #holdRow(id: string, first: number, last: number, t: number): void {
+    let list = this.#rows.get(id); if (!list) this.#rows.set(id, list = []);
+    list.push([first, last, t]);
+    if (list.length % 1_000 === 0) { const since = t - 2 * this.#autoRecovery.lookbackMs; this.#rows.set(id, list.filter(r => r[2] >= since)); }
   }
 
   /** A liquidation a venue reported: placed at the instrument's last traded price when the venue gives a bankruptcy price. */
@@ -964,7 +976,9 @@ export class Engine {
    */
   #applyRecovered(result: RecoveryResult): void {
     const id = result.job.id, taken: HistoryTrade[] = [], byId = new Map(result.rows.map(r => [r.tradeId, r]));
-    const rows = result.rows.map(r => ({ instrumentId: id, tradeId: r.tradeId, side: r.side, price: r.price, notionalUsd: r.notionalUsd, sourceTimestamp: r.t }));
+    const held = new Set<string>(), lo = Number(result.rows[0]?.tradeId), hi = Number(result.rows[result.rows.length - 1]?.tradeId);
+    for (const [first, last] of this.#rows.get(id) ?? []) if (last >= lo && first <= hi) for (let i = first; i <= last; i++) held.add(String(i));
+    const rows = result.rows.filter(r => !held.has(r.tradeId)).map(r => ({ instrumentId: id, tradeId: r.tradeId, side: r.side, price: r.price, notionalUsd: r.notionalUsd, sourceTimestamp: r.t }));
     const accepted: typeof rows = [];
     this.footprints.ingest(rows, row => { const r = byId.get(String(row.tradeId)); if (r) { taken.push(r); accepted.push(row as (typeof rows)[number]); } }, true);
     // A minute whose flow alone came with the recorded history holds these trades already: only its footprint lacked them.
@@ -974,7 +988,7 @@ export class Engine {
     this.printStream.ingest(orders.map(orderRow), false);
     if (result.covered) {
       const first = result.rows[0], last = result.rows[result.rows.length - 1];
-      this.tradeCoverage.recovered(id, result.covered[0], result.covered[1], first ? { id: first.tradeId, t: first.t } : undefined, last ? { id: last.tradeId, t: last.t } : undefined);
+      this.tradeCoverage.recovered(id, result.covered[0], result.covered[1], first ? { id: first.tradeId, t: first.t, ...(result.job.source.merged ? { exact: true as const } : {}) } : undefined, last ? { id: last.tradeId, t: last.t } : undefined);
     }
     if (result.covered || taken.length) this.onRecovered(id, result.covered?.[0] ?? result.job.from, result.covered?.[1] ?? result.job.to);
   }

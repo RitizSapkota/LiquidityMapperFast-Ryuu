@@ -1,0 +1,19 @@
+{
+ "id": "2026-12-22-trades-once",
+ "date": "2026-12-22",
+ "kind": "fixed",
+ "text": {
+  "en": "Footprint, flow and CVD: after a feed reconnects, trades missed in between are no longer counted twice. This concerned OKX, perpetual and spot.",
+  "de": "Footprint, Flow und CVD: Nach einer Neuverbindung werden dazwischen verpasste Trades nicht mehr doppelt gezählt. Betroffen war OKX, Perpetual und Spot.",
+  "es": "Footprint, flujo y CVD: cuando un feed se reconecta, los trades perdidos entretanto ya no se cuentan dos veces. Afectaba a OKX, perpetuo y spot.",
+  "fr": "Footprint, flux et CVD : après la reconnexion d’un flux, les trades manqués entre-temps ne sont plus comptés deux fois. Cela concernait OKX, perpétuel et spot.",
+  "it": "Footprint, flusso e CVD: dopo la riconnessione di un feed, i trade persi nel frattempo non vengono più contati due volte. Riguardava OKX, perpetual e spot.",
+  "pt": "Footprint, fluxo e CVD: depois que um feed se reconecta, os trades perdidos nesse intervalo não são mais contados duas vezes. Isso afetava a OKX, perpétuo e spot.",
+  "tr": "Footprint, akış ve CVD: Bir veri akışı yeniden bağlandığında, arada kaçırılan işlemler artık iki kez sayılmıyor. Sorun OKX vadesiz ve spot piyasalarındaydı.",
+  "ru": "Футпринт, поток и CVD: после переподключения пропущенные за это время сделки больше не считаются дважды. Это касалось OKX, бессрочного контракта и спота.",
+  "uk": "Футпринт, потік і CVD: після перепідключення пропущені за цей час угоди більше не рахуються двічі. Це стосувалося OKX, безстрокового контракту та споту.",
+  "ja": "フットプリント、フロー、CVD：フィードの再接続後、その間に取り逃した約定が二重に数えられなくなりました。対象は OKX の無期限と現物でした。",
+  "ko": "풋프린트, 플로우, CVD: 피드가 다시 연결된 뒤 그사이 놓친 체결이 더 이상 두 번 계산되지 않습니다. OKX 무기한과 현물에 해당하던 문제입니다.",
+  "zh": "足迹图、资金流和 CVD：数据源重新连接后，期间漏掉的成交不再被重复计算。此问题涉及 OKX 永续和现货。"
+ }
+}

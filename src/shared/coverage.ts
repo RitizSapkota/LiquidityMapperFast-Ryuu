@@ -25,8 +25,11 @@ export const MAX_PASS_GAP_MS = 2_500;
 /** The longest window and the most instruments one coverage question may ask for (a day and its edges, the ALL VENUES lines and then some). */
 export const MAX_COVERAGE_SPAN_MS = 26 * 3_600_000, MAX_COVERAGE_INSTRUMENTS = 48;
 
-/** A trade a seam is drawn at: its venue id and exchange time. */
-export interface SeamTrade { id: string; t: number }
+/**
+ * A trade a seam is drawn at: its venue id and exchange time. `exact`: on a venue whose one live row can stand for several fills (OKX), a
+ * stretch's first trade names the row's first fill. Without it (an older record) the id may be the row's last (`recovery.ts`).
+ */
+export interface SeamTrade { id: string; t: number; exact?: true }
 export type SpanKind = 'live' | 'recovered';
 /** A stretch [from, to) the trade recording covered, and the first and last trades it took (absent: none). */
 export interface CoverSpan { from: number; to: number; kind: SpanKind; first?: SeamTrade; last?: SeamTrade }
@@ -113,11 +116,11 @@ export class TradeCoverage {
    * A trade that comes after the loop has missed its beat (a page back from being frozen hands on what its socket held before the first pass
    * runs) closes the stretch as it was: what arrives then is not known to be all there was, and the next live pass opens another.
    */
-  trade(id: string, tradeId: string, t: number, now: number): void {
+  trade(id: string, tradeId: string, t: number, now: number, firstId?: string): void {
     const open = this.#open.get(id); if (!open) return;
     if (now - open.at > MAX_PASS_GAP_MS) { this.#close(id); return; }
     const span = open.span;
-    span.first ??= { id: tradeId, t };
+    span.first ??= firstId === undefined ? { id: tradeId, t } : { id: firstId, t, exact: true };
     if (span.last && Math.floor(t / MINUTE) > Math.floor(span.last.t / MINUTE)) span.prev = span.last;
     span.last = { id: tradeId, t };
   }
