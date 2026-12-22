@@ -5,21 +5,31 @@
 //   began, so the welcome shows once per sign-in. billing: 'stripe' (a paid membership: the Stripe portal manages and cancels it), 'granted'
 //   (free access), 'lifetime' (a paid one-time Lifetime membership, directive 23), 'owner' or 'review'.
 // POST /api/account { displayName?, password? }: save the name and/or set or change the password (members and granted accounts; the owner's
-// password lives in Cloudflare). A review session (directive 16 §4) is read-only: nothing is saved.
+// password lives in Cloudflare). A review session (directive 16 §4) is read-only: nothing is saved. Changing a password signs out every other
+// device.
+// 2026-12-21. confirm: true: the email on this membership already has an account this sign-in has not shown to be its own (a new payment
+// with an email used before): the account page offers a link by email, and nothing of that account is shown or changed until it is opened.
+// ?plan=1 adds plan: { status, cancelling, renews } of the Stripe subscription, a monthly plan still running beside Lifetime included.
 import { json, stripe } from '../_lib/stripe.js';
-import { readMember } from '../_lib/member.js';
+import { copyWork, grantCookie, memberCookie, memberPlan, passTag, readMember, signOutOlder, tryWork } from '../_lib/member.js';
 import { audit, cleanName, db, hashPassword, normEmail, passwordProblem, settings } from '../_lib/db.js';
 
 // Ryuu (2026-12-10): this browser's member has a password (read by the password-first check in functions/_middleware.js).
 const PW_COOKIE = 'ryuu_pw=1; Path=/; Max-Age=31536000; Secure; SameSite=Lax';
 
-async function who(env, m) {
-  if (m.email) return { email: m.email, customer: null, name: '' };
-  if (m.customer && !m.customer.startsWith('user:')) {
+/** The account behind a session: { row, email, name, open, confirm }. open: no account uses this email yet, so this session may make it. */
+async function find(env, d, m) {
+  const cols = 'id, email, pass, display_name, customer, access, paused, email_ok';
+  const row = d && m.user ? await d.prepare(`SELECT ${cols} FROM users WHERE id = ?`).bind(m.user).first() : null;
+  let email = row?.email || m.email || '', name = '';
+  if (/^cus_/.test(m.customer || '') && !(row && row.display_name)) {
     const c = await stripe(env, 'GET', `/customers/${encodeURIComponent(m.customer)}`, null, { version: '' });
-    return { email: normEmail(c.email), customer: m.customer, name: String(c.name || '') };
+    email ||= normEmail(c.email); name = String(c.name || '');
   }
-  return { email: '', customer: null, name: '' };
+  if (row || !d || !email) return { row, email, name, open: false, confirm: false };
+  const taken = await d.prepare(`SELECT ${cols} FROM users WHERE email = ?`).bind(email).first();
+  const open = !taken || (!taken.customer && !taken.pass && !taken.paused && taken.access === 'stripe');
+  return { row: null, email, name, open, confirm: !open };
 }
 
 /** A first name for the greeting: the first word of the name on the membership, else the email's first letters ("alex.k@" → "Alex"). */
@@ -39,14 +49,15 @@ export async function onRequestGet({ request, env }) {
   if (m.owner) return json({ signedIn: true, owner: true, name: 'Ryuu', displayName: 'Ryuu', session, passwords: !!env.RYUU_DB, billing: 'owner' });
   if (m.review) return json({ signedIn: true, owner: false, review: true, name: 'Reviewer', displayName: 'Reviewer', email: '', session, hasPassword: false, passwords: false, billing: 'review' });
   const d = await db(env).catch(() => null);
-  let email = '', name = '', hasPassword = false, displayName = '';
+  let email = m.email || '', name = '', hasPassword = false, displayName = '', confirm = false, plan;
   try {
-    ({ email, name } = await who(env, m));
-    const u = d && email ? await d.prepare('SELECT pass, display_name FROM users WHERE email = ?').bind(email).first() : null;
-    hasPassword = !!u?.pass; displayName = cleanName(u?.display_name);
+    const f = await find(env, d, m);
+    ({ email, name, confirm } = f); hasPassword = !!f.row?.pass || confirm; displayName = cleanName(f.row?.display_name);
   } catch (e) { console.error('account', e); }
+  if (new URL(request.url).searchParams.get('plan')) plan = await memberPlan(env, m).then((p) => p?.plan ?? null).catch((e) => { console.error('plan', e); return undefined; });
   const res = json({ signedIn: true, owner: false, email, name: greetingName(displayName, name, email), displayName, session, hasPassword, passwords: !!d,
-    passwordFirst: (await settings(env)).password_first !== 'off', billing: m.lifetime ? 'lifetime' : m.granted ? 'granted' : 'stripe' });
+    passwordFirst: (await settings(env)).password_first !== 'off', billing: m.lifetime ? 'lifetime' : m.granted ? 'granted' : 'stripe',
+    ...(confirm ? { confirm } : {}), ...(m.granted && !m.emailOk ? { emailUnconfirmed: true } : {}), ...(plan !== undefined ? { plan } : {}) });
   // Ryuu (2026-12-10): a password exists, so the password-first check (functions/_middleware.js) need not look again in this browser.
   if (hasPassword) res.headers.append('Set-Cookie', PW_COOKIE);
   return res;
@@ -68,18 +79,34 @@ export async function onRequestPost({ request, env }) {
   const problem = wantsPassword ? passwordProblem(String(body.password)) : '';
   if (problem) return json({ error: problem, field: 'password' }, 400);
   try {
-    const { email, customer } = await who(env, m);
+    const f = await find(env, d, m), email = f.email, now = Date.now(), CONFIRM = { error: 'This email already has an account. Open the link we email you to show it is yours, then try again.', code: 'confirm' };
     if (!email) return json({ error: 'We could not find the email on your membership. Contact support.' }, 400);
+    if (f.confirm) return json(CONFIRM, 403);
     const pass = wantsPassword ? await hashPassword(String(body.password)) : null;
-    await d.prepare(`INSERT INTO users (email, pass, customer, display_name, created) VALUES (?1, ?2, ?3, ?4, ?5)
-      ON CONFLICT(email) DO UPDATE SET pass = COALESCE(?2, users.pass), customer = COALESCE(?3, users.customer), display_name = COALESCE(?4, users.display_name)`)
-      .bind(email, pass, customer, wantsName ? displayName : null, Date.now()).run();
+    let id = f.row?.id, cookie = '';
+    if (!id) {
+      // The account is made by this membership; its email stays unconfirmed until an emailed link is opened.
+      const made = await d.prepare(`INSERT INTO users (email, customer, email_ok, created) VALUES (?1, ?2, 0, ?3)
+        ON CONFLICT(email) DO UPDATE SET customer = ?2, email_ok = 0 WHERE users.customer IS NULL AND users.pass IS NULL AND users.access = 'stripe' RETURNING id`).bind(email, m.customer, now).first();
+      if (!made) return json(CONFIRM, 403);
+      id = made.id;
+      await tryWork(d, [...copyWork(d, m.who, `user:${id}`), d.prepare('UPDATE users SET who = COALESCE(who, ?) WHERE id = ?').bind(`user:${id}`, id)]);
+      cookie = await memberCookie(env, m.customer, m.subscription, m.login, id);
+    }
+    await d.prepare('UPDATE users SET pass = COALESCE(?1, pass), display_name = COALESCE(?2, display_name) WHERE id = ?3').bind(pass, wantsName ? displayName : null, id).run();
+    if (wantsPassword) {
+      // A changed password ends every other sign-in; this browser gets a new one, which knows the password.
+      const changed = !!f.row?.pass, login = changed ? now : m.login, p = await passTag(pass);
+      if (changed) await d.batch([...new Set([`user:${id}`, m.who, m.customer])].filter(Boolean).map((k) => signOutOlder(d, k, now)));
+      cookie = m.granted ? await grantCookie(env, id, login, { p }) : await memberCookie(env, m.customer, m.subscription, login, id, p);
+    }
     if (wantsPassword) await audit(env, 'password set', email, 'by the member');
     if (wantsName) await audit(env, 'name set', email, displayName);
     const message = wantsName && wantsPassword ? `Saved. We will call you ${displayName}, and next time you can sign in with your email and this password.`
-      : wantsPassword ? 'Password saved. Next time, sign in with your email and this password.' : `Saved. We will call you ${displayName}.`;
+      : wantsPassword ? `Password saved. Next time, sign in with your email and this password.${f.row?.pass ? ' Your other devices are signed out.' : ''}` : `Saved. We will call you ${displayName}.`;
     const res = json({ ok: true, message, displayName: wantsName ? displayName : undefined });
     if (wantsPassword) res.headers.append('Set-Cookie', PW_COOKIE);
+    if (cookie) res.headers.append('Set-Cookie', cookie);
     return res;
   } catch (err) {
     console.error('account', err);

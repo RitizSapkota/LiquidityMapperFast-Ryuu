@@ -5,8 +5,8 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const h = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter((k) => k !== null && k !== undefined && k !== false)); return n; };
-  const PRICE = { in: 4, out: 20, cache: 0.2 };   // US$ per million tokens, Claude Opus 5.5
-  const cost = (r) => ((r.tin || 0) * PRICE.in + (r.tout || 0) * PRICE.out + (r.tcache || 0) * PRICE.cache) / 1e6;
+  const PRICE = { in: 4, out: 20, cache: 0.2, write: 8 };   // US$ per million tokens, Claude Opus 5.6
+  const cost = (r) => ((r.tin || 0) * PRICE.in + (r.tout || 0) * PRICE.out + (r.tcache || 0) * PRICE.cache + (r.tcw || 0) * PRICE.write) / 1e6;
   const usd = (v, cur = 'USD') => new Intl.NumberFormat(undefined, { style: 'currency', currency: cur, maximumFractionDigits: v < 10 ? 2 : 0 }).format(v);
   const num = (v) => new Intl.NumberFormat().format(v || 0);
   const date = (ms) => (ms ? new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
@@ -57,6 +57,7 @@
 
   // ---- overview ----
   load.overview = async () => {
+    needsLook();
     const o = await api('overview');
     const m = o.members || {}, a = o.accounts || {}, t = o.astraeusToday || {};
     const tiles = [];
@@ -128,6 +129,18 @@
     } catch (e) { box.replaceChildren(h('li', {}, h('span', { textContent: e.message }))); }
   }
 
+  // 2026-12-21: refunds, disputes, two plans at once (stripe-webhook.js and grantLifetime add them).
+  async function needsLook(j) {
+    const card = $('#flags-card'); if (!card) return;
+    try {
+      const { items } = j || await api('flags');
+      card.hidden = !items.length;
+      $('#flags').replaceChildren(...items.map((f) => h('li', {}, h('span', {}, h('b', { textContent: `${f.kind} · ${f.email || 'no email'}` }), ' ', h('small', { textContent: `${f.detail || ''} · ${when(f.at)}` })),
+        h('span', {}, f.customer && /^cus_/.test(f.customer) ? h('a', { href: `https://dashboard.stripe.com/customers/${encodeURIComponent(f.customer)}`, target: '_blank', rel: 'noopener noreferrer', textContent: 'Stripe ↗ ' }) : null,
+          h('button', { type: 'button', className: 'bo-ghost', textContent: 'Seen', onclick: async (e) => { e.currentTarget.disabled = true; try { needsLook(await api('flags', { id: f.id })); } catch (er) { toast(er.message, true); } } })))));
+    } catch (e) { console.error(e); }
+  }
+
   // ---- system health: the exchange feeds, checked from this browser ----
   const FEEDS = [
     ['Binance perps', 'https://fapi.binance.com/fapi/v1/ping'], ['Binance spot', 'https://api.binance.com/api/v3/ping'],
@@ -145,7 +158,7 @@
       row('Database (RYUU_DB)', lastOverview?.setup?.database ? 'good' : 'bad', lastOverview?.setup?.database ? 'connected' : 'not bound')];
     const cells = FEEDS.map(([name]) => row(name, '', 'checking…'));
     // Directive 21 §6.4: the server's checks (Stripe, webhook, members, the cohorts cache, review link) and the tour video, each a row.
-    const srv = ['Stripe checkout', 'Stripe webhook', 'Accounts with access', 'Smart Money & Cohorts cache', 'Review link', 'Astraeus AI key', 'Tour video (range + audio)', 'Checkout prices (Stripe)', 'Heatmap continuity (today)'].map((n) => row(n, '', 'checking…'));
+    const srv = ['Stripe checkout', 'Stripe webhook', 'Accounts with access', 'Smart Money & Cohorts cache', 'Review link', 'Astraeus AI key', 'Tour video (range + audio)', 'Checkout prices (Stripe)', 'Heatmap continuity (today)', 'Daily renewal emails', 'Astraeus last answered with'].map((n) => row(n, '', 'checking…'));
     ul.replaceChildren(...cells, ...site, ...srv);
     const set = (i, state, note) => { srv[i].lastChild.className = `bo-pill ${state}`; srv[i].lastChild.textContent = note; };
     api('health').then((x) => {
@@ -162,9 +175,12 @@
       set(3, !c.ok || age == null ? 'bad' : age > 300 ? 'bad' : c.held < c.total * 0.9 ? 'warn' : 'good',
         !c.ok ? c.error : age == null ? 'never run: deploy the cron Worker' : `last sync ${age < 120 ? `${age}s` : `${Math.round(age / 60)} min`} ago · ${c.held}/${c.total} wallets`);
       set(4, x.review.on ? 'warn' : 'good', x.review.on ? `ON until ${x.review.until || 'no end date'}` : 'off');
+      const jo = x.jobs || {}, ok = jo.cron_renewals_ok, bad = jo.cron_renewals_bad, late = !ok || Date.now() - ok.at > 26 * 3600_000;
+      set(9, !ok && !bad ? 'warn' : late || (bad && bad.at > ok.at) ? 'bad' : 'good', !ok && !bad ? 'no run recorded yet' : bad && (!ok || bad.at > ok.at) ? `FAILED ${when(bad.at)}: ${bad.note}` : `${late ? 'LATE · ' : ''}last run ${when(ok.at)} · ${ok.note}`);
+      set(10, !jo.ai_model ? '' : /opus-5-6/.test(jo.ai_model.note) ? 'good' : 'warn', jo.ai_model ? `${jo.ai_model.note} · ${when(jo.ai_model.at)}` : 'no question yet');
       set(5, x.ai ? 'good' : 'warn', x.ai ? 'set' : 'not set');
       const dbRow = [...ul.children].find((li) => li.textContent.startsWith('Database (RYUU_DB)')); if (dbRow) { dbRow.lastChild.className = `bo-pill ${x.database ? 'good' : 'bad'}`; dbRow.lastChild.textContent = x.database ? 'connected' : 'not bound'; }
-    }).catch((e) => [0, 1, 2, 3, 4, 5, 7].forEach((i) => set(i, 'bad', e.message)));
+    }).catch((e) => [0, 1, 2, 3, 4, 5, 7, 9, 10].forEach((i) => set(i, 'bad', e.message)));
     videoCheck(current.hero_video || DEFAULT_TOUR).then((r) => set(6, r.state, r.note));
     FEEDS.forEach(([, url, init], i) => {
       const t0 = performance.now(), ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 6000);
@@ -194,7 +210,7 @@
       return { state: ok ? 'good' : 'warn', note: `${r.status} · ${type || 'no type'} · ${ranged ? 'byte ranges OK' : 'no byte ranges'} · ${audio === true ? 'sound track' : audio === false ? 'NO sound track' : 'sound not checkable here'}` };
     } catch (e) { return { state: 'bad', note: e.message }; }
   }
-  load.access = loadSettings; load.media = loadSettings;
+  load.access = loadSettings; load.media = loadSettings; load.chat = loadSettings;
   $('#media-test').onclick = async () => {
     const url = ($('#hero-form').hero_video.value.trim() || DEFAULT_TOUR), out = $('#media-result'), v = $('#media-video');
     v.src = url; v.poster = $('#hero-form').tour_poster.value.trim() || '/media/terminal-tour-poster.jpg';
@@ -314,6 +330,7 @@
     });
     list.append(grantItem);
     if (r.access === 'granted') list.append(item('End free access', () => act({ action: 'ungrant' }, `End free access for ${r.email}? A Stripe membership, if any, still counts.`), true));
+    if (r.access === 'lifetime') list.append(item('End Lifetime access', () => act({ action: 'end-lifetime' }, `End Lifetime access for ${r.email}? Use this after a refund. Nothing changes in Stripe, and their old payment link cannot bring it back.`), true));
     list.append(item('Copy sign-in / invite link', () => copyInvite(r.email)));
     list.append(item(`Resend invite email${r.inviteSent ? ` · last ${r.inviteOk ? 'sent' : 'failed'} ${when(r.inviteSent)}` : ''}`, () => resendInvite(r.email)));
     list.append(item('Set temporary password', () => setTemp(r.email)));
@@ -381,7 +398,7 @@
     const btn = $('.bo-btn', form); btn.disabled = true;
     try { const j = await api('settings', body); current = j.settings; toast('Saved. Live within a minute.'); } catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
   }
-  async function loadSettings() { current = (await api('settings')).settings; $$('#ai-form, #paywall-form, #announce-form, #flags-form, #hero-form, #biz-form, #security-form, #review-form, #gates-form, #home-form, #price-form').forEach(fill); fillVideos(); preview(); etfStatus(); reviewLink(); }
+  async function loadSettings() { current = (await api('settings')).settings; $$('#ai-form, #chat-keep, #paywall-form, #announce-form, #flags-form, #hero-form, #biz-form, #security-form, #review-form, #gates-form, #home-form, #price-form').forEach(fill); fillVideos(); preview(); etfStatus(); reviewLink(); }
   // ---- ETF flows pasted from Farside Investors ----
   async function etfStatus() {
     const s = $('#etf-status'); if (!s) return;
@@ -446,7 +463,7 @@
     try { const j = await api('settings', { academy_videos: JSON.stringify(v) }); current = j.settings; fillVideos(); toast(`Saved ✓ — ${Object.keys(v).length} video${Object.keys(v).length === 1 ? '' : 's'}. Live within a minute.`); }
     catch (err) { toast(`Not saved: ${err.message}`, true); } finally { btn.disabled = false; }
   };
-  ['#ai-form', '#paywall-form', '#announce-form', '#flags-form', '#hero-form', '#biz-form', '#security-form', '#gates-form', '#home-form', '#price-form'].forEach((s) => { $(s).onsubmit = (e) => { e.preventDefault(); saveForm(e.target); }; });
+  ['#ai-form', '#chat-keep', '#paywall-form', '#announce-form', '#flags-form', '#hero-form', '#biz-form', '#security-form', '#gates-form', '#home-form', '#price-form'].forEach((s) => { $(s).onsubmit = (e) => { e.preventDefault(); saveForm(e.target); }; });
   // Directive 16 §4: the product review link. A new link is 32 random characters made here; saving switches it on with its last day.
   function reviewLink() {
     const f = $('#review-form'), t = f.review_token.value;
@@ -471,8 +488,8 @@
     $('#ai-bars').replaceChildren(...days.map((d) => h('div', { style: `height:${Math.max(1, (d.q / max) * 100)}%`, title: `${d.day}: ${d.q} questions` }, '')));
     $$('#ai-bars div').forEach((b, i) => { b.dataset.d = days[i].day.slice(8); b.dataset.q = days[i].q ? String(days[i].q) : ''; });
     const total = days.reduce((a, d) => a + cost(d), 0), qs = days.reduce((a, d) => a + (d.q || 0), 0);
-    $('#ai-cost').textContent = u.error ? u.error : `${num(qs)} questions in 14 days · about ${usd(total)} (${qs ? usd(total / qs) : '$0'} a question), from Anthropic's prices: $4 in / $20 out / $0.20 cached per million tokens.`;
-    $('#ai-top tbody').replaceChildren(...(u.top.length ? u.top.map((t) => h('tr', {}, h('td', { textContent: t.email }), h('td', { textContent: num(t.questions) }), h('td', { textContent: num(t.tin + t.tcache) }), h('td', { textContent: num(t.tout) }), h('td', { textContent: usd(cost(t)) })))
+    $('#ai-cost').textContent = u.error ? u.error : `${num(qs)} questions in 14 days · about ${usd(total)} (${qs ? usd(total / qs) : '$0'} a question), from Anthropic's prices: $4 in / $20 out / $0.20 cached / $8 first read per million tokens.`;
+    $('#ai-top tbody').replaceChildren(...(u.top.length ? u.top.map((t) => h('tr', {}, h('td', { textContent: t.email }), h('td', { textContent: num(t.questions) }), h('td', { textContent: num(t.tin + t.tcache + (t.tcw || 0)) }), h('td', { textContent: num(t.tout) }), h('td', { textContent: usd(cost(t)) })))
       : [h('tr', {}, h('td', { colSpan: 5, className: 'bo-empty', textContent: 'No questions yet today.' }))]));
   };
   load.site = loadSettings;

@@ -12,7 +12,7 @@
 //   POST { action: 'conf', channels?, words? }     (owner) per channel { mode, slow }; the blocked word list
 import { readMember } from '../_lib/member.js';
 import { audit, db, settings } from '../_lib/db.js';
-import { BURST, CHANNELS, MAX_LEN, NOTICE, ONLINE_MS, allowed, chatDb, cleanText, displayName, mayPost, mergeAlerts, parseRead, parseWords, postProblem, PROBLEMS, readConf, shape } from '../_lib/chat.js';
+import { BURST, CHANNELS, MAX_LEN, NOTICE, ONLINE_MS, allowed, chatDb, cleanText, displayName, mayPost, mergeAlerts, parseRead, parseWords, postProblem, PROBLEMS, readConf, SEEN_MS, shape, lookOf, mentionsOf, tagOf } from '../_lib/chat.js';
 
 const out = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'private, no-store' } });
 const PAGE = 50;
@@ -46,11 +46,13 @@ async function person(d, m) {
         : await d.prepare('SELECT display_name FROM users WHERE customer = ? AND display_name IS NOT NULL LIMIT 1').bind(m.customer).first();
       chosen = u?.display_name ?? '';
     } catch { /* no accounts table yet */ }
-    const name = await displayName(chosen, m.who);
-    await d.prepare(`INSERT INTO chat_people (who, name, seen) VALUES (?1, ?2, ?3)
-      ON CONFLICT(who) DO UPDATE SET name = excluded.name, seen = excluded.seen`).bind(m.who, name, now).run();
+    let name = await displayName(chosen, m.who);
+    // A name that is, or looks like, someone else's gets a short tag. Whoever had it first keeps it.
+    if (await d.prepare('SELECT 1 x FROM chat_people WHERE who != ?1 AND (look = ?2 OR (look IS NULL AND lower(name) = lower(?3))) LIMIT 1').bind(m.who, lookOf(name), name).first()) name = `${name} ${await tagOf(m.who)}`;
+    await d.prepare(`INSERT INTO chat_people (who, name, seen, look) VALUES (?1, ?2, ?3, ?4)
+      ON CONFLICT(who) DO UPDATE SET name = excluded.name, seen = excluded.seen, look = excluded.look`).bind(m.who, name, now, lookOf(name)).run();
     p = { who: m.who, name, role: p?.role ?? 'member', muted: p?.muted ?? 0, banned: p?.banned ?? 0, seen: now };
-  } else if (now - p.seen > 30_000) {
+  } else if (now - p.seen > SEEN_MS) {
     await d.prepare('UPDATE chat_people SET seen = ? WHERE who = ?').bind(now, m.who).run();
   }
   return { who: p.who, name: p.name, role: p.role === 'desk' ? 'desk' : 'member', muted: p.muted, banned: p.banned };
@@ -58,16 +60,20 @@ async function person(d, m) {
 
 const meOut = (me, now = Date.now()) => ({ name: me.name, role: me.role, muted: me.muted > now ? me.muted : 0, banned: !!me.banned });
 
+// A mention is of a person, not of a name two people could share; messages from before 2026-12-21 are matched by name.
+const MENTIONED = '(instr(ment, ?) > 0 OR (ment IS NULL AND instr(lower(body), lower(?)) > 0))';
+
 async function heads(d, me, since) {
-  const [h, on] = await d.batch([
-    d.prepare('SELECT ch, MAX(id) last FROM chat_msg WHERE gone = 0 GROUP BY ch'),
+  const [on, ...h] = await d.batch([
     d.prepare('SELECT COUNT(*) n FROM chat_people WHERE seen > ? AND banned = 0').bind(Date.now() - ONLINE_MS),
+    // One look-up per channel: the message count makes no difference (2026-12-21).
+    ...CHANNELS.map((c) => d.prepare('SELECT id FROM chat_msg WHERE ch = ? AND gone = 0 ORDER BY id DESC LIMIT 1').bind(c.id)),
   ]);
-  const last = Object.fromEntries((h.results ?? []).map((r) => [r.ch, r.last]));
+  const last = Object.fromEntries(CHANNELS.flatMap((c, i) => (h[i].results?.[0] ? [[c.id, h[i].results[0].id]] : [])));
   let mentions = [];
   if (since && me.role !== 'review') {
-    const r = await d.prepare('SELECT DISTINCT ch FROM chat_msg WHERE id > ? AND gone = 0 AND who != ? AND instr(lower(body), lower(?)) > 0 LIMIT 10')
-      .bind(since, me.who, `@${me.name}`).all();
+    const r = await d.prepare(`SELECT DISTINCT ch FROM chat_msg WHERE id > ? AND gone = 0 AND who != ? AND ${MENTIONED} LIMIT 10`)
+      .bind(since, me.who, `,${me.who},`, `@${me.name}`).all();
     mentions = (r.results ?? []).map((x) => x.ch);
   }
   // The owner counts as online while they have the chat open, like anyone; a review session is not counted.
@@ -85,7 +91,7 @@ async function notify(d, me, readRaw, after) {
   const counts = Object.fromEntries((r.results ?? []).map((x) => [x.ch, Math.min(x.n, 99)]));
   if (!after || me.role === 'review') return { counts, alerts: [] };
   const [m, rp] = await d.batch([
-    d.prepare('SELECT id, ch, name, body FROM chat_msg WHERE id > ? AND gone = 0 AND who != ? AND instr(lower(body), lower(?)) > 0 ORDER BY id DESC LIMIT 5').bind(after, me.who, `@${me.name}`),
+    d.prepare(`SELECT id, ch, name, body FROM chat_msg WHERE id > ? AND gone = 0 AND who != ? AND ${MENTIONED} ORDER BY id DESC LIMIT 5`).bind(after, me.who, `,${me.who},`, `@${me.name}`),
     d.prepare('SELECT m.id, m.ch, m.name, m.body FROM chat_msg m JOIN chat_msg p ON p.id = m.reply WHERE m.id > ? AND m.gone = 0 AND p.who = ? AND m.who != ? ORDER BY m.id DESC LIMIT 5').bind(after, me.who, me.who),
   ]);
   return { counts, alerts: mergeAlerts(m.results ?? [], rp.results ?? []) };
@@ -156,8 +162,9 @@ export async function onRequestPost({ request, env }) {
     const code = postProblem({ body, mode: c.mode, role: me.role, muted: me.muted, banned: me.banned, now, words: conf.words, recent, lastHere: last, slow: c.slow });
     if (code) return out({ error: PROBLEMS[code]({ muted: me.muted, slow: c.slow }), code, muted: me.muted, slow: c.slow }, code === 'review' || code === 'banned' ? 403 : 400);
     const q = await msg(b.reply), reply = q && q.ch === ch && !q.gone ? q.id : null;
-    const r = await d.prepare('INSERT INTO chat_msg (ch, who, name, role, body, reply, at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING *')
-      .bind(ch, me.who, me.name, me.role, body, reply, now).first();
+    const people = body.includes('@') ? [{ who: 'owner', name: 'Ryuu Capital' }, ...((await d.prepare("SELECT who, name FROM chat_people WHERE instr(lower(?), '@' || lower(name)) > 0").bind(body).all()).results ?? [])] : [];
+    const r = await d.prepare('INSERT INTO chat_msg (ch, who, name, role, body, reply, at, ment) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING *')
+      .bind(ch, me.who, me.name, me.role, body, reply, now, mentionsOf(body, people)).first();
     return out({ ok: true, message: shape(r, me, await replies(d, [r])) });
   }
 

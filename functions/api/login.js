@@ -5,7 +5,7 @@
 // an email has an account.
 import { json } from '../_lib/stripe.js';
 import { HUMAN_ERROR, humanOk } from '../_lib/human.js';
-import { activeByEmail, grantCookie, memberCookie, ownerCookie, subscriptionActive } from '../_lib/member.js';
+import { activeByEmail, activeOf, grantCookie, joinWork, memberCookie, ownerCookie, passTag, subscriptionActive } from '../_lib/member.js';
 import { db, grantCurrent, isOwnerEmail, normEmail, sameText, validEmail, verifyPassword } from '../_lib/db.js';
 
 const WINDOW_S = 900;
@@ -54,15 +54,15 @@ export async function onRequestPost({ request, env }) {
   if (!(await verifyPassword(password, u?.pass))) return wrong();
 
   if (u.paused) return json({ error: 'This account is paused. Contact support.' }, 403);
-  const touch = (patch = {}) => d.prepare('UPDATE users SET last_login = ?, customer = COALESCE(?, customer), subscription = COALESCE(?, subscription) WHERE id = ?')
-    .bind(Date.now(), patch.customer ?? null, patch.subscription ?? null, u.id).run();
-  if (grantCurrent(u)) { await touch(); return ok(await grantCookie(env, u.id), next || '/members'); }
+  const touch = () => d.prepare('UPDATE users SET last_login = ? WHERE id = ?').bind(Date.now(), u.id).run();
+  if (grantCurrent(u)) { await touch(); return ok(await grantCookie(env, u.id, 0, { p: await passTag(u.pass) }), next || '/members'); }
   try {
-    let m = u.subscription && await subscriptionActive(env, u.subscription) ? { customer: u.customer, subscription: u.subscription } : null;
-    m ??= await activeByEmail(env, email);
+    let m = u.subscription && u.customer && await subscriptionActive(env, u.subscription) ? { customer: u.customer, subscription: u.subscription } : null;
+    // An account whose email nobody has confirmed answers only for the membership that made it, not for others with the same email.
+    m ??= u.email_ok === 0 ? await activeOf(env, u.customer) : await activeByEmail(env, email, u.customer || '');
     if (!m) return json({ error: 'Your membership is not active. Join again to get back in.', code: 'ended' }, 403);
-    await touch(m);
-    return ok(await memberCookie(env, m.customer, m.subscription), next || '/members');
+    await touch(); await joinWork(d, u, m.customer);
+    return ok(await memberCookie(env, m.customer, m.subscription, 0, u.id, await passTag(u.pass)), next || '/members');
   } catch (err) {
     console.error('login', err);
     return json({ error: 'We could not reach the payment service. Please try again in a minute.' }, 502);

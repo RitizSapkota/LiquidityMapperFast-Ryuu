@@ -2,6 +2,7 @@
 //   GET  overview          members, revenue, accounts, Astraeus use today, news health, what is set up
 //   GET  members?q=        Stripe memberships joined with the site's accounts (passwords, free access, paused)
 //   POST members           { action: grant | ungrant | pause | unpause | link | password | note, email, until?, note?, password? }
+//   GET  flags / POST flags { id }   what needs a look (refunds, disputes, two plans at once) / mark one seen
 //   GET  usage             Astraeus questions and tokens per day (14 days) and the top members today
 //   GET  settings / POST settings { ...DEFAULTS keys }
 //   GET  activity          the last 100 back office actions (?email= for one person's)
@@ -12,6 +13,7 @@ import { stripe, planProblem, PLANS } from '../../_lib/stripe.js';
 import { parseFarside } from '../../_lib/farside.js';
 import { etfSync } from '../../_lib/etf-sync.js';
 import { readMember } from '../../_lib/member.js';
+import { cohortSnapshot } from '../../_lib/cohorts.js';
 import { inviteLink, sendInvite } from '../../_lib/invite.js';
 import { DEFAULTS, audit, db, hashPassword, normEmail, passwordProblem, saveSettings, settings, validEmail } from '../../_lib/db.js';
 
@@ -97,17 +99,17 @@ async function members(env, url) {
   if (d) {
     const today = new Date().toISOString().slice(0, 10);
     const used = new Map(((await d.prepare('SELECT who, questions FROM ai_usage WHERE day = ?').bind(today).all()).results ?? []).map((x) => [x.who, x.questions]));
-    for (const u of (await d.prepare('SELECT id, email, pass IS NOT NULL hasPassword, customer, access, until, paused, note, created, last_login FROM users').all()).results ?? []) {
+    for (const u of (await d.prepare('SELECT id, email, pass IS NOT NULL hasPassword, customer, access, until, paused, note, created, last_login, who, email_ok FROM users').all()).results ?? []) {
       const r = row(u.email);
-      Object.assign(r, { account: u.id, hasPassword: !!u.hasPassword, access: u.access, paused: !!u.paused, until: u.until, note: u.note ?? '', lastLogin: u.last_login, customer: r.customer ?? u.customer });
+      Object.assign(r, { account: u.id, hasPassword: !!u.hasPassword, access: u.access, paused: !!u.paused, until: u.until, note: u.note ?? '', lastLogin: u.last_login, customer: r.customer ?? u.customer, who: u.who ?? null, emailOk: u.email_ok !== 0 });
     }
-    for (const r of rows.values()) r.askedToday = used.get(r.customer) ?? used.get(`user:${r.account}`) ?? 0;
+    for (const r of rows.values()) r.askedToday = used.get(r.who) ?? used.get(r.customer) ?? used.get(`user:${r.account}`) ?? 0;
     // Last seen and the devices used (30 days of pings), and when their sign-ins were last revoked.
     const since = new Date(Date.now() - 30 * 86400_000).toISOString().slice(0, 10);
     const seen = new Map(), cut = new Map(((await d.prepare('SELECT who, before FROM revoked').all()).results ?? []).map((x) => [x.who, x.before]));
     for (const p of (await d.prepare('SELECT who, MAX(last) last, GROUP_CONCAT(DISTINCT device) devices, SUM(n) pings FROM pings WHERE day >= ? AND member = 1 GROUP BY who').bind(since).all()).results ?? []) seen.set(p.who, p);
     for (const r of rows.values()) {
-      const p = seen.get(r.customer) ?? seen.get(`user:${r.account}`);
+      const p = seen.get(r.who) ?? seen.get(r.customer) ?? seen.get(`user:${r.account}`);
       if (p) Object.assign(r, { lastSeen: p.last, devices: String(p.devices ?? '').split(',').filter(Boolean), pings30: p.pings });
       r.revokedAt = cut.get(r.customer) ?? cut.get(`user:${r.account}`) ?? null;
     }
@@ -162,6 +164,13 @@ async function memberAction(env, request) {
       await d.prepare('UPDATE users SET paused = 0 WHERE email = ?').bind(email).run();
       await audit(env, 'account unpaused', email);
       return json({ ok: true, message: `${email} can sign in again.` });
+    case 'end-lifetime': {
+      // 2026-12-21: after a refund, say. The purchase stays recorded as used, so its old link cannot bring the access back.
+      const r = await d.prepare("UPDATE users SET access = 'stripe', until = NULL WHERE email = ? AND access = 'lifetime'").bind(email).run();
+      if (!(r.meta?.changes > 0)) return json({ error: `${email} has no Lifetime access.` }, 404);
+      await audit(env, 'lifetime access ended', email);
+      return json({ ok: true, message: `Lifetime access ended for ${email}. Nothing was changed in Stripe.` });
+    }
     case 'note':
       await ensure();
       await d.prepare('UPDATE users SET note = ? WHERE email = ?').bind(String(b.note ?? '').slice(0, 300), email).run();
@@ -189,8 +198,8 @@ async function memberAction(env, request) {
     }
     case 'revoke': {
       // Signs the person out everywhere: every sign-in made before now stops working (they can sign in again).
-      const u = await d.prepare('SELECT id, customer FROM users WHERE email = ?').bind(email).first();
-      const keys = [...new Set([u?.customer, u ? `user:${u.id}` : null, b.customer && /^cus_[A-Za-z0-9]+$/.test(String(b.customer)) ? String(b.customer) : null].filter(Boolean))];
+      const u = await d.prepare('SELECT id, customer, who FROM users WHERE email = ?').bind(email).first();
+      const keys = [...new Set([u?.customer, u?.who, u ? `user:${u.id}` : null, b.customer && /^cus_[A-Za-z0-9]+$/.test(String(b.customer)) ? String(b.customer) : null].filter(Boolean))];
       if (!keys.length) return json({ error: 'No sign-ins found for this email.' }, 404);
       const now = Date.now();
       await d.batch(keys.map((k) => d.prepare('INSERT INTO revoked (who, before) VALUES (?, ?) ON CONFLICT(who) DO UPDATE SET before = excluded.before').bind(k, now)));
@@ -201,14 +210,25 @@ async function memberAction(env, request) {
   }
 }
 
+/** What needs the owner's eye: refunds, disputes, a monthly plan still running beside Lifetime. POST { id }: seen. */
+async function flags(env, request) {
+  const d = await db(env).catch(() => null);
+  if (!d) return json(NO_DB, 503);
+  if (request.method === 'POST') {
+    const { id } = await request.json().catch(() => ({}));
+    await d.prepare('UPDATE flags SET done = ? WHERE id = ? AND done IS NULL').bind(Date.now(), Number(id) || 0).run();
+  }
+  return json({ items: (await d.prepare('SELECT id, at, kind, email, customer, detail FROM flags WHERE done IS NULL ORDER BY id DESC LIMIT 100').all()).results ?? [] });
+}
+
 async function usage(env) {
   const d = await db(env).catch(() => null);
   if (!d) return json(NO_DB, 503);
   const since = new Date(Date.now() - 13 * 86400_000).toISOString().slice(0, 10), today = new Date().toISOString().slice(0, 10);
-  const days = (await d.prepare('SELECT day, SUM(questions) q, SUM(tin) tin, SUM(tout) tout, SUM(tcache) tcache, COUNT(*) people FROM ai_usage WHERE day >= ? GROUP BY day ORDER BY day').bind(since).all()).results ?? [];
-  const top = (await d.prepare('SELECT who, questions, tin, tout, tcache FROM ai_usage WHERE day = ? ORDER BY questions DESC LIMIT 20').bind(today).all()).results ?? [];
+  const days = (await d.prepare('SELECT day, SUM(questions) q, SUM(tin) tin, SUM(tout) tout, SUM(tcache) tcache, SUM(tcw) tcw, COUNT(*) people FROM ai_usage WHERE day >= ? GROUP BY day ORDER BY day').bind(since).all()).results ?? [];
+  const top = (await d.prepare('SELECT who, questions, tin, tout, tcache, tcw FROM ai_usage WHERE day = ? ORDER BY questions DESC LIMIT 20').bind(today).all()).results ?? [];
   // Names for the top list: account emails where known.
-  const emails = new Map(((await d.prepare('SELECT id, email, customer FROM users').all()).results ?? []).flatMap((u) => [[`user:${u.id}`, u.email], ...(u.customer ? [[u.customer, u.email]] : [])]));
+  const emails = new Map(((await d.prepare('SELECT id, email, customer, who FROM users').all()).results ?? []).flatMap((u) => [[`user:${u.id}`, u.email], ...(u.customer ? [[u.customer, u.email]] : []), ...(u.who ? [[u.who, u.email]] : [])]));
   return json({ days, top: top.map((t) => ({ ...t, email: t.who === 'owner' ? 'owner' : emails.get(t.who) ?? t.who })) });
 }
 
@@ -220,6 +240,7 @@ async function saveSettingsRoute(env, request) {
   const pick = (k, ok) => { if (k in b && ok(String(b[k]))) patch[k] = String(b[k]); };
   pick('astraeus', (v) => ['on', 'soon'].includes(v));
   pick('ai_daily_limit', (v) => /^\d{1,4}$/.test(v) && +v >= 1);
+  pick('ai_month_limit', (v) => /^\d{1,5}$/.test(v)); pick('ai_day_spend', (v) => /^\d{1,4}(\.\d{1,2})?$/.test(v)); pick('chat_keep_days', (v) => v === '0' || (/^\d{2,4}$/.test(v) && +v >= 30));
   pick('ai_effort', (v) => ['medium', 'high'].includes(v));
   pick('terminal_paywall', (v) => ['on', 'off'].includes(v));
   // Directive 21 §6.2: the homepage tour's poster and the hero's headline and line under it (empty: the built-in text).
@@ -368,8 +389,7 @@ async function systemHealth(env) {
   const s = await settings(env), d = await db(env).catch(() => null);
   const [stripeCheck, cohort, members, checkout, webhookSeen, heat] = await Promise.all([
     t(async () => { const r = await stripe(env, 'GET', '/balance', null, { version: '' }); if (r.error) throw new Error(r.error.message || 'Stripe refused the key'); return {}; }),
-    t(async () => { if (!d) throw new Error('no database'); const m = Object.fromEntries(((await d.prepare('SELECT k, v FROM cohort_meta').all()).results ?? []).map((r) => [r.k, Number(r.v)]));
-      const held = (await d.prepare('SELECT COUNT(*) n FROM cohort_pos WHERE at > ?').bind(Date.now() - 2 * 3600_000).first())?.n ?? 0; return { lastRun: m.last_run || 0, held, total: m.total || 0 }; }),
+    t(async () => { if (!d) throw new Error('no database'); const c = await cohortSnapshot(env); return { lastRun: c.lastRun, held: c.read, total: c.total }; }),
     t(async () => { if (!d) throw new Error('no database'); return { active: (await d.prepare("SELECT COUNT(*) n FROM users WHERE paused = 0 AND (access = 'lifetime' OR until IS NULL OR until > ?)").bind(Date.now()).first())?.n ?? 0 }; }),
     // Directives 22-23: what each plan's Price ID / Payment Link charges matches the price the site shows.
     t(async () => { for (const plan of Object.keys(PLANS)) { const p = await planProblem(env, s, plan); if (p) throw new Error(p); }
@@ -381,7 +401,9 @@ async function systemHealth(env) {
       const n = Object.fromEntries(((await d.prepare("SELECT key, n FROM tally WHERE day = ? AND kind = 'heat'").bind(day).all()).results ?? []).map((r) => [r.key, Number(r.n)]));
       return { continuous: n.continuous || 0, stitched: n.stitched || 0, gap: n.gap || 0 }; }),
   ]);
-  return json({ at: Date.now(), stripe: stripeCheck, checkout, webhookSeen, heat, webhook: !!env.STRIPE_WEBHOOK_SECRET, cohorts: cohort, members, ai: !!env.ANTHROPIC_API_KEY,
+  // 2026-12-21: when the daily renewal job last worked and failed, and the model that answered Astraeus's last question.
+  const jobs = d ? Object.fromEntries(((await d.prepare("SELECT key, at, value FROM cache WHERE key IN ('cron_renewals_ok', 'cron_renewals_bad', 'cron_cohorts_bad', 'ai_model')").all().catch(() => ({}))).results ?? []).map((r) => [r.key, { at: r.at, note: r.value }])) : {};
+  return json({ at: Date.now(), jobs, stripe: stripeCheck, checkout, webhookSeen, heat, webhook: !!env.STRIPE_WEBHOOK_SECRET, cohorts: cohort, members, ai: !!env.ANTHROPIC_API_KEY,
     review: { on: s.review_on === 'on', until: s.review_until || '' }, database: !!d });
 }
 
@@ -393,6 +415,7 @@ export async function onRequest({ request, env, params }) {
     if (route === 'overview' && method === 'GET') return await overview(env, request);
     if (route === 'members' && method === 'GET') return await members(env, url);
     if (route === 'members' && method === 'POST') return await memberAction(env, request);
+    if (route === 'flags' && ['GET', 'POST'].includes(method)) return await flags(env, request);
     if (route === 'usage' && method === 'GET') return await usage(env);
     if (route === 'settings' && method === 'GET') return json({ settings: await settings(env), defaults: DEFAULTS });
     if (route === 'settings' && method === 'POST') return await saveSettingsRoute(env, request);

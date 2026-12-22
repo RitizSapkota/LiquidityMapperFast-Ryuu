@@ -61,8 +61,9 @@
       var next = q.get('next') || '';
       var say = function (text, kind) { msg.textContent = text; msg.className = 'fine msg' + (kind ? ' ' + kind : ''); };
       var errors = { link: 'That link is not valid.', setup: 'Membership access is being set up. Please try again shortly.', unpaid: 'We could not confirm that payment. If you were charged, contact support.',
-        stripe: 'We could not reach the payment service. Please try again in a minute.', expired: 'That sign-in link has expired. Ask for a new one below.', used: 'That invite link was already used (or a newer one replaced it). Sign in with your password, or ask for a sign-in link below.', paused: 'This account is paused. Contact support.' };
-      if (q.get('error')) say(errors[q.get('error')] || 'Something went wrong. Please try again.', 'err');
+        stripe: 'We could not reach the payment service. Please try again in a minute.', expired: 'That sign-in link has expired. Ask for a new one below.', used: 'That link was already used (or a newer one replaced it). Sign in with your password, or ask for a new link below.',
+        confirm: 'Payment received, and your access is on. This email already has an account, so we have emailed you a link to sign in to it. No email? Ask for a link below.', done: 'That payment link was already used or has expired. Your access is on: sign in with your password, or ask for a sign-in link below.', old: 'That payment link can no longer be used. Sign in below, or contact support.', paused: 'This account is paused. Contact support.' };
+      if (q.get('error')) say(errors[q.get('error')] || 'Something went wrong. Please try again.', /^(confirm|done)$/.test(q.get('error')) ? 'ok' : 'err');
       if (q.get('ended')) say('Your membership has ended. Join again to get back in.', 'err');
       document.querySelector('.eye').onclick = function () {
         var show = pass.type === 'password'; pass.type = show ? 'text' : 'password';

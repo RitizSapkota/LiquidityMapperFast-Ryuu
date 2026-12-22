@@ -28,31 +28,47 @@ async function wallets(env, origin) {
   const d = await res.json();
   return [...new Set(d.groups.flatMap((g) => g.pos))].map((i) => `0x${d.wallets[i]}`);
 }
-const meta = async (d, k) => Number((await d.prepare('SELECT v FROM cohort_meta WHERE k = ?').bind(k).first())?.v ?? 0);
+// 2026-12-21: a run writes 4 rows, not 47: the wallets it read share one row (cohort_pack, 40 to a slot, { address: [read at, positions] })
+// and its counters another (cohort_meta 'state'). cohort_pos and the older counters are only read, until they are 2 hours old.
+async function state(d) {
+  const kv = Object.fromEntries(((await d.prepare('SELECT k, v FROM cohort_meta').all()).results ?? []).map((r) => [r.k, r.v]));
+  try { if (kv.state) return JSON.parse(kv.state); } catch { /* the older counters */ }
+  return Object.fromEntries(Object.entries(kv).map(([k, v]) => [k, Number(v) || 0]));
+}
+/** Every wallet's latest read inside STALE_MS: Map address -> [at, positions]. */
+async function positions(d, now) {
+  const [old, packs] = await d.batch([d.prepare('SELECT a, at, body FROM cohort_pos WHERE at > ?').bind(now - STALE_MS), d.prepare('SELECT body FROM cohort_pack WHERE at > ?').bind(now - STALE_MS)]);
+  const out = new Map(), add = (a, at, pos) => { if (at > now - STALE_MS && !(out.get(a)?.[0] >= at)) out.set(a, [at, pos]); };
+  for (const r of old.results ?? []) { try { add(r.a, r.at, JSON.parse(r.body)); } catch { /* skip */ } }
+  for (const r of packs.results ?? []) { try { for (const [a, [at, pos]] of Object.entries(JSON.parse(r.body))) add(a, at, pos); } catch { /* skip */ } }
+  return out;
+}
 
 /** One run: the next slice of accounts, written in one batch. Returns counts only. */
 export async function cohortRun(env, origin) {
   const d = await db(env); if (!d) throw new Error('RYUU_DB is not connected');
   const all = await wallets(env, origin);
   const now = Date.now();
-  let cur = (await meta(d, 'pos_cursor')) % Math.max(1, all.length);
-  const slice = all.slice(cur, cur + POS_PER_RUN); if (slice.length < POS_PER_RUN) slice.push(...all.slice(0, POS_PER_RUN - slice.length));
-  cur = (cur + POS_PER_RUN) % Math.max(1, all.length);
+  const st = await state(d);
+  let cur = Math.floor((st.pos_cursor || 0) / POS_PER_RUN) * POS_PER_RUN; if (cur >= all.length) cur = 0;
+  const slot = cur / POS_PER_RUN, slice = all.slice(cur, cur + POS_PER_RUN);
+  cur = cur + POS_PER_RUN >= all.length ? 0 : cur + POS_PER_RUN;
   const pos = await Promise.all(slice.map((a) => info({ type: 'clearinghouseState', user: a }).then((s) => [a, packPos(s.assetPositions)]).catch(() => null)));
   // Orders: the most active accounts by open position value, 2 a run.
-  const rows = (await d.prepare('SELECT a, body FROM cohort_pos WHERE at > ?').bind(now - STALE_MS).all()).results ?? [];
-  const size = (b) => { try { return JSON.parse(b).reduce((t, p) => t + Math.abs(p[2]), 0); } catch { return 0; } };
-  const active = rows.map((r) => [r.a, size(r.body)]).filter((x) => x[1] > 0).sort((x, y) => y[1] - x[1]).slice(0, ORD_ACTIVE).map((x) => x[0]);
-  let oc = (await meta(d, 'ord_cursor')) % Math.max(1, active.length);
+  const held = await positions(d, now), size = (l) => l.reduce((t, p) => t + Math.abs(p[2]), 0);
+  const active = [...held].map(([a, [, l]]) => [a, size(l)]).filter((x) => x[1] > 0).sort((x, y) => y[1] - x[1]).slice(0, ORD_ACTIVE).map((x) => x[0]);
+  let oc = (st.ord_cursor || 0) % Math.max(1, active.length);
   const oslice = active.slice(oc, oc + ORD_PER_RUN); oc = (oc + ORD_PER_RUN) % Math.max(1, active.length);
   const ord = await Promise.all(oslice.map((a) => info({ type: 'frontendOpenOrders', user: a }).then((o) => [a, packOrd(o)]).catch(() => null)));
   const ok = pos.filter(Boolean), ook = ord.filter(Boolean);
-  const put = (k, v) => d.prepare('INSERT INTO cohort_meta (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v').bind(k, String(v));
+  // A wallet that did not answer keeps its last read, with that read's own time.
+  const pack = Object.fromEntries(slice.flatMap((a) => (held.has(a) ? [[a, held.get(a)]] : [])).concat(ok.map(([a, b]) => [a, [now, b]])));
   await d.batch([
-    ...ok.map(([a, b]) => d.prepare('INSERT INTO cohort_pos (a, at, body) VALUES (?, ?, ?) ON CONFLICT(a) DO UPDATE SET at = excluded.at, body = excluded.body').bind(a, now, JSON.stringify(b))),
+    d.prepare('INSERT INTO cohort_pack (slot, at, body) VALUES (?, ?, ?) ON CONFLICT(slot) DO UPDATE SET at = excluded.at, body = excluded.body').bind(slot, now, JSON.stringify(pack)),
     ...ook.map(([a, b]) => d.prepare('INSERT INTO cohort_ord (a, at, body) VALUES (?, ?, ?) ON CONFLICT(a) DO UPDATE SET at = excluded.at, body = excluded.body').bind(a, now, JSON.stringify(b))),
-    put('pos_cursor', cur), put('ord_cursor', oc), put('last_run', now), put('last_ok', ok.length), put('total', all.length),
+    d.prepare("INSERT INTO cohort_meta (k, v) VALUES ('state', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(JSON.stringify({ pos_cursor: cur, ord_cursor: oc, last_run: now, last_ok: ok.length, total: all.length })),
     d.prepare('DELETE FROM cohort_pos WHERE at < ?').bind(now - 6 * 3600_000),
+    d.prepare('DELETE FROM cohort_pack WHERE at < ?').bind(now - 6 * 3600_000),
     d.prepare('DELETE FROM cohort_ord WHERE at < ?').bind(now - 6 * 3600_000),
   ]);
   return { read: ok.length, failed: slice.length - ok.length, orders: ook.length, total: all.length };
@@ -63,14 +79,13 @@ export async function cohortRun(env, origin) {
 export async function cohortSnapshot(env, { times = false } = {}) {
   const d = await db(env); if (!d) return null;
   const now = Date.now();
-  const [p, o, m] = await Promise.all([
-    d.prepare('SELECT a, at, body FROM cohort_pos WHERE at > ?').bind(now - STALE_MS).all(),
+  const [p, o, kv] = await Promise.all([
+    positions(d, now),
     d.prepare('SELECT a, at, body FROM cohort_ord WHERE at > ?').bind(now - STALE_MS * 2).all(),
-    d.prepare('SELECT k, v FROM cohort_meta').all(),
+    state(d),
   ]);
-  const kv = Object.fromEntries((m.results ?? []).map((r) => [r.k, Number(r.v)]));
   const pos = {}, ord = {}, posTimes = {}; let posAt = 0, ordAt = 0;
-  for (const r of p.results ?? []) { try { pos[r.a] = JSON.parse(r.body); posTimes[r.a] = r.at; posAt = Math.max(posAt, r.at); } catch { /* skip */ } }
+  for (const [a, [at, l]] of p) { pos[a] = l; posTimes[a] = at; posAt = Math.max(posAt, at); }
   for (const r of o.results ?? []) { try { ord[r.a] = JSON.parse(r.body); ordAt = Math.max(ordAt, r.at); } catch { /* skip */ } }
   return { at: now, lastRun: kv.last_run || 0, read: Object.keys(pos).length, total: kv.total || 0, positionsAt: posAt, ordersAt: ordAt, pos, ord, ...(times ? { posTimes } : {}) };
 }

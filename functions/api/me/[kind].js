@@ -34,7 +34,11 @@ export async function onRequest({ request, env, params }) {
   if (m.review) return json({ error: 'Review access is read-only.' }, 403);
   if (request.method === 'DELETE') {
     const key = String(url.searchParams.get('key') || '').toLowerCase().trim();
-    await d.prepare('DELETE FROM member_data WHERE who = ? AND kind = ? AND key = ?').bind(m.who, params.kind, params.kind === 'journal' ? url.searchParams.get('key') : key).run();
+    const k = params.kind === 'journal' ? String(url.searchParams.get('key') || '') : key;
+    const gone = d.prepare('DELETE FROM member_data WHERE who = ? AND kind = ? AND key = ?').bind(m.who, params.kind, k);
+    // Noted, so that an older copy under another of the account's ids does not come back (functions/_lib/member.js, copyWork).
+    if (!kind.key.test(k)) await gone.run();
+    else await d.batch([gone, d.prepare('INSERT INTO work_log (who, what, at) VALUES (?1, ?2, ?3) ON CONFLICT(who, what) DO UPDATE SET at = excluded.at').bind(m.who, `gone:${params.kind}:${k}`, Date.now())]).catch(() => gone.run());
     return json({ ok: true });
   }
   if (request.method !== 'PUT' && request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405);

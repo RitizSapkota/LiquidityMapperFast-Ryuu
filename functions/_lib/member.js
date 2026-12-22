@@ -2,7 +2,7 @@
 // re-checked against Stripe once a day, so a cancelled membership loses access within a day of ending. The signing key is SESSION_SECRET when
 // set, else derived from STRIPE_SECRET_KEY, so nothing extra has to be configured. No key at all: nobody gets in (fail closed).
 import { stripe } from './stripe.js';
-import { db, grantCurrent, sameText, settings } from './db.js';
+import { db, flag, grantCurrent, normEmail, sameText, settings, WORK_LOG } from './db.js';
 
 export const COOKIE = 'ryuu_member';
 const DAY = 86_400_000, COOKIE_DAYS = 30, RECHECK_MS = DAY;
@@ -38,9 +38,14 @@ export function readCookie(request, name = COOKIE) {
   return m ? decodeURIComponent(m[1]) : '';
 }
 
-export async function memberCookie(env, customer, subscription, login) {
+/** A mark of the account's present password, for the session that set it or signed in with it. It stops matching when the password changes. */
+export async function passTag(pass) {
+  return pass ? b64u(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`ryuu-pass:${pass}`))).slice(0, 22) : '';
+}
+/** user: the account this sign-in has shown is its own (by password, emailed link, or by making it). tag: passTag, when it knows the password. */
+export async function memberCookie(env, customer, subscription, login, user, tag) {
   const now = Date.now();
-  const token = await sign(env, { c: customer, s: subscription, v: now, l: login || now, e: now + COOKIE_DAYS * DAY });
+  const token = await sign(env, { c: customer, s: subscription, ...(user ? { u: user } : {}), ...(tag ? { p: tag } : {}), v: now, l: login || now, e: now + COOKIE_DAYS * DAY });
   return `${COOKIE}=${token}; Path=/; Max-Age=${COOKIE_DAYS * 86400}; HttpOnly; Secure; SameSite=Lax`;
 }
 export const clearCookie = `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`;
@@ -65,30 +70,117 @@ export async function readMember(request, env) {
     const live = await reviewToken(env).catch(() => '');
     return live && data.rv === (await reviewTag(live)) ? { ok: true, review: true, who: 'review', customer: null, login } : { ok: false, ended: true };
   }
-  // Free access the owner granted in the back office (an account in RYUU_DB): checked on every request, so taking it away is immediate.
+  // An emailed link's token is not a session.
+  if (data.k) return { ok: false };
+  // Free access the owner granted in the back office, or Lifetime (an account in RYUU_DB): checked on every request, so taking it away is immediate.
   if (data.g) {
     try {
-      const d = await db(env), u = d && await d.prepare('SELECT id, email, access, until, paused, (SELECT before FROM revoked WHERE who = ?2) cut FROM users WHERE id = ?1').bind(data.g, `user:${data.g}`).first();
+      const d = await db(env), u = d && await accountOf(d, data);
       if (u && u.cut && login < u.cut) return { ok: false, ended: true, revoked: true };
-      return grantCurrent(u, now) ? { ok: true, customer: `user:${u.id}`, user: u.id, email: u.email, granted: true, lifetime: u.access === 'lifetime', who: `user:${u.id}`, login } : { ok: false, ended: true };
-    } catch { return { ok: false }; }
+      if (!grantCurrent(u, now)) { recent.delete(`${data.g}:${login}`); return { ok: false, ended: true }; }
+      const me = { ok: true, customer: `user:${u.id}`, user: u.id, email: u.email, emailOk: u.email_ok !== 0, granted: true, lifetime: u.access === 'lifetime', who: await permanentId(d, u, data), login, tag: data.p || '' };
+      if (recent.size > 500) recent.clear();
+      recent.set(`${data.g}:${login}`, { at: now, me });
+      return now - (data.v || 0) > REFRESH_MS ? { ...me, refresh: await grantCookie(env, u.id, login, { w: me.who, m: u.email, ...(me.lifetime ? { f: 1 } : {}), ...(data.p ? { p: data.p } : {}) }) } : me;
+    } catch (e) {
+      // The database is unreachable: someone checked in the last few hours stays in (2026-12-21).
+      console.error('member', e);
+      const r = recent.get(`${data.g}:${login}`);
+      if (r && now - r.at < GRACE_MS) return { ...r.me, tag: data.p || '' };
+      return now - (data.v || 0) < GRACE_MS ? { ok: true, customer: `user:${data.g}`, user: data.g, email: data.m || '', emailOk: false, granted: true, lifetime: !!data.f, who: data.w || `user:${data.g}`, login } : { ok: false };
+    }
   }
   if (!data.c) return { ok: false };
   // An account the owner paused in the back office loses access at once, whatever Stripe says; so do sign-ins made before a revoke.
+  let mine = {};
   try {
-    const d = await db(env), u = d && await d.prepare('SELECT (SELECT 1 FROM users WHERE customer = ?1 AND paused = 1 LIMIT 1) paused, (SELECT before FROM revoked WHERE who = ?1) cut').bind(data.c).first();
-    if (u?.paused) return { ok: false, ended: true, blocked: true };
-    if (u?.cut && login < u.cut) return { ok: false, ended: true, revoked: true };
-  } catch { /* the database is unreachable: Stripe decides */ }
-  const me = { ok: true, customer: data.c, who: data.c, login };
+    const d = await db(env);
+    if (d) {
+      const u = await accountOf(d, data);
+      if (u.paused) return { ok: false, ended: true, blocked: true };
+      if (u.cut && login < u.cut) return { ok: false, ended: true, revoked: true };
+      if (u.id) mine = { user: u.id, email: u.email, emailOk: u.email_ok !== 0, who: await permanentId(d, u, data) };
+    }
+  } catch (e) { console.error('member', e); /* the database is unreachable: Stripe decides */ }
+  const me = { ok: true, customer: data.c, subscription: data.s, who: data.c, login, tag: data.p || '', ...mine };
   if (now - (data.v || 0) < RECHECK_MS) return me;
   try {
     if (!(await subscriptionActive(env, data.s))) return { ok: false, ended: true };
-    return { ...me, refresh: await memberCookie(env, data.c, data.s, login) };
+    return { ...me, refresh: await memberCookie(env, data.c, data.s, login, data.u, data.p) };
   } catch {
     // Stripe unreachable: keep the member in for now and try again on the next request.
     return me;
   }
+}
+
+// ---- whose account (2026-12-21) ----
+// The email on a Stripe payment is only what the buyer typed, so on its own it never opens an account that is already there. A session is an
+// account's own when it carries the account (g, u), or when that account was made with this Stripe customer.
+const GRACE_MS = 6 * 3600_000, REFRESH_MS = 3600_000;
+const recent = new Map();   // the last good check of each free or Lifetime session in this worker
+async function accountOf(d, data) {
+  const id = data.g || data.u || 0, c = data.c || '';
+  const u = await d.prepare(`SELECT id, email, customer, access, until, paused, who, email_ok FROM users
+    WHERE id = ?1 OR (?1 = 0 AND ?2 != '' AND customer = ?2 AND COALESCE(email_ok, 0) = 0) ORDER BY pass IS NULL, id LIMIT 1`).bind(id, c).first();
+  const x = await d.prepare(`SELECT (SELECT MAX(before) FROM revoked WHERE who IN (?1, ?2, ?3)) cut, (SELECT 1 FROM users WHERE customer = ?1 AND paused = 1 LIMIT 1) stop`)
+    .bind(c, u ? `user:${u.id}` : '', u?.who || '').first();
+  if (!u && data.g) return null;
+  return { ...(u ?? {}), paused: u?.paused || (c && x?.stop) ? 1 : 0, cut: x?.cut ?? 0 };
+}
+/** Copies saved work kept under one id to another, once: the copy and its mark, to run in one batch (all of it happens, or none and the next
+ *  sign-in tries again). Only work changed since the last mark is copied; nothing already there is replaced, nothing the member deleted
+ *  there since comes back, and the old rows stay. */
+export const copyWork = (d, from, to) => [
+  d.prepare(`INSERT OR IGNORE INTO member_data (who, kind, key, value, updated)
+    SELECT ?2, m.kind, m.key, m.value, m.updated FROM member_data m WHERE m.who = ?1
+      AND m.updated > COALESCE((SELECT at FROM work_log WHERE who = ?2 AND what = 'from:' || ?1), -1)
+      AND NOT EXISTS (SELECT 1 FROM work_log g WHERE g.who = ?2 AND g.what = 'gone:' || m.kind || ':' || m.key AND g.at >= m.updated)`).bind(from, to),
+  d.prepare(`INSERT INTO work_log (who, what, at) SELECT ?2, 'from:' || ?1, COALESCE(MAX(updated), 0) FROM member_data WHERE who = ?1
+    ON CONFLICT(who, what) DO UPDATE SET at = MAX(work_log.at, excluded.at)`).bind(from, to),
+];
+/** Runs a batch that brings work together. When it fails the person is let in all the same, and the next sign-in tries again. */
+export async function tryWork(d, list) {
+  try { await d.batch(list); return true; } catch (e) {
+    console.error('saved work not brought together yet', e);
+    await d.prepare(WORK_LOG).run().catch(() => null);   // the usual reason: its table could not be made before
+    return false;
+  }
+}
+/** The account's one id for saved work, chat and usage. An older account keeps the id it is using now, with the work under its other ids
+ *  (its first Stripe customer, the one it signs in with now, its own number) added. */
+async function permanentId(d, u, data) {
+  if (u.who) return u.who;
+  const own = `user:${u.id}`, who = data.g || u.customer !== data.c ? own : data.c;
+  const others = [...new Set([own, u.customer, data.c])].filter((x) => x && x !== who);
+  if (!(await tryWork(d, [...others.flatMap((x) => copyWork(d, x, who)), d.prepare('UPDATE users SET who = ?1 WHERE id = ?2 AND who IS NULL').bind(who, u.id)]))) return who;
+  return (await d.prepare('SELECT who FROM users WHERE id = ?').bind(u.id).first())?.who || who;
+}
+/** The account for an email whose owner just opened an emailed link: made when there is none. The first time, every sign-in made before ends,
+ *  and so does the password, which whoever paid with this address may have set. It is kept only when `me`, the session in the browser that
+ *  opened the link, set that very password or signed in with it: being signed in is not enough, a payment link sent on does that too.
+ *  cleared: a password ended here, and its owner has to be told. */
+export async function confirmedAccount(d, email, customer, me = {}) {
+  const now = Date.now();
+  await d.prepare('INSERT INTO users (email, customer, email_ok, created) VALUES (?, ?, ?, ?) ON CONFLICT(email) DO NOTHING').bind(email, customer ?? null, now, now).run();
+  const u = await d.prepare('SELECT * FROM users WHERE email = ?').bind(email).first();
+  const shown = !!u.pass && me.ok === true && me.user === u.id && !!me.tag && await sameText(me.tag, await passTag(u.pass));
+  if (u.email_ok === 0) {
+    await d.batch([
+      d.prepare('UPDATE users SET email_ok = ?1, pass = CASE WHEN pass = ?2 THEN pass ELSE NULL END WHERE id = ?3').bind(now, shown ? u.pass : null, u.id),
+      ...[...new Set([`user:${u.id}`, u.who, u.customer])].filter(Boolean).map((who) => signOutOlder(d, who, now)),
+    ]);
+    u.email_ok = now;
+    if (!shown) { u.cleared = !!u.pass; u.pass = null; }
+  }
+  return { ...u, tag: shown ? me.tag : '' };
+}
+/** Ends every sign-in made before `now` for an id. */
+export const signOutOlder = (d, who, now = Date.now()) => d.prepare('INSERT INTO revoked (who, before) VALUES (?, ?) ON CONFLICT(who) DO UPDATE SET before = excluded.before').bind(who, now);
+/** A sign-in shown to be account u's: gives it its permanent id and brings over work saved under this Stripe customer before. */
+export async function joinWork(d, u, customer) {
+  const who = await permanentId(d, u, { u: u.id, c: customer });
+  if (customer && customer !== who) await tryWork(d, copyWork(d, customer, who));
+  return who;
 }
 
 /** The active subscription of a Checkout Session (Payment Link), or null. */
@@ -114,21 +206,37 @@ export async function ownerCookie(env) {
 }
 
 /** The cookie for an account with free access granted in the back office. */
-export async function grantCookie(env, userId) {
+export async function grantCookie(env, userId, login, extra = {}) {
   const now = Date.now();
-  const token = await sign(env, { g: userId, v: now, l: now, e: now + COOKIE_DAYS * DAY });
+  const token = await sign(env, { g: userId, ...extra, v: now, l: login || now, e: now + COOKIE_DAYS * DAY });
   return `${COOKIE}=${token}; Path=/; Max-Age=${COOKIE_DAYS * 86400}; HttpOnly; Secure; SameSite=Lax`;
 }
 
-/** The active subscription of a Stripe customer found by email: { customer, subscription } or null. */
-export async function activeByEmail(env, email) {
+const planOf = (sub) => ({ status: sub.status, cancelling: !!(sub.cancel_at_period_end || sub.cancel_at), renews: 1000 * (sub.current_period_end ?? sub.items?.data?.[0]?.current_period_end ?? 0) });
+/** A Stripe customer's active subscription: { customer, subscription, plan } or null. */
+export async function activeOf(env, customer) {
+  if (!/^cus_/.test(customer || '')) return null;
+  const subs = await stripe(env, 'GET', '/subscriptions', { customer, status: 'all', limit: 10 }, { version: '' });
+  const sub = (subs.data ?? []).find((x) => ACTIVE.has(x.status));
+  return sub ? { customer, subscription: sub.id, plan: planOf(sub) } : null;
+}
+/** The active subscription of a Stripe customer found by email, the one named in `first` before any other. */
+export async function activeByEmail(env, email, first = '') {
+  const mine = first ? await activeOf(env, first).catch(() => null) : null;
+  if (mine) return mine;
   const customers = await stripe(env, 'GET', '/customers', { email, limit: 10 }, { version: '' });
-  for (const c of customers.data ?? []) {
-    const subs = await stripe(env, 'GET', '/subscriptions', { customer: c.id, status: 'all', limit: 10 }, { version: '' });
-    const sub = (subs.data ?? []).find((x) => ACTIVE.has(x.status));
-    if (sub) return { customer: c.id, subscription: sub.id };
-  }
+  for (const c of customers.data ?? []) { const m = await activeOf(env, c.id); if (m) return m; }
   return null;
+}
+/** The subscription behind a signed-in member, Lifetime and free access included (a monthly plan can still be running beside them): as
+ *  activeOf, or null. Found by email only once the member has confirmed the email is theirs. */
+export async function memberPlan(env, m) {
+  if (!m.granted) {
+    const sub = await stripe(env, 'GET', `/subscriptions/${encodeURIComponent(m.subscription)}`, null, { version: '' });
+    return { customer: m.customer, subscription: m.subscription, plan: planOf(sub) };
+  }
+  const d = await db(env), u = d && await d.prepare('SELECT customer FROM users WHERE id = ?').bind(m.user).first();
+  return m.emailOk && m.email ? activeByEmail(env, m.email, u?.customer || '') : activeOf(env, u?.customer);
 }
 
 // ---- the product review link (directive 16 §4) ----
@@ -161,25 +269,46 @@ export async function reviewCookie(env, token) {
  *  cookie (no database or Stripe call), so every page can ask; the pages and APIs themselves still check access in full. */
 export async function sessionHint(request, env) {
   const data = await unsign(env, readCookie(request)).catch(() => null);
-  if (!data || !(data.e > Date.now())) return 'out';
+  if (!data || data.k || !(data.e > Date.now())) return 'out';
   if (data.o) return env.OWNER_PASSCODE && data.p === (await passcodeTag(env.OWNER_PASSCODE)) ? 'owner' : 'out';
   if (data.rv) return 'review';
   return data.c || data.g ? 'member' : 'out';
 }
 
 /** Directive 23: a paid one-time Lifetime purchase (a Checkout Session in payment mode) gives permanent access: the buyer's account in
- *  RYUU_DB gets access 'lifetime' and no end date. Safe to call twice (the activate redirect and the webhook both do). Returns the
- *  account id, or null when the session is not a paid one-time payment. */
+ *  RYUU_DB gets access 'lifetime' and no end date. Each session counts once (the activate redirect and the webhook both call this), so an old
+ *  link cannot bring back access the owner ended. Returns { id, email, made, on, monthly }: made when this purchase made the account, on while it has access, monthly
+ *  when a monthly plan is still running beside it; or null when the session is not a paid one-time payment. */
 export async function grantLifetime(env, session) {
   const paid = session?.mode === 'payment' && session.status === 'complete' && session.payment_status === 'paid';
-  const email = String(session?.customer_details?.email || session?.customer_email || '').trim().toLowerCase();
+  const email = normEmail(session?.customer_details?.email || session?.customer_email);
   if (!paid || !email) return null;
   const d = await db(env); if (!d) throw new Error('no database');
-  const customer = typeof session.customer === 'string' ? session.customer : session.customer?.id || null;
+  const find = () => d.prepare('SELECT id, access, until, paused, born, email_ok, customer FROM users WHERE email = ?').bind(email).first();
+  const answer = (u, monthly = null) => (u ? { id: u.id, email, made: u.born === session.id && u.email_ok === 0, on: !u.paused && grantCurrent(u), monthly } : null);
+  if ((await d.prepare('SELECT at FROM checkouts WHERE id = ?').bind(session.id).first())?.at) return answer(await find());
+  const now = Date.now(), customer = typeof session.customer === 'string' ? session.customer : session.customer?.id || null;
   const name = String(session.metadata?.display_name || '').replace(/[<>]/g, '').trim().slice(0, 32) || null;
-  await d.prepare(`INSERT INTO users (email, customer, access, until, note, display_name, created) VALUES (?1, ?2, 'lifetime', NULL, ?3, ?4, ?5)
-    ON CONFLICT(email) DO UPDATE SET access = 'lifetime', until = NULL, customer = COALESCE(users.customer, ?2),
-      note = COALESCE(users.note, ?3), display_name = COALESCE(users.display_name, ?4)`)
-    .bind(email, customer, `Lifetime · ${session.id}`, name, Date.now()).run();
-  return (await d.prepare('SELECT id FROM users WHERE email = ?').bind(email).first())?.id ?? null;
+  const before = await find(), old = session.created && now - session.created * 1000 > 4 * DAY;
+  // A purchase from before checkouts were recorded, whose account is no longer Lifetime: the owner ended it. Stripe retries for 3 days.
+  if (!(old && before && before.access !== 'lifetime')) {
+    await d.prepare(`INSERT INTO users (email, customer, access, until, note, display_name, created, email_ok, born) VALUES (?1, ?2, 'lifetime', NULL, ?3, ?4, ?5, 0, ?6)
+      ON CONFLICT(email) DO UPDATE SET access = 'lifetime', until = NULL, note = COALESCE(users.note, ?3), display_name = COALESCE(users.display_name, ?4)`)
+      .bind(email, customer, `Lifetime · ${session.id}`, name, now, session.id).run();
+  }
+  const first = (await d.prepare('INSERT INTO checkouts (id, at) VALUES (?1, ?2) ON CONFLICT(id) DO UPDATE SET at = ?2 WHERE checkouts.at IS NULL').bind(session.id, now).run()).meta?.changes > 0;
+  // A monthly plan that is still running keeps charging: tell the owner here and the member by email (the webhook and activate send it).
+  const monthly = first ? await activeByEmail(env, email, before?.customer || '').catch(() => null) : null;
+  if (monthly && !monthly.plan.cancelling) await flag(d, `both:${session.id}`, 'Lifetime bought, monthly still running', { email, customer: monthly.customer, detail: monthly.subscription }).catch((e) => console.error('flag', e));
+  return answer(await find(), monthly && !monthly.plan.cancelling ? monthly : null);
+}
+
+/** Whether a checkout's return link may sign this browser in: once, and again for an hour (a reload). */
+export async function useCheckout(env, session) {
+  const d = await db(env).catch(() => null); if (!d) return true;
+  const now = Date.now(), r = await d.prepare('SELECT used FROM checkouts WHERE id = ?').bind(session.id).first();
+  if (r?.used) return now - r.used < 3600_000;
+  if (session.created && now - session.created * 1000 > DAY) return false;
+  await d.prepare('INSERT INTO checkouts (id, used) VALUES (?1, ?2) ON CONFLICT(id) DO UPDATE SET used = COALESCE(checkouts.used, ?2)').bind(session.id, now).run();
+  return true;
 }

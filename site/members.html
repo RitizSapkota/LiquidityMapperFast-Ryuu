@@ -128,9 +128,9 @@
     // Directive 16 §1 and §2.1: the member's name (greeting, side card, editable here) and one-step Manage / Cancel Subscription (Stripe's portal).
     (function () {
       var note = document.getElementById('billing-note'), acct = null, nameIn = document.getElementById('dname'), nmsg = document.getElementById('name-msg');
-      var buttons = document.querySelectorAll('[data-billing]');
+      var buttons = document.querySelectorAll('[data-billing]'), locked = false;
       var open = function () {
-        if (acct && acct.billing && acct.billing !== 'stripe') return;
+        if (locked) return;
         note.textContent = 'Opening billing…';
         fetch('/api/billing-portal', { method: 'POST' }).then(function (r) { return r.json(); })
           .then(function (j) { if (j.url) location.href = j.url; else note.textContent = j.error || 'Billing could not be opened.'; })
@@ -142,11 +142,20 @@
         var me = document.querySelector('.me b'), av = document.querySelector('.me .avatar');
         if (me) me.textContent = name; if (av) av.textContent = name.charAt(0).toUpperCase();
       };
-      fetch('/api/account', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (a) {
+      fetch('/api/account?plan=1', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (a) {
         if (!a || !a.signedIn) return;
         acct = a; greet(a.name || 'Trader'); nameIn.value = a.displayName || '';
-        var off = function (text, lead) { buttons.forEach(function (b) { b.disabled = true; }); note.textContent = text; if (lead) document.getElementById('billing-lead').textContent = lead; };
-        if (a.billing === 'lifetime') off('', 'Ryuu Lifetime Membership: paid once, with no subscription, nothing renews and nothing to cancel.');
+        var off = function (text, lead) { locked = true; buttons.forEach(function (b) { b.disabled = true; }); note.textContent = text; if (lead) document.getElementById('billing-lead').textContent = lead; };
+        // 2026-12-21: a monthly plan can still be running beside Lifetime or free access, and a failed payment says so.
+        var p = a.plan, on = p && p.renews ? ' on ' + new Date(p.renews).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) : '', lead = document.getElementById('billing-lead');
+        var beside = a.billing === 'lifetime' ? 'You have Lifetime access' : 'You have free access';
+        if ((a.billing === 'lifetime' || a.billing === 'granted') && p) {
+          lead.textContent = p.cancelling ? beside + '. Your monthly plan is cancelled: it ends' + on + ' and takes no more payments.'
+            : beside + ', but a monthly plan is still running and will charge you again' + on + '. Cancel it below: your access stays.';
+        }
+        else if ((a.billing === 'lifetime' || a.billing === 'granted') && (p === undefined || a.emailUnconfirmed)) lead.textContent = beside + '. If you also have a monthly plan, check it below: it keeps charging until you cancel it.';
+        else if (a.billing === 'stripe' && p && p.status === 'past_due') { note.textContent = 'Your last payment did not go through. You still have access while it is tried again: press the button to check or change your card.'; note.className = 'fine err'; }
+        else if (a.billing === 'lifetime') off('', 'Ryuu Lifetime Membership: paid once, with no subscription, nothing renews and nothing to cancel.');
         else if (a.billing === 'granted') off('', 'You have free access given by Ryuu Capital: there is no subscription and nothing to pay or cancel.');
         else if (a.billing === 'owner') off('Signed in as the owner: there is no subscription to manage.');
         else if (a.billing === 'review') off('Read-only review session: billing is not available.');

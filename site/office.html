@@ -42,6 +42,7 @@
     <section data-pane="overview">
       <div class="bo-head"><h1>Overview</h1><button class="bo-ghost" data-refresh="overview">Refresh</button></div>
       <div class="bo-kpis" id="kpis"><div class="bo-empty">Loading…</div></div>
+      <div class="bo-card" id="flags-card" hidden><h2>Needs a look</h2><ul class="bo-news bo-health" id="flags"></ul><p class="bo-fine">Refunds, disputes, and members with Lifetime and a monthly plan at once. Nothing is changed for you: use the member's menu here, or Stripe.</p></div>
       <form class="bo-card bo-access" id="access-form">
         <div class="bo-head bo-head-sm"><h2>Terminal access</h2><span class="bo-pill" id="access-now">…</span></div>
         <div class="bo-switch"><label><input type="radio" name="terminal_paywall" value="off"> Public: anyone can open the terminal</label><label><input type="radio" name="terminal_paywall" value="on"> Member Only: members, review links and the owner</label></div>
@@ -91,6 +92,8 @@
           <div class="bo-switch"><label><input type="radio" name="astraeus" value="soon"> Coming soon</label><label><input type="radio" name="astraeus" value="on"> Live for members</label></div>
           <p class="bo-fine">You can always use it yourself (signed in as owner) to try it before launch. It needs the ANTHROPIC_API_KEY secret in Cloudflare: <b id="ai-key"></b></p>
           <label class="bo-label">Questions per member per day <input class="bo-input" name="ai_daily_limit" type="number" min="1" max="9999"></label>
+          <label class="bo-label">Questions per member per month (0: no limit) <input class="bo-input" name="ai_month_limit" type="number" min="0" max="99999"></label>
+          <label class="bo-label">Stop for the day after spending, US$, all members together (0: never) <input class="bo-input" name="ai_day_spend" type="number" min="0" max="9999" step="0.01"></label>
           <label class="bo-label">Depth of thinking
             <select class="bo-input" name="ai_effort"><option value="medium">Standard (faster, cheaper)</option><option value="high">Deep (slower, about 2× the cost)</option></select></label>
           <button class="bo-btn" type="submit">Save</button>
@@ -419,6 +422,10 @@
         <label class="bo-label">Blocked words (one per line; a member's message with one is refused and they are asked to rephrase it) <textarea class="bo-input" name="words" rows="5" maxlength="9000"></textarea></label>
         <button class="bo-btn" type="submit">Save chat settings</button>
       </form>
+      <form class="bo-card" id="chat-keep"><h2>How long messages are kept</h2>
+        <label class="bo-label">Delete messages after <select class="bo-input" name="chat_keep_days"><option value="0">Never</option><option value="30">30 days</option><option value="90">90 days</option><option value="180">6 months</option><option value="365">12 months</option></select></label>
+        <p class="bo-fine">Runs once a day. Pinned messages stay. Deleted messages cannot be brought back.</p>
+        <button class="bo-btn" type="submit">Save</button></form>
       <div class="bo-card bo-flush"><h2 class="bo-pad">People</h2><div class="bo-tablewrap"><table class="bo-table" id="chat-people"><thead><tr><th>Name</th><th>Role</th><th>Messages</th><th>Last seen</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div></div>
     </section>
     <section data-pane="activity" hidden>

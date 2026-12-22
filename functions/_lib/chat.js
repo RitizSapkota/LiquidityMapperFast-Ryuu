@@ -15,7 +15,12 @@ export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS chat_people (who TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'member',
     muted INTEGER NOT NULL DEFAULT 0, banned INTEGER NOT NULL DEFAULT 0, seen INTEGER NOT NULL DEFAULT 0)`,
   'CREATE TABLE IF NOT EXISTS chat_conf (k TEXT PRIMARY KEY, v TEXT NOT NULL)',
+  // 2026-12-21: the newest message of a channel without reading the channel.
+  'CREATE INDEX IF NOT EXISTS chat_msg_live ON chat_msg (ch, gone, id)',
 ];
+// Columns added since (each fails harmlessly once it is there). look: a name reduced to what it looks like, so two people cannot share one.
+// ment: who a message mentions, as ,id,id, (empty column: a message from before, matched by name).
+const MIGRATE = ['ALTER TABLE chat_people ADD COLUMN look TEXT', 'ALTER TABLE chat_msg ADD COLUMN ment TEXT', 'CREATE INDEX IF NOT EXISTS chat_people_look ON chat_people (look)'];
 
 /** The desk channels, in order. Announcements is for the owner and the desk only. */
 export const CHANNELS = [
@@ -27,7 +32,8 @@ export const CHANNELS = [
 ];
 export const NOTICE = 'Educational market-structure discussion only · Not financial advice · No promotional links.';
 export const MAX_LEN = 1000;
-export const ONLINE_MS = 90_000;            // seen within this long: counted online
+export const SEEN_MS = 300_000;             // 'last seen' is written at most this often
+export const ONLINE_MS = SEEN_MS + 90_000;  // seen within this long: counted online
 export const BURST = { n: 5, ms: 15_000 };  // at most 5 messages in 15 s each (owner and desk exempt)
 const MODES = new Set(['open', 'readonly', 'locked']);
 
@@ -64,9 +70,32 @@ export function blockedWord(text, words) {
 /** A shown name: the member's own (letters, digits, spaces, . _ -; 2 to 24 characters), else "Member" and a short tag from their id. */
 export async function displayName(chosen, who) {
   const own = String(chosen ?? '').replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 24);
-  if (own.length >= 2 && !/^(ryuu|owner|admin|desk|moderator)\b/i.test(own)) return own;
+  const seen = plainLetters(own);
+  if (own.length >= 2 && !/^(owner|admin|administrator|desk|moderator|support|official)\b/.test(seen) && !lookOf(own).includes(lookOf('ryuu'))) return own;
+  return `Member ${await tagOf(who)}`;
+}
+/** A short tag from an id, for a name that is missing or already taken. */
+export async function tagOf(who) {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`ryuu-chat:${who}`));
-  return `Member ${[...new Uint8Array(d)].slice(0, 2).map((b) => b.toString(16).padStart(2, '0')).join('')}`;
+  return [...new Uint8Array(d)].slice(0, 2).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+const ALIKE = Object.fromEntries([...'аaеeоoрpсcуyхxіiѕsкkмmтtнhвbјjαaοoρpυuνvιiκkτtεeγy'].reduce((a, ch, i, l) => (i % 2 ? a : [...a, [ch, l[i + 1]]]), []));
+const plainLetters = (name) => [...String(name).normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()].map((ch) => ALIKE[ch] ?? ch).join('');
+/** What a name looks like: letters from other alphabets, accents, spacing and 0/o, 1/l/i made the same. */
+export const lookOf = (name) => plainLetters(name).replace(/[^\p{L}\p{N}]/gu, '').replace(/0/g, 'o').replace(/[1i]/g, 'l');
+
+/** The people a message mentions, as ,id,id, : at each @, the longest name that fits. people: [{ who, name }]. */
+export function mentionsOf(body, people) {
+  const s = String(body).toLowerCase(), hit = new Set();
+  for (let i = s.indexOf('@'); i >= 0; i = s.indexOf('@', i + 1)) {
+    let best = null;
+    for (const p of people) {
+      const n = p.name.toLowerCase();
+      if (s.startsWith(n, i + 1) && !/[\p{L}\p{N}]/u.test(s[i + 1 + n.length] ?? '') && (!best || n.length > best.n)) best = { n: n.length, who: p.who };
+    }
+    if (best) hit.add(best.who);
+  }
+  return hit.size ? `,${[...hit].join(',')},` : ',';
 }
 
 /** Channel settings, the defaults filled in. stored: { [id]: { mode, slow } }. */
@@ -127,7 +156,7 @@ export function shape(r, me, replies) {
 let made = null;
 /** The chat tables, made once per worker. */
 export async function chatDb(d) {
-  made ??= d.batch(SCHEMA.map((s) => d.prepare(s))).catch((e) => { made = null; throw e; });
+  made ??= d.batch(SCHEMA.map((s) => d.prepare(s))).then(async () => { for (const s of MIGRATE) await d.prepare(s).run().catch(() => null); }).catch((e) => { made = null; throw e; });
   await made;
   return d;
 }
