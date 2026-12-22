@@ -30,8 +30,8 @@ test('the presentation is fetched only when it first opens: the pop-up and the l
 });
 
 test('buying and the pages a seller owes are on the site itself, from any copy of the app; the pill says the price through Patreon under the tiers, free for now while Plus is free without them, else gift keys while it is not on sale', () => {
-  assert.equal(SITE_PLUS, 'https://liquiditymapper.com/plus/');
-  assert.deepEqual(SITE_LEGAL, { terms: 'https://liquiditymapper.com/terms/', privacy: 'https://liquiditymapper.com/privacy/', refunds: 'https://liquiditymapper.com/refunds/' });
+  assert.equal(SITE_PLUS, 'https://ryuucapital.xyz/terminal/plus/');
+  assert.deepEqual(SITE_LEGAL, { terms: 'https://ryuucapital.xyz/terms/', privacy: 'https://ryuucapital.xyz/privacy/', refunds: 'https://ryuucapital.xyz/refunds/' });
   if (plusTiers()) assert.equal(availability(), '$10 a month through Patreon');
   else if (plusFree()) assert.equal(availability(), 'Free for now');
   else if (!plusOnSale()) assert.equal(availability(), 'Gift keys only today');
