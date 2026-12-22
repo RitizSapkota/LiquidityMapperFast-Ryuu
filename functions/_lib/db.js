@@ -50,8 +50,6 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS cohort_pack (slot INTEGER PRIMARY KEY, at INTEGER NOT NULL, body TEXT NOT NULL)',
   // 2026-12-21: Stripe checkouts already turned into access (at), and when their return link signed a browser in (used).
   'CREATE TABLE IF NOT EXISTS checkouts (id TEXT PRIMARY KEY, at INTEGER, used INTEGER)',
-  // 2026-12-22: sign-ins ended by Sign out (functions/_lib/member.js, sessionId), kept until every copy of the cookie has run out.
-  'CREATE TABLE IF NOT EXISTS ended (sid TEXT PRIMARY KEY, at INTEGER NOT NULL)',
   // Emailed links that were opened (each works once), and counters that run out (sign-in emails per address and per connection).
   'CREATE TABLE IF NOT EXISTS used_links (n TEXT PRIMARY KEY, at INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS limits (k TEXT PRIMARY KEY, n INTEGER NOT NULL, until INTEGER NOT NULL)',

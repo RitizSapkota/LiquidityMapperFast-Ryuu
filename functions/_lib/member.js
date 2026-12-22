@@ -57,10 +57,11 @@ export async function subscriptionActive(env, subscriptionId) {
   return ACTIVE.has(sub.status);
 }
 
-/** One sign-in, the same through every renewal of its cookie: whose it is and when it began. '' for what is not a sign-in. */
+/** One sign-in, the same through every renewal of its cookie: whose it is and when it began. '' for what is not a sign-in. An ended one is a row
+ *  of its own in `revoked` under this name, so the database needed no change (2026-12-22). */
 function sessionId(data) {
   const who = data?.o ? 'owner' : data?.rv ? 'review' : data?.k ? '' : data?.g ? `user:${data.g}` : data?.c || '';
-  return who ? `${who}@${data.l || data.v || 0}` : '';
+  return who ? `one:${who}@${data.l || data.v || 0}` : '';
 }
 /** Ends the sign-in behind this request, every copy of its cookie included. False when there is no database to note it in. */
 export async function endSession(request, env) {
@@ -68,7 +69,7 @@ export async function endSession(request, env) {
   if (!sid || !(data.e > Date.now())) return true;
   recent.delete(`${data.g}:${data.l || data.v || 0}`);
   const d = await db(env); if (!d) return false;
-  await d.prepare('INSERT OR IGNORE INTO ended (sid, at) VALUES (?, ?)').bind(sid, Date.now()).run();
+  await d.prepare('INSERT OR IGNORE INTO revoked (who, before) VALUES (?, ?)').bind(sid, Date.now()).run();
   return true;
 }
 /** Ends every sign-in made before now of the person `m` (readMember); endSession ends the one asking. False when there is no database to note it in. */
@@ -83,7 +84,7 @@ export async function endAll(env, m) {
 async function endedAlready(env, data, who) {
   try {
     const d = await db(env); if (!d) return false;
-    const r = await d.prepare('SELECT (SELECT 1 FROM ended WHERE sid = ?1) x, (SELECT before FROM revoked WHERE who = ?2) cut').bind(sessionId(data), who).first();
+    const r = await d.prepare('SELECT (SELECT 1 FROM revoked WHERE who = ?1) x, (SELECT before FROM revoked WHERE who = ?2) cut').bind(sessionId(data), who).first();
     return !!r?.x || (data.l || data.v || 0) < (r?.cut ?? 0);
   } catch (e) { console.error('member', e); return false; }
 }
@@ -157,7 +158,7 @@ async function accountOf(d, data) {
   const u = await d.prepare(`SELECT id, email, customer, access, until, paused, who, email_ok FROM users
     WHERE id = ?1 OR (?1 = 0 AND ?2 != '' AND customer = ?2 AND COALESCE(email_ok, 0) = 0) ORDER BY pass IS NULL, id LIMIT 1`).bind(id, c).first();
   const x = await d.prepare(`SELECT (SELECT MAX(before) FROM revoked WHERE who IN (?1, ?2, ?3)) cut, (SELECT 1 FROM users WHERE customer = ?1 AND paused = 1 LIMIT 1) stop,
-    (SELECT 1 FROM ended WHERE sid = ?4) over`).bind(c, u ? `user:${u.id}` : '', u?.who || '', sessionId(data)).first();
+    (SELECT 1 FROM revoked WHERE who = ?4) over`).bind(c, u ? `user:${u.id}` : '', u?.who || '', sessionId(data)).first();
   if (!u && data.g) return null;
   return { ...(u ?? {}), paused: u?.paused || (c && x?.stop) ? 1 : 0, cut: x?.cut ?? 0, over: !!x?.over };
 }

@@ -239,7 +239,7 @@ export async function purgeUsage(env, now = Date.now()) {
   const keep = Math.floor(Number((await settings(env)).chat_keep_days)) || 0;
   if (keep > 0) await chatDb(d);
   const r = await d.batch([...['pings', 'tally', 'ai_usage'].map((t) => d.prepare(`DELETE FROM ${t} WHERE day < ?`).bind(cut)),
-    d.prepare('DELETE FROM used_links WHERE at < ?').bind(now - DAY), d.prepare('DELETE FROM ended WHERE at < ?').bind(now - 32 * DAY), d.prepare('DELETE FROM limits WHERE until < ?').bind(now),
+    d.prepare('DELETE FROM used_links WHERE at < ?').bind(now - DAY), d.prepare("DELETE FROM revoked WHERE who LIKE 'one:%' AND before < ?").bind(now - 32 * DAY), d.prepare('DELETE FROM limits WHERE until < ?').bind(now),
     ...(keep > 0 ? [d.prepare('DELETE FROM chat_msg WHERE at < ? AND pin = 0').bind(now - keep * DAY)] : [])]);
   return r.reduce((n, x) => n + (x.meta?.changes ?? 0), 0);
 }

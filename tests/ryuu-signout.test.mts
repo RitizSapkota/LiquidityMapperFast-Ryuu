@@ -54,8 +54,8 @@ test('signing out never fails: signed out already, a broken cookie, no database'
 });
 
 test('the record is dropped once every copy has run out by itself', async () => {
-  raw.exec("DELETE FROM ended; INSERT INTO ended (sid, at) VALUES ('old', 1)"); raw.prepare('INSERT INTO ended (sid, at) VALUES (?, ?)').run('new', Date.now() - 30 * 86_400_000);
-  await life.purgeUsage(env); assert.deepEqual(raw.prepare('SELECT sid FROM ended').all().map((x: any) => x.sid), ['new']);
+  raw.exec("DELETE FROM revoked; INSERT INTO revoked (who, before) VALUES ('one:old@1', 1), ('user:7', 1)"); raw.prepare('INSERT INTO revoked (who, before) VALUES (?, ?)').run('one:new@2', Date.now() - 30 * 86_400_000);
+  await life.purgeUsage(env); assert.deepEqual(raw.prepare('SELECT who FROM revoked ORDER BY who').all().map((x: any) => x.who), ['one:new@2', 'user:7'], 'a member signed out by the office stays so');
 });
 
 test('the account page still answers for a live sign-in', async () => {
