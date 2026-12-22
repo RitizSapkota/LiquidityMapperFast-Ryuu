@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CANDLE_GROWTH_MS, LOOK_GAP_MS, alertEnded, alertLive, linePrice, reached, type LiveCandle, type PriceLook } from '../src/app/draw/alerts.ts';
+import { CANDLE_GROWTH_MS, LOOK_GAP_MS, alertEnded, alertLive, awayBetween, candlesCover, linePrice, reached, reachedAway, type LiveCandle, type PriceLook } from '../src/app/draw/alerts.ts';
 import { newDrawing, type Drawing } from '../src/app/draw/model.ts';
 
 const T = Date.UTC(2026, 10, 26, 12), M = 60_000, H = 3_600_000;
@@ -82,4 +82,24 @@ test('a bell that can never go off again is told apart: a zone or a line that en
   assert.equal(alertLive(ray, T - 2 * H), false, 'a ray begins at its point');
   assert.equal(alertLive(ray, T), true);
   assert.equal(alertEnded(bell(newDrawing('vline', [{ t: T, p: 1 }], T)), T), false, 'a kind without a bell');
+});
+
+test('reached while away: when it was, from the first candle that touched it; else the whole gap; never what was already seen (review 2026-12-21)', () => {
+  const from = look(100, T + 30_000, { key: `m|1m|${T}`, high: 104, low: 99, before: '' }), to = look(101, T + 60 * M);
+  assert.equal(awayBetween(from, to), true); assert.equal(awayBetween(from, look(101, from.at + LOOK_GAP_MS)), false); assert.equal(awayBetween(from, look(101, to.at, null, 'other')), false); assert.equal(awayBetween(null, to), false);
+  const rows = Array.from({ length: 61 }, (_, i) => [T + i * M, 100, i === 20 ? 111 : i === 40 ? 115 : 104, i === 50 ? 89 : 99, 100]), c = { rows, tf: M };
+  const at = (d: Drawing, k: typeof c | null = c): [number, number][] => reachedAway(from, to, [d], k).map(r => [(r.from - T) / M, (r.to - T) / M]);
+  assert.deepEqual(at(level(110)), [[20, 21]], 'up and back again: the first candle that touched it');
+  assert.deepEqual(at(level(90)), [[50, 51]], 'down');
+  assert.deepEqual(at(zone(112, 114)), [[40, 41]]);
+  assert.deepEqual(at(level(104)), [[1, 2]], 'the candle under way had been there before the gap: its old wick is not told again');
+  assert.deepEqual(at(level(103), { rows: [[T, 100, 104, 99, 100]], tf: M }), []);
+  assert.deepEqual(at(level(105), { rows: [[T, 100, 106, 99, 100]], tf: M }), [[0.5, 1]], 'what it grew by after the last reading');
+  assert.deepEqual(at(level(200)), []); assert.deepEqual(at(level(100)), [], 'on it already');
+  assert.deepEqual(at(level(100.5), null), [[0.5, 60]], 'no candles: across it now, some time in the gap');
+  assert.deepEqual(at(level(110), null), [], 'and nothing is guessed');
+  assert.deepEqual(at(level(110, { hidden: true })), []); assert.deepEqual(at(level(110, { alert: false })), []);
+  assert.deepEqual(at(zone(108, 112, T - H, T + 10 * M)), [], 'a zone that had ended by then');
+  assert.equal(candlesCover(c, from.at, to.at), true); assert.equal(candlesCover({ rows: rows.filter((_, i) => i !== 30), tf: M }, from.at, to.at), false, 'a hole');
+  assert.equal(candlesCover({ rows: rows.slice(0, 3), tf: M }, from.at, to.at), false); assert.equal(candlesCover(null, from.at, to.at), false);
 });

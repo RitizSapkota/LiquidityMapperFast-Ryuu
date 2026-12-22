@@ -6,7 +6,7 @@ export {
   Engine, packColumns, BROWSER_RETENTION_MS,
   type EngineBootstrap, type EngineMarket, type EngineOptions, type EngineStores, type EngineTick,
   type FootprintAnswer, type LiveCandle, type OiReading, type OiStore,
-  type RecoveryReport, type RecoveryRequest, type VenueState, type VenueStatus,
+  type FeedTimes, type RecoveryReport, type RecoveryRequest, type VenueState, type VenueStatus, type VenueTrades,
 } from './engine.ts';
 export {
   BookConnector, rowsNear,

@@ -33,7 +33,7 @@ test('under the tiers the price is Plus\'s through Patreon, with the higher tier
   try {
     assert.equal(availability(), '$10 a month through Patreon');
     assert.equal(patreonOffer(), 'Plus is $10 a month through Patreon. The Inner Circle tier, $100 a month, includes it.');
-    assert.equal(PATREON.join, 'https://www.patreon.com/c/KarlNiebuhr/membership');
+    assert.equal(PATREON.join, 'https://ryuucapital.xyz/join');
     const done = new FakePage().install();
     try {
       const a = joinLink('px-subscribe') as unknown as FakeElement;

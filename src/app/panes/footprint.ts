@@ -581,25 +581,27 @@ export function paintFootprint(ctx: CanvasRenderingContext2D, data: FootprintDat
 }
 
 /**
- * Ryuu (2026-12-18): over a candle whose footprint reads one way strongly (footprint/read.ts), a short label in that side's colour: under
- * the candle for a buying read (absorption at the low, stacked buys), over it for a selling one. Hover the candle's rows for the full read.
+ * Ryuu (2026-12-18): the first named pattern a side of a candle's footprint (footprint/read.ts), as a short label in that side's colour:
+ * under the candle for a buying one (absorption at the low, stacked buys), over it for a selling one. Hover the candle's rows for the full read.
  */
 function paintReadLabels(ctx: CanvasRenderingContext2D, data: FootprintData, look: FootprintLook, tfMs: number, until: number, view: View, pw: number, ph: number, p: Palette, alpha: number, layout: ReturnType<typeof footprintLayout>): void {
   ctx.font = '600 10px ui-sans-serif, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const bar of data.bars.values()) {
     if (bar.t + tfMs > until || bar.t + tfMs < view.t0 || bar.t > view.t1) continue;
     const ohlc = look.ohlcAt?.(bar.t), read = readCached(bar, data.step, look.marks?.get(bar.t)?.zones ?? [], ohlc);
-    if (read.lean === 'neutral') continue;
-    const lead = read.reads.find(r => r.tag && r.side === read.lean);
-    if (!lead?.tag) continue;
-    const buy = read.lean === 'buy', rows = bar.rows.filter(r => r[1] + r[2] > 0);
+    const rows = bar.rows.filter(r => r[1] + r[2] > 0);
     if (!rows.length) continue;
     const top = ohlc?.high ?? Math.max(...rows.map(r => r[0])) + data.step, low = ohlc?.low ?? Math.min(...rows.map(r => r[0]));
-    const x = view.xOf(bar.t, pw) + layout.colLeft + layout.colWidth / 2, y = buy ? view.yOf(low, ph) + 12 : view.yOf(top, ph) - 12;
-    const text = `${buy ? '▲' : '▼'} ${lead.tag}`, w = ctx.measureText(text).width + 10;
-    ctx.globalAlpha = alpha; ctx.fillStyle = buy ? p.candleUp : p.candleDown;
-    ctx.beginPath(); ctx.roundRect(x - w / 2, y - 8, w, 16, 4); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.fillText(text, x, y + 0.5);
+    const x = view.xOf(bar.t, pw) + layout.colLeft + layout.colWidth / 2;
+    for (const side of ['buy', 'sell'] as const) {
+      const lead = read.reads.find(r => r.tag && r.side === side);
+      if (!lead?.tag) continue;
+      const buy = side === 'buy', y = buy ? view.yOf(low, ph) + 12 : view.yOf(top, ph) - 12;
+      const text = `${buy ? '▲' : '▼'} ${lead.tag}`, w = ctx.measureText(text).width + 10;
+      ctx.globalAlpha = alpha; ctx.fillStyle = buy ? p.candleUp : p.candleDown;
+      ctx.beginPath(); ctx.roundRect(x - w / 2, y - 8, w, 16, 4); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.fillText(text, x, y + 0.5);
+    }
   }
 }
 

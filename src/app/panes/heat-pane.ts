@@ -42,7 +42,7 @@ import { dayNumber, depthStartLines, depthStartShown } from '../depth-start.ts';
 import { LIQ_PROFILE_ROWS, binsBetween, captionPlace, dollarPriceOf, levelsInCoins, liqCurves, liqProfile, liqStanding, onTheWay, partsBetween, partsSaid, profileMaxima, rowInCoins, rulerMax, beyondView, seamStats, standingBelow, standingBetween, standingBins, standingSaid, TAKE_DASH, type CurvePoint, type Lane, type LiqLevels, type LiqRow, type LiqParts, type LiqSet, type LiqStanding } from '../liq-levels.ts';
 import { SPLIT_COLUMN_W, captionKeepOut, cornerSpan, laneNames, laneNamesStep, liqColumnWidth, ownScalesOf, pinnedCaptions, placeCaptions, scaleRuns, scalesOfRuns, splitHeadsOf, splitWidth, stripePlan, subColumnsOf, subIndexAt, whyLines, type LaneName, type NamesStep, type Rect, type StripePlan, type Sub, type SubScale } from '../liq-split.ts';
 import { MAP_PLOT_FLOOR } from '../layouts/dock-model.ts';
-import { bubbleHidden, bubbleRadius, printPriceLines, readWhole, topPrints, type Print } from '../prints.ts';
+import { bubbleHidden, bubbleRadius, capPerCandle, markScale, perCandle, printPriceLines, readWhole, topPrints, type Print } from '../prints.ts';
 import { FlowLink, isPrint, paintLinked, type LinkedMark } from './flow-link.ts';
 import { plotKey, rowGrow, RowPicture, RowPlaces, rowRadius } from './row-marks.ts';
 import { ROW_MAX, RowReads, type RowOrders } from '../cvd/row-reads.ts';
@@ -59,7 +59,7 @@ import { flowIds, flowLoadIds, instrumentShown, liquidationIds, mapVenues, oiFlo
 import { aggregateIds } from '../cvd/model.ts';
 import { resolvePicks } from '../market-choice.ts';
 import { bigMarks, bigOff, brokenAt, iconsOf, markLines, markSize, marksCoins, sameMarks, type AbsorptionMark, type MarkIcon } from '../absorption.ts';
-import { diamondRadius, liquidationCoins, liquidationHidden, liquidationLines, type Liquidation } from '../liquidations.ts';
+import { DIAMOND_MIN_R, diamondRadius, liquidationCoins, liquidationHidden, liquidationLines, type Liquidation } from '../liquidations.ts';
 import { venueLabel } from '../venues.ts';
 import { CellSlot, cellKey, describeSources, type CellAnswer } from '../cell-sources.ts';
 import { anomalies, type Anomalies } from '../anomaly.ts';
@@ -108,7 +108,7 @@ import { TakerRows } from '../measures/taker-rows.ts';
 import { findWalls, restingIn, WallTracker } from '../keywalls/detect.ts';
 import { paintKeyWalls } from '../keywalls/paint.ts';
 import { LEVEL_PRESETS, LEVEL_STEPS, binGrid, findLevels, levelEnd, levelFloor, levelStep, usdShort, type LevelGrid, type LevelLine } from '../levels/detect.ts';
-import { detectSignals, type Signal } from '../signals/detect.ts';
+import { detectSignals, flowSource, type Signal } from '../signals/detect.ts';
 import { signalsOn } from '../signals/state.ts';
 import { chartNewsOn, newsFor } from '../signals/news.ts';
 import { penStrokes, pickPen, penPicked, clearPen } from '../draw/pen.ts';
@@ -290,6 +290,9 @@ let PANE_W = Infinity;
  * side's colour (Karl, 2026-11-01: on a phone the two columns left the map too little room, and the liquidation levels are the more useful).
  */
 export const PROFILE_STRIP_W = 16;
+/** Whether the book profile is that strip beside the liquidation column: on a phone, and on a pane under 800 px (a tablet upright), where the two
+ * columns took half the width from the candles (2026-12-21). */
+export const bookAsStrip = (compact: boolean, paneW: number): boolean => compact || paneW < 800;
 export function setCompactGutters(compact: boolean, paneW = Infinity): void {
   COMPACT = compact; PANE_W = paneW;
   AXIS_W = Math.max(compact ? 58 : 64, axisNeed()); PROFILE_W = compact ? 84 : 128; TRADED_W = compact ? 0 : 96;
@@ -429,7 +432,7 @@ export function stripeLanesOf(state: AppState, view: LiqView, width: number): { 
   return { plan: stripePlan(pair, width, { alone: alone && viewKey(alone) !== viewKey(view) ? alone : null, takesGroup: view.group }), pair };
 }
 /** The width the book profile takes: its column, the strip in a compact map beside the liquidation column (`PROFILE_STRIP_W`), or 0. */
-export function profileColumnW(state: AppState): number { return !state.show.profile ? 0 : COMPACT && liqColumnShown(state) ? PROFILE_STRIP_W : PROFILE_W; }
+export function profileColumnW(state: AppState): number { return !state.show.profile ? 0 : bookAsStrip(COMPACT, PANE_W) && liqColumnShown(state) ? PROFILE_STRIP_W : PROFILE_W; }
 /**
  * Where the profile column's Mirror box stands, for a map `pw` × `ph` (Karl, 2026-11-20: "it should pop up right besides the column that I'm
  * actually hovering over"): pointing at the profile column's left edge (`x`) and kept left of it, so over the liquidation column where that
@@ -475,7 +478,7 @@ export function gutterAt(paneW: number, state: AppState): number {
   const compact = paneW < COMPACT_PANE, axis = Math.max(compact ? 58 : 64, axisNeed()), profile = compact ? 84 : 128, traded = compact ? 0 : 96;
   const fit = traded > 0 ? Math.max(1, Math.floor((paneW / 2 - axis - profile) / traded)) : 0;
   const liq = liqColumnShown(state);
-  const book = !state.show.profile ? 0 : compact && liq ? PROFILE_STRIP_W : profile;
+  const book = !state.show.profile ? 0 : bookAsStrip(compact, paneW) && liq ? PROFILE_STRIP_W : profile;
   const sides = state.show.traded && fit > 0 ? arrangeSides(state.traded.placements, fit) : NO_SIDES, rest = axis + book + (sides.right.length + sides.left.length) * traded;
   // The liquidation column by the frame's own rule (`liqColumnW`), at this width: a split only where the plot keeps the floor.
   const liqW = liqColumnWidth({ shown: liq, compact, strip: PROFILE_STRIP_W, column: profile, split: splitAsked(state), plotUnsplit: paneW - rest - profile, floor: MAP_PLOT_FLOOR });
@@ -2996,8 +2999,9 @@ export class HeatPane {
     const c = hovered ?? (rows ? rows[rows.length - 1] : state.candles[state.candles.length - 1]);
     const name = state.marketId.replace(':', ' · ');
     const borrowed = state.seriesInstrument && state.seriesInstrument !== state.marketId ? `  ·  ${t('candles from {instrument}', { instrument: state.seriesInstrument.replace(':', ' · ') })}` : '';
-    const zoomed = zoom ? `  ·  ${t('zoomed out: {timeframe} candles', { timeframe: priceTimeframeName(zoom) })}` : '';
-    const title = `${name}  ${state.timeframe}${borrowed}${zoomed}`;
+    // The length drawn comes first (2026-12-21: "1h" stood over 4h candles, with the 4h in small print after it).
+    const length = zoom ? t('{drawn} candles (chart set to {chart})', { drawn: priceTimeframeName(zoom), chart: priceTimeframeName(tf) }) : state.timeframe;
+    const title = `${name}  ${length}${borrowed}`;
     // On a phone the plate has to fit the plot beside a narrow profile: whole prices, and the volume on the title's line.
     const phone = this.plotW < NARROW_PLOT, px = (value: number): string => phone && value >= 1000 ? fmtPrice(value, 1) : fmtPrice(value);
     let detail = '', tail = '', up = true;
@@ -3015,9 +3019,11 @@ export class HeatPane {
     }
     // A translucent plate keeps the text readable over bright heat.
     // The map's corner tools (Go to, Select, Recenter) lie over the top right of the plot: the text ends before them (with an ellipsis) instead of running under them.
-    const corner = this.root.querySelector<HTMLElement>('.map-tools'), beside = corner ? this.#toolsRight(this.plotW) - corner.offsetWidth - 20 : this.plotW - 20;
+    const corner = this.root.querySelector<HTMLElement>('.map-tools'), shown = corner !== null && corner.offsetWidth > 0,
+      // A phone's Draw key stands there in the row's place.
+      drawKey = shown ? null : this.#cornerTools(this.plotW), beside = shown ? this.#toolsRight(this.plotW) - corner.offsetWidth - 20 : drawKey ? drawKey.x0 - 20 : this.plotW - 20;
     // Where even their drawings alone leave the legend too little room beside them (a narrow map), it stands under them instead, as wide as the plot.
-    const stacked = corner !== null && corner.offsetWidth > 0 && beside < LEGEND_MIN_BESIDE_PX, room = stacked ? this.plotW - 20 : Math.max(160, beside);
+    const stacked = shown && beside < LEGEND_MIN_BESIDE_PX, room = stacked ? this.plotW - 20 : Math.max(160, beside);
     const dy = stacked && corner ? Math.max(0, corner.offsetTop + corner.offsetHeight + 4 - (ctx.canvas as HTMLCanvasElement).offsetTop - 6) : 0;
     ctx.font = '11px ui-sans-serif, system-ui, sans-serif';
     const wide = (text: string): number => ctx.measureText(text).width, tailW = tail ? wide(tail) + 10 : 0;
@@ -3028,7 +3034,9 @@ export class HeatPane {
     let detail2 = '';
     if (detailNatural > room && cut > 0) { detail2 = fitText(wide, detail.slice(cut + 2), room); detail = detail.slice(0, cut); }
     detail = fitText(wide, detail, room);
-    const extra = [phone && borrowed ? borrowed.replace(/^\s*·\s*/, '') : '', this.#overviewLegend(state)].filter(Boolean).join('  ·  ');
+    // A narrow plot's title has room for the drawn length alone (`shortTitle`): what the chart is set to stands under the prices.
+    const shortTitle = `${name}  ${zoom ? priceTimeframeName(zoom) : length}`;
+    const extra = [phone && zoom ? length : '', phone && borrowed ? borrowed.replace(/^\s*·\s*/, '') : '', this.#overviewLegend(state)].filter(Boolean).join('  ·  ');
     const note = fitText(wide, extra, room), noteW = note ? wide(note) : 0, detailW = Math.max(detail ? wide(detail) : 0, detail2 ? wide(detail2) : 0);
     // The scripts drawn on the map, a line each under the candle's: a swatch of its colour, its name, its buttons right after the name
     // (where they stay whatever the values beside them, so they do not move from under a pointer coming to them), then its values at this
@@ -3065,9 +3073,9 @@ export class HeatPane {
     // for the line that counts those left out.
     const tables = this.#legendTables(namesOnly || switchedOff('scripttables') ? [] : listed, room, listed.length > 1, this.plotH - dy - depthTop - 14 * depthLines.length - 21), moreTables = tables.missing ? tn(tables.missing, '+{n} more table', '+{n} more tables') : '';
     ctx.font = '600 12px ui-sans-serif, system-ui, sans-serif';
-    const shownTitle = fitText(wide, phone ? `${name}  ${state.timeframe}` : title, Math.max(0, room - tailW - foldW)), titleW = wide(shownTitle);
+    const shownTitle = fitText(wide, phone ? shortTitle : title, Math.max(0, room - tailW - foldW)), titleW = wide(shownTitle);
     // The room the legend wants beside the corner tools, in steps (a candle's figures a pixel wider must not judge the tools again).
-    this.#legendNeed = Math.min(LEGEND_NEED_PX, Math.ceil(Math.max(detailNatural, wide(phone ? `${name}  ${state.timeframe}` : title) + tailW + foldW) / 16) * 16);
+    this.#legendNeed = Math.min(LEGEND_NEED_PX, Math.ceil(Math.max(detailNatural, wide(phone ? shortTitle : title) + tailW + foldW) / 16) * 16);
     const plateW = Math.max(titleW + tailW + foldW, detailW, noteW, scriptsW, depthW, positions ? positions.width : 0) + 14, plateH = textH + positionsH + namesH + 14 * depthLines.length;
     // The tables stand on a plate of their own width joined under it, so they hide no more of the map than they need.
     const tablesW = Math.max(tables.width, moreTables ? wide(moreTables) : 0), tablesH = tables.height + (moreTables ? 14 + (tables.height ? 0 : 4) : 0);
@@ -4130,12 +4138,14 @@ export class HeatPane {
    * starts and ends on, its prices and the count. A print up to a pixel beyond either edge may be drawn, as far in as its bubble reaches. A
    * replay moves its right edge every frame (the replay's moment): it asks afresh.
    */
+  /** How much of their full size the bubbles and diamonds take: less where the candles are thin, so they mark a candle and do not cover its neighbours. */
+  #markSize(state: AppState): number { return markScale((TIMEFRAMES[state.timeframe] ?? 3_600_000) / (this.view.t1 - this.view.t0) * this.plotW); }
   #printsInView<T extends { t: number; price: number; usd: number }>(held: { key: string; list: T[] }, book: { readonly items: T[]; readonly version: number }, filters: string, pw: number, limit: number, hidden: (p: T) => boolean): T[] {
-    const v = this.view;
-    if (replaying()) return topPrints(book.items, v.t0, Math.min(v.t1, pageNow()), v.p0, v.p1, limit, hidden);
+    const v = this.view, tf = TIMEFRAMES[this.store.state.timeframe] ?? 3_600_000, most = perCandle((tf / (v.t1 - v.t0)) * pw);
+    if (replaying()) return capPerCandle(topPrints(book.items, v.t0, Math.min(v.t1, pageNow()), v.p0, v.p1, limit, hidden), tf, most);
     const px = (v.t1 - v.t0) / pw, i0 = Math.floor(v.t0 / px), i1 = Math.ceil(v.t1 / px);
-    const key = `${book.version}|${filters}|${px}|${i0}|${i1}|${v.p0}|${v.p1}|${limit}`;
-    if (held.key !== key) { held.list = topPrints(book.items, i0 * px, i1 * px, v.p0, v.p1, limit, hidden); held.key = key; }
+    const key = `${book.version}|${filters}|${px}|${i0}|${i1}|${v.p0}|${v.p1}|${limit}|${tf}|${most}`;
+    if (held.key !== key) { held.list = capPerCandle(topPrints(book.items, i0 * px, i1 * px, v.p0, v.p1, limit, hidden), tf, most); held.key = key; }
     return held.list;
   }
 
@@ -4209,7 +4219,7 @@ export class HeatPane {
     if (!bar?.row) this.#slices.leave();
     const grow = rowGrow((v.t1 - v.t0) / pw);
     // Against the largest bubble drawn; with none drawn on one scale for the coin, so a bar or a row of small orders is not drawn as one of large ones.
-    const radius = (usd: number, largest: number): number => bubbleRadius(usd, Math.max(this.#bubbleMax || scaledUsd(FULL_BUBBLE_USD), largest)) * s.scale;
+    const radius = (usd: number, largest: number): number => bubbleRadius(usd, Math.max(this.#bubbleMax || scaledUsd(FULL_BUBBLE_USD), largest)) * s.scale * this.#markSize(state);
     this.#link.find({
       pick: bar && (bar.row || bar.to <= until) ? bar : null, // a replay moved back past the bar: the pane lets go of it at its own drawing, after this one
       drawn: pick => of(pick) ? this.#diamonds : this.#bubbles,
@@ -4220,7 +4230,7 @@ export class HeatPane {
       place: (_, item, largest) => {
         const x = v.xOf(item.t, pw), y = v.yOf(item.price, ph);
         if (x < 0 || x > pw || y < 0 || y > ph || item.t >= until) return null;
-        return { x, y, r: isPrint(item) ? radius(item.usd, largest) : diamondRadius(item.usd, Math.max(this.#diamondMax, largest)) * l.scale };
+        return { x, y, r: isPrint(item) ? radius(item.usd, largest) : Math.max(DIAMOND_MIN_R, diamondRadius(item.usd, Math.max(this.#diamondMax, largest)) * this.#markSize(state)) * l.scale };
       },
       hidden: pick => {
         if (!of(pick)) return null;
@@ -4289,9 +4299,9 @@ export class HeatPane {
     if (!visible.length) return;
     const whale = scaledUsd(state.sounds.tiers[2]?.usd ?? 400_000);
     ctx.save();
-    const ordered = [...visible].sort((a, b) => a.usd - b.usd), largest = this.#bubbleMax = ordered[ordered.length - 1]!.usd;
+    const ordered = [...visible].sort((a, b) => a.usd - b.usd), largest = this.#bubbleMax = ordered[ordered.length - 1]!.usd, slim = this.#markSize(state);
     for (const print of ordered) {
-      const x = v.xOf(print.t, pw), y = v.yOf(print.price, ph), r = bubbleRadius(print.usd, largest) * s.scale;
+      const x = v.xOf(print.t, pw), y = v.yOf(print.price, ph), r = bubbleRadius(print.usd, largest) * s.scale * slim;
       if (x < -r || x > pw + r) continue;
       this.#bubbles.push({ x, y, r, print });
     }
@@ -6975,7 +6985,7 @@ export class HeatPane {
    * the live edge says how long it has held. Where the candles met a bar, a node in its colour. A read of the book, nothing predicted.
    */
   #bandCache: { key: string; runs: BandRun[] } | null = null;
-  #keyBandsOn(state: AppState): boolean { return state.heat.style === 'size' && state.heat.scale === 'walls' && state.heat.bands > 0 && this.#groupsScale === 'walls'; }
+  #keyBandsOn(state: AppState): boolean { return !heatOff() && state.heat.style === 'size' && state.heat.scale === 'walls' && state.heat.bands > 0 && this.#groupsScale === 'walls'; }
   #bandRuns(state: AppState): BandRun[] {
     const g = this.#grid, score = this.#score;
     if (!g || !score || score.length !== g.w * g.h) return [];
@@ -7141,48 +7151,50 @@ export class HeatPane {
 
   /**
    * Order-flow signals (Ryuu, 2026-12-15; signals/detect.ts): delta divergence and exhaustion at swing highs and lows, from the Flow history's
-   * bars (each bar's market buying and selling, all markets of the map). A small marker above a high or below a low with a short tag; worked
-   * out again only when the bars or the candles change.
+   * bars (each bar's market buying and selling, all markets of the map) or the exchange's taker split. A small marker with a short tag on the
+   * candle that confirmed it, and a dotted line back to the high or low it is about; worked out again only when the bars or candles change.
    */
-  #signalCache: { key: string; out: Signal[] } | null = null;
+  #signalCache: { key: string; out: Signal[]; estimated: boolean } | null = null;
+  /** The taker split of the candles drawn, asked for only where the page's own record covers too few of them. */
+  #signalTaker(state: AppState, tf: number, rows: readonly CandleRow[]): Map<number, CandleRow> | null {
+    const bars = this.#sizes.bars; let n = 0;
+    for (const c of rows) if (bars.has(c[0])) n++;
+    return n >= rows.length * 0.7 ? null : this.takerRows(state, tf, rows[0]![0]);
+  }
   #paintSignals(ctx: CanvasRenderingContext2D, state: AppState, pw: number, ph: number): void {
     if (!signalsOn() || document.documentElement.dataset.ryuuOff?.split(' ').includes('signals') || !state.show.candles) return;
     const v = this.view, tf = TIMEFRAMES[state.timeframe] ?? 3_600_000, rows = this.candlesDrawn(state), bars = this.#sizes.bars;
-    if (rows.length < 10 || !bars.size || !(v.t1 > v.t0)) return;
-    const last = rows[rows.length - 1]!, key = `${state.timeframe}|${rows.length}|${rows[0]![0]}|${last[0]}|${last[2]}|${last[3]}|${bars.size}|${this.#sizes.answered?.to ?? 0}`;
+    if (rows.length < 10 || !(v.t1 > v.t0)) return;
+    const taker = this.#signalTaker(state, tf, rows), last = rows[rows.length - 1]!, key = `${state.timeframe}|${rows.length}|${rows[0]![0]}|${last[0]}|${last[2]}|${last[3]}|${bars.size}|${this.#sizes.answered?.to ?? 0}|${taker?.size ?? 0}`;
     if (this.#signalCache?.key !== key) {
       // The last candle is still forming: a swing needs the bars after it, so it is left out.
       const closed = rows.slice(0, -1);
-      // Ryuu (2026-12-17, owner: "only works on lower timeframes, nothing on 1h"): the Flow history's bars exist only where flow was
-      // recorded at this bar size. Where fewer than 70% of the candles have them, every candle's flow is estimated from the candle itself
-      // (its volume in dollars, split by where it closed in its range), so the whole chart is read, on every timeframe, the same way.
-      const real = closed.filter(c => bars.has(c[0]!)).length, proxy = real < closed.length * 0.7;
-      const est = (c: readonly (number | undefined)[]): { buy: number; sell: number } | null => {
-        const [, o, h, l, cl, vol] = c as number[]; if (!(vol! > 0) || !(h! >= l!)) return null;
-        const usdV = vol! * cl!, pos = h! > l! ? (cl! - l!) / (h! - l!) : 0.5, body = h! > l! ? (cl! - o!) / (h! - l!) : 0, buy = usdV * Math.min(1, Math.max(0, 0.5 * pos + 0.25 + 0.25 * body));
-        return { buy, sell: usdV - buy };
-      };
-      const byT = new Map(closed.map(c => [c[0]!, c]));
-      this.#signalCache = { key, out: detectSignals(closed, t => { const b = proxy ? undefined : bars.get(t); if (b) return { buy: b.buyUsd, sell: b.sellUsd }; const c = byT.get(t); return c ? est(c) : null; }) };
+      // Ryuu (2026-12-17, owner: "only works on lower timeframes, nothing on 1h"; 2026-12-21: real figures before estimated ones): see `flowSource`.
+      const source = flowSource(closed, t => { const b = bars.get(t); return b ? { buy: b.buyUsd, sell: b.sellUsd } : null; }, taker);
+      this.#signalCache = { key, out: detectSignals(closed, source.at), estimated: source.estimated };
     }
     const p = this.#palette;
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, pw, ph); ctx.clip();
     ctx.font = '600 9px ui-sans-serif, system-ui, sans-serif'; ctx.textAlign = 'center';
     // Ryuu (2026-12-17, owner: the labels ran into each other): two signals on one candle's side stack, 14 px apart, never on top of each other.
     const stacked = new Map<string, number>();
+    const near = this.#signalCache.estimated ? '≈ ' : '', edge = new Map(rows.map(c => [c[0], c]));
     for (const s of this.#signalCache.out) {
-      if (s.t + tf < v.t0 || s.t > v.t1) continue;
-      const top = s.kind === 'div-bear' || s.kind === 'exh-top', slot = `${s.t}|${top ? 1 : 0}`, k = stacked.get(slot) ?? 0;
+      if (s.at + tf < v.t0 || s.t > v.t1) continue;
+      const top = s.kind === 'div-bear' || s.kind === 'exh-top', slot = `${s.at}|${top ? 1 : 0}`, k = stacked.get(slot) ?? 0;
       stacked.set(slot, k + 1);
-      const x = v.xOf(s.t + tf / 2, pw), y = v.yOf(s.price, ph) + (top ? -12 - k * 14 : 12 + k * 14);
+      // On the candle that confirmed it, clear of that candle; a dotted line runs back to the high or low.
+      const own = edge.get(s.at), from = v.yOf(s.price, ph), clear = own ? v.yOf(top ? own[2] : own[3], ph) : from;
+      const x = v.xOf(s.at + tf / 2, pw), y = clear + (top ? -12 - k * 14 : 12 + k * 14);
       const colour = top ? p.ask : p.bid, div = s.kind === 'div-bear' || s.kind === 'div-bull';
+      ctx.globalAlpha = 0.6; ctx.strokeStyle = colour; ctx.lineWidth = 1; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(v.xOf(s.t + tf / 2, pw), from); ctx.lineTo(x, y); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
       ctx.fillStyle = colour; ctx.strokeStyle = p.dark ? '#050709' : '#ffffff'; ctx.lineWidth = 1.5;
       ctx.beginPath();
       if (div) { ctx.moveTo(x, y + (top ? 4 : -4)); ctx.lineTo(x - 4, y + (top ? -3 : 3)); ctx.lineTo(x + 4, y + (top ? -3 : 3)); }
       else { ctx.moveTo(x, y - 4); ctx.lineTo(x + 4, y); ctx.lineTo(x, y + 4); ctx.lineTo(x - 4, y); }
       ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.textBaseline = top ? 'bottom' : 'top';
-      ctx.fillText(div ? t('Δ div') : t('Exh'), x, y + (top ? -5 : 5));
+      ctx.fillText(near + (div ? t('Δ div') : t('Exh')), x, y + (top ? -5 : 5));
     }
     ctx.restore();
   }
@@ -7365,10 +7377,10 @@ export class HeatPane {
     const hidden = (l: Liquidation): boolean => liquidationHidden(l, s) || !shown(l.id);
     const visible = this.#printsInView(this.#liquidationsHeld, this.hub.liquidations, `${scaledUsd(s.minUsd)}|${s.side}|${shownKey(state)}`, pw, Math.max(30, Math.min(300, Math.round(pw / 10))), hidden);
     if (!visible.length) return;
-    const ordered = [...visible].sort((a, b) => a.usd - b.usd), largest = this.#diamondMax = ordered[ordered.length - 1]!.usd, edge = p.dark ? '#ffffff' : '#14171c', back = this.#dim;
+    const ordered = [...visible].sort((a, b) => a.usd - b.usd), largest = this.#diamondMax = ordered[ordered.length - 1]!.usd, slim = this.#markSize(state), edge = p.dark ? '#ffffff' : '#14171c', back = this.#dim;
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, pw, ph); ctx.clip();
     for (const l of ordered) {
-      const x = v.xOf(l.t, pw), y = v.yOf(l.price, ph), r = diamondRadius(l.usd, largest) * s.scale;
+      const x = v.xOf(l.t, pw), y = v.yOf(l.price, ph), r = Math.max(DIAMOND_MIN_R, diamondRadius(l.usd, largest) * slim) * s.scale;
       if (x < -r || x > pw + r) continue;
       ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath();
       ctx.globalAlpha = 0.8 * back; ctx.fillStyle = l.side === 'long' ? p.ask : p.bid; ctx.fill();

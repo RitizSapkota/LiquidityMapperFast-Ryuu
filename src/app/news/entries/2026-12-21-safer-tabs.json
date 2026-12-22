@@ -1,0 +1,19 @@
+{
+ "id": "2026-12-21-safer-tabs",
+ "date": "2026-12-21",
+ "kind": "fixed",
+ "text": {
+  "en": "Opening a workspace can now be undone, with your tabs, drawings and alerts. Two windows no longer overwrite each other's tabs, and the backup holds tabs, workspaces and the watchlist. Alerts reached while the PC slept say so. The calendar knows CME crypto futures trade 24/7. Not financial advice.",
+  "de": "Das Öffnen eines Arbeitsbereichs lässt sich rückgängig machen, samt Tabs, Zeichnungen und Alarmen. Zwei Fenster überschreiben sich nicht mehr; die Sicherung enthält Tabs, Arbeitsbereiche und Watchlist. Im Schlaf des PCs erreichte Alarme werden gemeldet. CME-Krypto-Futures: 24/7. Keine Finanzberatung.",
+  "es": "Abrir un espacio de trabajo se puede deshacer, con pestañas, dibujos y alertas. Dos ventanas ya no se sobrescriben, y la copia de seguridad incluye pestañas, espacios y watchlist. Se avisa de las alertas alcanzadas con el PC dormido. Calendario: futuros cripto CME 24/7. No es asesoramiento financiero.",
+  "fr": "Ouvrir un espace de travail peut être annulé, avec onglets, dessins et alertes. Deux fenêtres ne s’écrasent plus ; la sauvegarde contient onglets, espaces et watchlist. Les alertes atteintes pendant la veille du PC sont signalées. Calendrier : futures crypto CME 24/7. Pas un conseil financier.",
+  "it": "Aprire uno spazio di lavoro si può annullare, con schede, disegni e avvisi. Due finestre non si sovrascrivono più e il backup contiene schede, spazi e watchlist. Gli avvisi raggiunti a PC in sospensione vengono segnalati. Calendario: futures cripto CME 24/7. Non è consulenza finanziaria.",
+  "pt": "Abrir um espaço de trabalho pode ser anulado, com separadores, desenhos e alertas. Duas janelas já não se sobrepõem, e a cópia de segurança inclui separadores, espaços e watchlist. Alertas atingidos com o PC em suspensão são indicados. Futuros cripto da CME: 24/7. Não é aconselhamento financeiro.",
+  "tr": "Bir çalışma alanını açmak sekmeler, çizimler ve alarmlarla birlikte geri alınabilir. İki pencere artık birbirinin üzerine yazmaz; yedek sekmeleri, alanları ve izleme listesini içerir. Bilgisayar uykudayken ulaşılan alarmlar bildirilir. CME kripto vadelileri 7/24. Finansal tavsiye değildir.",
+  "ru": "Открытие рабочего пространства можно отменить вместе с вкладками, рисунками и оповещениями. Два окна больше не затирают друг друга, а копия хранит вкладки, пространства и список. Об оповещениях, сработавших во сне ПК, сообщается. Криптофьючерсы CME: 24/7. Не финансовая рекомендация.",
+  "uk": "Відкриття робочого простору можна скасувати разом із вкладками, малюнками й сповіщеннями. Два вікна більше не затирають одне одного, а копія містить вкладки, простори та список. Про сповіщення, досягнуті під час сну ПК, повідомляється. Криптоф’ючерси CME: 24/7. Не є фінансовою порадою.",
+  "ja": "ワークスペースを開く操作を、タブ・描画・アラートごと元に戻せます。2つのウィンドウが互いを上書きせず、バックアップにタブ、ワークスペース、ウォッチリストも入ります。スリープ中に届いたアラートも通知。CME 暗号先物は24時間365日。投資助言ではありません。",
+  "ko": "작업 공간 열기를 탭, 그림, 알림과 함께 되돌릴 수 있습니다. 두 창이 서로 덮어쓰지 않고, 백업에 탭, 작업 공간, 관심 목록이 들어갑니다. PC 절전 중 도달한 알림도 알려 줍니다. CME 암호화폐 선물은 연중무휴 24시간. 투자 조언이 아닙니다.",
+  "zh": "打开工作区现在可以撤销，连同标签页、绘图和提醒。两个窗口不再互相覆盖，备份包含标签页、工作区和自选列表。电脑休眠期间到达的提醒会告知。日历已更新：CME 加密期货全天候交易。不构成投资建议。"
+ }
+}

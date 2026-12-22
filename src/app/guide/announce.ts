@@ -1,3 +1,4 @@
+import { siteAnswer } from './shared-calls.ts';
 import { el } from '../dom.ts';
 
 /**
@@ -52,9 +53,8 @@ function show(a: SiteAnswer['announce']): void {
 }
 
 async function check(): Promise<void> {
-  const r = await fetch('/api/site').catch(() => null);
-  if (!r?.ok) return;
-  const site = await r.json() as SiteAnswer;
+  const site = await siteAnswer<SiteAnswer>().catch(() => null);
+  if (!site) return;
   applyFlags(site.flags);
   show(site.announce);
 }

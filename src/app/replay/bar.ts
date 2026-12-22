@@ -5,7 +5,7 @@ import { helpButton } from '../help.ts';
 import { switchedOff } from '../guide/announce.ts';
 import { formatDateTime, parseDateTime } from '../price-line.ts';
 import type { Store } from '../store.ts';
-import { REPLAY_SPEEDS, caughtUp, delayed, pageNow, pauseReplay, playReplay, replayView, replaying, seekReplay, setReplaySpeed, startReplay, stepReplay, stopReplay, type ReplaySpeed } from './clock.ts';
+import { REPLAY_SPEEDS, caughtUp, delayed, pageNow, pauseReplay, playReplay, replayView, replaying, seekReplay, seekTo, setReplaySpeed, startReplay, stepReplay, stopReplay, type ReplaySpeed } from './clock.ts';
 import { availChips, gapLines } from './avail.ts';
 import { PRACTICE_FEE, emptyBook, flatten, rewind, summary, trade, type PracticeBook, type PracticeSide } from './practice.ts';
 
@@ -140,6 +140,12 @@ export class ReplayBar {
     });
   }
   #autoPaused = false;
+  /**
+   * The earliest moment anything was held at any time in this replay. What the chart holds changes with the timeframe (500 candles of 1m reach
+   * back hours, of 1h weeks), and a replay started further back is not to be moved on by it (review 2026-12-21).
+   */
+  #low = Infinity;
+  #floor(): number { this.#low = Math.min(this.#low, this.host.floor() ?? Infinity); return this.#low === Infinity ? -Infinity : this.#low; }
 
   /** A replay of the person's own runs (the free chart's delay alone is not one to control). */
   #own(): boolean { return ownReplay(); }
@@ -150,6 +156,7 @@ export class ReplayBar {
     // A new replay is a new practice sheet; from inside a replay, the sheet goes back to the new start (later trades taken back).
     this.#book = this.#own() ? rewind(this.#book, from) : emptyBook();
     startReplay(from, speed);
+    this.#low = Math.min(from, this.host.floor() ?? Infinity);
     this.host.files?.start(from);
     window.clearInterval(this.#noteTimer); this.#noteTimer = window.setInterval(() => this.#filesTick(), 500);
     this.host.placeAt(from);
@@ -178,6 +185,7 @@ export class ReplayBar {
         row(t('Footprint, CVD and delta:'), switchedOff('replayfiles') ? t('every venue for the hours we recorded (up to the last 48 hours); none before that.') : t('every venue for the hours we recorded (up to the last 48 hours). For any older date, Binance coins only, from Binance\'s free daily trade files; a day\'s file comes out the next morning (UTC). Other venues have only the hours we recorded.')),
         row(t('Heatmap:'), t('only where our recorder ran. Before that, or in a gap, the map is blank and says so.')),
         row(t('Order book ladder (DOM):'), t('cannot be replayed, nor can the profile column and the dot rows above the flow column.')),
+        row(t('Tape:'), t('does not follow the replay. It always shows live orders.')),
         // Practice is one of the replay tools the Office switch `flag_replaypro` hides: not named where its button is not shown (Tester, 2026-12-20).
         ...(replayPro() ? [row(t('Practice trades:'), t('pretend. A 0.05% fee per fill to start; nothing is sent to an exchange and nothing is saved.'))] : []),
         row(t('Sounds and alerts:'), t('off during a replay.'))),
@@ -214,7 +222,7 @@ export class ReplayBar {
   /** One candle on or back, paused there (bar by bar). Going back takes back the practice fills after the new moment. */
   step(dir: 1 | -1): void {
     if (!this.#own()) return;
-    const to = stepReplay(this.host.tf(), dir, this.host.floor() ?? -Infinity);
+    const to = stepReplay(this.host.tf(), dir, this.#floor());
     if (to === null) return;
     if (dir < 0) this.#book = rewind(this.#book, to);
     this.#sync(); this.host.redraw();
@@ -223,7 +231,7 @@ export class ReplayBar {
   /** Jump to `at` (never before what is held nor after now), paused or playing as it was. */
   seek(at: number): void {
     if (!this.#own()) return;
-    seekReplay(Math.max(this.host.floor() ?? -Infinity, at));
+    seekReplay(seekTo(at, pageNow(), this.#floor()));
     this.host.files?.seek(pageNow());
     this.#book = rewind(this.#book, pageNow());
     this.host.placeAt(pageNow());

@@ -1,4 +1,4 @@
-import type { VenueStatus } from '../shared/engine.ts';
+import type { FeedTimes, VenueStatus } from '../shared/engine.ts';
 import type { FlowFrame } from '../shared/flow.ts';
 import { checkTape } from '../shared/tape.ts';
 import { TIMEFRAMES } from '../shared/series.ts';
@@ -79,14 +79,17 @@ function detailText(detail: string): string {
 
 function statusText(venue: VenueStatus): string {
   switch (venue.state) {
-    case 'live': return venue.detail ? t('live — {detail}', { detail: detailText(venue.detail) }) : t('live');
+    case 'live': {
+      const said = [...(venue.detail ? [detailText(venue.detail)] : []), ...(venue.trades === 'reconnecting' ? [t('trades reconnecting')] : [])];
+      return said.length ? t('live — {detail}', { detail: said.join(', ') }) : t('live');
+    }
     case 'connecting': return t('connecting…');
     case 'off': return t('off');
     case 'blocked': return BLOCKED_TEXT;
     case 'error': return venue.detail || t('connection failed');
   }
 }
-export const toEntry = (venue: VenueStatus): VenueEntry => ({ id: venue.id, name: venue.name, supported: venue.listed, recommended: venue.recommended, selected: venue.selected, status: venue.listed ? statusText(venue) : t('does not list this coin'), state: venue.state });
+export const toEntry = (venue: VenueStatus): VenueEntry => ({ id: venue.id, name: venue.name, supported: venue.listed, recommended: venue.recommended, selected: venue.selected, status: venue.listed ? statusText(venue) : t('does not list this coin'), state: venue.state, ...(venue.trades ? { trades: venue.trades } : {}) });
 
 /**
  * The exchanges straight from this browser: the engine runs in a worker (`browser/feeds.worker.ts`) and this class is the page's side of
@@ -107,6 +110,7 @@ export class BrowserSource implements DataSource, VenueControl {
   #statusKnown: Promise<void>;
   #levels: LevelsFrame | null = null;
   #tick: TickMessage | null = null;
+  #feeds: FeedTimes[] | null = null;
   #waited = false;
   /** The minute a quick start (`bootstrap`) said the recording begins, for every market that has not said so of its own yet. */
   #since = 0;
@@ -200,6 +204,7 @@ export class BrowserSource implements DataSource, VenueControl {
           this.#tick = { t: 'tick', price: tick.price, instrumentId: tick.instrumentId, asOf: tick.asOf, candles: tick.candles, prices: tick.prices };
           this.#handlers?.onTick(this.#tick); break;
         }
+        case 'feeds': this.#feeds = message.feeds; this.#handlers?.onFeeds?.(message.feeds); break;
         case 'prints': this.#handlers?.onPrints(message.items.map(toWire)); break;
         case 'liquidations': this.#handlers?.onLiquidations?.(message.items.map(liquidationWire)); break;
         case 'flow': this.#handlers?.onFlow?.(message.items); break;
@@ -305,6 +310,7 @@ export class BrowserSource implements DataSource, VenueControl {
       handlers.onOpen();
       if (this.#levels) handlers.onLevels(this.#levels);
       if (this.#tick) handlers.onTick(this.#tick);
+      if (this.#feeds) handlers.onFeeds?.(this.#feeds);
       if (this.#historyIn) handlers.onHistory?.();
     });
     return { close: () => { if (this.#handlers === handlers) this.#handlers = null; }, tape: on => { this.#tapeOn = on; } };

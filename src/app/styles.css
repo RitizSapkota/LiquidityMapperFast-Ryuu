@@ -194,6 +194,8 @@ html[data-frame="textmode"] .toolbar.cockpit .led-btn::before { left: 5px; }
    taller than the window (four optional panes on a short screen) paints beyond its own box, and the bar must stay readable. */
 .statusbar { position: relative; z-index: 6; display: none; align-items: center; gap: 4px 16px; min-height: 24px; padding: 2px 12px; border-top: 1px solid var(--line); background: var(--panel); font-size: 11px; color: var(--muted); }
 html[data-layout="desktop"] .statusbar { display: flex; }
+/* A tablet upright: the buttons at the end were wider than the bar, so the last was cut off. The theme's button keeps its colours alone. */
+@media (max-width: 860px) { .statusbar { gap: 4px 8px; } .statusbar .theme-btn > span:not(.swatch) { display: none; } }
 .statusbar .spacer { flex: 1; min-width: 0; }
 /* Ryuu (2026-12-21): on a short bar (a tablet held upright) the words cut to nothing kept their gaps, and the last button ran off the screen. */
 @media (max-width: 900px) {
@@ -234,18 +236,6 @@ html[data-layout="desktop"] .statusbar { display: flex; }
 .news-btn { position: relative; }
 .news-btn[data-unseen]::after { content: ""; position: absolute; top: 2px; right: 1px; width: 5px; height: 5px; border-radius: 50%; background: var(--ui); pointer-events: none; }
 .statusbar .status-controls .led-btn::before { left: 6px; }
-/* The status bar's first buttons, Run locally (run-local/button.ts, a drawn terminal) and Connect AI (ai-connect/button.ts, a drawn plug): each
-   with its word, or the mark alone where the bar is too short for the words beside every status word at its longest (status-leads.ts, one
-   decision for both, made when the layout changes, never when the data does). A button's name stays its label and tip. */
-:is(.run-local-btn, .connect-ai-btn) { display: inline-flex; align-items: center; gap: 6px; }
-:is(.run-local-btn, .connect-ai-btn)::before {
-  content: ""; flex: none; width: 14px; height: 14px; background: currentColor;
-  -webkit-mask: var(--lead-mark) center / contain no-repeat; mask: var(--lead-mark) center / contain no-repeat;
-}
-.run-local-btn { --lead-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4.5' width='18' height='15' rx='2'/%3E%3Cpath d='M7.5 9.5l3 2.5-3 2.5M13 15h3.5'/%3E%3C/svg%3E"); }
-.connect-ai-btn { --lead-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 2.5V7M15 2.5V7M12 17v4.5'/%3E%3Cpath d='M5.5 7h13v3.5a6.5 6.5 0 0 1-13 0z'/%3E%3C/svg%3E"); }
-:is(.run-local-btn, .connect-ai-btn).glyph { gap: 0; }
-:is(.run-local-btn, .connect-ai-btn).glyph > span { display: none; }
 /* The bar's hidden copy that the buttons are measured on (StatusBar.widest): in the page for the moment of measuring, never painted or read aloud. Each
    word is the widest of its forms, laid over each other in one cell. */
 .statusbar.status-measure { position: fixed; left: 0; top: 0; width: max-content; visibility: hidden; pointer-events: none; }
@@ -382,9 +372,9 @@ html[data-layout="desktop"] .side-head > .pane-tools { position: static; flex: n
 /* The break after the first line (zero high, so the two gaps around it set the first line off from the controls): what the first line does not take starts the next one. */
 html[data-layout="desktop"] .side-head > .side-break { display: block; order: 3; flex: 1 0 100%; height: 0; }
 html[data-layout="desktop"] .side-head > :not(.grip, strong, button.help, .pane-tools, .side-break) { order: 4; }
-html[data-layout] .pane-head :is(.pane-x, .pane-more, .pane-range, .pane-max, .pane-add, .pane-data) { position: relative; width: 20px; height: 20px; min-height: 0; padding: 0; font-size: 0; line-height: 0; color: var(--muted); }
+html[data-layout] :is(.pane-head, .news-col-head) :is(.pane-x, .pane-more, .pane-range, .pane-max, .pane-add, .pane-data) { position: relative; width: 20px; height: 20px; min-height: 0; padding: 0; font-size: 0; line-height: 0; color: var(--muted); }
 html[data-layout] .pane-head .pane-x { --cross: 9px; }
-html[data-layout] .pane-head :is(.pane-x, .pane-more, .pane-range, .pane-max, .pane-add, .pane-data):hover { color: var(--text); }
+html[data-layout] :is(.pane-head, .news-col-head) :is(.pane-x, .pane-more, .pane-range, .pane-max, .pane-add, .pane-data):hover { color: var(--text); }
 /* A pane's Range button (range/tool.ts paneButton) before its menu: the dashed box the map's Select wears; lit in the accent while armed from it or showing its summary. */
 html[data-layout="desktop"] .pane-head.has-tools:has(> .pane-tools > .pane-range) { padding-right: calc(76px + var(--data-room, 0px)); }
 html[data-layout="desktop"] .pane-head.has-tools:has(> .pane-tools > .pane-max) { padding-right: calc(76px + var(--data-room, 0px)); }
@@ -446,6 +436,7 @@ body.pane-dragging, body.pane-dragging * { cursor: grabbing !important; user-sel
 @media (max-width: 640px) { .layout-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* A short message at the foot of the page that goes by itself, with a way back (toast.ts). */
 .toast { position: fixed; left: 50%; bottom: calc(44px + env(safe-area-inset-bottom)); z-index: 400; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; max-width: min(560px, calc(100vw - 24px)); padding: 7px 8px 7px 14px; border: 1px solid var(--text); border-radius: var(--radius); background: var(--text); color: var(--bg); font-size: 13px; line-height: 1.4; box-shadow: 3px 3px 0 var(--shadow); }
+.toast-text { white-space: pre-line; }
 .toast-action { flex: none; padding: 2px 10px; border: 1px solid currentColor; background: transparent; color: inherit; font-weight: 700; }
 .toast-action:hover { background: var(--bg); color: var(--text); border-color: var(--bg); }
 .toast.toast-many { flex-wrap: wrap; row-gap: 6px; }
@@ -461,7 +452,7 @@ html[data-bar="compact"] .toast { bottom: 76px; }
   html[data-layout="desktop"] .pane-head.has-tools:has(> .pane-tools > .pane-add:not([hidden])) { padding-right: calc(108px + var(--data-room, 0px)); }
   html[data-layout="desktop"] .pane-head.has-tools:has(> .pane-tools > .pane-add:not([hidden])):has(> .pane-tools > :is(.pane-range, .pane-max)) { padding-right: calc(140px + var(--data-room, 0px)); }
   html[data-layout="desktop"] .pane-head.has-tools:has(> .pane-tools > .pane-add:not([hidden])):has(> .pane-tools > .pane-range):has(> .pane-tools > .pane-max) { padding-right: calc(172px + var(--data-room, 0px)); }
-  html[data-layout] .pane-head :is(.pane-x, .pane-more, .pane-range, .pane-max, .pane-add, .pane-data) { width: 30px; height: 30px; }
+  html[data-layout] :is(.pane-head, .news-col-head) :is(.pane-x, .pane-more, .pane-range, .pane-max, .pane-add, .pane-data) { width: 30px; height: 30px; }
   html[data-layout] .pane-head .pane-x { --cross: 12px; }
   :is(.pane-more, .pane-range)::before { width: 18px; height: 18px; }
   :is(.pane-max, .pane-add, .pane-data)::before { width: 16px; height: 16px; }
@@ -603,6 +594,8 @@ html[data-layout="desktop"] .side-head > strong.cvd-views { max-width: none; ove
 .tls-row.tls-fresh { animation: tls-flash 650ms ease-out; }
 @media (prefers-reduced-motion: reduce) { .tls-row.tls-fresh { animation: none; } }
 .trades-body { flex: 1 1 auto; min-height: 0; display: flex; }
+.trades-live { flex: none; padding: 5px 8px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--caution, #ffb020) 18%, var(--panel)); color: var(--text); font-size: 12px; font-weight: 700; line-height: 1.3; }
+.trades-live[hidden] { display: none; }
 .trades-wrap { flex: 1 1 auto; min-width: 0; min-height: 0; position: relative; overflow: hidden; }
 .trades-wrap[hidden] { display: none; }
 .trades.wide .trades-blocks { flex: 0 0 367px; }
@@ -760,12 +753,6 @@ pre.fatal { position: fixed; inset: 20px; color: var(--ask); white-space: pre-wr
 .flow-badge[data-state="absorb"] { color: var(--caution); border-color: color-mix(in srgb, var(--caution) 55%, transparent); background: color-mix(in srgb, var(--caution) 10%, transparent); }
 :root[data-palette="desk"] .flow-badge.fb-head { display: none; }
 /* Sprint 4 §2.1: microstructure gauges. */
-.micro-strip { display: inline-flex; gap: 4px; margin-left: 6px; vertical-align: 1px; }
-.micro-chip { padding: 1px 6px; border: 1px solid var(--line); border-radius: 3px; font: 600 10px/14px var(--mono); white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; }
-.micro-chip[data-state="buy"], .micro-chip[data-state="deep"] { color: var(--bid); }
-.micro-chip[data-state="sell"], .micro-chip[data-state="thin"], .micro-chip[data-state="high"] { color: var(--ask); }
-.micro-chip[data-state="elevated"], .micro-chip[data-state="balanced"] { color: var(--caution); }
-@media (max-width: 700px) { .micro-strip { display: none; } }
 .desk-strip .flow-badge { margin: 0; border-radius: 0; align-self: center; }
 html[data-layout^="phone"] .flow-badge.fb-head { display: none; }
 .ladder-depth { flex: none; display: flex; align-items: center; gap: 10px; padding: 2px 6px 3px; border-bottom: 1px solid var(--line); font: 600 10px/14px var(--mono); font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; overflow: hidden; }
@@ -2873,6 +2860,9 @@ html[data-layout="desktop"] .side-col .nw-panel.in-col { right: 24px !important;
 .wlp-tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; padding: 0; border: 0; border-radius: 0; font-size: 10px; line-height: 1.3; }
 .wlp-num { min-width: 0; overflow: hidden; text-align: right; white-space: nowrap; font-family: var(--mono); font-size: 11.5px; }
 .wlp-change.up { color: var(--bid); } .wlp-change.down { color: var(--ask); }
+.wlp-row.old > :not(.wlp-star) { opacity: .5; }
+.wlp-asof { margin: 0; color: var(--caution, #ffb020); font-size: 11px; }
+.wlp-asof[hidden] { display: none; }
 .wlp-empty { margin: 8px 0; color: var(--muted); }
 .wlp-note { margin: 0; color: var(--caution, #ffb020); }
 .wlp-note:empty { display: none; }
@@ -3000,6 +2990,14 @@ html[data-layout^="phone"] .wl-pin { display: none; }
 .delay-notice .dn-in { color: var(--text); border: 1px solid var(--line); }
 .delay-notice .dn-in:hover { background: color-mix(in srgb, var(--text) 7%, transparent); }
 html[data-layout^="phone"] .delay-notice { bottom: 64px; gap: 8px; padding: 5px 6px 5px 10px; }
+/* The open drawing tools stand above the notice, not under it. */
+html[data-layout^="phone"].is-delayed .draw-rail.phone { bottom: 54px; }
+html.is-delayed .toast { bottom: 84px; }
+html[data-layout^="phone"].is-delayed .toast { bottom: 112px; }
+/* A phone's chart bar: the coin whole at its head, then the timeframes and the indicators' mark, all without a swipe. */
+html[data-layout^="phone"] .cc-bar .cc-market { display: contents; }
+html[data-layout^="phone"] .cc-bar .cc-market .coin-btn { order: -1; }
+html[data-layout^="phone"] .cc-bar .cc-ind > span { display: none; }
 html[data-layout^="phone"] .delay-notice .dn-text, html[data-layout^="phone"] .delay-notice .dn-in { display: none; }
 /* The free chart leaves out what shows live prices of its own: the watchlist and the cross-venue strip (delayed.ts). */
 html.is-delayed :is(.wl-tab, .wl-panel, .xstrip-host) { display: none !important; }
@@ -3279,11 +3277,11 @@ html:is([data-layout^="phone"], [data-bar="compact"]) .toolbar .deck-maptools .m
 .dm-btn:hover, .dm-sel:hover { color: var(--text); }
 .dm-cols, .dm-row { display: grid; grid-template-columns: 1fr 1.1fr 1.2fr 1.1fr 1fr .9fr; }
 .dm-cols { color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: 4px; text-align: center; }
-.dm-body { flex: 1 1 auto; min-height: 0; overflow: hidden; display: flex; flex-direction: column; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.dm-body { contain: strict; flex: 1 1 auto; min-height: 0; overflow: hidden; display: flex; flex-direction: column; font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .dm-row { flex: 1 1 0; min-height: 13px; max-height: 20px; border-bottom: 1px solid color-mix(in srgb, var(--line) 45%, transparent); }
 .dm-row > span { position: relative; display: flex; align-items: center; justify-content: center; padding: 0 3px; overflow: hidden; white-space: nowrap; }
-.dm-row > span::before { content: ""; position: absolute; top: 1px; bottom: 1px; width: var(--w, 0%); opacity: .28; }
-.dm-bid::before, .dm-sold::before { right: 0; } .dm-ask::before, .dm-bought::before { left: 0; }
+.dm-row > span::before { content: ""; position: absolute; top: 1px; bottom: 1px; left: 0; right: 0; transform: scaleX(var(--w, 0)); opacity: .28; }
+.dm-bid::before, .dm-sold::before { transform-origin: 100% 50%; } .dm-ask::before, .dm-bought::before { transform-origin: 0 50%; }
 .dm-bid::before { background: var(--bid); } .dm-ask::before { background: var(--ask); }
 .dm-sold::before { background: var(--ask); opacity: .18; } .dm-bought::before { background: var(--bid); opacity: .18; }
 .dm-bid { color: var(--bid); } .dm-ask { color: var(--ask); }
@@ -3292,6 +3290,17 @@ html:is([data-layout^="phone"], [data-bar="compact"]) .toolbar .deck-maptools .m
 .dm-px.last { color: var(--bg); background: #e8b84a; font-weight: 700; }
 .dm-chg.up { color: var(--bid); } .dm-chg.down { color: var(--ask); }
 .dm-foot { margin: 0; color: var(--muted); font-size: 10px; }
+.dm-note { margin: 0; color: var(--text); font-size: 10.5px; line-height: 1.35; }
+.dm-stale > :is(.dm-body, .dm-imb) { opacity: .45; } .dm-stale > .dm-note { color: var(--caution, #ffb020); }
+.dm-off > :is(.dm-body, .dm-cols, .dm-imb) { display: none; }
+.dm-cover { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; padding: 20px; text-align: center; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.dm-cover[hidden], .dm-note[hidden] { display: none; }
+/* Open on a wide screen the ladder stands beside the chart (review 2026-12-21: it covered the price scale); narrower, over it. */
+@media (min-width: 1200px) {
+  html[data-layout="desktop"].dm-open #app { padding-right: 380px; }
+  html[data-layout="desktop"].dm-open .dm-panel { z-index: 59; box-shadow: none; }
+  html[data-layout="desktop"].dm-open :is(.tw-tab, .wl-tab, .ct-tab):not(.on) { right: 380px; }
+}
 :root[data-ryuu-off~="dom"] :is(.dm-tab, .dm-panel), :root[data-access="delayed"] :is(.dm-tab, .dm-panel) { display: none !important; }
 html[data-layout^="phone"] .dm-tab { min-height: 44px; }
 @media (max-width: 700px) { .dm-tab { top: auto; bottom: 420px; transform: none; } .dm-tab.on { right: 92vw; } .dm-panel { width: 92vw; } }
@@ -3464,7 +3473,7 @@ html[data-layout="desktop"] .pane.ladder > .pane-head > .fit-cells:not(.fit-meas
 .pane.ladder > .ladder-legend::-webkit-scrollbar { display: none; }
 /* Ryuu (2026-12-17, owner: "make DOM more visual and animated, like our order book"): bars that glide, walls lit, flashes when size is
    stacked or pulled and when a trade hits a row, the last price pulsing, and the bid / ask balance on top. Theme variables only. */
-.dm-row > span::before { opacity: .38; transition: width .28s ease-out; border-radius: 1px; }
+.dm-row > span::before { opacity: .38; transition: transform .28s ease-out; border-radius: 1px; }
 .dm-bid::before { background: linear-gradient(to left, var(--bid), color-mix(in srgb, var(--bid) 35%, transparent)); }
 .dm-ask::before { background: linear-gradient(to right, var(--ask), color-mix(in srgb, var(--ask) 35%, transparent)); }
 .dm-row { transition: background .3s; }
@@ -3475,40 +3484,39 @@ html[data-layout="desktop"] .pane.ladder > .pane-head > .fit-cells:not(.fit-meas
 .dm-row.spread > .dm-px { color: var(--text); background: color-mix(in srgb, var(--ui) 10%, transparent); }
 .dm-px.last { animation: dm-pulse 1.6s ease-in-out infinite; box-shadow: 0 0 10px #e8b84a99; }
 @keyframes dm-pulse { 50% { box-shadow: 0 0 2px #e8b84a44; } }
-.dm-stack { animation: dm-stack .7s ease-out; } .dm-pull { animation: dm-pull .7s ease-out; } .dm-hit { animation: dm-hit .55s ease-out; }
-@keyframes dm-stack { 0% { background: color-mix(in srgb, var(--bid) 55%, transparent); } 100% { background: transparent; } }
+/* Two names for one animation, taken in turn: a flash starts again by its name, without the script reading the layout. */
+.dm-stack.dm-fa { animation: dm-stack .7s ease-out; } .dm-stack.dm-fb { animation: dm-stack-b .7s ease-out; }
+.dm-pull.dm-fa { animation: dm-pull .7s ease-out; } .dm-pull.dm-fb { animation: dm-pull-b .7s ease-out; }
+.dm-hit.dm-fa { animation: dm-hit .55s ease-out; } .dm-hit.dm-fb { animation: dm-hit-b .55s ease-out; }
+@keyframes dm-stack { 0% { background: color-mix(in srgb, var(--bid) 55%, transparent); color: var(--text); } 100% { background: transparent; } }
 @keyframes dm-pull { 0% { background: color-mix(in srgb, var(--ask) 55%, transparent); color: var(--text); } 100% { background: transparent; } }
-@keyframes dm-hit { 0% { background: color-mix(in srgb, var(--text) 40%, transparent); color: var(--bg); transform: scale(1.06); } 100% { background: transparent; transform: none; } }
+@keyframes dm-hit { 0% { background: color-mix(in srgb, var(--text) 30%, transparent); transform: scale(1.06); } 100% { background: transparent; transform: none; } }
+@keyframes dm-stack-b { 0% { background: color-mix(in srgb, var(--bid) 55%, transparent); color: var(--text); } 100% { background: transparent; } }
+@keyframes dm-pull-b { 0% { background: color-mix(in srgb, var(--ask) 55%, transparent); color: var(--text); } 100% { background: transparent; } }
+@keyframes dm-hit-b { 0% { background: color-mix(in srgb, var(--text) 30%, transparent); transform: scale(1.06); } 100% { background: transparent; transform: none; } }
 .dm-imb { position: relative; display: flex; height: 16px; overflow: hidden; border: 1px solid var(--line); background: var(--bg); }
-.dm-imb > i { display: block; height: 100%; transition: width .4s ease-out; }
+.dm-imb > i { position: absolute; inset: 0; transform: scaleX(0); transform-origin: 0 50%; transition: transform .4s ease-out; } .dm-imb > .dm-imb-a { transform-origin: 100% 50%; }
 .dm-imb-b { background: linear-gradient(to right, color-mix(in srgb, var(--bid) 70%, transparent), color-mix(in srgb, var(--bid) 30%, transparent)); }
 .dm-imb-a { background: linear-gradient(to left, color-mix(in srgb, var(--ask) 70%, transparent), color-mix(in srgb, var(--ask) 30%, transparent)); }
-.dm-imb-t { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 600 9.5px/1 var(--mono); color: var(--text); text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg); white-space: nowrap; }
-@media (prefers-reduced-motion: reduce) { .dm-row > span::before, .dm-imb > i { transition: none; } .dm-px.last, .dm-stack, .dm-pull, .dm-hit { animation: none; } }
+.dm-imb-t { position: absolute; z-index: 1; inset: 0; display: flex; align-items: center; justify-content: center; font: 600 9.5px/1 var(--mono); color: var(--text); text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .dm-row > span::before, .dm-imb > i { transition: none; } .dm-px.last, .dm-row > :is(.dm-stack, .dm-pull, .dm-hit) { animation: none; } }
 
 /* Ryuu (2026-12-17, owner): the Pulse box (guide/pulse.ts) in the toolbar's free room: four live readings and a mood needle, theme variables only. */
 .deck-pulse { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 10px; overflow: hidden; }
 .deck-pulse .pl-strip { flex: none; display: grid; grid-template-columns: repeat(2, max-content); gap: 3px 12px; font: 600 12px/1.3 var(--mono); }
-/* Owner (2026-12-20, "this is messed up"): with the Radar in the same box, a box narrower than the four readings, the Radar and the needle
+/* Owner (2026-12-20, "this is messed up"): with the Radar in the same box, a box narrower than the readings and the Radar
    (about 535 px; 440 px at a 1760 px window) squeezed the readings' columns to 60 px and their values drew over each other. They keep their
-   width, and step aside when the box cannot hold them: the same OFI and VPIN stay in the status chips at the bottom right. */
+   width, and step aside when the box cannot hold them: the Radar keeps the room. */
 .deck-pulse { container-type: inline-size; }
 @container (max-width: 539px) { .deck-pulse .pl-strip { display: none; } }
 .pl-cell { display: inline-flex; gap: 5px; align-items: baseline; padding: 1px 5px; border-radius: 2px; white-space: nowrap; transition: background .4s; }
 .pl-cell i { font-style: normal; color: var(--muted); letter-spacing: .04em; }
 .pl-cell[data-state="up"] .pl-val { color: var(--bid); } .pl-cell[data-state="down"] .pl-val { color: var(--ask); }
-.pl-cell[data-state="hot"] .pl-val { color: var(--ask); } .pl-cell[data-state="warm"] .pl-val { color: #e8b84a; }
 .pl-flash { animation: pl-flash .6s ease-out; }
 @keyframes pl-flash { 0% { background: color-mix(in srgb, var(--ui) 35%, transparent); } 100% { background: transparent; } }
-.pl-gauge { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; margin-left: auto; padding-right: 4px; }
-.pl-dial { position: relative; width: 56px; height: 28px; overflow: hidden; border-radius: 56px 56px 0 0; background: conic-gradient(from -90deg at 50% 100%, var(--ask) 0deg, color-mix(in srgb, var(--muted) 60%, transparent) 90deg, var(--bid) 180deg, transparent 180deg); }
-.pl-dial::after { content: ""; position: absolute; left: 7px; right: 7px; bottom: -21px; height: 42px; border-radius: 50%; background: var(--panel); }
-.pl-needle { position: absolute; z-index: 1; left: calc(50% - 1px); bottom: 0; width: 2px; height: 25px; background: var(--text); transform-origin: 50% 100%; transition: transform .8s cubic-bezier(.3, 1.4, .5, 1); border-radius: 2px; }
-.pl-mood-t { font: 700 9.5px/1 var(--mono); letter-spacing: .06em; color: var(--muted); }
-.pl-gauge[data-state="up"] .pl-mood-t { color: var(--bid); } .pl-gauge[data-state="down"] .pl-mood-t { color: var(--ask); }
 :root[data-ryuu-off~="pulse"] .deck-pulse { display: none !important; }
 @media (max-width: 1279px) { .deck-pulse { display: none !important; } }
-@media (prefers-reduced-motion: reduce) { .pl-needle { transition: none; } .pl-flash { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .pl-flash { animation: none; } }
 @media (max-width: 1699px) { .deck-pulse .pl-strip { display: none; } .deck-pulse { flex: 0 0 auto; } }
 @media (min-width: 1700px) { .deck-pulse { min-width: 330px; } }
 /* Ryuu (2026-12-18): with room right of the cross-venue strip's key (guide/xstrip.ts `placeEdgeTabs`), a phone's edge tabs stand there in a
@@ -3580,7 +3588,7 @@ html[data-layout^="phone"].xs-tabs :is(.dm-tab, .ct-tab, .tw-tab, .wl-tab).on { 
 .deck-pulse .rd-title { height: 38px; writing-mode: vertical-rl; font: 700 9px/1 var(--mono); letter-spacing: .08em; color: var(--accent); text-align: center; }
 /* Read from the foot up in Latin and Cyrillic; Chinese, Japanese and Korean stand upright down the strip (vertical-text.ts). */
 html:not([data-vertical="down"]) .deck-pulse .rd-title { transform: rotate(180deg); text-transform: uppercase; }
-.deck-pulse .rd-canvas { flex: 1 1 200px; min-width: 120px; max-width: 520px; width: 200px; height: 38px; display: block; }
+.deck-pulse .rd-canvas { flex: 1 9999 200px; min-width: 88px; max-width: 520px; width: 200px; height: 38px; display: block; }
 .deck-pulse .rd-text { display: grid; align-content: center; gap: 1px; font: 600 11px/1.25 var(--mono); white-space: nowrap; min-width: 0; }
 .deck-pulse .rd-line { overflow: hidden; text-overflow: ellipsis; }
 .deck-pulse .rd-line.up { color: var(--bid, #2ecc71); }

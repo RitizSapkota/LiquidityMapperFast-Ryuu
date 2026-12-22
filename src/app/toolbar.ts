@@ -13,6 +13,7 @@ import { buildBackup, newBackupState } from './backup-panel.ts';
 import { AVAILABLE_LAYERS, autoTheme, flippedTheme, prefersDark, readCellDetails, themeChange, type Store, type AppState, type Layer, type PhoneTape } from './store.ts';
 import { VPN_HINT, VenueNotice, blockedVenues, idleText, idleVenues } from './venue-notice.ts';
 import type { VenueEntry } from './source.ts';
+import { familyKey, venueOfInstrument } from './cvd/families.ts';
 import { clock, usd, zoneName } from './format.ts';
 import { coinText } from './units.ts';
 import { venueLabel } from './panes/ladder-pane.ts';
@@ -318,11 +319,13 @@ export class Toolbar {
   #themeMenu(): HTMLElement { return dropMenu(t('Theme'), [{ title: t('Theme'), items: this.#designs }, { title: t('Options'), items: [this.#keyStrip] }], 'rm-theme', t('The look of the terminal: point at one to preview it')); }
   #paintHealth(entries: readonly VenueEntry[]): void {
     const h = [...exchangeHealth(entries)], live = h.filter(([, s]) => s === 'live').length;
-    const worst = h.some(([, s]) => s === 'stale') ? 'stale' : h.some(([, s]) => s === 'catching') ? 'catching' : h.some(([, s]) => s === 'blocked') ? 'blocked' : 'live';
+    // An exchange whose book is live and whose trades are not says so here: its missing trades would otherwise read as a quiet market.
+    const tradeless = new Set(entries.filter(e => e.selected && e.state === 'live' && e.trades === 'reconnecting').map(e => familyKey(venueOfInstrument(e.id))));
+    const worst = h.some(([, s]) => s === 'stale') ? 'stale' : tradeless.size || h.some(([, s]) => s === 'catching') ? 'catching' : h.some(([, s]) => s === 'blocked') ? 'blocked' : 'live';
     this.#healthPill.dataset.state = worst;
     this.#healthPill.textContent = `● ${live}/${h.length}`;
     const words: Record<string, string> = { live: t('Live'), catching: t('Catching up'), stale: t('Stale'), blocked: t('Blocked here') };
-    this.#healthList.replaceChildren(...h.map(([k, s]) => el('div', { class: 'vh-row' }, el('i', { class: `vm-health ${s}` }), el('span', { textContent: venueLabel(k) }), el('small', { textContent: words[s] ?? s }))));
+    this.#healthList.replaceChildren(...h.map(([k, s]) => el('div', { class: 'vh-row' }, el('i', { class: `vm-health ${s === 'live' && tradeless.has(k) ? 'catching' : s}` }), el('span', { textContent: venueLabel(k) }), el('small', { textContent: s === 'live' && tradeless.has(k) ? t('trades reconnecting') : words[s] ?? s }))));
     if (!this.#healthPill.onclick) {
       this.#healthPill.onclick = (e) => { e.stopPropagation(); const open = this.#healthList.hidden; this.#healthList.hidden = !open; this.#healthPill.setAttribute('aria-expanded', String(open)); };
       document.addEventListener('pointerdown', (e) => { if (!this.#healthList.hidden && !this.#healthList.contains(e.target as Node) && e.target !== this.#healthPill) { this.#healthList.hidden = true; this.#healthPill.setAttribute('aria-expanded', 'false'); } });
@@ -433,7 +436,7 @@ export class Toolbar {
   #keyWalls = el('button', { class: 'led-btn ryuu-flag-walls', textContent: t('Key walls'), tip: t('Names the largest persistent walls near the price: their size, how far they are and how long they have stood. A wall that goes is marked pulled or taken for a short while.'),
     onclick: () => this.store.set({ keyWalls: { on: !this.store.state.keyWalls.on } }) });
   /** Order-flow signals on the map (signals/): delta divergence and exhaustion, per browser. */
-  #signals = el('button', { class: 'led-btn ryuu-flag-signals', textContent: t('Flow signals'), tip: t('Marks where the order flow disagrees with the price: a new high or low with weaker aggression behind it (delta divergence), and a volume climax whose aggression turns over on the next bar (exhaustion). A read of what traded, not a forecast. Not financial advice.'),
+  #signals = el('button', { class: 'led-btn ryuu-flag-signals', textContent: t('Flow signals'), tip: t('Marks where the order flow disagreed with the price: a new high or low with weaker aggression behind it (delta divergence), and a volume climax whose aggression turned over on the next bar (exhaustion). A mark can only be known 3 candles after the high or low, so it stands on the candle that confirmed it, with a dotted line back to the high or low. ≈ means buying and selling were estimated from the candle. A read of what traded, not a forecast. Not financial advice.'),
     onclick: () => { setSignals(!signalsOn()); lamp(this.#signals, signalsOn()); } });
   /** News on the chart (signals/news.ts). */
   /** Ryuu (2026-12-17): the Pulse box between Tools and Ryuu Terminal (guide/pulse.ts), filled once. */
@@ -631,7 +634,7 @@ export class Toolbar {
   #healthList = el('div', { class: 'vh-list', hidden: true });
   /** Ryuu (2026-12-10, Epic 2): the cross-venue strip's place under the bar (guide/xstrip.ts, loaded on demand; flag_xstrip). */
   #xstrip = el('div', { class: 'xstrip-host' });
-  /** Ryuu (2026-12-14): the live flow read (FLOW, OFI, VPIN, LIQ) at the strip's right end, out of the Ryuu deck's title, which it widened past one row. */
+  /** Ryuu (2026-12-14): the live flow read (FLOW) at the strip's right end, out of the Ryuu deck's title, which it widened past one row. */
   #flowHost = el('span', { class: 'fb-host' });
   #brand = el('span', { class: 'brand', textContent: 'Ryuu Terminal' });
   #venuesButton: HTMLElement | null = null;
@@ -954,7 +957,6 @@ export class Toolbar {
     void import('./guide/desk.ts').then(m => m.mountDesk(this.store, this.root, this.venueControl, () => this.flow));
     // Directive 14 §1.2: the Flow Alignment badge beside the Ryuu Terminal title, in every theme (the RYUU DESK strip carries its own).
     void import('./guide/flow-align.ts').then(m => { this.#flowBadge = m.flowBadge(this.store, () => this.flow, 'fb-head'); if (PLUS_FREE) this.#flowHost.append(this.#flowBadge); else this.root.querySelector('.ryuu-legend')?.append(this.#flowBadge); });
-    // Sprint 4 §2.1: OFI, VPIN and Liquidity Fragility (Kyle's lambda) beside it, for the coin on the map.
     // Sprint 4 §2.2: the Tracked Wallets tab on the right edge (members; not in the live preview).
     void import('./guide/wallets.ts').then(m => m.mountWallets());
     // 2026-12-09: the Watchlist tab on the right edge, and a star beside the coin.
@@ -962,7 +964,7 @@ export class Toolbar {
     // Epic 4: the Member Desk Chat tab on the right edge (flag_chat; visitors see a locked preview).
     void import('./chat/chat-tab.ts').then(m => m.mountChat(this.store));
     void import('./guide/read-chart.ts').then(m => m.setReadSource(this.store, () => this.flow));
-    void import('./guide/micro.ts').then(m => { const g = m.microGauges(this.store, () => this.flow); if (PLUS_FREE) this.#flowHost.prepend(g); else this.root.querySelector('.ryuu-legend')?.append(g); });
+    void import('./guide/micro.ts').then(m => m.watchPressure(this.store));
     void import('./guide/xstrip.ts').then(m => this.#xstrip.replaceChildren(m.crossVenueStrip(this.store), this.#flowHost));
     this.#simple.onclick = () => { setSimpleView(!simpleView()); lamp(this.#simple, simpleView()); };
     this.#heatShow.onclick = () => { setHeatOff(!heatOff()); lamp(this.#heatShow, !heatOff()); };

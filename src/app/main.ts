@@ -155,10 +155,6 @@ import { useMarkets } from './venue-marks.ts';
 import { historyHours, isHandheldPhone, isTablet, memoryClass, savesData, type PhoneHistory } from './history-window.ts';
 import { useBinanceRoutes } from '../shared/binance-routes.ts';
 import { ServedBy, fileHost } from './served.ts';
-import { RunLocalButton } from './run-local/button.ts';
-import { ConnectAiButton } from './ai-connect/button.ts';
-import { AiMember } from './ai-connect/member.ts';
-import { StatusLeads } from './status-leads.ts';
 
 import { switchedOff } from './guide/announce.ts';
 /** The JSON a response holds, or null (a file host's page, an error, another kind of body). */
@@ -194,6 +190,18 @@ function priceLook(state: Pick<AppState, 'marketId' | 'seriesInstrument' | 'cand
     market, price: state.mark.price, at,
     candle: last && before ? { key: `${market}|${state.candlesTimeframe ?? state.timeframe}|${last[0]}`, high: last[2], low: last[3], before: `${before[0]}|${before[1]}|${before[2]}|${before[3]}|${before[4]}` } : null,
   };
+}
+
+/** A message that waits until the page is in front (a computer just woken, a tab behind another), then stays until it is closed: true once shown. */
+function shownToast(text: string): Promise<boolean> {
+  return new Promise(done => {
+    const show = (): void => {
+      if (document.hidden || !innerWidth) { window.setTimeout(show, 1_000); return; }
+      toast(text, { action: { label: t('Close'), run: () => {} }, ms: 600_000 });
+      done(true);
+    };
+    show();
+  });
 }
 
 /**
@@ -297,19 +305,14 @@ async function main(): Promise<void> {
       store.set(themeChange(store.state, d.palette, true));
     });
   }
-  // Run locally, the status bar's first button: set up the recorder on one's own computer, or update the copy this page comes from. Connect AI
-  // beside it: let an AI app on the computer read that recorder (on the website its panel leads to Run locally). Both words fit, or the marks.
+  // Ryuu (2026-12-21): Run locally and Connect AI are left out of the page and its files. Both serve a copy a person runs themselves: apps on a
+  // computer cannot reach a page in a browser tab, so for members they led nowhere.
   const served = new ServedBy();
-  const runLocal = new RunLocalButton(() => served.now(), anchor => toolbar.openBackup(anchor));
-  const aiMember = new AiMember(plus());
-  const connectAi = new ConnectAiButton(() => served.now(), () => { void runLocal.open(); }, aiMember);
-  // A person's AI may use their membership on their own copy (ai-connect/member.ts), if they said so.
-  if (plusTiers()) void served.now().then(s => { if (s.local && s.mcp !== null) aiMember.start(plus()); });
   // Local server SQLite self-healing (Plus, BTC on verified loopback ONLY, independent of AiMember and HLM_MCP).
   const onLoopback = isLoopbackOrigin();
   const healMember = plusTiers() && onLoopback && source.kind === 'server' && choice.coin.coin === 'BTC' ? new HealMember(plus()) : null;
   setPlusHeal(() => healMember);
-  hub.onServer = serverSays(healMember, aiMember);
+  hub.onServer = serverSays(healMember, null);
   if (healMember) {
     void served.now().then(s => { if (s.local && onLoopback) healMember.start(plus()); });
   } else if (plusTiers() && onLoopback && source.kind === 'server') {
@@ -323,8 +326,7 @@ async function main(): Promise<void> {
       });
     });
   }
-  new StatusLeads(statusbar, [runLocal.root, connectAi.root]);
-  toolbar.hostStatusControls(statusbar.controls, statusbar.notices, [runLocal.root, connectAi.root]);
+  toolbar.hostStatusControls(statusbar.controls, statusbar.notices, []);
   toolbar.setCollapsed(store.state.barCollapsed);
   source.venues.watch?.(entries => statusbar.setVenues(entries));
   const showStatus = (): void => statusbar.update(store.state, hub.recordedSince, source.kind === 'server' ? 'server' : source.saving?.(Date.now()) ?? 'starting');
@@ -902,6 +904,11 @@ async function main(): Promise<void> {
     focus: box => heat.focusOn(box),
     inspect: box => { range.begin({ t: box.t0, p: box.p0 }); range.end({ t: box.t1, p: box.p1 }, false); },
     alert: (text, key) => alerts.drawing(Date.now(), text, key),
+    candles: () => {
+      const s = store.state, tf = TIMEFRAMES[s.candlesTimeframe ?? s.timeframe];
+      return tf && (!s.seriesInstrument || s.seriesInstrument === s.marketId) ? { rows: s.candles, tf } : null;
+    },
+    away: lines => shownToast(lines.slice(0, 4).join('\n') + (lines.length > 4 ? `\n+${lines.length - 4}` : '')),
     redraw: () => heat.invalidate(),
   }, browserStore());
   heat.draw = draw;
@@ -951,7 +958,7 @@ async function main(): Promise<void> {
       { id: 'absorption', name: t('Absorption'), about: t('Where heavy market orders hit resting size and price did not move.'), group: 'chart', on: () => store.state.absorption.on, set: on => store.set({ absorption: { ...store.state.absorption, on } }) },
       ...(switchedOff('bigabsorb') ? [] : [{ id: 'bigabsorb', name: t('Big absorption levels'), about: t('Lines from the largest absorptions until a candle closes through them.'), group: 'chart' as const, on: () => store.state.absorption.big, set: (on: boolean) => store.set({ absorption: { ...store.state.absorption, big: on } }) }]),
       { id: 'highlight', name: t('Big trades'), about: t('Large single trades highlighted on the chart.'), group: 'chart', on: () => store.state.highlight.on, set: on => store.set({ highlight: { ...store.state.highlight, on } }) },
-      { id: 'signals', name: t('Order-flow signals'), about: t('Labels on the candles where buying and selling did something unusual: absorption, exhaustion, divergence, trapped traders. Patterns, not predictions.'), group: 'flow', on: signalsOn, set: setSignals },
+      { id: 'signals', name: t('Order-flow signals'), about: t('Marks delta divergence and exhaustion on the candle that confirmed them, 3 candles after the high or low. Patterns, not predictions.'), group: 'flow', on: signalsOn, set: setSignals },
       ...(switchedOff('cohortchart') || !cohortLayers ? [] : [{ id: 'ifprice', name: t('If price gets here'), about: t('A table of what stands between the price and each level: liquidations, stops, take profits, and the net buying a move that far has taken.'), group: 'flow' as const,
         on: () => cohortLayers?.on('matrix') ?? false, set: (on: boolean) => cohortLayers?.set('matrix', on) }]),
       { id: 'gex', name: t('GEX levels'), about: t('Call walls, put walls and the gamma flip of BTC options on Deribit.'), group: 'flow', on: () => gexSettings().on && !switchedOff('gex'), set: on => setGex({ on }) },
@@ -1066,7 +1073,9 @@ async function main(): Promise<void> {
   // The book's cues read the tape for the contact ripples and for what traded beside a change (the hover), so they want it whether or not the ripples are on.
   // The Tape list wants the tape while it is on screen: its column shown and not folded, in its view (a phone's Tape tab showing the list).
   const tradesShown = (): boolean => !cvd.root.hidden && !cvd.covered() && cvd.activeView === 'trades';
-  const tapeWanted = (): boolean => (store.state.show.bubbles && store.state.tradeBubbles.live) || candleShown() || store.state.material === 'glass' || isPhone() || (store.state.show.book && store.state.ladderCues.look !== 'off') || tradesShown();
+  // The DOM ladder counts every trade while it is open (guide/dom-ladder.ts).
+  let domOpen = false;
+  const tapeWanted = (): boolean => domOpen || (store.state.show.bubbles && store.state.tradeBubbles.live) || candleShown() || store.state.material === 'glass' || isPhone() || (store.state.show.book && store.state.ladderCues.look !== 'off') || tradesShown();
   // The map is covered while a view that fills the area shows, and the book while any tab but its own does (the Tape draws its own): they draw nothing then, and catch up when they show again.
   const coverPanes = (): void => { const covered = mapCovered(); heat.setSuspended(covered); hub.mapCovered = covered; ladder.setSuspended(isPhone() && dock.tab !== 'book'); };
   // A phone shows one tab at a time: the flow column shows only on the Flow tab (its lines) and the Tape tab (its list), and draws nothing and
@@ -1113,7 +1122,7 @@ async function main(): Promise<void> {
   // Ryuu (2026-12-15, owner): breaking news over the chart, once per window (a Chart tab inside the Desk shows the Desk's), members only.
   if (!EMBEDDED && !freeDelayMinutes()) void import('./guide/breaking.ts').then(m => m.mountBreaking());
   // Ryuu (2026-12-15, owner): the DOM ladder off the right edge (guide/dom-ladder.ts), fed this page's books and trades; members only.
-  if (!freeDelayMinutes()) void import('./guide/dom-ladder.ts').then(m => m.mountDom(store, take => { const before = hub.onLivePrints; hub.onLivePrints = live => { before(live); take(live); }; }));
+  if (!freeDelayMinutes()) void import('./guide/dom-ladder.ts').then(m => m.mountDom(store, { ring: () => hub.tape, want: on => { domOpen = on; hub.setTape(tapeWanted()); } }));
   if (!SECOND_CHART && !EMBEDDED) void Promise.all([import('./wallets/bubbles.ts'), import('./guide/cohort-layers.ts')]).then(([m, c]) => {
     const chart = { plotBox: () => heat.plotBox(), yOfPrice: (p: number) => heat.yOfPrice(p), priceAtY: (y: number) => heat.priceAtY(y), mark: () => store.state.mark.price, coin: () => currentCoin().coin };
     // Ryuu (2026-12-21, owner): the If price gets here table lists the levels the chart names, and stands as a pane under the chart (its ×

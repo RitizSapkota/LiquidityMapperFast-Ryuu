@@ -3,7 +3,10 @@ import { SESSION_PRESETS } from '../traded/settings.ts';
 import type { Store } from '../store.ts';
 import type { ScriptRecord } from '../script/records.ts';
 import { venueLabel } from '../venues.ts';
-import { currentCoin } from '../coin.ts';
+import { coinChoice, currentCoin } from '../coin.ts';
+import { isPhone } from '../device.ts';
+import { t } from '../i18n.ts';
+import { toast } from '../toast.ts';
 import { heatOff, setHeatOff, showAllTools, setShowAllTools } from '../ryuu-extras.ts';
 import { INDICATORS, indicatorId, withIndicator } from './indicators.ts';
 import { paletteOf } from '../theme.ts';
@@ -113,7 +116,7 @@ export function mountCleanChart(app: HTMLElement, host: CleanHost): void {
   // Indicators: a window of the six standard ones.
   const active = (): Set<string> => new Set(host.scripts.records.filter(r => r.id.startsWith('ryuu-ind-')).map(r => r.id));
   const setIndicator = (key: string, on: boolean): void => { host.scripts.setRecords(withIndicator(host.scripts.records, key, on)); if (on) host.scripts.showScripts(); paintCounts(); };
-  const indicators = h('button', { type: 'button', class: 'cc-btn', title: 'Standard indicators: EMA, SMA, VWAP, Bollinger Bands, RSI, MACD' }, icon('<path d="M3 17l5-6 4 3 6-8 3 3"/>'), h('span', {}, 'Indicators'), h('i', { class: 'cc-count' }));
+  const indicators = h('button', { type: 'button', class: 'cc-btn cc-ind', ariaLabel: 'Indicators', title: 'Standard indicators: EMA, SMA, VWAP, Bollinger Bands, RSI, MACD' }, icon('<path d="M3 17l5-6 4 3 6-8 3 3"/>'), h('span', {}, 'Indicators'), h('i', { class: 'cc-count' }));
   indicators.dataset.id = 'ind';
   // Directive 15 §3.4: one picker, by category: the order-flow setups, averages, oscillators, profiles, volume and derivatives. A script
   // indicator (indicators.ts) or one of the terminal's own panes and layers, each switched here.
@@ -388,6 +391,11 @@ export function mountCleanChart(app: HTMLElement, host: CleanHost): void {
     bubbles.set(false);
     bar.append(market, h('span', { class: 'cc-sep' }), tfs, chartType, h('span', { class: 'cc-sep' }), indicators, look, h('span', { class: 'cc-fill' }), shot);
   } else bar.append(market, h('span', { class: 'cc-sep' }), tfs, chartType, h('span', { class: 'cc-sep' }), indicators, flow, overlays, cohorts, look, h('span', { class: 'cc-fill' }), presets, layouts, logSetup, shot, gear, back);
+  if (isPhone()) {
+    // What a phone's first screen has room for comes first: the coin (its place is the style's, `.cc-market`), the timeframes and the indicators, by
+    // their mark alone (the chart has its own pencil); the rest is a swipe away.
+    bar.prepend(tfs, indicators);
+  }
   app.prepend(bar);
 
   const paintCounts = (): void => {
@@ -425,7 +433,11 @@ export function mountCleanChart(app: HTMLElement, host: CleanHost): void {
   const sep = host.rail.querySelector('.draw-sep');
   host.rail.prepend(cross);
   host.rail.insertBefore(measure, sep); host.rail.insertBefore(risk, sep); host.rail.insertBefore(clear, sep);
-  if (free && !half) host.rail.remove(); else host.openDraw();
+  // On a phone the rail lies over the chart, so it waits for the chart's pencil (review 2026-12-21: it opened over the lower chart, half under the notice).
+  if (free && !half) host.rail.remove(); else if (!isPhone()) host.openDraw();
+  // The toolbar's own notice says it to a member; the free chart does not show that bar, so it is said here.
+  const missing = coinChoice().notice;
+  if (missing && free) toast(missing.reason === 'unreadable' ? t('The coin list could not be read, so only BTC is offered.') : t('{coin} is not on the coin list, so the page is on BTC.', { coin: missing.coin }), { ms: 12_000 });
   host.fit();
 }
 

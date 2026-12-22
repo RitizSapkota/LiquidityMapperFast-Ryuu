@@ -127,7 +127,7 @@ vec4 crest(vec4 c, vec2 wf, float gain) {
 // A pulse's envelope: up over 80 ms, then down over about 450 (candle/model.ts pulseEnvelope).
 float envelope(float age) { return age < 0.0 || age > 1500.0 ? 0.0 : age < 80.0 ? age / 80.0 : exp(-2.2 * (age - 80.0) / 450.0); }
 // The light (premultiplied) and the shade a row's change puts on the book's glass at distance d from the book's inner edge, and how much
-// brighter (above 1) or dimmer its bar's fill is: liquidity added lights the row up, pulled dims it (Karl, 2026-10-16).
+// brighter (above 1) or dimmer its bar's fill is: liquidity added lights the row up, pulled dims it (2026-10-16).
 vec4 pulseLight(bool bid, float d, float wBar, vec4 g1, int row, out float shade, out float fill) {
   shade = 0.0; fill = 1.0;
   float v = bid ? g1.r : g1.g, at = bid ? g1.b : g1.a;
@@ -177,7 +177,7 @@ vec4 pulseLight(bool bid, float d, float wBar, vec4 g1, int row, out float shade
     }
   }
   // The shock: a front of pressure through the row, outward from the book's inner edge to the new edge where liquidity was added, inward
-  // from the old edge back to the inner one where it was pulled (Karl, 2026-10-17: a pull sends its wave back as an addition sends one
+  // from the old edge back to the inner one where it was pulled (2026-10-17: a pull sends its wave back as an addition sends one
   // out), as strong as the change and gone within half a second.
   if (env > 0.002) {
     float speed = 0.17 * dpr, front = v > 0.0 ? age * speed : max(before, wBar) - age * speed;

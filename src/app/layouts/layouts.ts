@@ -10,7 +10,9 @@ import { readTpo } from '../tpo/settings.ts';
  * (`hlm-layouts-v1`) and can be written to a file and read back; a file can come from anywhere, so every field goes through `readSettings`.
  */
 
-export const LAYOUTS_KEY = 'hlm-layouts-v1', MAX_LAYOUTS = 20, MAX_NAME = 40, FILE_FORMAT = 'liquiditymapperfast-layouts', MAX_FILE_CHARS = 1_000_000;
+export const LAYOUTS_KEY = 'hlm-layouts-v1', MAX_LAYOUTS = 20, MAX_NAME = 40, FILE_FORMAT = 'ryuu-layouts', MAX_FILE_CHARS = 1_000_000;
+/** The marker of the files written before 2026-12-21, still read. */
+const OLD_FILE_FORMAT = 'liquiditymapperfast-layouts';
 /** Midnight of 1 January 3000 (ms): a layout is not older or newer than that. */
 const MAX_SAVED_AT = 32_503_680_000_000;
 
@@ -291,7 +293,7 @@ export function importFile(text: string): { layouts: SavedLayout[] } | { error: 
   if (text.length > MAX_FILE_CHARS) return { error: 'not-layouts' };
   let raw: unknown;
   try { raw = JSON.parse(text); } catch { return { error: 'not-layouts' }; }
-  if (!raw || typeof raw !== 'object' || (raw as { format?: unknown }).format !== FILE_FORMAT) return { error: 'not-layouts' };
+  if (!raw || typeof raw !== 'object' || ![FILE_FORMAT, OLD_FILE_FORMAT].includes((raw as { format?: unknown }).format as string)) return { error: 'not-layouts' };
   const layouts = readLayouts((raw as { layouts?: unknown }).layouts);
   return layouts.length ? { layouts } : { error: 'empty' };
 }

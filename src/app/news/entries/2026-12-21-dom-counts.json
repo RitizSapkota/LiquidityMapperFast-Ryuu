@@ -1,0 +1,19 @@
+{
+ "id": "2026-12-21-dom-counts",
+ "date": "2026-12-21",
+ "kind": "better",
+ "text": {
+  "en": "The DOM now stands beside the chart and counts every trade of the exchanges it shows. +/− no longer calls a filled order a pulled one, rows keep their size as price moves, and an exchange whose book is too coarse or has stopped is left out and named. In a replay it says it is live only.",
+  "de": "Das DOM steht jetzt neben dem Chart und zählt jeden Trade der gezeigten Börsen. +/− nennt eine ausgeführte Order nicht mehr zurückgezogen, die Zeilen behalten ihre Größe, und eine Börse mit zu grobem oder stehendem Orderbuch wird ausgelassen und genannt. Im Replay sagt es, dass es nur live läuft.",
+  "es": "El DOM ahora está junto al gráfico y cuenta cada operación de los exchanges que muestra. +/− ya no llama retirada a una orden ejecutada, las filas mantienen su tamaño, y un exchange con un libro demasiado grueso o parado se excluye y se nombra. En una repetición avisa de que solo es en vivo.",
+  "fr": "Le DOM se place à côté du graphique et compte chaque transaction des plateformes affichées. +/− n’appelle plus retiré un ordre exécuté, les lignes gardent leur taille, et une plateforme au carnet trop grossier ou arrêté est écartée et nommée. En relecture, il dit qu’il n’existe qu’en direct.",
+  "it": "Il DOM ora sta accanto al grafico e conta ogni scambio degli exchange mostrati. +/− non chiama più tolto un ordine eseguito, le righe mantengono la dimensione, e un exchange con un book troppo grossolano o fermo è escluso e nominato. Nel replay dice che è solo dal vivo.",
+  "pt": "O DOM fica agora ao lado do gráfico e conta cada negócio das corretoras mostradas. +/− já não chama retirada a uma ordem executada, as linhas mantêm o tamanho, e uma corretora com livro demasiado grosso ou parado é excluída e nomeada. No replay diz que só existe ao vivo.",
+  "tr": "DOM artık grafiğin yanında durur ve gösterdiği borsaların her işlemini sayar. +/− gerçekleşen emre artık çekildi demez, satırlar boyutunu korur, defteri fazla kaba ya da durmuş borsa dışarıda bırakılıp adıyla yazılır. Tekrar oynatmada yalnızca canlı olduğunu söyler.",
+  "ru": "DOM теперь стоит рядом с графиком и считает каждую сделку показанных бирж. +/− больше не называет исполненную заявку снятой, строки сохраняют размер, а биржа со слишком грубым или остановившимся стаканом исключается и называется. В повторе он сообщает, что работает только вживую.",
+  "uk": "DOM тепер стоїть поруч із графіком і рахує кожну угоду показаних бірж. +/− більше не називає виконану заявку знятою, рядки зберігають розмір, а біржу із занадто грубим стаканом або тим, що зупинився, виключено й названо. У повторі він каже, що працює лише наживо.",
+  "ja": "DOM がチャートの横に並び、表示中の取引所の約定をすべて数えます。+/− は約定した注文を取り消しと扱わず、行の幅は保たれ、板が粗すぎる、または止まった取引所は除外して名前を示します。リプレイ中はライブ専用と表示します。",
+  "ko": "DOM이 차트 옆에 놓이고 표시된 거래소의 모든 체결을 집계합니다. +/−는 체결된 주문을 취소로 부르지 않고, 행 크기가 유지되며, 호가가 너무 거칠거나 멈춘 거래소는 제외하고 이름을 알립니다. 리플레이에서는 실시간 전용이라고 알려 줍니다.",
+  "zh": "DOM 现在位于图表旁，并统计所示交易所的每笔成交。+/− 不再把成交的订单当作撤单，行宽保持不变，订单簿过粗或已停止的交易所会被排除并注明。回放时会说明仅限实时。"
+ }
+}

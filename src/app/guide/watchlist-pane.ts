@@ -1,5 +1,5 @@
 import { el } from '../dom.ts';
-import { usd } from '../format.ts';
+import { clock, usd } from '../format.ts';
 import { t } from '../i18n.ts';
 import { venueLabel } from '../venues.ts';
 import { followsName, perpSentence } from '../tradfi.ts';
@@ -8,7 +8,7 @@ import { COIN_GROUPS, inGroup, offered, type CoinGroup } from '../coin-dialog.ts
 import { switchedOff } from './announce.ts';
 import { XYZ_DEX, type Coin } from '../../shared/coins.ts';
 import {
-  LIST_KEY, MAX, buildRows, changeText, loadList, nextSort, parseBinance, parseBybit, parseHyperliquid, pickRows, priceText, setStar, stillMissing,
+  LIST_KEY, MAX, buildRows, changeText, keepLast, loadList, nextSort, parseBinance, parseBybit, parseHyperliquid, pickRows, priceText, quoteOld, readAt, setStar, stillMissing,
   type WlDir, type WlFilter, type WlQuote, type WlRow, type WlSort, type WlView,
 } from './watchlist-data.ts';
 
@@ -50,11 +50,11 @@ async function getJson(url: string, body?: object): Promise<unknown> {
 /** Every quote the offered coins have: Hyperliquid (its own and trade[XYZ]'s) first, then Bybit and Binance for what it does not list. */
 async function readQuotes(coins: readonly Coin[]): Promise<{ sources: Map<string, WlQuote>[]; ok: boolean }> {
   const [own, xyz] = await Promise.all([getJson(HL, { type: 'metaAndAssetCtxs' }), getJson(HL, { type: 'metaAndAssetCtxs', dex: XYZ_DEX })]);
-  const sources = [parseHyperliquid(own, coins), parseHyperliquid(xyz, coins)];
+  const now = Date.now(), sources = [readAt(parseHyperliquid(own, coins), now), readAt(parseHyperliquid(xyz, coins), now)];
   const forBybit = stillMissing(coins, sources, 'bybit');
-  if (forBybit.length) sources.push(parseBybit(await bybitList(), forBybit));
+  if (forBybit.length) { const body = await bybitList(); sources.push(readAt(parseBybit(body, forBybit), bybitKept?.at ?? Date.now())); }
   const forBinance = stillMissing(coins, sources, 'binance');
-  if (forBinance.length) sources.push(parseBinance(await getJson(BINANCE), forBinance));
+  if (forBinance.length) sources.push(readAt(parseBinance(await getJson(BINANCE), forBinance), Date.now()));
   return { sources, ok: sources.some(m => m.size > 0) };
 }
 
@@ -95,8 +95,10 @@ export function mountWatchlistPane(host: HTMLElement): WatchlistPane {
   const head = el('div', { class: 'wlp-row wlp-head', role: 'row' });
   const body = el('div', { class: 'wlp-body', role: 'rowgroup' });
   const note = el('p', { class: 'wlp-note', role: 'status' });
+  // Prices that stopped coming (review 2026-12-21: they stood there like new ones): the time they are of, and their rows dimmed.
+  const asOf = el('p', { class: 'wlp-asof', role: 'status', hidden: true });
   const foot = el('p', { class: 'wlp-foot', textContent: t('Hyperliquid, Binance and Bybit public data, read every 30 s while shown (60 s on a phone). Not financial advice.') });
-  host.replaceChildren(views, chips, search, el('div', { class: 'wlp-table', role: 'table', ariaLabel: t('Watchlist') }, head, body), note, foot);
+  host.replaceChildren(views, chips, search, asOf, el('div', { class: 'wlp-table', role: 'table', ariaLabel: t('Watchlist') }, head, body), note, foot);
 
   let coins: Coin[] = [], all: WlRow[] = [], loaded = false, failed = false, busy = false, lastRead = 0, timer = 0, dead = false;
   let noteTimer = 0;
@@ -161,6 +163,21 @@ export function mountWatchlistPane(host: HTMLElement): WatchlistPane {
     return m.node;
   };
 
+  const when = (at: number): string => clock(at, Date.now() - at > 12 * 3_600_000);
+  let onShow: WlRow[] = [];
+  /** Dim the rows whose price is old and say of when: with each paint, and each second between them. */
+  const paintOld = (): void => {
+    const now = Date.now(), old = onShow.filter(r => quoteOld(r.quote, now, everyMs(), BYBIT_EVERY_MS));
+    for (const r of onShow) {
+      const node = made.get(r.coin)?.node, is = old.includes(r);
+      if (!node || node.classList.contains('old') === is) continue;
+      node.classList.toggle('old', is);
+    }
+    const oldest = Math.min(...old.map(r => r.quote!.at!));
+    asOf.hidden = !old.length;
+    if (old.length) set(asOf, old.length === onShow.filter(r => r.quote).length ? t('Prices as of {time}', { time: when(oldest) }) : t('Dimmed prices as of {time}', { time: when(oldest) }));
+  };
+
   const tradfi = (): boolean => !switchedOff('tradfi');
   const paint = (): void => {
     if (dead) return;
@@ -172,13 +189,16 @@ export function mountWatchlistPane(host: HTMLElement): WatchlistPane {
     const rows = [...all.filter(r => offeredNames.has(r.coin)), ...(f.view === 'mine' ? buildRows(list.filter(n => !coins.some(c => c.coin === n)), []) : [])];
     const shown = pickRows(rows, list, f, coins);
     const mine = new Set(list), here = currentCoin().coin;
+    onShow = shown;
     if (!shown.length) {
+      paintOld();
       const text = f.view === 'mine' && !loadList().length ? t('No markets in My list yet. Star one (☆) in Top markets or All, or with the star beside the coin name.') : t('No market matches.');
       body.replaceChildren(el('p', { class: 'wlp-empty', textContent: text }));
       return;
     }
     const nodes = shown.map(r => rowOf(r, mine, here));
     if (nodes.length !== body.children.length || nodes.some((n, i) => body.children[i] !== n)) body.replaceChildren(...nodes);
+    paintOld();
   };
 
   const inView = (): boolean => host.isConnected && host.getClientRects().length > 0 && document.visibilityState === 'visible';
@@ -191,7 +211,7 @@ export function mountWatchlistPane(host: HTMLElement): WatchlistPane {
       const { sources, ok } = await readQuotes(ask);
       if (dead) return;
       lastRead = Date.now();
-      if (ok || !all.length) all = buildRows(coins.map(c => c.coin), sources);
+      if (ok || !all.length) all = keepLast(buildRows(coins.map(c => c.coin), sources), all);
       if (!ok) { if (!failed) say(t('Prices could not be read just now. Trying again shortly.')); }
       failed = !ok; loaded = true;
       paint();
@@ -207,7 +227,7 @@ export function mountWatchlistPane(host: HTMLElement): WatchlistPane {
   addEventListener('ryuu-watchlist', onList);
   addEventListener('storage', onStorage);
   // A timer each second that reads when the time has come: the pace follows the layout (a phone reads less often) without a new timer.
-  timer = window.setInterval(() => { if (Date.now() - lastRead >= everyMs() - 500) tick(); }, 1000);
+  timer = window.setInterval(() => { if (loaded && inView()) paintOld(); if (Date.now() - lastRead >= everyMs() - 500) tick(); }, 1000);
   paint();
   void refresh();
 

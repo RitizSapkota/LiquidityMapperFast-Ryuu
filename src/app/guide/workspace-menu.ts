@@ -1,7 +1,9 @@
 import { el } from '../dom.ts';
 import { t, tn } from '../i18n.ts';
+import { clock } from '../format.ts';
+import type { Kept } from './workspace-keep.ts';
 import { GRID_LAYOUTS, LAYOUT_ORDER, DESK_LAYOUTS, NARROW_PX, type GridLayout } from './workspace-grid.ts';
-import { layoutNow, pickLayout, namedNow, saveWorkspace, loadWorkspace, deleteWorkspace, defaultWorkspace, isVisitor } from './workspace-tabs.ts';
+import { layoutNow, pickLayout, namedNow, saveWorkspace, loadWorkspace, deleteWorkspace, defaultWorkspace, isVisitor, keptNow, putBack } from './workspace-tabs.ts';
 
 /**
  * Ryuu Capital (2026-12-20, owner: "multiple windows / workspaces"): the menu under the tab bar's ◫ button. Layout: up to four tabs on the
@@ -11,6 +13,8 @@ import { layoutNow, pickLayout, namedNow, saveWorkspace, loadWorkspace, deleteWo
  */
 
 const layoutName = (k: GridLayout): string => ({ '1': t('One'), '2v': t('Two side by side'), '2h': t('Two stacked'), '3': t('Three'), '4': t('Four') })[k];
+/** What a kept copy was made before (workspace-keep.ts). */
+const keptName = (k: Kept): string => k.why === 'open' ? t('Before opening "{name}"', { name: k.name ?? '' }) : k.why === 'default' ? t('Before going back to the default') : k.why === 'back' ? t('Before putting a copy back') : t('Before your account\'s tabs were put here');
 let pop: HTMLElement | null = null, unhook: (() => void) | null = null;
 
 function close(): void { pop?.remove(); pop = null; unhook?.(); unhook = null; }
@@ -50,6 +54,13 @@ function render(anchor: HTMLElement, note = ''): void {
     del.setAttribute('aria-label', t('Delete {name}', { name: w.name }));
     return el('div', { class: 'wsm-row' }, open, del);
   });
+  // What was open before a workspace or the default took its place: each goes back with one press (workspace-keep.ts).
+  const kept = keptNow().map(k => {
+    const b = el('button', { type: 'button', class: 'wsm-open', onclick: () => { putBack(k.id); close(); } },
+      el('b', { textContent: keptName(k) }), el('span', { textContent: `${clock(k.at, true)} · ${tn((k.ws as { tabs?: unknown[] }).tabs?.length ?? 1, '{n} tab', '{n} tabs')}` }));
+    b.title = t('Put these tabs back, with their charts\' settings, drawings and alerts');
+    return el('div', { class: 'wsm-row' }, b);
+  });
   const name = el('input', { type: 'text', class: 'wsm-name', maxLength: 32, placeholder: t('Name, e.g. Scalp BTC'), disabled: visitor }) as HTMLInputElement;
   name.setAttribute('aria-label', t('Workspace name'));
   const save = async (): Promise<void> => {
@@ -68,6 +79,7 @@ function render(anchor: HTMLElement, note = ''): void {
     el('p', { class: 'wsm-hint', textContent: visitor ? t('Members can save workspaces to their account.') : t('Saves the open tabs, the layout and each chart\'s settings, indicators and drawings. Kept in your account.') }),
     ...(note ? [el('p', { class: 'wsm-note', role: 'status', textContent: note })] : []),
     el('button', { type: 'button', class: 'wsm-default', textContent: t('Back to the default (the Desk alone)'), onclick: () => { defaultWorkspace(); close(); } }),
+    ...(kept.length ? [el('h4', { textContent: t('Kept before a change') }), ...kept] : []),
   );
   const r = anchor.getBoundingClientRect();
   pop.style.left = `${Math.round(Math.max(4, Math.min(r.left, innerWidth - 324)))}px`;
@@ -84,5 +96,8 @@ export function toggleWorkspaceMenu(anchor: HTMLElement): void {
   const esc = (e: KeyboardEvent): void => { if (e.key === 'Escape') close(); };
   addEventListener('mousedown', away, true);
   addEventListener('keydown', esc);
-  unhook = () => { removeEventListener('mousedown', away, true); removeEventListener('keydown', esc); };
+  // Another window saved or deleted one: drawn again, unless a name is being typed here.
+  const saved = (): void => { if (pop && !pop.querySelector<HTMLInputElement>('.wsm-name')?.value) render(anchor); };
+  addEventListener('ryuu-ws-saved', saved);
+  unhook = () => { removeEventListener('mousedown', away, true); removeEventListener('keydown', esc); removeEventListener('ryuu-ws-saved', saved); };
 }

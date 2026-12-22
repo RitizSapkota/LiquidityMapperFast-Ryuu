@@ -15,7 +15,7 @@ export default defineConfig({
   base: './',
   // The public files are the app build's to copy (the Plus page's picture and the legal pages among them).
   publicDir: false,
-  build: { outDir: path.resolve('dist'), emptyOutDir: false, sourcemap: process.env.HLM_SOURCEMAP !== 'off', target: 'es2022',
+  build: { outDir: path.resolve('dist'), emptyOutDir: false, sourcemap: process.env.HLM_SOURCEMAP === 'on', target: 'es2022',
     rollupOptions: { input: { plus: path.resolve('src/app/plus/index.html') } } },
   json: { stringify: true },
 });

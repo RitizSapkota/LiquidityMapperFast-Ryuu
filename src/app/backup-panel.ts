@@ -7,6 +7,8 @@ import { readScripts, SCRIPTS_KEY } from './script/records.ts';
 import { readDoc } from './draw/model.ts';
 import { DRAW_KEY } from './draw/storage.ts';
 import { CUSTOM_THEMES_KEY, readCustomThemes } from './custom-themes.ts';
+import { wholeStorage } from './ryuu-extras.ts';
+import { LIST_KEY, readList } from './guide/watchlist-data.ts';
 import { MAX_BACKUP_CHARS, backupFile, collectItems, queueRestore, readBackup } from './backup.ts';
 
 /**
@@ -24,11 +26,17 @@ const parse = (raw: string | undefined): unknown => { try { return raw === undef
 /** What a set of items holds, as a person counts it: "3 layouts, 2 scripts, 12 drawings, 1 theme, the settings". */
 export function describeItems(items: Readonly<Record<string, string>>): string {
   const layouts = readLayouts(parse(items[LAYOUTS_KEY])).length, scripts = readScripts(parse(items[SCRIPTS_KEY])).length, themes = readCustomThemes(parse(items[CUSTOM_THEMES_KEY])).length;
-  const doc = items[DRAW_KEY] === undefined ? null : readDoc(parse(items[DRAW_KEY]));
-  const drawings = doc ? Object.values(doc.coins).reduce((n, list) => n + list.length, 0) : 0;
+  // The Desk's drawings and every Chart tab's (`ryuu-c2:…`, `ryuu-c2@<tab>:…`).
+  const drawings = Object.keys(items).filter(k => k === DRAW_KEY || (k.startsWith('ryuu-c2') && k.endsWith(`:${DRAW_KEY}`)))
+    .reduce((n, k) => { const doc = readDoc(parse(items[k])); return n + (doc ? Object.values(doc.coins).reduce((m, list) => m + list.length, 0) : 0); }, 0);
+  const tabs = (parse(items['ryuu-ws-tabs-v1']) as { tabs?: unknown } | null)?.tabs, saved = parse(items['ryuu-ws-named-v1']);
+  const charts = Array.isArray(tabs) ? tabs.filter(x => (x as { kind?: unknown } | null)?.kind === 'chart').length : 0, workspaces = Array.isArray(saved) ? saved.length : 0;
+  const stars = readList(items[LIST_KEY] ?? null).length;
   const parts = [
     ...(layouts ? [tn(layouts, '{n} layout', '{n} layouts')] : []), ...(scripts ? [tn(scripts, '{n} script', '{n} scripts')] : []),
     ...(drawings ? [tn(drawings, '{n} drawing', '{n} drawings')] : []), ...(themes ? [tn(themes, '{n} theme', '{n} themes')] : []),
+    ...(charts ? [tn(charts, '{n} Chart tab', '{n} Chart tabs')] : []), ...(workspaces ? [tn(workspaces, '{n} workspace', '{n} workspaces')] : []),
+    ...(stars ? [tn(stars, '{n} market in the watchlist', '{n} markets in the watchlist')] : []),
     ...(items['hlm-app-v2'] !== undefined ? [t('the settings')] : []),
   ];
   return parts.length ? parts.join(', ') : t('nothing but small choices');
@@ -40,7 +48,7 @@ export function describeItems(items: Readonly<Record<string, string>>): string {
  */
 export function saveBackup(): string | null {
   let items: Record<string, string>;
-  try { items = collectItems(window.localStorage); } catch { return null; }
+  try { items = collectItems(wholeStorage()); } catch { return null; }
   const now = Date.now();
   const url = URL.createObjectURL(new Blob([backupFile(items, now)], { type: 'application/json' }));
   el('a', { href: url, download: `ryuu-backup-${new Date(now).toISOString().slice(0, 10)}.json` }).click();
@@ -50,14 +58,14 @@ export function saveBackup(): string | null {
 
 export function buildBackup(body: HTMLElement, redraw: () => void, ui: BackupState): void {
   const say = (text: string, error = false): void => { ui.message = { text, error }; redraw(); };
-  body.append(note(t('One file with everything this page keeps in this browser: the settings, your layouts, scripts, drawings and themes, the coin and the venues. Keep it, or open it in another browser or on another computer. The recorded market history is not in it.')));
+  body.append(note(t('One file with everything this page keeps in this browser: the settings, your layouts, scripts, drawings and themes, the Chart tabs and workspaces, the watchlist, the coin and the venues. Keep it, or open it in another browser or on another computer. The recorded market history is not in it.')));
   if (ui.message) body.append(el('p', { class: ui.message.error ? 'panel-note layout-message error' : 'panel-note layout-message', textContent: ui.message.text }));
 
   if (ui.pending) {
     const p = ui.pending;
     body.append(heading(t('Restore this backup?')),
       note(p.savedAt ? t('Saved on {time}. It holds {what}.', { time: clock(p.savedAt, true), what: describeItems(p.items) }) : t('It holds {what}.', { what: describeItems(p.items) })),
-      note(t('Restoring replaces what this browser keeps for the page (settings, layouts, scripts, drawings and themes), then reloads the page. Save a backup first if you may want what is here now.')),
+      note(t('Restoring replaces what this browser keeps for the page (settings, layouts, scripts, drawings, themes, Chart tabs, workspaces and watchlist), then reloads the page. Save a backup first if you may want what is here now.')),
       note(t('Other tabs of the page reload too: a script being written there and not yet saved is lost.')),
       el('div', { class: 'layout-tools' },
         button(t('Restore'), () => {

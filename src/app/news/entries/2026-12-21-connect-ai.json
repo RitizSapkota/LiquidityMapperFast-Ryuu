@@ -1,0 +1,19 @@
+{
+ "id": "2026-12-21-connect-ai",
+ "date": "2026-12-21",
+ "kind": "better",
+ "text": {
+  "en": "Connect AI is gone from the status bar and the Guide. It only worked with a copy of the terminal run on your own computer, so it could not work here on the website. Nothing else changes.",
+  "de": "Connect AI ist aus der Statusleiste und dem Leitfaden verschwunden. Es funktionierte nur mit einer Kopie des Terminals auf dem eigenen Computer, also nicht hier auf der Website. Sonst ändert sich nichts.",
+  "es": "Connect AI ya no está en la barra de estado ni en la Guía. Solo funcionaba con una copia del terminal en tu propio ordenador, así que no podía funcionar aquí en la web. Nada más cambia.",
+  "fr": "Connect AI a disparu de la barre d’état et du Guide. Il ne fonctionnait qu’avec une copie du terminal sur votre propre ordinateur, donc pas ici sur le site. Rien d’autre ne change.",
+  "it": "Connect AI non è più nella barra di stato né nella Guida. Funzionava solo con una copia del terminale sul proprio computer, quindi non poteva funzionare qui sul sito. Non cambia altro.",
+  "pt": "O Connect AI saiu da barra de estado e do Guia. Só funcionava com uma cópia do terminal no seu próprio computador, por isso não podia funcionar aqui no site. Nada mais muda.",
+  "tr": "Connect AI durum çubuğundan ve Rehber’den kaldırıldı. Yalnızca terminalin kendi bilgisayarınızda çalışan bir kopyasıyla işe yarıyordu, bu yüzden burada, web sitesinde çalışamazdı. Başka bir şey değişmiyor.",
+  "ru": "Connect AI убран из строки состояния и Руководства. Он работал только с копией терминала на вашем компьютере, поэтому здесь, на сайте, работать не мог. Больше ничего не меняется.",
+  "uk": "Connect AI прибрано з рядка стану та Посібника. Він працював лише з копією термінала на вашому комп’ютері, тому тут, на сайті, працювати не міг. Більше нічого не змінюється.",
+  "ja": "Connect AI をステータスバーとガイドから外しました。自分のパソコンで動かすターミナルのコピーでしか使えず、このウェブサイトでは動作しなかったためです。ほかに変更はありません。",
+  "ko": "Connect AI를 상태 표시줄과 가이드에서 뺐습니다. 자신의 컴퓨터에서 실행하는 터미널 사본에서만 작동해 이 웹사이트에서는 쓸 수 없었습니다. 그 밖에 바뀌는 것은 없습니다.",
+  "zh": "Connect AI 已从状态栏和指南中移除。它只能配合在您自己电脑上运行的终端副本使用，因此在本网站上无法工作。其他内容不变。"
+ }
+}

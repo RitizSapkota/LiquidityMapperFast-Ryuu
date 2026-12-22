@@ -70,7 +70,7 @@ export const PLUS_LEVELS_FROM = Date.UTC(2026, 2, 25);
  * Plus through Patreon (the tiers): the membership page where it is joined, its monthly price in dollars, and the higher tier that includes it
  * (Karl, 2026-12-02: Plus is $10 a month through Patreon, included in the $100 "Inner Circle" tier). Patreon takes the payments.
  */
-export const PATREON = { join: 'https://www.patreon.com/c/KarlNiebuhr/membership', monthlyUsd: 10, tier: 'Inner Circle', tierUsd: 100 } as const;
+export const PATREON = { join: 'https://ryuucapital.xyz/join', monthlyUsd: 10, tier: 'Inner Circle', tierUsd: 100 } as const;
 export const plusOnSale = (): boolean => PADDLE.token !== '' && PADDLE.monthly.id !== '';
 /**
  * Whether the receipt form (the email and the invoice number bring Plus back) is offered while the checkout is closed. Set it to true when the
@@ -83,7 +83,7 @@ export const offersReceipt = (restore: boolean = PLUS_RESTORE, onSale: () => boo
 /** How many keys a subscription holds at most (the server's limit): a newer one replaces the oldest, and no more are given within a day. */
 export const PLUS_KEYS = 5;
 /** Where a buyer writes about the page itself (billing questions go to Paddle, the seller of record). */
-export const PLUS_CONTACT = 'support@liquiditymapper.com';
+export const PLUS_CONTACT = 'support@ryuucapital.xyz';
 
 /** The page that sells Plus and restores it on another device, beside the app (the only page with a form or another site's script). */
 export const PLUS_PAGE = 'plus/';

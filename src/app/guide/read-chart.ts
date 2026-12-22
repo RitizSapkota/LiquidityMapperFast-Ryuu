@@ -7,8 +7,8 @@ import { microNow, type Micro } from './micro.ts';
 
 /**
  * Ryuu Capital (sprint 4 §2.3): Astraeus "Read This Chart". The live state of the coin on the map in one object: spot and perp CVD, the
- * change in open interest, funding, the nearest liquidation reading, a session TPO (time at price since 00:00 UTC: POC, VAH, VAL), OFI, VPIN,
- * liquidity fragility and the largest resting bid and ask walls. Astraeus turns it into three plain-English bullets; when Astraeus is not
+ * change in open interest, funding, the nearest liquidation reading, a session TPO (time at price since 00:00 UTC: POC, VAH, VAL), the pressure of the last
+ * minute and the largest resting bid and ask walls. Astraeus turns it into three plain-English bullets; when Astraeus is not
  * live the same three bullets are written here from the numbers alone. Descriptions only: never a call to trade, never a price target.
  */
 
@@ -126,15 +126,14 @@ export function synthesize(r: ChartRead): string[] {
   const where = r.price && tpo ? (r.price > tpo.vah ? 'above the value area' : r.price < tpo.val ? 'below the value area' : 'inside the value area') : null;
   const b2 = `**Structure:** ${r.price ? `price ${px(r.price)}` : 'price n/a'}${tpo ? ` is ${where} (session TPO since ${tpo.since}: POC ${px(tpo.poc)}, VAH ${px(tpo.vah)}, VAL ${px(tpo.val)})` : ' (session TPO not available yet)'}. ${r.liquidation ? `Liquidation levels: ${r.liquidation.replace(/\.$/, '')}.` : 'Liquidation levels are off: switch them on in the Chart deck to include the nearest cluster.'}`;
   const wall = (w: { price: number; usd: number } | null, side: string): string => w && r.price ? `${side} ${amt(w.usd)} at ${px(w.price)} (${pc((w.price / r.price - 1) * 100)})` : `${side} n/a`;
-  const ofi = micro.ofi === null ? 'OFI n/a' : `OFI ${micro.ofi >= 0 ? '+' : '−'}${Math.abs(micro.ofi).toFixed(2)} (${micro.ofiState === 'buy' ? 'pressure on the bid' : micro.ofiState === 'sell' ? 'pressure on the ask' : 'no clear side'})`;
-  const vp = micro.vpin === null ? 'VPIN n/a' : `VPIN ${micro.vpin.toFixed(2)} (${micro.vpinState})`;
-  const b3 = `**Liquidity:** largest resting walls within 3%: ${wall(walls.bid, 'bid')}, ${wall(walls.ask, 'ask')}. ${ofi}; ${vp}; liquidity ${micro.fragility ?? 'n/a'}.`;
+  const ofi = micro.ofi === null ? 'pressure, last minute: n/a' : `pressure, last minute: ${micro.ofi >= 0 ? '+' : '−'}${Math.abs(micro.ofi).toFixed(2)} (${micro.ofiState === 'buy' ? 'pressure on the bid' : micro.ofiState === 'sell' ? 'pressure on the ask' : 'no clear side'})`;
+  const b3 = `**Liquidity:** largest resting walls within 3%: ${wall(walls.bid, 'bid')}, ${wall(walls.ask, 'ask')}. ${ofi}.`;
   return [b1, b2, b3];
 }
 
 /**
  * Directive 20 §5.2 (2026-12-08): the "Investment Committee" form of Read This Chart. Three agents each read their part of the live state
- * (Orderflow: CVD, OFI, VPIN, walls; Cohorts: the Hyperliquid wallet groups, cohort-feed.ts; Structure: TPO, funding, open interest) and a
+ * (Orderflow: CVD, pressure, walls; Cohorts: the Hyperliquid wallet groups, cohort-feed.ts; Structure: TPO, funding, open interest) and a
  * Committee section sums them up in three bullets. Astraeus writes it in one answer with these headings (functions/api/ai.js, mode
  * "committee"); when Astraeus is not live it is written here from the numbers alone. Descriptions, never calls.
  */

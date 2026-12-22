@@ -133,12 +133,15 @@ async function init(selected: string[] | null, known: string[] | null, persist: 
   // The WASM kernel once it has loaded in this worker (the twin meanwhile, and for good if it cannot load).
   void import('../kernels.ts').then(m => m.loadKernels()).then(k => { if (k.persistenceUpdate) next.setPersistenceKernel(k.persistenceUpdate); }).catch(() => {});
   next.onStatus = venues => post({ type: 'status', venues });
+  next.onFeeds = feeds => post({ type: 'feeds', feeds });
+  // Trades fetched back into a hole: the page asks for that stretch again, as for hours of the recorded history that came in late.
+  next.onAutoRecovered = (from, to) => post({ type: 'late', from, to });
   next.onRecovered = (id, from, to) => post({ type: 'recovered', id, from, to });
   next.select(restoreSelection(selected, known, venues) ?? venues.filter(v => v.recommended).map(v => v.id));
   next.start();
   engine = next;
   post({ type: 'ready' });
-  if (!keeps) { post({ type: 'recordings', persisted: false }); historyDone = true; historyIn(); firstImportIn(); return; }
+  if (!keeps) { post({ type: 'recordings', persisted: false }); historyDone = true; historyIn(); firstImportIn(); next.autoRecover(); return; }
   const gridSteps = new Map<string, number>(), tiles: { info: TilesInfo | null; hourBooks: boolean } = { info: null, hourBooks: true };
   // The engine runs whatever becomes of them: a failure here is not the engine's.
   // The newest minutes come first: the map is drawn from them while the rest is read.
@@ -154,7 +157,9 @@ async function init(selected: string[] | null, known: string[] | null, persist: 
   late.begin();
   // A pass of the live feeds first: the hand-over and the questions held for it each take a moment of this thread.
   setTimeout(() => { historyDone = true; historyIn(); post({ type: 'history', tiles: tiles.info, hourBooks: tiles.hourBooks, ...(columnsEarly ? { columnsEarly: true } : {}) }); }, 0);
-  try { if (rest) { await rest; late.say(); } } finally { firstImportIn(); }
+  try { if (rest) { await rest.catch(error => console.warn('recorded history:', error)); late.say(); } } finally { firstImportIn(); }
+  // Only now: a hole the recorded history fills is not asked of an exchange, and its trades never come twice.
+  next.autoRecover();
 }
 
 /**

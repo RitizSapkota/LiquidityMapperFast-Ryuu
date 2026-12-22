@@ -3,7 +3,7 @@
  * free room holds a map of what stands within 5 % of the price, both ways, on one strip:
  * - liquidations by price (the chart's own levels, liq-levels.ts): shorts' above, longs' below, each bar the dollars in its slice;
  * - the GEX walls and gamma flip of BTC's options (gex/layer.ts), as ticks;
- * - beside it, the nearest level each way with its distance, which way the larger pool of liquidations lies within 2 % ("pull"), and the
+ * - beside it, the nearest level each way with its distance, on which side more liquidations lie within 2 %, and the
  *   options' regime (below the flip dealers' hedging tends to add to moves, above it to damp them).
  * A read of where the levels stand, never a forecast. Office switch `radar`.
  */
@@ -67,9 +67,7 @@ export function mountRadar(box: HTMLElement, store: Store, feed: RadarFeed): voi
   const above = el('span', { class: 'rd-line up' }), below = el('span', { class: 'rd-line down' }), state = el('span', { class: 'rd-line rd-state' });
   const root = el('span', { class: 'rd ryuu-flag-radar', tip: t('Radar: liquidations within 5% of the price (shorts above, longs below), the GEX walls and gamma flip, the nearest level each way and where the larger pool lies. A read of the levels, not a forecast. Not financial advice.') },
     el('i', { class: 'rd-title', textContent: t('Radar ±5%') }), canvas, el('span', { class: 'rd-text' }, above, below, state));
-  // Between the pulse strip and the mood gauge.
-  const gauge = box.querySelector('.pl-gauge');
-  if (gauge) box.insertBefore(root, gauge); else box.append(root);
+  box.append(root);
 
   const fmt = (x: number): string => Math.round(x).toLocaleString('en-US');
   const name = (l: RadarLevel): string => l.kind === 'call' ? t('Call wall') : l.kind === 'put' ? t('Put wall') : l.kind === 'flip' ? t('Gamma flip')
@@ -83,10 +81,16 @@ export function mountRadar(box: HTMLElement, store: Store, feed: RadarFeed): voi
     const liq = px > 0 ? feed.liq() : null, gex = btc ? feed.gex() : null;
     const sl = liq ? slices(liq, px) : null, read = px > 0 ? radarRead(sl, gex, px) : { pull: null, above: null, below: null };
     above.textContent = line(read.above, px, '↑'); below.textContent = line(read.below, px, '↓');
-    const pull = read.pull === null ? t('Pull –') : Math.abs(read.pull - 0.5) < 0.05 ? t('Pull even') : read.pull >= 0.5 ? t('Pull ↑ {pct}%', { pct: String(Math.round(read.pull * 100)) }) : t('Pull ↓ {pct}%', { pct: String(Math.round((1 - read.pull) * 100)) });
+    const pull = read.pull === null ? t('Liquidations –') : Math.abs(read.pull - 0.5) < 0.05 ? t('Liquidations even') : read.pull >= 0.5 ? t('More above: {pct}%', { pct: String(Math.round(read.pull * 100)) }) : t('More below: {pct}%', { pct: String(Math.round((1 - read.pull) * 100)) });
     const regime = !gex || gex.flip === null ? '' : px < gex.flip ? ` · ${t('−γ moves can run')}` : ` · ${t('+γ moves damped')}`;
+    // A line too long for the box is whole in its tip; the last one leaves its note there rather than end in dots (measured when it changes only).
+    above.dataset.tip = above.textContent ?? ''; below.dataset.tip = below.textContent ?? '';
     // Any coin but BTC: its liquidations are the tracked wallets' (liq-url.ts `SAMPLE_ATTRIBUTION`), said here as on the chart.
-    state.textContent = pull + regime + (liq && !btc ? ` · ${t('sample')}` : '');
+    const words = pull + regime + (liq && !btc ? ` · ${t('sample')}` : '');
+    if (state.dataset.tip !== words) {
+      state.dataset.tip = state.textContent = words;
+      if (words !== pull && state.scrollWidth > state.clientWidth) state.textContent = pull;
+    }
     state.dataset.state = read.pull === null ? 'flat' : read.pull > 0.6 ? 'up' : read.pull < 0.4 ? 'down' : 'flat';
 
     // The strip: −5 % at the left, the price in the middle, +5 % at the right.

@@ -55,6 +55,8 @@ test('a document keeps each coin\'s valid drawings once, at most a coin\'s cap, 
 test('a file is read into what is held: after it, new ids where ids are taken, nothing past the caps, nothing from another format', () => {
   const held = newDrawing('level', [at(0, 81_000)], T), doc: DrawDoc = { version: 1, coins: { BTC: [held] } };
   const file = exportText({ version: 1, coins: { BTC: [held, newDrawing('trend', [at(0, 1), at(1, 2)], T + 5)], ETH: [newDrawing('zone', [at(0, 1), at(1, 2)], T)] } });
+  assert.equal(DRAW_FILE_FORMAT, 'ryuu-drawings'); assert.doesNotMatch(file, /liquiditymapper/i);
+  assert.deepEqual(importInto({ version: 1, coins: {} }, file.replace('ryuu-drawings', 'liquiditymapperfast-drawings'), T + 5), importInto({ version: 1, coins: {} }, file, T + 5), 'a file from before 2026-12-21');
   const read = importInto(doc, file, T + 10);
   assert.equal(read.error, null); assert.equal(read.added, 3); assert.equal(read.skipped, 0);
   assert.equal(read.doc.coins.BTC!.length, 3);
