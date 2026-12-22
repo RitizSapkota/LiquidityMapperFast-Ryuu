@@ -241,7 +241,10 @@ test('the map and the Liq tab use these: the keep-out of the corner buttons show
   const heat = fs.readFileSync('src/app/panes/heat-pane.ts', 'utf8'), tab = fs.readFileSync('src/app/panes/liq-pane.ts', 'utf8');
   assert.match(heat, /'\.map-tools', '\.map-draw-phone'/, 'both corner elements are read');
   assert.match(heat, /cornerSpan\(/);
-  assert.match(heat, /layNote\(measure, note, Math\.max\(40, pw - 24\), \{ ph, under, foot \}\)/);
+  // Ryuu (2026-12-22): right of the drawing tools, and a line under the Levels' size legend; both drawn after the chart's legend.
+  assert.match(heat, /const x = 8 \+ this\.#toolsLeft, under = this\.#legendBox\.bottom \+ 6 \+ this\.#levelsKeyH \+ button,/);
+  assert.ok(heat.indexOf('this.#paintLegend(ctx, state);') < heat.indexOf('this.#paintCornerRows(ctx);'));
+  assert.match(heat, /layNote\(measure, note, Math\.max\(40, pw - 16 - x\), \{ ph, under, foot \}\)/);
   assert.match(heat, /stripNamesTop\(ph, volumeBand\(ph\)\)/);
   assert.match(heat, /clear: state\.liqLevels\.on && this\.#liqNoteBox \?/);
   // After the price line, before the columns: no line, bar or candle is drawn over a plate.

@@ -874,7 +874,7 @@ async function main(): Promise<void> {
     palette: () => paletteOf(store.state.theme), mark: () => replaying() ? heat.replayPrice() : store.state.mark.price, restingAt: price => delayed() ? null : heat.restingAt(price), replaying: () => drawLocked() && !practiceReplay(), redraw: () => heat.invalidate(),
   });
   heat.root.append(drawBar.rail, drawBar.editor, drawBar.say, drawBar.phoneButton);
-  heat.onDrawFrame = f => drawBar.place(f);
+  heat.onDrawFrame = f => { drawBar.place(f); heat.clearOfTools(drawBar.leftRoom()); };
   toolbar.setDrawButton(drawBar.button);
   // Ryuu (2026-12-15, owner): the drawing tools are out on the chart's left from the start, as on the usual charting sites, with a pen
   // for freehand drawing (draw/pen.ts). The free chart has no drawing tools at all (EMA and SMA only).

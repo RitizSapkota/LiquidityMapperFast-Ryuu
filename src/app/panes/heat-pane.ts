@@ -340,6 +340,8 @@ const priceTimeframeName = (ms: number): string => Object.entries(PRICE_TIMEFRAM
 
 /** The height of a phone's levels button on the map (styles.css `.liq-phone`), a finger's. */
 const LIQ_PHONE_H = 34;
+/** The Levels' size legend (`#paintCornerRows`): its backing's width (five steps of 58 px) and height. */
+const LEVELS_KEY_W = 5 * 58 + 8, LEVELS_KEY_H = 14;
 /** A plot narrower than this (a phone, a split screen) gets the compact legend, whole-dollar prices and a shorter history note. */
 const NARROW_PLOT = 420;
 /*
@@ -1163,6 +1165,14 @@ export class HeatPane {
   #pin: Pt | null = null;
   /** The corner of the legend plate as the last frame drew it, so what stands under the legend (the levels' note, the bands, the drawing tools, the stripe's captions) can keep clear of it. */
   #legendBox = { right: 340, bottom: 42 };
+  /** The height the Levels' size legend takes under the legend (`#paintLevels`; 0: not drawn), as last drawn: the liquidation levels' note stands under it. */
+  #levelsKeyH = 0;
+  /** That legend's five steps, and the note's lines, drawn after the legend (`#paintCornerRows`): over the candles, as the legend is. */
+  #levelsKey: { floor: number; ramp: readonly string[] } | null = null;
+  #liqNote: { lines: readonly string[]; x: number; top: number } | null = null;
+  /** How far in from the left the size legend and the note start: right of the drawing tools while they stand there (0: hidden, or a phone's strip at the foot). */
+  #toolsLeft = 0;
+  clearOfTools(px: number): void { if (px === this.#toolsLeft) return; this.#toolsLeft = px; this.invalidate(); }
   /** The legend's depth row as last worked out, by what changes it (`#depthRow`). */
   #depthHeld: { key: string; lines: readonly string[]; width: number } | null = null;
   #panKind: 'map' | 'price' | 'time' | null = null;
@@ -2414,6 +2424,7 @@ export class HeatPane {
     this.#paintProfileAnchor(ctx, pw, ph, this.#tradedPalette(state));
     this.#paintLayers(ctx, state, pw, ph);
     this.#laneEdge = null;
+    this.#liqNote = null; this.#levelsKey = null;
     if (state.liqLevels.on) this.#paintLiquidationLevels(ctx, state, pw, ph); else this.#placeLiqPhone(null);
     // The corner tools' row follows the lanes (`#fitCorner`, at the next frame's start): where this frame's lanes want it elsewhere, one more frame.
     if (this.#toolsLive) { const at = this.#cornerAt(pw); if (at.right !== this.#toolsAt.right || at.anchored !== this.#toolsAt.anchored) this.invalidate(); }
@@ -2444,7 +2455,9 @@ export class HeatPane {
     }
     this.#paintPastProfiles(ctx, state, pw, ph); // under the candles: the shape of each past window behind its own bars
     this.#paintKeyBands(ctx, state, pw, ph); // Key bands: under the candles, as the heatmap they stand for
-    this.#paintLevels(ctx, state, pw, ph); // Levels: the main walls as lines, under the candles
+    const keyH = this.#paintLevels(ctx, state, pw, ph); // Levels: the main walls as lines, under the candles
+    // The note under the size legend is laid out before it: where the legend came or went, one more frame.
+    if (keyH !== this.#levelsKeyH) { this.#levelsKeyH = keyH; this.invalidate(); }
     const pricePainted = this.#pricePainted(state);
     if (pricePainted) this.#paintOverview(ctx, state, pw, ph);
     if (pricePainted) this.#paintCandles(ctx, state, pw, ph, this.#lodFrame.narrowing);
@@ -2559,6 +2572,7 @@ export class HeatPane {
     // bands, the note under it, the corner tools and the drawing tools are placed by its foot, and the overlay was drawn by the old one (in a
     // whole frame as well: without a band, the levels' note stood a frame under the new row), so the map is drawn again under it.
     if (this.#legendBox.bottom !== legendBottom || this.#bands.misplaced(this.#legendBox.bottom)) this.invalidate();
+    this.#paintCornerRows(ctx);
     // Under the legend, whose last row can be the one saying where the recorded depth begins, and under the levels' note, which stands under
     // the legend too and says "Liquidation levels are loading." at the same first load: a young recording's first load has all three. Only a
     // hint: where a short map (a phone held sideways) has no room for it above the volume strip's names, it is left out, not drawn over them.
@@ -3387,11 +3401,11 @@ export class HeatPane {
     ctx.font = '10px ui-sans-serif, system-ui, sans-serif'; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
     // Under the legend (whose last row says where the recorded depth begins); on a short map in fewer lines, so the captions keep their
     // room below it (`noteMostLines`), and never down to the volume strip's names (`layNote`).
-    const under = this.#legendBox.bottom + 6 + button, measure = (words: string): number => ctx.measureText(words).width;
+    const x = 8 + this.#toolsLeft, under = this.#legendBox.bottom + 6 + this.#levelsKeyH + button, measure = (words: string): number => ctx.measureText(words).width;
     const foot = state.show.volume && this.candlesDrawn(state).length ? stripNamesTop(ph, volumeBand(ph)) : ph;
-    const { lines, top } = layNote(measure, note, Math.max(40, pw - 24), { ph, under, foot });
+    const { lines, top } = layNote(measure, note, Math.max(40, pw - 16 - x), { ph, under, foot });
     ctx.restore();
-    this.#liqNoteBox = { x0: 8, x1: 8 + Math.max(0, ...lines.map(measure)), top, bottom: top + 13 * lines.length };
+    this.#liqNoteBox = { x0: x, x1: x + Math.max(0, ...lines.map(measure)), top, bottom: top + 13 * lines.length };
     if (stands) {
       // What was painted is all that answers the pointer and all that is captioned (liq-stripe.ts `paintStripe`).
       const painted = paintStripe(ctx, { src, plan, x0, pw, ph, view: v, colors: p, held: this.#liqHeld, takesInColumn: !state.takesLane && this.#takesInColumn(state), shared: state.liqLevels.laneStrength === 'shared', shading: state.liqLevels.laneShading ?? 'balanced' });
@@ -3404,11 +3418,7 @@ export class HeatPane {
         if (lanes.length) this.#laneEdge = Math.min(...lanes.map(l => l.x0), ...(this.#liqPinned ? [] : this.#liqPlates ?? []).map(pl => pl.x));
       }
     }
-    ctx.save();
-    ctx.font = '10px ui-sans-serif, system-ui, sans-serif'; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
-    ctx.fillStyle = p.muted; ctx.globalAlpha = 0.9;
-    lines.forEach((line, n) => ctx.fillText(line, 8, top + n * 13));
-    ctx.restore();
+    this.#liqNote = { lines, x, top };
   }
 
   /**
@@ -3418,7 +3428,7 @@ export class HeatPane {
   #placeLiqPhone(view: LiqView | null): number {
     const button = this.#liqPhone;
     if (!view) { if (!button.hidden) button.hidden = true; return 0; }
-    const s = this.store.state.liqLevels, curve = curveOf(view), words = `${curve === 'liq' ? t('Liq levels') : kindName(curve)} · ${groupName(view.group)}`, top = `${this.#legendBox.bottom + 6}px`;
+    const s = this.store.state.liqLevels, curve = curveOf(view), words = `${curve === 'liq' ? t('Liq levels') : kindName(curve)} · ${groupName(view.group)}`, top = `${this.#legendBox.bottom + 6 + this.#levelsKeyH}px`;
     if (button.textContent !== words) { button.textContent = words; button.setAttribute('aria-label', `${words}. ${t('Press to choose what the levels show.')}`); }
     button.classList.toggle('locked', heldBack(s, plusOn()));
     if (button.style.top !== top) button.style.top = top;
@@ -4025,11 +4035,15 @@ export class HeatPane {
     const place = this.#candlePlace(len, zoomed ? 0 : this.#lodFrame.narrowing, type === 'bars'), xOf = closes ? place.x : place.middle;
     const gap = closes ? 4 : Math.max(2, place.shape.body / this.#dpr / 2) + 3;
     const tags = found.high.price === found.low.price ? [found.high] : [found.high, found.low];
+    const key = this.#levelsKey, note = this.#liqNote?.lines.length ? this.#liqNoteBox : null, left = 4 + this.#toolsLeft;
+    const corner = key || note ? { x0: left, x1: Math.max(key ? left + LEVELS_KEY_W : 0, note ? note.x1 + 4 : 0), y0: this.#legendBox.bottom, y1: (note ? note.bottom : this.#legendBox.bottom + 4 + LEVELS_KEY_H) + 3 } : null;
     ctx.save();
     ctx.font = '10px ui-sans-serif, system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.lineWidth = 1;
     for (const e of tags) {
       const text = fmtPrice(e.price), w = Math.ceil(ctx.measureText(text).width) + 8, at = extremeTagPlace(xOf(e.t), v.yOf(e.price, ph), w, pw, ph, gap);
       if (!at) continue;
+      // Under the size legend and the note, not beneath them: the leader stays at the price.
+      if (corner && at.left < corner.x1 && at.left + w > corner.x0 && at.top < corner.y1 && at.top + EXTREME_TAG_H > corner.y0) at.top = corner.y1;
       const ly = Math.round(at.y) + 0.5;
       ctx.strokeStyle = p.muted; ctx.beginPath(); ctx.moveTo(at.from, ly); ctx.lineTo(at.to, ly); ctx.stroke();
       ctx.globalAlpha = 0.92; ctx.fillStyle = p.bg; ctx.fillRect(at.left, at.top, w, EXTREME_TAG_H); ctx.globalAlpha = 1;
@@ -6679,9 +6693,10 @@ export class HeatPane {
   #levelCache: { key: string; lines: LevelLine[] } | null = null;
   #levelBins: { key: string; grid: LevelGrid } | null = null;
   #levelFloor: { key: string; usd: number; at: number } | null = null;
-  #paintLevels(ctx: CanvasRenderingContext2D, state: AppState, pw: number, ph: number): void {
+  /** The Levels and their size legend; the height the legend takes (0: nothing drawn). */
+  #paintLevels(ctx: CanvasRenderingContext2D, state: AppState, pw: number, ph: number): number {
     const g = this.#grid, mid = state.mark.price;
-    if (!this.#levelsOn(state) || !g || !(mid > 0)) return;
+    if (!this.#levelsOn(state) || !g || !(mid > 0)) return 0;
     const preset = LEVEL_PRESETS[state.heat.levelPreset], b = g.bounds, unit = g.coins && g.floor > 0 ? 1 / g.floor : 1;
     // Rows summed into buckets of the preset's share of the price (worked out once a grid, as the lines are).
     const rowsPer = Math.max(1, Math.round(mid * preset.bin / ((b.p1 - b.p0) / g.h))), binKey = `${this.#gridGen}|${rowsPer}`;
@@ -6691,7 +6706,7 @@ export class HeatPane {
     const rowKey = Math.round(Math.log2(Math.max(1e-9, (grid.p1 - grid.p0) / grid.h))), floorKey = `${currentCoin().coin}|${state.marketId}|${state.heat.levelPreset}|${rowKey}`, now = pageNow();
     if (this.#levelFloor?.key !== floorKey || now - this.#levelFloor.at > 600_000) { const usd = levelFloor(grid, preset.mult); if (usd > 0) this.#levelFloor = { key: floorKey, usd, at: now }; }
     const floor = this.#levelFloor?.key === floorKey ? this.#levelFloor.usd : 0;
-    if (!(floor > 0)) return;
+    if (!(floor > 0)) return 0;
     const key = `${this.#gridGen}|${floorKey}|${Math.round(mid)}`;
     if (this.#levelCache?.key !== key) {
       // Too few lines at the floor (a thin hour, a quiet coin): asked again at half of it, so the view always has the book's main levels.
@@ -6726,15 +6741,35 @@ export class HeatPane {
       ctx.fillStyle = p.dark ? 'rgba(5,7,9,0.85)' : 'rgba(255,255,255,0.92)'; ctx.fillRect(x - w, tag.y - 6, w, 12);
       ctx.fillStyle = tag.c; ctx.fillText(tag.text, x - 4, tag.y + 0.5);
     }
-    // The legend: the five steps in dollars, under the chart's legend.
-    const top = Math.max(4, this.#legendBox.bottom + 4);
-    ctx.textAlign = 'left'; let x = 8;
-    ctx.fillStyle = p.dark ? 'rgba(5,7,9,0.7)' : 'rgba(255,255,255,0.85)'; ctx.fillRect(4, top, 5 * 58 + 8, 14);
-    LEVEL_STEPS.forEach((m, k) => {
-      ctx.fillStyle = ramp[k]!; ctx.fillRect(x, top + 6, 10, k >= 4 ? 3 : k >= 2 ? 2 : 1);
-      ctx.fillStyle = p.dark ? '#c9d3dd' : '#2a3440'; ctx.fillText(usdShort(floor * m) + (k === 4 ? '+' : ''), x + 13, top + 7.5);
-      x += 58;
-    });
+    ctx.restore();
+    this.#levelsKey = { floor, ramp };
+    return LEVELS_KEY_H + 4;
+  }
+
+  /**
+   * The rows under the legend, drawn after it on its own backing: the Levels' size legend (the five steps in dollars), and under that the
+   * liquidation levels' note, each a line of its own and both right of the drawing tools.
+   */
+  #paintCornerRows(ctx: CanvasRenderingContext2D): void {
+    const key = this.#levelsKey, note = this.#liqNote, p = this.#palette;
+    if (!key && !note) return;
+    ctx.save(); ctx.textAlign = 'left';
+    const plate = (x: number, y: number, w: number, h: number): void => { ctx.globalAlpha = 0.82; ctx.fillStyle = p.panel; ctx.fillRect(x, y, w, h); ctx.globalAlpha = 1; };
+    if (key) {
+      const top = this.#legendBox.bottom + 4; let x = 8 + this.#toolsLeft;
+      plate(x - 4, top, LEVELS_KEY_W, LEVELS_KEY_H);
+      ctx.font = '600 9px "JetBrains Mono", ui-monospace, monospace'; ctx.textBaseline = 'middle';
+      LEVEL_STEPS.forEach((m, k) => {
+        ctx.fillStyle = key.ramp[k]!; ctx.fillRect(x, top + 6, 10, k >= 4 ? 3 : k >= 2 ? 2 : 1);
+        ctx.fillStyle = p.dark ? '#c9d3dd' : '#2a3440'; ctx.fillText(usdShort(key.floor * m) + (k === 4 ? '+' : ''), x + 13, top + 7.5);
+        x += 58;
+      });
+    }
+    if (note?.lines.length) {
+      ctx.font = '10px ui-sans-serif, system-ui, sans-serif'; ctx.textBaseline = 'top';
+      plate(note.x - 4, note.top - 2, Math.max(...note.lines.map(l => ctx.measureText(l).width)) + 8, 13 * note.lines.length + 2);
+      ctx.fillStyle = p.muted; note.lines.forEach((line, n) => ctx.fillText(line, note.x, note.top + n * 13));
+    }
     ctx.restore();
   }
 
