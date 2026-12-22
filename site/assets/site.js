@@ -13,7 +13,7 @@
     desk:     { label: 'Wall St', note: 'Institutional desk', frame: 'editor', bg: '#000000', panel: '#0a0c0e', panel2: '#101214', text: '#e6e9ed', muted: '#8f98a6', line: '#262c34', accent: '#ff9900', ui: '#38bdf8', up: '#00e676', down: '#ff3b30', gold: '#ffd166',
               radius: '4px', btnRadius: '3px', fontDisplay: "'Space Grotesk', system-ui, -apple-system, Segoe UI, sans-serif", primary: 'var(--accent)', primaryInk: '#000', glow: 'none' },
     jade:     { label: '90s', note: '1990s desktop', frame: 'editor', light: true, bg: '#fbfbf8', panel: '#f3f5f2', panel2: '#eceff0', text: '#0d1b1c', muted: '#46575a', line: '#dfe3e2', accent: '#0b6b55', ui: '#0b4a3e', up: '#17794f', down: '#b0224c', gold: '#9a5a00' },
-    daylight: { label: 'Daylight', note: 'Light, colour-blind safe', frame: 'editor', light: true, bg: '#ffffff', panel: '#f6f8fa', panel2: '#eef1f5', text: '#1f2328', muted: '#59636e', line: '#d1d9e0', accent: '#0969da', ui: '#1b7c83', up: '#0969da', down: '#bc4c00', gold: '#9a6700' },
+    daylight: { label: 'Daylight', note: 'Light, colour-blind safe', frame: 'editor', light: true, bg: '#ffffff', panel: '#f6f8fa', panel2: '#eef1f5', text: '#1f2328', muted: '#59636e', line: '#d1d9e0', accent: '#0969da', ui: '#1b7c83', up: '#0969da', down: '#bc4c00', gold: '#9a6700', primaryInk: '#ffffff' },
   };
   const KEY = 'ryuu-site-theme', CUSTOM_KEY = 'ryuu-site-custom';
   const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
@@ -418,6 +418,24 @@
   };
   // Who the page should be drawn for: the account answer when there is one, else the server's.
   const roleOf = (s) => s ? (s.signedIn ? (s.owner ? 'owner' : s.review ? 'review' : 'member') : 'out') : AUTH || 'out';
+  // A coin's way into the terminal (2026-12-21). Signed out, it opens the free chart on that coin instead of the sign-in page. A coin the
+  // terminal does not carry gets no link (it used to open Bitcoin): the list is the terminal's own (/terminal/coins.json), read once.
+  let coinsP = null;
+  const coinList = () => coinsP || (coinsP = fetch('/terminal/coins.json').then((r) => r.ok ? r.json() : null)
+    .then((j) => { const l = j && Array.isArray(j.coins) ? j.coins.map((c) => c.coin) : []; return l.length > 1 ? new Set(l) : null; }).catch(() => null));
+  const coinHref = (coin) => (AUTH && AUTH !== 'out' ? '/terminal/?coin=' : '/terminal/?chart=2&free=1&coin=') + encodeURIComponent(coin);
+  window.ryuuCoin = {
+    href: coinHref,
+    /** Whether the terminal carries the coin: true, false, or null when the list could not be read. */
+    carried: (coin) => coinList().then((l) => l ? l.has(String(coin).toUpperCase()) : null),
+    /** A link to the coin's chart; it turns into plain words when the terminal does not carry the coin. */
+    link(coin, text, cls) {
+      const a = document.createElement('a'); if (cls) a.className = cls;
+      a.href = coinHref(coin); a.textContent = AUTH && AUTH !== 'out' ? text : 'Open free chart →';
+      window.ryuuCoin.carried(coin).then((ok) => { if (ok !== false) return; const s = document.createElement('span'); s.className = `${cls || ''} coin-none`.trim(); s.textContent = 'Not in the terminal'; a.replaceWith(s); });
+      return a;
+    },
+  };
   function applyAuth(role) {
     const signedIn = role !== 'out';
     document.querySelectorAll('[data-auth-show]').forEach((el) => {
@@ -549,11 +567,13 @@
     if (host && document.body.hasAttribute('data-products')) host.prepend(productsMenu());   // the landing page keeps its own sign-in and join
     if (!host || !document.body.hasAttribute('data-public-nav')) return;
     const a = (text, href, cls) => { const l = document.createElement('a'); l.className = `btn btn-sm ${cls || 'btn-ghost'}`; l.href = href; l.textContent = text; return l; };
-    const visitor = () => host.replaceChildren(a('← Back to Home', '/'), productsMenu(), a('Sign In', '/members'), a('Become a Member', '/join', 'btn-primary'));
+    // On a phone the header is one row: short words, and the logo is the way home.
+    const two = (long, short, href, cls) => { const l = a('', href, cls), x = document.createElement('span'), y = document.createElement('span'); x.className = 'long'; x.textContent = long; y.className = 'short'; y.textContent = short; l.append(x, y); return l; };
+    const visitor = () => host.replaceChildren(a('← Back to Home', '/', 'btn-ghost nav-home'), productsMenu(), a('Sign In', '/members'), two('Become a Member', 'Join', '/join', 'btn-primary'));
     const member = (owner) => {
-      const items = [productsMenu(), a('Member Area', '/members'), a('Open Terminal', '/terminal/', 'btn-primary')];
-      if (owner) items.push(a('Back Office', '/office', 'btn-gold'));
-      items.push(a('Sign Out', '/api/signout'));
+      const items = [productsMenu(), two('Member Area', 'Members', '/members'), two('Open Terminal', 'Terminal', '/terminal/', 'btn-primary')];
+      if (owner) items.push(two('Back Office', 'Office', '/office', 'btn-gold'));
+      items.push(a('Sign Out', '/api/signout', 'btn-ghost nav-out'));
       host.replaceChildren(...items);
     };
     let drawn = '';
@@ -589,8 +609,8 @@
   // Directive 11 §4: the Academy module cards say what each module has: an interactive walkthrough always, and a video once the owner adds one.
   (function moduleBadges() {
     const cards = document.querySelectorAll('a.lesson'); if (!cards.length) return;
-    const KEY = { 'Foundations': 'foundations', 'Reading the terminal': 'terminal', 'Auction theory': 'auction', 'Indicators': 'indicators', 'Risk and process': 'risk', 'Tools and journal': 'tools' };
-    const LESSONS = { foundations: ['market', 'perps', 'liquidations'], terminal: ['heatmap', 'orderflow'], auction: ['profile', 'auction', 'vwap', 'sessions'], indicators: ['indicators'], risk: ['sizing', 'expectancy', 'playbook', 'psychology', 'evidence'], tools: [] };
+    const KEY = { 'Foundations': 'foundations', 'Reading the terminal': 'terminal', 'Auction theory': 'auction', 'Indicators': 'indicators', 'Risk and process': 'risk', 'Setups and playbooks': 'setups', 'Institutional indicators': 'institutional', 'Execution': 'execution', 'Tools and journal': 'tools' };
+    const LESSONS = { setups: ['lob', 'amtvwap', 'sfp', 'sfpfvg', 'structure'], institutional: ['hull', 'leledc', 'confluence'], execution: ['orders', 'microstructure', 'reading'], foundations: ['market', 'perps', 'liquidations'], terminal: ['heatmap', 'orderflow'], auction: ['profile', 'auction', 'vwap', 'sessions'], indicators: ['indicators'], risk: ['sizing', 'expectancy', 'playbook', 'psychology', 'evidence'], tools: [] };
     const paint = (videos) => cards.forEach((c) => {
       const k = KEY[(c.querySelector('h4') || {}).textContent]; if (!k) return;
       const has = !!videos[k] || LESSONS[k].some((id) => videos[id]);
