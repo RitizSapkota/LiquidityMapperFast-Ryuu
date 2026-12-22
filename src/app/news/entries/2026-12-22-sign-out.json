@@ -1,0 +1,19 @@
+{
+ "id": "2026-12-22-sign-out",
+ "date": "2026-12-22",
+ "kind": "better",
+ "text": {
+  "en": "Sign out now ends that sign-in for good, and the account page has a new button: Sign out everywhere, for all your devices at once. In the desk chat, each name is now written in one alphabet, so names are easier to tell apart.",
+  "de": "Abmelden beendet diese Anmeldung jetzt endgültig. Auf der Kontoseite gibt es einen neuen Knopf: Sign out everywhere meldet dich auf allen Geräten auf einmal ab. Im Chat steht jeder Name jetzt in einem Alphabet, so lassen sich Namen besser unterscheiden.",
+  "es": "Al cerrar sesión, ese acceso termina ahora del todo. La página de la cuenta tiene un botón nuevo, Sign out everywhere, que cierra la sesión en todos tus dispositivos a la vez. En el chat, cada nombre usa un solo alfabeto y es más fácil distinguirlos.",
+  "fr": "Se déconnecter met désormais fin à cette connexion pour de bon. La page du compte a un nouveau bouton, Sign out everywhere, qui déconnecte tous vos appareils d'un coup. Dans le chat, chaque nom s'écrit dans un seul alphabet : on les distingue mieux.",
+  "it": "Uscire ora chiude quell'accesso in modo definitivo. La pagina dell'account ha un nuovo pulsante, Sign out everywhere, che ti fa uscire da tutti i dispositivi insieme. Nella chat ogni nome usa un solo alfabeto, così è più facile distinguerli.",
+  "ja": "サインアウトすると、そのサインインが完全に終了するようになりました。アカウントページの新しいボタン「Sign out everywhere」で、すべての端末から一度にサインアウトできます。デスクチャットの名前は1種類の文字で書く形になり、見分けやすくなりました。",
+  "ko": "로그아웃하면 이제 해당 로그인이 완전히 종료됩니다. 계정 페이지의 새 버튼 Sign out everywhere로 모든 기기에서 한 번에 로그아웃할 수 있습니다. 데스크 채팅의 이름은 이제 한 가지 문자로만 쓰여 구별하기 쉽습니다.",
+  "pt": "Terminar a sessão encerra agora esse acesso de vez. A página da conta tem um botão novo, Sign out everywhere, que termina a sessão em todos os seus dispositivos de uma só vez. No chat, cada nome usa um só alfabeto, e é mais fácil distingui-los.",
+  "ru": "Выход теперь окончательно завершает этот сеанс. На странице аккаунта появилась кнопка Sign out everywhere: она завершает сеансы сразу на всех ваших устройствах. В чате каждое имя теперь пишется буквами одного алфавита, и имена легче различать.",
+  "tr": "Çıkış yapmak artık o oturumu tamamen sonlandırıyor. Hesap sayfasında yeni bir düğme var: Sign out everywhere, tüm cihazlarınızdaki oturumları bir kerede kapatır. Sohbette her ad artık tek bir alfabeyle yazılıyor, böylece adları ayırt etmek daha kolay.",
+  "uk": "Вихід тепер остаточно завершує цей сеанс. На сторінці акаунта з'явилася кнопка Sign out everywhere: вона завершує сеанси одразу на всіх ваших пристроях. У чаті кожне ім'я тепер пишеться літерами однієї абетки, тож імена легше розрізняти.",
+  "zh": "退出登录现在会彻底结束该次登录。账户页面新增了 Sign out everywhere 按钮，可一次退出所有设备。在聊天室中，每个名字现在只使用一种文字，更容易分辨。"
+ }
+}
