@@ -323,10 +323,22 @@ export async function sessionHint(request, env) {
   return data.c || data.g ? 'member' : 'out';
 }
 
+/** Whether a one-time checkout bought Lifetime (2026-12-22): made by the join page (/api/checkout marks it), or by the Lifetime Payment Link, or
+ *  at the Lifetime price, as the Back Office has them. Throws when Stripe cannot be asked: the caller tries again. */
+async function boughtLifetime(env, session) {
+  if (session.metadata?.plan === 'life') return true;
+  const s = await settings(env), link = typeof session.payment_link === 'string' ? session.payment_link : session.payment_link?.id;
+  if (link && s.pay_link_life && (await stripe(env, 'GET', `/payment_links/${encodeURIComponent(link)}`, null, { version: '' })).url === s.pay_link_life) return true;
+  if (!s.price_id_life) return false;
+  const items = await stripe(env, 'GET', `/checkout/sessions/${encodeURIComponent(session.id)}/line_items`, { limit: 100 }, { version: '' });
+  return (items.data ?? []).some((x) => x.price?.id === s.price_id_life);
+}
+
 /** Directive 23: a paid one-time Lifetime purchase (a Checkout Session in payment mode) gives permanent access: the buyer's account in
  *  RYUU_DB gets access 'lifetime' and no end date. Each session counts once (the activate redirect and the webhook both call this), so an old
  *  link cannot bring back access the owner ended. Returns { id, email, made, on, monthly }: made when this purchase made the account, on while it has access, monthly
- *  when a monthly plan is still running beside it; or null when the session is not a paid one-time payment. */
+ *  when a monthly plan is still running beside it; or null when the session is not a paid one-time payment; or { other: true } when it paid
+ *  for something else, which is put to the owner. */
 export async function grantLifetime(env, session) {
   const paid = session?.mode === 'payment' && session.status === 'complete' && session.payment_status === 'paid';
   const email = normEmail(session?.customer_details?.email || session?.customer_email);
@@ -335,6 +347,12 @@ export async function grantLifetime(env, session) {
   const find = () => d.prepare('SELECT id, access, until, paused, born, email_ok, customer FROM users WHERE email = ?').bind(email).first();
   const answer = (u, monthly = null) => (u ? { id: u.id, email, made: u.born === session.id && u.email_ok === 0, on: !u.paused && grantCurrent(u), monthly } : null);
   if ((await d.prepare('SELECT at FROM checkouts WHERE id = ?').bind(session.id).first())?.at) return answer(await find());
+  if (!(await boughtLifetime(env, session))) {
+    const has = await find();
+    if (has?.access === 'lifetime') return answer(has);   // theirs already, bought before the link or price was changed
+    await flag(d, `other:${session.id}`, 'One-time payment, not Lifetime', { email, customer: typeof session.customer === 'string' ? session.customer : session.customer?.id || '', detail: `${((Number(session.amount_total) || 0) / 100).toFixed(2)} ${String(session.currency || '').toUpperCase()} · no access given` });
+    return { other: true };
+  }
   const now = Date.now(), customer = typeof session.customer === 'string' ? session.customer : session.customer?.id || null;
   const name = String(session.metadata?.display_name || '').replace(/[<>]/g, '').trim().slice(0, 32) || null;
   const before = await find(), old = session.created && now - session.created * 1000 > 4 * DAY;

@@ -63,6 +63,7 @@ export async function onRequestPost({ request, env }) {
       if (obj.mode === 'payment') {
         const got = await grantLifetime(env, obj);
         if (!got && obj.payment_status === 'paid') throw new Error('lifetime not recorded');
+        if (got?.other) { console.log('one-time payment, not Lifetime', obj.id); return json({ received: true }); }
         if (got?.monthly) await sendBoth(env, siteOrigin(env, request.url), got.email, got.monthly, obj.id).catch((e) => console.error('both', e));
       }
       const mailed = await sendWelcome(env, siteOrigin(env, request.url), email, obj.id);

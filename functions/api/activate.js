@@ -23,6 +23,7 @@ export async function onRequestGet({ request, env }) {
     if (session.mode === 'payment') {
       const got = await grantLifetime(env, session);
       if (!got) return fail('unpaid');
+      if (got.other) return fail('other');   // paid for something else: the owner sees it in the Back Office
       if (!got.on) return fail('old');   // the owner ended or paused it since
       if (got.monthly) await sendBoth(env, siteOrigin(env, request.url), got.email, got.monthly, session.id).catch((e) => console.error('both', e));
       const first = await useCheckout(env, session), mine = me.ok && me.user === got.id;
