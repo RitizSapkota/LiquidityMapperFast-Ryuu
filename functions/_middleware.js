@@ -1,6 +1,6 @@
 // Ryuu Capital (2026-12-05): the terminal, the member area and the Academy are for paying members only. Everyone else is sent to sign in
 // (pages) or refused (files the pages load). The landing page, join, sign-in, welcome, and terms stay public; the licences page is for members (owner, 2026-12-10).
-import { readMember, clearCookie, reviewCookie, sessionHint } from './_lib/member.js';
+import { readMember, clearCookie, knownBrowser, knownCookie, reviewCookie, sessionHint } from './_lib/member.js';
 import { db, settings, DEFAULTS, gateMode } from './_lib/db.js';
 import { lifeOffered } from './_lib/stripe.js';
 import { rulePath } from './_lib/path.js';
@@ -42,12 +42,33 @@ const PRIVATE = /^\/(terminal|academy|cohorts|wallet|intelligence|office|owner|m
 const EXEMPT = /^\/api\/(stripe-webhook|bot\/telemetry|cron\/)/;
 const BOTS = /GPTBot|ChatGPT-User|OAI-SearchBot|ClaudeBot|Claude-Web|Claude-User|Claude-SearchBot|anthropic-ai|CCBot|PerplexityBot|Perplexity-User|Bytespider|Amazonbot|Applebot-Extended|cohere-ai|Diffbot|meta-externalagent|FacebookBot|ImagesiftBot|Omgili|Timpibot|YouBot|HeadlessChrome|PhantomJS|Scrapy|python-requests|aiohttp|Go-http-client|node-fetch|axios\//i;
 
+// 2026-12-22: who may show a page of ours in a frame: this site only (the terminal's tabs, the second chart). And what a page may load: reported
+// in the browser's console for now, not enforced (Content-Security-Policy-Report-Only). The terminal reads the exchanges' public feeds and any
+// address a member sets for their own alerts, so connections are held to https and wss, not to a list. A page's own inline scripts carry a
+// number made for that one answer.
+const pagePolicy = (nonce) => ["default-src 'self'", `script-src 'self' 'nonce-${nonce}' 'wasm-unsafe-eval' https://challenges.cloudflare.com`,
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com", "font-src 'self' data: https://fonts.gstatic.com", "img-src 'self' data: blob: https:",
+  "media-src 'self' blob: https:", "connect-src 'self' https: wss:", "worker-src 'self' blob:", "manifest-src 'self'",
+  "frame-src 'self' https://challenges.cloudflare.com https://www.youtube-nocookie.com https://www.loom.com https://iframe.videodelivery.net https://*.cloudflarestream.com",
+  "object-src 'none'", "base-uri 'self'", "form-action 'self'"].join('; ');
+const newNonce = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18))));
+const isPage = (res) => (res.headers.get('Content-Type') || '').includes('text/html');
+export async function onRequest(context) {
+  const nonce = newNonce(), res = await draw(context, nonce);
+  if (!isPage(res)) return res;
+  const r = new Response(res.body, res);
+  r.headers.set('X-Frame-Options', 'SAMEORIGIN');
+  r.headers.set('Content-Security-Policy', "frame-ancestors 'self'");
+  r.headers.set('Content-Security-Policy-Report-Only', pagePolicy(nonce));
+  return r;
+}
+
 // Directive 22 §1.2-1.1 (2026-12-09): every HTML page is drawn for who is looking, on the server, so the header never flips between
 // signed-in and signed-out while pages load: <html data-auth="owner|member|review|out">, parts marked data-auth-show="in|out|owner"
 // shown or hidden, and the shared terminal link (a[data-terminal-cta]) opening the terminal for members and /join for everyone else.
 // The membership price (Back Office, Site tab) fills every [data-member-price] and the join page's Pay link (a[data-pay]).
 // The page is then private to this browser (no shared cache, no revalidation against another session's copy).
-export async function onRequest(context) {
+async function draw(context, nonce) {
   const { request } = context;
   const html = request.method === 'GET' && (request.headers.get('Accept') || '').includes('text/html');
   if (!html) return route(context);
@@ -73,6 +94,7 @@ export async function onRequest(context) {
       // The free chart (Ryuu, 2026-12-14): how far behind it runs and the price of going live, for its notice (src/app/delayed.ts).
       if (access === 'delayed') { el.setAttribute('data-delay', /^\d{1,2}$/.test(s.free_delay || '') ? s.free_delay : DEFAULTS.free_delay); el.setAttribute('data-price', price); el.setAttribute('data-free-tools', ['basic', 'half'].includes(s.free_tools) ? s.free_tools : DEFAULTS.free_tools); }
     } })
+    .on('script', { element: (el) => el.setAttribute('nonce', nonce) })
     .on('[data-auth-show]', { element: show })
     .on('[data-member-price]', { element: (el) => el.setInnerContent(price) })
     // Directive 23: the Lifetime price, and the Lifetime choice shown only while it is on sale (it has a Price ID or a Payment Link).
@@ -173,6 +195,8 @@ async function route(context) {
     res.headers.set('Cache-Control', 'private, no-store');
     if (member.review) { res.headers.set('Referrer-Policy', 'no-referrer'); res.headers.set('X-Robots-Tag', 'noindex, nofollow'); }
     if (member.refresh) res.headers.append('Set-Cookie', member.refresh);
+    // The owner, signed in here since before browsers were remembered (functions/api/login.js).
+    if (office && html && !(await knownBrowser(request, env))) res.headers.append('Set-Cookie', await knownCookie(env));
     return res;
   }
   const page = request.method === 'GET' && (request.headers.get('Accept') || '').includes('text/html');

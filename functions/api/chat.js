@@ -46,7 +46,7 @@ async function person(d, m) {
         : await d.prepare('SELECT display_name FROM users WHERE customer = ? AND display_name IS NOT NULL LIMIT 1').bind(m.customer).first();
       chosen = u?.display_name ?? '';
     } catch { /* no accounts table yet */ }
-    let name = await displayName(chosen, m.who);
+    let name = await displayName(chosen, m.who, p?.name);
     // A name that is, or looks like, someone else's gets a short tag. Whoever had it first keeps it.
     if (await d.prepare('SELECT 1 x FROM chat_people WHERE who != ?1 AND (look = ?2 OR (look IS NULL AND lower(name) = lower(?3))) LIMIT 1').bind(m.who, lookOf(name), name).first()) name = `${name} ${await tagOf(m.who)}`;
     await d.prepare(`INSERT INTO chat_people (who, name, seen, look) VALUES (?1, ?2, ?3, ?4)
@@ -115,6 +115,13 @@ export async function onRequestGet({ request, env }) {
     return out({ people: r.results ?? [], channels: conf.channels, words: conf.words.join('\n') });
   }
   const base = { me: meOut(me), channels: conf.channels.map((c) => ({ ...c, canPost: mayPost(c.mode, me.role) && !me.banned })), notice: NOTICE, max: MAX_LEN };
+  if (me.role === 'review') {
+    const ch = q('ch') || 'general-desk', shown = { ...base, heads: {}, online: 0, mentions: [], notify: false };
+    if (q('heads')) return out(shown);
+    if (!CH.has(ch)) return out({ error: 'No such channel.' }, 404);
+    const note = { id: 1, ch, name: 'Ryuu Capital', role: 'owner', at: Date.now(), pin: false, mine: false, body: 'Members\' messages are private, so a review session does not show them.', gone: false, reply: null };
+    return out({ ...shown, ch, messages: int(q('after')) || int(q('before')) ? [] : [note], more: false, pins: [], removed: [] });
+  }
   const h = await heads(d, me, int(q('since')));
   const on = allowed((await settings(env)).flag_chatnotify, me.role === 'owner' ? 'owner' : 'member');
   Object.assign(h, { notify: on }, on ? await notify(d, me, q('read'), int(q('alerts'))) : {});

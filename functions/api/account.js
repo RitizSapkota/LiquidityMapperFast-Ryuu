@@ -12,6 +12,7 @@
 // ?plan=1 adds plan: { status, cancelling, renews } of the Stripe subscription, a monthly plan still running beside Lifetime included.
 import { json, stripe } from '../_lib/stripe.js';
 import { copyWork, grantCookie, memberCookie, memberPlan, passTag, readMember, signOutOlder, tryWork } from '../_lib/member.js';
+import { displayName as chatName } from '../_lib/chat.js';
 import { audit, cleanName, db, hashPassword, normEmail, passwordProblem, settings } from '../_lib/db.js';
 
 // Ryuu (2026-12-10): this browser's member has a password (read by the password-first check in functions/_middleware.js).
@@ -54,13 +55,22 @@ export async function onRequestGet({ request, env }) {
     const f = await find(env, d, m);
     ({ email, name, confirm } = f); hasPassword = !!f.row?.pass || confirm; displayName = cleanName(f.row?.display_name);
   } catch (e) { console.error('account', e); }
+  const shown = await chatAs(d, m.who, displayName);
   if (new URL(request.url).searchParams.get('plan')) plan = await memberPlan(env, m).then((p) => p?.plan ?? null).catch((e) => { console.error('plan', e); return undefined; });
   const res = json({ signedIn: true, owner: false, email, name: greetingName(displayName, name, email), displayName, session, hasPassword, passwords: !!d,
     passwordFirst: (await settings(env)).password_first !== 'off', billing: m.lifetime ? 'lifetime' : m.granted ? 'granted' : 'stripe',
-    ...(confirm ? { confirm } : {}), ...(m.granted && !m.emailOk ? { emailUnconfirmed: true } : {}), ...(plan !== undefined ? { plan } : {}) });
+    ...(shown ? { chatAs: shown } : {}), ...(confirm ? { confirm } : {}), ...(m.granted && !m.emailOk ? { emailUnconfirmed: true } : {}), ...(plan !== undefined ? { plan } : {}) });
   // Ryuu (2026-12-10): a password exists, so the password-first check (functions/_middleware.js) need not look again in this browser.
   if (hasPassword) res.headers.append('Set-Cookie', PW_COOKIE);
   return res;
+}
+
+/** "Member 1a2b" when that is how the desk chat shows this person (no name yet, or one it cannot use), else ''. */
+async function chatAs(d, who, name) {
+  try {
+    const p = d && await d.prepare('SELECT name FROM chat_people WHERE who = ?').bind(who).first().catch(() => null), shown = await chatName(name, who, p?.name);
+    return shown !== name && /^Member \w+$/.test(shown) ? shown : '';
+  } catch (e) { console.error('chat name', e); return ''; }
 }
 
 export async function onRequestPost({ request, env }) {
@@ -104,7 +114,9 @@ export async function onRequestPost({ request, env }) {
     if (wantsName) await audit(env, 'name set', email, displayName);
     const message = wantsName && wantsPassword ? `Saved. We will call you ${displayName}, and next time you can sign in with your email and this password.`
       : wantsPassword ? `Password saved. Next time, sign in with your email and this password.${f.row?.pass ? ' Your other devices are signed out.' : ''}` : `Saved. We will call you ${displayName}.`;
-    const res = json({ ok: true, message, displayName: wantsName ? displayName : undefined });
+    const shown = wantsName ? await chatAs(d, m.who, displayName) : '';
+    const res = json({ ok: true, message: shown ? `${message} The desk chat shows you as ${shown}, because this name is too short, could be mistaken for our team or mixes alphabets. To be shown by name there, choose another one.` : message,
+      displayName: wantsName ? displayName : undefined, chatAs: shown || undefined });
     if (wantsPassword) res.headers.append('Set-Cookie', PW_COOKIE);
     if (cookie) res.headers.append('Set-Cookie', cookie);
     return res;

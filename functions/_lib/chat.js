@@ -5,7 +5,8 @@
 //   chat_people  everyone who has opened the chat: their shown name, role (member | desk), mute end, ban, last seen (online count)
 //   chat_conf    the owner's settings: per channel mode (open | readonly | locked) and slow mode, and the blocked word list
 // Who may use it: the Office switch flag_chat (everyone | members: all members; owner: the owner only, for testing; off: nobody).
-// Visitors never get messages (they see a locked preview in the terminal). A product-review session reads but cannot post.
+// Visitors never get messages (they see a locked preview in the terminal). A product-review session sees the channels and a note, never
+// what members write, their names or how many are online (2026-12-22), and cannot post.
 
 export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS chat_msg (id INTEGER PRIMARY KEY AUTOINCREMENT, ch TEXT NOT NULL, who TEXT NOT NULL, name TEXT NOT NULL,
@@ -67,12 +68,34 @@ export function blockedWord(text, words) {
   return '';
 }
 
-/** A shown name: the member's own (letters, digits, spaces, . _ -; 2 to 24 characters), else "Member" and a short tag from their id. */
-export async function displayName(chosen, who) {
+/** A shown name: the member's own (letters, digits, spaces, . _ -; 2 to 24 characters), else "Member" and a short tag from their id. had: the
+ *  name they are shown under already: one with a word like "support" in it, taken before 2026-12-22, stays theirs. */
+export async function displayName(chosen, who, had = '') {
   const own = String(chosen ?? '').replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 24);
-  const seen = plainLetters(own);
-  if (own.length >= 2 && !/^(owner|admin|administrator|desk|moderator|support|official)\b/.test(seen) && !lookOf(own).includes(lookOf('ryuu'))) return own;
+  const theirs = !!own && (had === own || had === `${own} ${await tagOf(who)}`);
+  if (own.length >= 2 && readable(own) && !likeStaff(own, theirs)) return own;
   return `Member ${await tagOf(who)}`;
+}
+// 2026-12-22: names are written in the alphabets people write in today. A word that mixes alphabets with letters drawn alike, or uses rare
+// letters drawn like everyday ones, is only good for looking like somebody else.
+const scripts = (l) => l.map((x) => new RegExp(`\\p{Script=${x}}`, 'u'));
+const DRAWN_ALIKE = scripts(['Latin', 'Cyrillic', 'Greek', 'Armenian', 'Georgian', 'Ethiopic', 'Myanmar', 'Kannada', 'Malayalam', 'Oriya', 'Lao']);
+const IN_USE = [...DRAWN_ALIKE, ...scripts(['Han', 'Hiragana', 'Katakana', 'Hangul', 'Bopomofo', 'Arabic', 'Hebrew', 'Devanagari', 'Bengali', 'Gurmukhi', 'Gujarati', 'Tamil', 'Telugu',
+  'Sinhala', 'Thai', 'Khmer', 'Tibetan', 'Mongolian', 'Thaana']), /[ー々]/u];
+const LATIN = /[A-Za-zßæøđłıŋþðœħəɛɔɓɗƙɖŧƴÆØĐŁŊÞÐŒĦƏẞƐƆƁƊƘƉŦƳ]/;   // beside a-z with accents: German, Nordic, Polish, Turkish, Azeri, West African
+const readable = (name) => name.split(/[^\p{L}\p{N}]+/u).every((word) => {
+  const letters = [...word.normalize('NFKD')].filter((ch) => /\p{L}/u.test(ch));
+  return letters.every((ch) => IN_USE.some((s) => s.test(ch)) && (!DRAWN_ALIKE[0].test(ch) || LATIN.test(ch))) && DRAWN_ALIKE.filter((s) => letters.some((ch) => s.test(ch))).length < 2;
+});
+const STAFF = ['owner', 'admin', 'administrator', 'desk', 'moderator', 'support', 'official'];
+const SOUND = { 3: 'e', 4: 'a', 5: 's', 7: 't', 8: 'b', ı: 'i', ø: 'o', ɔ: 'o', œ: 'oe', æ: 'ae', ə: 'e', ɛ: 'e', đ: 'd', ð: 'd', ɗ: 'd', ɖ: 'd', ł: 'l', ƙ: 'k', ɓ: 'b', ŧ: 't', ŋ: 'n', þ: 'p', ħ: 'h', ƴ: 'y', ß: 'b' };
+/** A name with digits, special letters and letter pairs read as the plain letters they stand for. */
+const readAs = (name) => lookOf([...String(name).normalize('NFKD').toLowerCase()].map((ch) => SOUND[ch] ?? ch).join('')).replace(/rn/g, 'm').replace(/v/g, 'u');
+/** Whether a name reads as the desk's or as Ryuu's: a staff word on its own anywhere in it (unless the name is theirs already), or the whole
+ *  name once the gaps are closed. */
+function likeStaff(name, theirs) {
+  const staff = STAFF.map(readAs), whole = readAs(name), words = name.split(/[^\p{L}\p{N}]+/u).filter(Boolean).map(readAs);
+  return whole.includes(readAs('ryuu')) || staff.includes(whole) || staff.includes(words[0]) || !theirs && words.some((w) => staff.includes(w));
 }
 /** A short tag from an id, for a name that is missing or already taken. */
 export async function tagOf(who) {

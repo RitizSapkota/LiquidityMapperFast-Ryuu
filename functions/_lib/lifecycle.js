@@ -135,6 +135,16 @@ export async function sendMail(env, to, mail, key) {
   return 'sent';
 }
 
+/** To the owner, at once: a one-time payment that is not Lifetime waits in the Back Office. Who paid is said there only. */
+export async function tellOwner(env, origin, session) {
+  const to = env.OWNER_EMAIL || (await settings(env)).support_email;
+  return sendMail(env, to, brandMail({
+    origin, subject: 'A payment needs a look', label: 'BACK OFFICE', heading: 'A payment needs a look.',
+    paras: ['Somebody made a one-time payment that does not match the Lifetime plan, so no access was given. They were told that it is being checked.', 'Open the Back Office to see who paid and how much.'],
+    button: { text: 'Open the Back Office', href: `${origin}/office` },
+  }), `owner-other-${session.id}`);
+}
+
 async function customerEmail(env, sub) {
   const c = sub.customer;
   if (c && typeof c === 'object') return normEmail(c.email);
@@ -239,7 +249,7 @@ export async function purgeUsage(env, now = Date.now()) {
   const keep = Math.floor(Number((await settings(env)).chat_keep_days)) || 0;
   if (keep > 0) await chatDb(d);
   const r = await d.batch([...['pings', 'tally', 'ai_usage'].map((t) => d.prepare(`DELETE FROM ${t} WHERE day < ?`).bind(cut)),
-    d.prepare('DELETE FROM used_links WHERE at < ?').bind(now - DAY), d.prepare('DELETE FROM limits WHERE until < ?').bind(now),
+    d.prepare('DELETE FROM used_links WHERE at < ?').bind(now - DAY), d.prepare("DELETE FROM revoked WHERE who LIKE 'one:%' AND before < ?").bind(now - 32 * DAY), d.prepare('DELETE FROM limits WHERE until < ?').bind(now),
     ...(keep > 0 ? [d.prepare('DELETE FROM chat_msg WHERE at < ? AND pin = 0').bind(now - keep * DAY)] : [])]);
   return r.reduce((n, x) => n + (x.meta?.changes ?? 0), 0);
 }

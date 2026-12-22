@@ -58,7 +58,7 @@ const ask = (email: string, ip = ''): Promise<Response> => signin.onRequestPost(
 const lastToken = (): string => decodeURIComponent(mails.at(-1).text.match(/signin\?t=(\S+)/)[1]);
 const openLink = (t: string, cookie = ''): Promise<Response> => signin.onRequestPost({ request: new Request('https://ryuu.test/api/signin', { method: 'POST', headers: cookie ? { Cookie: cookie } : {}, body: new URLSearchParams({ t }) }), env });
 const back = (id: string, cookie = ''): Promise<Response> => activate.onRequestGet({ request: rq(`/api/activate?session_id=${id}`, cookie), env });
-const life = (id: string, email: string, customer = `cus_${id}`): void => { checkouts[id] = { id, mode: 'payment', status: 'complete', payment_status: 'paid', customer, created: Math.floor(Date.now() / 1000), customer_details: { email } }; };
+const life = (id: string, email: string, customer = `cus_${id}`): void => { checkouts[id] = { id, mode: 'payment', status: 'complete', payment_status: 'paid', customer, created: Math.floor(Date.now() / 1000), customer_details: { email }, metadata: { plan: 'life' } }; };
 const put = (cookie: string, key: string, note: string): Promise<Response> => me.onRequest({ request: rq('/api/me/journal', cookie, { key, value: { note } }), env, params: { kind: 'journal' } });
 const work = async (cookie: string): Promise<string[]> => (await (await me.onRequest({ request: rq('/api/me/journal', cookie), env, params: { kind: 'journal' } })).json()).items.map((x: any) => x.key).sort();
 async function stripeSends(type: string, object: any, previous_attributes?: object): Promise<number> {

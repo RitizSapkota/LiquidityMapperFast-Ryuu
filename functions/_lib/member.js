@@ -35,7 +35,7 @@ export async function unsign(env, token) {
 
 export function readCookie(request, name = COOKIE) {
   const m = (request.headers.get('Cookie') || '').match(new RegExp(`(?:^|;\\s*)${name}=([^;]+)`));
-  return m ? decodeURIComponent(m[1]) : '';
+  try { return m ? decodeURIComponent(m[1]) : ''; } catch { return ''; }   // one that cannot be read is no cookie
 }
 
 /** A mark of the account's present password, for the session that set it or signed in with it. It stops matching when the password changes. */
@@ -57,6 +57,38 @@ export async function subscriptionActive(env, subscriptionId) {
   return ACTIVE.has(sub.status);
 }
 
+/** One sign-in, the same through every renewal of its cookie: whose it is and when it began. '' for what is not a sign-in. An ended one is a row
+ *  of its own in `revoked` under this name, so the database needed no change (2026-12-22). */
+function sessionId(data) {
+  const who = data?.o ? 'owner' : data?.rv ? 'review' : data?.k ? '' : data?.g ? `user:${data.g}` : data?.c || '';
+  return who ? `one:${who}@${data.l || data.v || 0}` : '';
+}
+/** Ends the sign-in behind this request, every copy of its cookie included. False when there is no database to note it in. */
+export async function endSession(request, env) {
+  const data = await unsign(env, readCookie(request)), sid = sessionId(data);
+  if (!sid || !(data.e > Date.now())) return true;
+  recent.delete(`${data.g}:${data.l || data.v || 0}`);
+  const d = await db(env); if (!d) return false;
+  await d.prepare('INSERT OR IGNORE INTO revoked (who, before) VALUES (?, ?)').bind(sid, Date.now()).run();
+  return true;
+}
+/** Ends every sign-in made before now of the person `m` (readMember); endSession ends the one asking. False when there is no database to note it in. */
+export async function endAll(env, m) {
+  const d = await db(env); if (!d) return false;
+  const u = m.user ? await d.prepare('SELECT customer FROM users WHERE id = ?').bind(m.user).first() : null, now = Date.now();
+  await d.batch([...new Set([m.who, m.customer, u?.customer, m.user ? `user:${m.user}` : ''])].filter(Boolean).map((k) => signOutOlder(d, k, now)));
+  if (m.user) for (const k of recent.keys()) if (k.startsWith(`${m.user}:`)) recent.delete(k);
+  return true;
+}
+/** Whether an owner's or a review sign-in has been ended. With the database unreachable it stands, as members' do. */
+async function endedAlready(env, data, who) {
+  try {
+    const d = await db(env); if (!d) return false;
+    const r = await d.prepare('SELECT (SELECT 1 FROM revoked WHERE who = ?1) x, (SELECT before FROM revoked WHERE who = ?2) cut').bind(sessionId(data), who).first();
+    return !!r?.x || (data.l || data.v || 0) < (r?.cut ?? 0);
+  } catch (e) { console.error('member', e); return false; }
+}
+
 /** The member behind this request: { ok, customer, refresh? } where refresh is a new cookie after the daily re-check. */
 export async function readMember(request, env) {
   const data = await unsign(env, readCookie(request));
@@ -64,11 +96,14 @@ export async function readMember(request, env) {
   if (!data || !(data.e > now)) return { ok: false };
   // The owner: no subscription, valid while OWNER_PASSCODE is unchanged (changing it signs every owner cookie out).
   const login = data.l || data.v || 0;
-  if (data.o) return { ok: !!env.OWNER_PASSCODE && data.p === (await passcodeTag(env.OWNER_PASSCODE)), owner: true, who: 'owner', login };
+  if (data.o) {
+    const right = !!env.OWNER_PASSCODE && data.p === (await passcodeTag(env.OWNER_PASSCODE));
+    return right && await endedAlready(env, data, 'owner') ? { ok: false, ended: true } : { ok: right, owner: true, who: 'owner', login };
+  }
   // A product-review session (directive 16 §4): member pages, read-only, while the review link is on and its token unchanged.
   if (data.rv) {
     const live = await reviewToken(env).catch(() => '');
-    return live && data.rv === (await reviewTag(live)) ? { ok: true, review: true, who: 'review', customer: null, login } : { ok: false, ended: true };
+    return live && data.rv === (await reviewTag(live)) && !(await endedAlready(env, data, '')) ? { ok: true, review: true, who: 'review', customer: null, login } : { ok: false, ended: true };
   }
   // An emailed link's token is not a session.
   if (data.k) return { ok: false };
@@ -76,7 +111,7 @@ export async function readMember(request, env) {
   if (data.g) {
     try {
       const d = await db(env), u = d && await accountOf(d, data);
-      if (u && u.cut && login < u.cut) return { ok: false, ended: true, revoked: true };
+      if (u && (u.over || u.cut && login < u.cut)) return { ok: false, ended: true, revoked: true };
       if (!grantCurrent(u, now)) { recent.delete(`${data.g}:${login}`); return { ok: false, ended: true }; }
       const me = { ok: true, customer: `user:${u.id}`, user: u.id, email: u.email, emailOk: u.email_ok !== 0, granted: true, lifetime: u.access === 'lifetime', who: await permanentId(d, u, data), login, tag: data.p || '' };
       if (recent.size > 500) recent.clear();
@@ -98,7 +133,7 @@ export async function readMember(request, env) {
     if (d) {
       const u = await accountOf(d, data);
       if (u.paused) return { ok: false, ended: true, blocked: true };
-      if (u.cut && login < u.cut) return { ok: false, ended: true, revoked: true };
+      if (u.over || u.cut && login < u.cut) return { ok: false, ended: true, revoked: true };
       if (u.id) mine = { user: u.id, email: u.email, emailOk: u.email_ok !== 0, who: await permanentId(d, u, data) };
     }
   } catch (e) { console.error('member', e); /* the database is unreachable: Stripe decides */ }
@@ -122,10 +157,10 @@ async function accountOf(d, data) {
   const id = data.g || data.u || 0, c = data.c || '';
   const u = await d.prepare(`SELECT id, email, customer, access, until, paused, who, email_ok FROM users
     WHERE id = ?1 OR (?1 = 0 AND ?2 != '' AND customer = ?2 AND COALESCE(email_ok, 0) = 0) ORDER BY pass IS NULL, id LIMIT 1`).bind(id, c).first();
-  const x = await d.prepare(`SELECT (SELECT MAX(before) FROM revoked WHERE who IN (?1, ?2, ?3)) cut, (SELECT 1 FROM users WHERE customer = ?1 AND paused = 1 LIMIT 1) stop`)
-    .bind(c, u ? `user:${u.id}` : '', u?.who || '').first();
+  const x = await d.prepare(`SELECT (SELECT MAX(before) FROM revoked WHERE who IN (?1, ?2, ?3)) cut, (SELECT 1 FROM users WHERE customer = ?1 AND paused = 1 LIMIT 1) stop,
+    (SELECT 1 FROM revoked WHERE who = ?4) over`).bind(c, u ? `user:${u.id}` : '', u?.who || '', sessionId(data)).first();
   if (!u && data.g) return null;
-  return { ...(u ?? {}), paused: u?.paused || (c && x?.stop) ? 1 : 0, cut: x?.cut ?? 0 };
+  return { ...(u ?? {}), paused: u?.paused || (c && x?.stop) ? 1 : 0, cut: x?.cut ?? 0, over: !!x?.over };
 }
 /** Copies saved work kept under one id to another, once: the copy and its mark, to run in one batch (all of it happens, or none and the next
  *  sign-in tries again). Only work changed since the last mark is copied; nothing already there is replaced, nothing the member deleted
@@ -205,6 +240,20 @@ export async function ownerCookie(env) {
   return `${COOKIE}=${token}; Path=/; Max-Age=${COOKIE_DAYS * 86400}; HttpOnly; Secure; SameSite=Lax`;
 }
 
+// ---- a browser the owner has signed in from (2026-12-22) ----
+export const KNOWN = 'ryuu_known';
+/** Marks this browser as one the owner has signed in from. It opens nothing: it only gives the browser its own count of wrong passwords, so
+ *  wrong tries made elsewhere do not keep the owner out (functions/api/login.js). */
+export async function knownCookie(env) {
+  const token = await sign(env, { k: 'known', n: b64u(crypto.getRandomValues(new Uint8Array(12))), e: Date.now() + 365 * DAY });
+  return `${KNOWN}=${token}; Path=/; Max-Age=${365 * 86400}; HttpOnly; Secure; SameSite=Lax`;
+}
+/** The mark's own id, or ''. */
+export async function knownBrowser(request, env) {
+  const data = await unsign(env, readCookie(request, KNOWN)).catch(() => null);
+  return data?.k === 'known' && data.n && data.e > Date.now() ? String(data.n) : '';
+}
+
 /** The cookie for an account with free access granted in the back office. */
 export async function grantCookie(env, userId, login, extra = {}) {
   const now = Date.now();
@@ -275,10 +324,22 @@ export async function sessionHint(request, env) {
   return data.c || data.g ? 'member' : 'out';
 }
 
+/** Whether a one-time checkout bought Lifetime (2026-12-22): made by the join page (/api/checkout marks it), or by the Lifetime Payment Link, or
+ *  at the Lifetime price, as the Back Office has them. Throws when Stripe cannot be asked: the caller tries again. */
+async function boughtLifetime(env, session) {
+  if (session.metadata?.plan === 'life') return true;
+  const s = await settings(env), link = typeof session.payment_link === 'string' ? session.payment_link : session.payment_link?.id;
+  if (link && s.pay_link_life && (await stripe(env, 'GET', `/payment_links/${encodeURIComponent(link)}`, null, { version: '' })).url === s.pay_link_life) return true;
+  if (!s.price_id_life) return false;
+  const items = await stripe(env, 'GET', `/checkout/sessions/${encodeURIComponent(session.id)}/line_items`, { limit: 100 }, { version: '' });
+  return (items.data ?? []).some((x) => x.price?.id === s.price_id_life);
+}
+
 /** Directive 23: a paid one-time Lifetime purchase (a Checkout Session in payment mode) gives permanent access: the buyer's account in
  *  RYUU_DB gets access 'lifetime' and no end date. Each session counts once (the activate redirect and the webhook both call this), so an old
  *  link cannot bring back access the owner ended. Returns { id, email, made, on, monthly }: made when this purchase made the account, on while it has access, monthly
- *  when a monthly plan is still running beside it; or null when the session is not a paid one-time payment. */
+ *  when a monthly plan is still running beside it; or null when the session is not a paid one-time payment; or { other: true, fresh } when it paid
+ *  for something else, which is put to the owner (fresh: just now). */
 export async function grantLifetime(env, session) {
   const paid = session?.mode === 'payment' && session.status === 'complete' && session.payment_status === 'paid';
   const email = normEmail(session?.customer_details?.email || session?.customer_email);
@@ -287,6 +348,12 @@ export async function grantLifetime(env, session) {
   const find = () => d.prepare('SELECT id, access, until, paused, born, email_ok, customer FROM users WHERE email = ?').bind(email).first();
   const answer = (u, monthly = null) => (u ? { id: u.id, email, made: u.born === session.id && u.email_ok === 0, on: !u.paused && grantCurrent(u), monthly } : null);
   if ((await d.prepare('SELECT at FROM checkouts WHERE id = ?').bind(session.id).first())?.at) return answer(await find());
+  if (!(await boughtLifetime(env, session))) {
+    const has = await find();
+    if (has?.access === 'lifetime') return answer(has);   // theirs already, bought before the link or price was changed
+    const fresh = await flag(d, `other:${session.id}`, 'One-time payment, not Lifetime', { email, customer: typeof session.customer === 'string' ? session.customer : session.customer?.id || '', detail: `${((Number(session.amount_total) || 0) / 100).toFixed(2)} ${String(session.currency || '').toUpperCase()} · no access given` });
+    return { other: true, fresh };
+  }
   const now = Date.now(), customer = typeof session.customer === 'string' ? session.customer : session.customer?.id || null;
   const name = String(session.metadata?.display_name || '').replace(/[<>]/g, '').trim().slice(0, 32) || null;
   const before = await find(), old = session.created && now - session.created * 1000 > 4 * DAY;
