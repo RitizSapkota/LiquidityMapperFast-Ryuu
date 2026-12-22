@@ -2996,6 +2996,7 @@ html.is-delayed .toast { bottom: 84px; }
 html[data-layout^="phone"].is-delayed .toast { bottom: 112px; }
 /* A phone's chart bar: the coin whole at its head, then the timeframes and the indicators' mark, all without a swipe. */
 html[data-layout^="phone"] .cc-bar .cc-market { display: contents; }
+html[data-layout^="phone"] .cc-bar .cc-market > * { flex: none; }
 html[data-layout^="phone"] .cc-bar .cc-market .coin-btn { order: -1; }
 html[data-layout^="phone"] .cc-bar .cc-ind > span { display: none; }
 html[data-layout^="phone"] .delay-notice .dn-text, html[data-layout^="phone"] .delay-notice .dn-in { display: none; }

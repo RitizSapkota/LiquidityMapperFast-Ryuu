@@ -724,6 +724,7 @@ export class Toolbar {
   /** Ryuu Capital (2026-12-09): where the market controls live when not on this bar: the clean chart's bar (every chart tab) holds the coin,
    *  the market, Both / Spot / Perp, the Venues button and the chart type, as the full bar shows them. */
   #marketHost: HTMLElement | null = null;
+  #star: HTMLElement | null = null;
   #typeHost: HTMLElement | null = null;
   hostMarket(host: HTMLElement, typeHost: HTMLElement): void { this.#marketHost = host; this.#typeHost = typeHost; this.#arrange(); }
   onSelectMarket: (id: string) => void = () => {};
@@ -1339,7 +1340,11 @@ export class Toolbar {
   }
   #arrange(): void {
     this.#lightPlus();
-    if (this.#marketHost) { this.#marketHost.replaceChildren(this.#coin, this.#market, this.#scope, this.#venuesButton!); this.#typeHost?.replaceChildren(this.#chartType); }
+    // The watchlist's star is put after the coin once, by its own module (guide/watchlist.ts): a rebuild keeps it there.
+    const beside = this.#coin.nextElementSibling as HTMLElement | null;
+    if (beside?.classList.contains('wl-star')) this.#star = beside;
+    const star = this.#star ? [this.#star] : [];
+    if (this.#marketHost) { this.#marketHost.replaceChildren(this.#coin, ...star, this.#market, this.#scope, this.#venuesButton!); this.#typeHost?.replaceChildren(this.#chartType); }
     this.#recenter.classList.toggle('map-recenter', !compactBar() && this.#mapHost !== null);
     if (!compactBar()) {
       this.#sheet?.close();
@@ -1386,7 +1391,7 @@ export class Toolbar {
         this.#decks = [
           // Ryuu (2026-12-14, owner): the clean chart as a candle icon on the left, and the market filter, the venues and the venue mix in one
           // Markets drop-down instead of boxed chips (the Mix drop-down that held the mix is folded in here).
-          ...(this.#marketHost ? [] : [deck('market', t('Market'), [...(PLUS_FREE ? [chartIcon(t('Open the clean chart'))] : []), this.#coin, this.#market], [...(PLUS_FREE ? [this.#marketsMenu()] : [this.#scope, this.#venuesButton!]), this.#healthPill])]),
+          ...(this.#marketHost ? [] : [deck('market', t('Market'), [...(PLUS_FREE ? [chartIcon(t('Open the clean chart'))] : []), this.#coin, ...star, this.#market], [...(PLUS_FREE ? [this.#marketsMenu()] : [this.#scope, this.#venuesButton!]), this.#healthPill])]),
           deck('time', t('Time'), [this.#timeframes], inCorner ? [] : [this.#recenter]),
           // Ryuu (2026-12-15, owner: "clean and compact, the chart gets the room"): two slim rows per deck; Panels (one switch on this bar) and
           // Alerts fold into the Chart deck, the alerts as one drop-down.
