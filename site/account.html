@@ -20,6 +20,8 @@
     .si input { width: 100%; box-sizing: border-box; font: inherit; padding: 11px 13px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--text); margin: 12px 0; }
     .si .msg { min-height: 1.4em; }
     .si [hidden] { display: none !important; }
+    .si .linkish { width: auto; min-height: 0; margin: 0; background: none; border: 0; padding: 0; font: inherit; letter-spacing: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
+    #ev-msg:empty { display: none; }
   </style>
 </head>
 <body data-member-bar>
@@ -53,7 +55,8 @@
       <button class="btn btn-primary" type="submit" id="go">Save</button>
       <button class="btn btn-primary" type="button" id="confirm" hidden>Email me the link</button>
       <p class="fine msg" id="msg" role="status"></p>
-      <p class="fine"><a href="members.html">Back to the member area</a> · <a href="/api/signout">Sign out</a></p>
+      <p class="fine"><a href="members.html">Back to the member area</a> · <a href="/api/signout">Sign out</a> · <button class="linkish" type="button" id="everywhere">Sign out everywhere</button></p>
+      <p class="fine msg" id="ev-msg" role="status"></p>
     </form>
     <p class="fine" style="margin-top:18px"><label><input type="checkbox" id="welcome-off" checked> Show the welcome greeting after I sign in (this browser)</label></p>
   </main>
@@ -73,6 +76,18 @@
         var v = p1.value, score = (v.length >= 10) + (v.length >= 14) + (/[A-Za-z]/.test(v) && /[^A-Za-z]/.test(v)) + (/[^A-Za-z0-9]/.test(v));
         var bar = document.querySelector('.meter i'); bar.style.width = (score * 25) + '%'; bar.style.background = score >= 3 ? 'var(--accent)' : score === 2 ? 'var(--gold)' : 'var(--ask)';
       };
+      // Every device, this one too. Asked once more first.
+      (function () {
+        var b = document.getElementById('everywhere'), out = document.getElementById('ev-msg'), sure = false;
+        b.onclick = function () {
+          if (!sure) { sure = true; b.textContent = 'Yes, sign out every device'; out.textContent = 'This signs you out here and on every other device. You can sign in again straight away.'; return; }
+          b.disabled = true; out.textContent = 'Signing out…';
+          fetch('/api/signout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ everywhere: true }) })
+            .then(function (r) { if (r.status === 401) { location.href = '/signin'; return null; } return r.json(); })
+            .then(function (j) { if (!j) return; if (j.ok) { location.href = '/signin'; return; } out.textContent = j.error || 'Please try again.'; out.className = 'fine msg err'; b.disabled = false; })
+            .catch(function () { out.textContent = 'Could not reach the server. Check your connection.'; out.className = 'fine msg err'; b.disabled = false; });
+        };
+      })();
       var lock = function () { go.disabled = true; [nameIn, p1, p2].forEach(function (f) { f.disabled = true; }); };
       fetch('/api/account', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (a) {
         var intro = document.getElementById('intro'); acct = a;
