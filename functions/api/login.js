@@ -2,10 +2,11 @@
 // - The owner's email with the owner password (the OWNER_PASSCODE secret in Cloudflare) opens the owner account and the back office.
 // - A member's account (RYUU_DB): the password is checked, then access: free access granted in the back office, or an active Stripe membership.
 // Wrong tries are slowed and, after 8 in 15 minutes for one email or 30 from one address, refused for a while. The answer never says whether
-// an email has an account.
+// an email has an account. A browser the owner has signed in from before has a count of its own for the owner's email (2026-12-22), just as
+// strict, so tries made elsewhere do not keep the owner out.
 import { json } from '../_lib/stripe.js';
 import { HUMAN_ERROR, humanOk } from '../_lib/human.js';
-import { activeByEmail, activeOf, grantCookie, joinWork, memberCookie, ownerCookie, passTag, subscriptionActive } from '../_lib/member.js';
+import { activeByEmail, activeOf, grantCookie, joinWork, knownBrowser, knownCookie, memberCookie, ownerCookie, passTag, subscriptionActive } from '../_lib/member.js';
 import { db, grantCurrent, isOwnerEmail, normEmail, sameText, validEmail, verifyPassword } from '../_lib/db.js';
 
 const WINDOW_S = 900;
@@ -28,24 +29,29 @@ export async function onRequestPost({ request, env }) {
   const email = normEmail(body.email), password = String(body.password || ''), next = safeNext(body.next);
   if (!validEmail(email) || !password) return json({ error: 'Enter your email and password.' }, 400);
   // Ryuu (2026-12-10): the "I am human" check, never in the owner's way.
-  if (!(await isOwnerEmail(env, email)) && !(await humanOk(env, request, body.human))) return json({ error: HUMAN_ERROR }, 400);
+  const owner = await isOwnerEmail(env, email);
+  if (!owner && !(await humanOk(env, request, body.human))) return json({ error: HUMAN_ERROR }, 400);
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
-  if ((await fails(`e:${email}`)) >= 8 || (await fails(`i:${ip}`)) >= 30) return json({ error: 'Too many tries. Wait 15 minutes, or use "Email me a sign-in link".' }, 429);
-  const wrong = async () => { await Promise.all([addFail(`e:${email}`), addFail(`i:${ip}`)]); await nap(800); return json({ error: WRONG }, 401); };
+  const known = owner ? await knownBrowser(request, env).catch(() => '') : '';
+  const counts = known ? [[`k:${known}`, 8]] : [[`e:${email}`, 8], [`i:${ip}`, 30]];
+  for (const [k, max] of counts) if ((await fails(k)) >= max) return json({ error: 'Too many tries. Wait 15 minutes, or use "Email me a sign-in link".' }, 429);
+  const wrong = async () => { await Promise.all(counts.map(([k]) => addFail(k))); await nap(800); return json({ error: WRONG }, 401); };
   // Directive 25 §1.2 (2026-12-09): signing a sign-in needs SESSION_SECRET (or STRIPE_SECRET_KEY). Without either, a right password used
   // to crash the function, and the page said "Could not reach the server". Say what is missing instead.
   const noKey = () => json({ error: 'Sign-in is not switched on yet: the SESSION_SECRET secret is missing in Cloudflare. The owner can see this in Back office > Health.' }, 503);
   if (!env.SESSION_SECRET && !env.STRIPE_SECRET_KEY) {
-    const right = (await isOwnerEmail(env, email)) ? env.OWNER_PASSCODE && await sameText(password, env.OWNER_PASSCODE) : false;
+    const right = owner ? env.OWNER_PASSCODE && await sameText(password, env.OWNER_PASSCODE) : false;
     if (right) return noKey();
   }
   const ok = (cookie, to) => new Response(JSON.stringify({ ok: true, next: to }), { status: 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Set-Cookie': cookie } });
 
   // The owner.
-  if (await isOwnerEmail(env, email)) {
+  if (owner) {
     if (!env.OWNER_PASSCODE || env.OWNER_PASSCODE.length < 12) return json({ error: 'The owner password is not set yet (OWNER_PASSCODE in Cloudflare).' }, 503);
     if (!(await sameText(password, env.OWNER_PASSCODE))) return wrong();
-    return ok(await ownerCookie(env), next || '/office');
+    const res = ok(await ownerCookie(env), next || '/office');
+    if (!known) res.headers.append('Set-Cookie', await knownCookie(env));
+    return res;
   }
 
   const d = await db(env).catch(() => null);

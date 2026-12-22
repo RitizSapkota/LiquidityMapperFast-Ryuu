@@ -258,11 +258,15 @@ export function passwordProblem(p) {
 // ---- the owner ----
 // The owner's email is kept here only as a fingerprint (the repository is public); OWNER_EMAIL in Cloudflare overrides it.
 const OWNER_EMAIL_SHA256 = '340e93285eeddfe5ae8962fa9edae70b771b8109e48931d56b13775d92e8346c';
+/** An email's fingerprint, as kept above. */
+export async function emailPrint(email) {
+  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`ryuu-owner-email:${String(email || '').trim().toLowerCase()}`)));
+  return [...d].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
 export async function isOwnerEmail(env, email) {
   const e = String(email || '').trim().toLowerCase();
   if (env.OWNER_EMAIL) return e === String(env.OWNER_EMAIL).trim().toLowerCase();
-  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`ryuu-owner-email:${e}`)));
-  return [...d].map((b) => b.toString(16).padStart(2, '0')).join('') === OWNER_EMAIL_SHA256;
+  return (await emailPrint(e)) === OWNER_EMAIL_SHA256;
 }
 
 /** Constant-time comparison of two strings (through their SHA-256). */

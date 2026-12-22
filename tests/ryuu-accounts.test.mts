@@ -22,10 +22,11 @@ test('accounts: weak passwords are refused with a reason', () => {
 });
 
 test('accounts: the owner email is recognised by its fingerprint, any case, and OWNER_EMAIL overrides it', async () => {
-  assert.equal(await lib.isOwnerEmail({}, ' RyuuCapitalHQ@gmail.com '), true);
-  assert.equal(await lib.isOwnerEmail({}, 'someone@gmail.com'), false);
-  assert.equal(await lib.isOwnerEmail({ OWNER_EMAIL: 'boss@ryuu.test' }, 'Boss@ryuu.test'), true);
-  assert.equal(await lib.isOwnerEmail({ OWNER_EMAIL: 'boss@ryuu.test' }, 'ryuucapitalhq@gmail.com'), false);
+  // Made-up addresses only.
+  assert.equal(await lib.emailPrint(' Boss@Ryuu.test '), '24bed2405ff18b2a287594a06d7d211e3fb21595e8b1231ebc28054518fe1a8b');
+  assert.equal(await lib.isOwnerEmail({}, 'boss@ryuu.test'), false, 'not the built-in one');
+  assert.equal(await lib.isOwnerEmail({ OWNER_EMAIL: 'boss@ryuu.test' }, ' Boss@ryuu.test '), true);
+  assert.equal(await lib.isOwnerEmail({ OWNER_EMAIL: 'boss@ryuu.test' }, 'other@ryuu.test'), false);
 });
 
 test('accounts: free access counts until its date, and after sign-in only same-site pages are followed', () => {

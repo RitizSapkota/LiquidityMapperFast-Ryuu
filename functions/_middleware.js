@@ -1,6 +1,6 @@
 // Ryuu Capital (2026-12-05): the terminal, the member area and the Academy are for paying members only. Everyone else is sent to sign in
 // (pages) or refused (files the pages load). The landing page, join, sign-in, welcome, and terms stay public; the licences page is for members (owner, 2026-12-10).
-import { readMember, clearCookie, reviewCookie, sessionHint } from './_lib/member.js';
+import { readMember, clearCookie, knownBrowser, knownCookie, reviewCookie, sessionHint } from './_lib/member.js';
 import { db, settings, DEFAULTS, gateMode } from './_lib/db.js';
 import { lifeOffered } from './_lib/stripe.js';
 import { rulePath } from './_lib/path.js';
@@ -173,6 +173,8 @@ async function route(context) {
     res.headers.set('Cache-Control', 'private, no-store');
     if (member.review) { res.headers.set('Referrer-Policy', 'no-referrer'); res.headers.set('X-Robots-Tag', 'noindex, nofollow'); }
     if (member.refresh) res.headers.append('Set-Cookie', member.refresh);
+    // The owner, signed in here since before browsers were remembered (functions/api/login.js).
+    if (office && html && !(await knownBrowser(request, env))) res.headers.append('Set-Cookie', await knownCookie(env));
     return res;
   }
   const page = request.method === 'GET' && (request.headers.get('Accept') || '').includes('text/html');

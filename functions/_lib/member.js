@@ -205,6 +205,20 @@ export async function ownerCookie(env) {
   return `${COOKIE}=${token}; Path=/; Max-Age=${COOKIE_DAYS * 86400}; HttpOnly; Secure; SameSite=Lax`;
 }
 
+// ---- a browser the owner has signed in from (2026-12-22) ----
+export const KNOWN = 'ryuu_known';
+/** Marks this browser as one the owner has signed in from. It opens nothing: it only gives the browser its own count of wrong passwords, so
+ *  wrong tries made elsewhere do not keep the owner out (functions/api/login.js). */
+export async function knownCookie(env) {
+  const token = await sign(env, { k: 'known', n: b64u(crypto.getRandomValues(new Uint8Array(12))), e: Date.now() + 365 * DAY });
+  return `${KNOWN}=${token}; Path=/; Max-Age=${365 * 86400}; HttpOnly; Secure; SameSite=Lax`;
+}
+/** The mark's own id, or ''. */
+export async function knownBrowser(request, env) {
+  const data = await unsign(env, readCookie(request, KNOWN)).catch(() => null);
+  return data?.k === 'known' && data.n && data.e > Date.now() ? String(data.n) : '';
+}
+
 /** The cookie for an account with free access granted in the back office. */
 export async function grantCookie(env, userId, login, extra = {}) {
   const now = Date.now();
