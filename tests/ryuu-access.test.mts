@@ -395,7 +395,10 @@ test('wallet groups: a run writes one row for its wallets, and a wallet that fai
   raw.prepare('INSERT INTO cohort_pos VALUES (?, ?, ?)').run(`0x${all[89]}`, Date.now() - 60_000, '[["ETH",1,5]]');
   try {
     await co.cohortRun(e, 'https://x'); let s = await co.cohortSnapshot(e);
-    assert.equal(s.read, 41, '40 read now, one from before the change'); assert.equal(one('SELECT COUNT(*) n FROM cohort_pack').n, 1);
+    assert.equal(s.read, 41, '40 read now, one from before the change'); assert.equal(s.posTimes, undefined, 'only for who asks');
+    const timed = await co.cohortSnapshot(e, { times: true }); assert.deepEqual(Object.keys(timed.posTimes).sort(), Object.keys(timed.pos).sort(), 'every wallet read, from the packs and from before the change');
+    assert.ok(timed.at - timed.posTimes[`0x${all[89]}`] >= 60_000 && timed.at - timed.posTimes[`0x${all[0]}`] < 30_000, 'each with the time of its own read'); assert.equal(timed.positionsAt, Math.max(...Object.values(timed.posTimes) as number[]));
+    assert.equal(one('SELECT COUNT(*) n FROM cohort_pack').n, 1);
     await co.cohortRun(e, 'https://x'); await co.cohortRun(e, 'https://x'); dead = `0x${all[3]}`; await co.cohortRun(e, 'https://x');
     s = await co.cohortSnapshot(e); assert.equal(s.read, 90); assert.equal(s.total, 90); assert.equal(s.pos[dead][0][0], 'BTC'); assert.equal(s.pos[`0x${all[89]}`][0][0], 'BTC');
     assert.equal(one('SELECT COUNT(*) n FROM cohort_pack').n, 3);
