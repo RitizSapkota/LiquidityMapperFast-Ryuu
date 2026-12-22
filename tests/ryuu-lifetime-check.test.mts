@@ -5,10 +5,10 @@ import { answer, cookieIn, d1, fn, rq, useCache } from './ryuu-kit.mjs';
 
 useCache();
 const LINK = 'https://buy.stripe.com/life-link', sessions: Record<string, any> = {}, links: Record<string, string> = { plink_life: LINK, plink_other: 'https://buy.stripe.com/other' }, items: Record<string, string> = {};
-let mails = 0, down = false;
-globalThis.fetch = (async (input: any) => {
+let mails = 0, down = false; const sent: any[] = [];
+globalThis.fetch = (async (input: any, init: any) => {
   const u = decodeURIComponent(String(input)); let m;
-  if (u.includes('resend')) { mails++; return answer({ id: 'm' }); }
+  if (u.includes('resend')) { mails++; sent.push(JSON.parse(init.body)); return answer({ id: 'm' }); }
   if (down) return answer({ error: { message: 'down' } }, 500);
   if ((m = u.match(/checkout\/sessions\/(\w+)\/line_items/))) return answer({ data: [{ price: { id: items[m[1]!] ?? 'price_x' } }] });
   if ((m = u.match(/checkout\/sessions\/(\w+)/))) return answer(sessions[m[1]!]);
@@ -32,11 +32,12 @@ test('Lifetime bought on the join page, by its Payment Link or at its price is g
   pay('cs_join', { metadata: { plan: 'life' } }); pay('cs_link', { payment_link: 'plink_life' }); pay('cs_price', { payment_link: 'plink_other' }); items.cs_price = 'price_life';
   for (const id of ['cs_join', 'cs_link', 'cs_price']) { assert.ok(cookieIn(await back(id)), id); assert.equal(access(`${id}@ryuu.test`), 'lifetime', id); }
 });
-test('another one-time payment gives no access, sends no welcome, and is put to the owner once', async () => {
-  pay('cs_other', { payment_link: 'plink_other' }); mails = 0;
+test('another one-time payment gives no access, sends the buyer nothing, and is put to the owner at once, once', async () => {
+  pay('cs_other', { payment_link: 'plink_other' }); mails = 0; sent.length = 0;
   const r = await back('cs_other');
   assert.equal(cookieIn(r), ''); assert.match(r.headers.get('Location')!, /error=other$/); assert.equal(access('cs_other@ryuu.test'), undefined);
-  assert.equal(await event('cs_other'), 200, 'Stripe need not send it again'); assert.equal(mails, 0); assert.equal(access('cs_other@ryuu.test'), undefined);
+  assert.equal(await event('cs_other'), 200, 'Stripe need not send it again'); await back('cs_other');
+  assert.equal(mails, 1); assert.deepEqual(sent[0].to, ['support@ryuucapital.xyz']); assert.match(sent[0].text, /Back Office/); assert.doesNotMatch(JSON.stringify(sent[0]), /cs_other@/, 'the buyer is named in the Back Office only'); assert.equal(access('cs_other@ryuu.test'), undefined);
   assert.equal(raw.prepare("SELECT COUNT(*) n FROM flags WHERE email = 'cs_other@ryuu.test'").get().n, 1);
 });
 test('an existing member is not changed by it, and a Lifetime member\'s old link still works', async () => {

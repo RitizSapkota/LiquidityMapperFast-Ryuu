@@ -222,7 +222,9 @@ export async function within(d, k, max, ms, now = Date.now()) {
 
 /** Something for the owner to look at (Back Office, Overview), once per `ref`. */
 export async function flag(d, ref, kind, { email = '', customer = '', detail = '' } = {}) {
-  if (d) await d.prepare('INSERT OR IGNORE INTO flags (ref, at, kind, email, customer, detail) VALUES (?, ?, ?, ?, ?, ?)').bind(ref, Date.now(), kind, normEmail(email), customer || null, String(detail).slice(0, 300)).run();
+  if (!d) return false;
+  const r = await d.prepare('INSERT OR IGNORE INTO flags (ref, at, kind, email, customer, detail) VALUES (?, ?, ?, ?, ?, ?)').bind(ref, Date.now(), kind, normEmail(email), customer || null, String(detail).slice(0, 300)).run();
+  return !!r.meta?.changes;   // false: put there before
 }
 
 // ---- passwords (PBKDF2-SHA256, 100,000 rounds: the most Cloudflare Workers allow) ----

@@ -13,7 +13,7 @@ import { DEFAULT_FROM, siteOrigin } from '../_lib/site.js';
 import { json, stripe, verifyWebhook } from '../_lib/stripe.js';
 import { db, flag, settings } from '../_lib/db.js';
 import { renderWelcome } from '../../services/welcome-email/email.mjs';
-import { onSubscriptionEvent, sendBoth } from '../_lib/lifecycle.js';
+import { onSubscriptionEvent, sendBoth, tellOwner } from '../_lib/lifecycle.js';
 import { grantLifetime } from '../_lib/member.js';
 
 async function sendWelcome(env, origin, to, sessionId) {
@@ -63,6 +63,7 @@ export async function onRequestPost({ request, env }) {
       if (obj.mode === 'payment') {
         const got = await grantLifetime(env, obj);
         if (!got && obj.payment_status === 'paid') throw new Error('lifetime not recorded');
+        if (got?.fresh) await tellOwner(env, siteOrigin(env, request.url), obj).catch((e) => console.error('owner', e));
         if (got?.other) { console.log('one-time payment, not Lifetime', obj.id); return json({ received: true }); }
         if (got?.monthly) await sendBoth(env, siteOrigin(env, request.url), got.email, got.monthly, obj.id).catch((e) => console.error('both', e));
       }

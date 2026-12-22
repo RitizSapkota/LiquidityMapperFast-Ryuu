@@ -338,8 +338,8 @@ async function boughtLifetime(env, session) {
 /** Directive 23: a paid one-time Lifetime purchase (a Checkout Session in payment mode) gives permanent access: the buyer's account in
  *  RYUU_DB gets access 'lifetime' and no end date. Each session counts once (the activate redirect and the webhook both call this), so an old
  *  link cannot bring back access the owner ended. Returns { id, email, made, on, monthly }: made when this purchase made the account, on while it has access, monthly
- *  when a monthly plan is still running beside it; or null when the session is not a paid one-time payment; or { other: true } when it paid
- *  for something else, which is put to the owner. */
+ *  when a monthly plan is still running beside it; or null when the session is not a paid one-time payment; or { other: true, fresh } when it paid
+ *  for something else, which is put to the owner (fresh: just now). */
 export async function grantLifetime(env, session) {
   const paid = session?.mode === 'payment' && session.status === 'complete' && session.payment_status === 'paid';
   const email = normEmail(session?.customer_details?.email || session?.customer_email);
@@ -351,8 +351,8 @@ export async function grantLifetime(env, session) {
   if (!(await boughtLifetime(env, session))) {
     const has = await find();
     if (has?.access === 'lifetime') return answer(has);   // theirs already, bought before the link or price was changed
-    await flag(d, `other:${session.id}`, 'One-time payment, not Lifetime', { email, customer: typeof session.customer === 'string' ? session.customer : session.customer?.id || '', detail: `${((Number(session.amount_total) || 0) / 100).toFixed(2)} ${String(session.currency || '').toUpperCase()} · no access given` });
-    return { other: true };
+    const fresh = await flag(d, `other:${session.id}`, 'One-time payment, not Lifetime', { email, customer: typeof session.customer === 'string' ? session.customer : session.customer?.id || '', detail: `${((Number(session.amount_total) || 0) / 100).toFixed(2)} ${String(session.currency || '').toUpperCase()} · no access given` });
+    return { other: true, fresh };
   }
   const now = Date.now(), customer = typeof session.customer === 'string' ? session.customer : session.customer?.id || null;
   const name = String(session.metadata?.display_name || '').replace(/[<>]/g, '').trim().slice(0, 32) || null;

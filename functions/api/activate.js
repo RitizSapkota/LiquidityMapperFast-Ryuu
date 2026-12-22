@@ -8,7 +8,7 @@ import { grantCookie, grantLifetime, memberCookie, readMember, subscriptionOfSes
 import { stripe } from '../_lib/stripe.js';
 import { db, normEmail } from '../_lib/db.js';
 import { emailLink, mayEmail } from './signin.js';
-import { sendBoth } from '../_lib/lifecycle.js';
+import { sendBoth, tellOwner } from '../_lib/lifecycle.js';
 import { siteOrigin } from '../_lib/site.js';
 
 export async function onRequestGet({ request, env }) {
@@ -23,6 +23,7 @@ export async function onRequestGet({ request, env }) {
     if (session.mode === 'payment') {
       const got = await grantLifetime(env, session);
       if (!got) return fail('unpaid');
+      if (got.fresh) await tellOwner(env, siteOrigin(env, request.url), session).catch((e) => console.error('owner', e));
       if (got.other) return fail('other');   // paid for something else: the owner sees it in the Back Office
       if (!got.on) return fail('old');   // the owner ended or paused it since
       if (got.monthly) await sendBoth(env, siteOrigin(env, request.url), got.email, got.monthly, session.id).catch((e) => console.error('both', e));

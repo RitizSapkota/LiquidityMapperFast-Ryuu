@@ -62,7 +62,7 @@
       <input type="email" id="email" autocomplete="username" readonly hidden>
       <label class="lbl" for="dname">What should we call you?</label>
       <input type="text" id="dname" autocomplete="nickname" maxlength="32" placeholder="First name or the name you go by">
-      <p class="fine" id="name-hint">Used to greet you in the terminal and the member area. Change it any time.</p>
+      <p class="fine" id="name-hint">Used to greet you in the terminal and the member area, and shown in the desk chat. Change it any time.</p>
       <div id="pw-block">
       <label class="lbl" for="pass" id="pass-lbl">New password</label>
       <div class="pw"><input type="password" id="pass" autocomplete="new-password" placeholder="At least 10 characters" minlength="10"><button class="eye" type="button" aria-pressed="false" aria-controls="pass">Show</button></div>
@@ -151,6 +151,7 @@
           return;
         }
         nameIn.value = a.displayName || '';
+        if (a.chatAs) document.getElementById('name-hint').textContent = 'The desk chat shows you as ' + a.chatAs + '. ' + (a.displayName ? 'Your name is too short for it, could be mistaken for our team or mixes alphabets: choose another one to be shown by name.' : 'Type the name you would like to be shown under, then press Save.');
         var first = q.get('first') || !a.hasPassword;
         if (q.get('first') && a.hasPassword && next && !q.get('reset')) { location.replace(next); return; }
         document.getElementById('title').textContent = q.get('reset') ? 'Choose a new password' : first ? 'Set up your account' : 'Your account';
@@ -185,6 +186,7 @@
           .then(function (j) {
             say(j.message || j.error || 'Please try again.', j.ok ? 'ok' : 'err'); go.disabled = false;
             if (!j.ok) return;
+            if (body.displayName && !j.chatAs) document.getElementById('name-hint').textContent = 'Used to greet you in the terminal and the member area, and shown in the desk chat. Change it any time.';
             if (body.displayName) acct.displayName = j.displayName || body.displayName;
             if (body.password) { acct.hasPassword = true; p1.value = p2.value = ''; p1.oninput(); document.getElementById('pass-lbl').textContent = 'New password (leave empty to keep yours)'; }
             if (first && acct.hasPassword) setTimeout(function () { location.href = next || '/members'; }, 1400);

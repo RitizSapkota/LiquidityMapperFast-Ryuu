@@ -135,6 +135,16 @@ export async function sendMail(env, to, mail, key) {
   return 'sent';
 }
 
+/** To the owner, at once: a one-time payment that is not Lifetime waits in the Back Office. Who paid is said there only. */
+export async function tellOwner(env, origin, session) {
+  const to = env.OWNER_EMAIL || (await settings(env)).support_email;
+  return sendMail(env, to, brandMail({
+    origin, subject: 'A payment needs a look', label: 'BACK OFFICE', heading: 'A payment needs a look.',
+    paras: ['Somebody made a one-time payment that does not match the Lifetime plan, so no access was given. They were told that it is being checked.', 'Open the Back Office to see who paid and how much.'],
+    button: { text: 'Open the Back Office', href: `${origin}/office` },
+  }), `owner-other-${session.id}`);
+}
+
 async function customerEmail(env, sub) {
   const c = sub.customer;
   if (c && typeof c === 'object') return normEmail(c.email);
