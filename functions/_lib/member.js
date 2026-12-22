@@ -35,7 +35,7 @@ export async function unsign(env, token) {
 
 export function readCookie(request, name = COOKIE) {
   const m = (request.headers.get('Cookie') || '').match(new RegExp(`(?:^|;\\s*)${name}=([^;]+)`));
-  return m ? decodeURIComponent(m[1]) : '';
+  try { return m ? decodeURIComponent(m[1]) : ''; } catch { return ''; }   // one that cannot be read is no cookie
 }
 
 /** A mark of the account's present password, for the session that set it or signed in with it. It stops matching when the password changes. */
