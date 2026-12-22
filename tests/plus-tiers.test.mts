@@ -1191,7 +1191,7 @@ test('the pop-up of a local member renders the animated self-healing card reflec
     pop.destroy(); body.replaceChildren();
     const old = createStatusPop({ member: member('on', 10) as never, redraw: () => {}, close: () => {}, see: () => {}, heal: () => ({ ...heal, allowed: true, older: true, state: { ...heal.state, connected: false, state: 'idle' } }) as never, tiers: true, ent: () => 10 });
     old.build(body as unknown as HTMLElement);
-    assert.equal(body.querySelector('.pp-heal-st')!.textContent, 'Your recorder is too old for this. Update it and start it again: Run locally has the steps.');
+    assert.equal(body.querySelector('.pp-heal-st')!.textContent, 'Your recorder is too old for this. Update it and start it again.');
     assert.ok(body.querySelector('.pp-heal-vis')!.classList.contains('off'));
     assert.deepEqual(['off', 'err', 'run', 'ok', 'wait'].filter(tone => body.querySelector('.pp-heal-dot')!.classList.contains(tone)), ['off']);
     old.destroy(); body.remove();

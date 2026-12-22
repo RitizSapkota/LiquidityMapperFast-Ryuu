@@ -157,7 +157,7 @@ export const setPlusHeal = (get: () => HealMember | null): void => { plusHeal = 
 
 function healStatusText(heal: HealMember): string {
   if (!heal.allowed) return t('Off in this browser.');
-  if (heal.older) return t('Your recorder is too old for this. Update it and start it again: Run locally has the steps.');
+  if (heal.older) return t('Your recorder is too old for this. Update it and start it again.');
   if (heal.failed) return t('No answer from the recorder yet.');
   const s = heal.state;
   if (s.state === 'verifying' || s.state === 'running') {

@@ -4609,7 +4609,7 @@
  "Its usual is the median of the 28 days before.": "“平时”取之前 28 天的中位数。",
  "Usual: the median pace of the 28 days before": "平时：之前 28 天速度的中位数",
  "A tag after a lane's name, such as ▲ 2.4× · 24 h vs 28 d, is from Groups: that group bought (▲) or sold (▼) 2.4 times its usual over the last 24 hours, by position change between snapshots, not by the market orders drawn here. Its usual is the median of the 28 days before. Press it to open Groups on that group.": "通道名称后的标签（例如 ▲ 2.4× · 24 小时 对比 28 天）来自“分组”：该分组在最近 24 小时净买入（▲）或净卖出（▼）了平时的 2.4 倍，按快照之间的仓位变化计算，而不是这里绘制的市价单。“平时”取之前 28 天的中位数。点按即可在该分组上打开“分组”。",
- "Your recorder is too old for this. Update it and start it again: Run locally has the steps.": "你的记录器版本太旧，不支持此功能。请更新并重新启动它：步骤见“本地运行”。",
+ "Your recorder is too old for this. Update it and start it again.": "你的记录器版本太旧，不支持此功能。请更新并重新启动它。",
  "Point at a bar and what it is made of lights up on the chart while the other trades step back: the largest of a size row's orders, as Trades bubbles, or the liquidations' diamonds. Click the bar to keep them: its candle stays shaded, the table stays on it, and up to 120 more of its orders are drawn, the largest first. Click it again, click another bar or press Esc to let go. Orders too small to be recorded one by one (under $25K for BTC) and open interest have no marks on the chart. A size row's orders light up with Trades off too, only while the bar is pointed at or kept, whatever smallest order and side Trades is set to.": "指向一根柱子，构成它的标记会在图表上高亮，其他成交则变淡：规模行对应其中最大的订单，以“成交”气泡显示，强平行对应强平的菱形。点击柱子可固定：它的K线保持阴影，表格停留在这根K线上，并再绘制最多 120 笔它的订单，从最大的开始。再次点击、点击另一根柱子或按 Esc 即可取消。太小而不逐笔记录的订单（BTC 为低于 $25K）和持仓量在图表上没有标记。规模行的订单在“成交”关闭时也会高亮，仅在指向该柱子或将其固定期间显示，不受“成交”中设置的最小订单和方向影响。",
  "How they went": "后续走向",
  "In their favour": "对其有利",

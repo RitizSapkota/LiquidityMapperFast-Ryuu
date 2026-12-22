@@ -89,6 +89,11 @@ export class FlowRecorder {
   readonly #minutes = new Map<string, Map<number, Float64Array>>();
   readonly #seen = new Map<string, Set<string>>();
   readonly #dirty = new Set<string>();
+  /**
+   * The seconds taken from minutes recorded elsewhere (`adopt`), as `inst|minute` -> 60 marks: a trade of one read back later from an exchange's
+   * history (`ingestPast`) is in it already, and has no id here to be known by.
+   */
+  readonly #adopted = new Map<string, Uint8Array>();
   /** inst -> seconds (ms) changed since the last take() */
   readonly #changed = new Map<string, Set<number>>();
   readonly #store: FlowStore | null;
@@ -190,11 +195,23 @@ export class FlowRecorder {
       const bins = this.#minutes.get(row.inst)?.get(row.t);
       const merged = fullerFlowMinute(bins && rowOf(row.inst, row.t, bins), row);
       if (!merged) continue;
+      if (row.t >= memoryFrom) {
+        const key = `${row.inst}|${row.t}`, marks = this.#adopted.get(key) ?? new Uint8Array(60);
+        for (let i = 0; i < 60; i++) { const got = row.buy[i]! + row.sell[i]!; if (got > 0 && got >= (bins ? bins[i]! + bins[60 + i]! : 0)) marks[i] = 1; }
+        this.#adopted.set(key, marks);
+      }
       this.#takeRow(merged, memoryFrom); taken++;
     }
     return taken;
   }
 
+  /** Add trades read back from an exchange's history, but for those of a second that came whole from minutes recorded elsewhere (`adopt`). */
+  ingestPast(trades: readonly TradeLike[]): number {
+    return this.ingest(trades.filter(trade => {
+      const t = Number(trade.sourceTimestamp ?? trade.receivedAt), minute = Math.floor(t / MINUTE) * MINUTE;
+      return !this.#adopted.get(`${String(trade.instrumentId ?? '')}|${minute}`)?.[Math.floor((t - minute) / FLOW_SEC)];
+    }));
+  }
   /** Add every trade not seen before. Returns the number accepted. */
   ingest(trades: Iterable<TradeLike>): number {
     let accepted = 0;
@@ -251,6 +268,7 @@ export class FlowRecorder {
     // A minute leaving memory keeps its totals, for windows older than memory; those go when the store would forget them.
     for (const [inst, minutes] of this.#minutes) for (const [t, bins] of minutes) if (t < cutoff) { this.#keepOld(inst, t, summarise(bins.subarray(0, 60), bins.subarray(60, 120), i => priceOf(bins, i))); minutes.delete(t); }
     for (const days of this.#old.values()) for (const day of days.keys()) if (day + DAY <= kept) days.delete(day);
+    for (const key of this.#adopted.keys()) if (Number(key.slice(key.lastIndexOf('|') + 1)) < cutoff) this.#adopted.delete(key);
     const store = this.#store, rows: FlowMinuteRow[] = [], settled: string[] = [];
     for (const key of [...this.#dirty]) {
       const at = key.lastIndexOf('|'), id = key.slice(0, at), t = Number(key.slice(at + 1));

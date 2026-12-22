@@ -2905,9 +2905,11 @@ export class HeatPane {
     }
     // A translucent plate keeps the text readable over bright heat.
     // The map's corner tools (Go to, Select, Recenter) lie over the top right of the plot: the text ends before them (with an ellipsis) instead of running under them.
-    const corner = this.root.querySelector<HTMLElement>('.map-tools'), beside = corner ? this.#toolsRight(this.plotW) - corner.offsetWidth - 20 : this.plotW - 20;
+    const corner = this.root.querySelector<HTMLElement>('.map-tools'), shown = corner !== null && corner.offsetWidth > 0,
+      // A phone's Draw key stands there in the row's place.
+      drawKey = shown ? null : this.#cornerTools(this.plotW), beside = shown ? this.#toolsRight(this.plotW) - corner.offsetWidth - 20 : drawKey ? drawKey.x0 - 20 : this.plotW - 20;
     // Where even their drawings alone leave the legend too little room beside them (a narrow map), it stands under them instead, as wide as the plot.
-    const stacked = corner !== null && corner.offsetWidth > 0 && beside < LEGEND_MIN_BESIDE_PX, room = stacked ? this.plotW - 20 : Math.max(160, beside);
+    const stacked = shown && beside < LEGEND_MIN_BESIDE_PX, room = stacked ? this.plotW - 20 : Math.max(160, beside);
     const dy = stacked && corner ? Math.max(0, corner.offsetTop + corner.offsetHeight + 4 - (ctx.canvas as HTMLCanvasElement).offsetTop - 6) : 0;
     ctx.font = '11px ui-sans-serif, system-ui, sans-serif';
     const wide = (text: string): number => ctx.measureText(text).width, tailW = tail ? wide(tail) + 10 : 0;
@@ -2918,7 +2920,9 @@ export class HeatPane {
     let detail2 = '';
     if (detailNatural > room && cut > 0) { detail2 = fitText(wide, detail.slice(cut + 2), room); detail = detail.slice(0, cut); }
     detail = fitText(wide, detail, room);
-    const extra = [phone && borrowed ? borrowed.replace(/^\s*·\s*/, '') : '', this.#overviewLegend(state)].filter(Boolean).join('  ·  ');
+    // A narrow plot's title has room for the drawn length alone (`shortTitle`): what the chart is set to stands under the prices.
+    const shortTitle = `${name}  ${zoom ? priceTimeframeName(zoom) : length}`;
+    const extra = [phone && zoom ? length : '', phone && borrowed ? borrowed.replace(/^\s*·\s*/, '') : '', this.#overviewLegend(state)].filter(Boolean).join('  ·  ');
     const note = fitText(wide, extra, room), noteW = note ? wide(note) : 0, detailW = Math.max(detail ? wide(detail) : 0, detail2 ? wide(detail2) : 0);
     // The scripts drawn on the map, a line each under the candle's: a swatch of its colour, its name, its buttons right after the name
     // (where they stay whatever the values beside them, so they do not move from under a pointer coming to them), then its values at this
@@ -2942,9 +2946,9 @@ export class HeatPane {
     const depth = depthStartShown(since, this.view.t0, this.view.t1) ? this.#depthRow(wide, since, room, dy) : null;
     const depthLines = depth?.lines ?? [], depthW = depth?.width ?? 0;
     ctx.font = '600 12px ui-sans-serif, system-ui, sans-serif';
-    const shownTitle = fitText(wide, phone ? `${name}  ${length}` : title, room - tailW), titleW = wide(shownTitle);
+    const shownTitle = fitText(wide, phone ? shortTitle : title, room - tailW), titleW = wide(shownTitle);
     // The room the legend wants beside the corner tools, in steps (a candle's figures a pixel wider must not judge the tools again).
-    this.#legendNeed = Math.min(LEGEND_NEED_PX, Math.ceil(Math.max(detailNatural, wide(phone ? `${name}  ${length}` : title) + tailW) / 16) * 16);
+    this.#legendNeed = Math.min(LEGEND_NEED_PX, Math.ceil(Math.max(detailNatural, wide(phone ? shortTitle : title) + tailW) / 16) * 16);
     const plateW = Math.max(titleW + tailW, detailW, noteW, scriptsW, depthW, positions ? positions.width : 0) + 14, plateH = textH + positionsH + scriptsH + 14 * depthLines.length;
     this.#legendBox = { right: 6 + plateW, bottom: 6 + dy + plateH };
     // Shifted by a translation alone, undone after: a save and restore here would also take back the font, alignment and colours this leaves set,

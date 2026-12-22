@@ -166,3 +166,21 @@ test('on opening, on waking and after a reconnect the hole is filled without bei
   clock.now += 30_000; await run(6 * MINUTE);
   assert.equal(asked.length, AUTO_RECOVERY.actions); assert.equal(engine.tradeCoverage.gaps(id, third - 5_000, clock.now - 1_000).length, 1, 'still marked as a hole');
 }));
+
+for (const flowFirst of [true, false]) test(`a hole's flow that comes ${flowFirst ? 'before' : 'after'} its trades are read back, alone (a phone's older hours), counts once`, () => withClock(async clock => {
+  const fake = new Fake('okx', 'OKX', 'BTC-USDT-SWAP'), engine = new Engine({ venues: [venue('okx', 'OKX', () => ({ book: fake, feeds: [] }))], now: () => clock.now, historyFetch: history(clock, []), autoRecovery: { ...AUTO_RECOVERY, lookbackMs: 5 * MINUTE }, ...offline });
+  engine.select(['okx']); const id = fake.instrumentId;
+  const run = async (ms: number): Promise<void> => { for (const end = clock.now + ms; clock.now < end; clock.now += 200) { fake.onMessage(); fake.trade((clock.now - BASE) / 200 + 100_000, clock.now); engine.step(clock.now); if (clock.now % 1_000 === 0) await settle(); } };
+  engine.autoRecover(); await run(150_000);
+  // Two minutes asleep: one of them whole, 300 trades of $810, of which the recorded history has the flow.
+  const minute = BASE + 3 * MINUTE; clock.now += 2 * MINUTE;
+  const flow = { inst: id, t: minute, buy: Float32Array.from({ length: 60 }, (_, i) => (i % 2 ? 3 : 2) * 810), sell: Float32Array.from({ length: 60 }, (_, i) => (i % 2 ? 2 : 3) * 810), px: new Float32Array(60).fill(81_000) };
+  const late = () => engine.lateRows({ footprint: [], prints: [], flow: [flow], liquidations: [], oi: [], absorption: [], coverage: [] }, async () => {});
+  if (flowFirst) await late();
+  await run(20_000);
+  if (!flowFirst) await late();
+  const sum = (from: number): number => { const f = engine.flow([id], from, from + MINUTE).instruments[0]!; return Math.round([...f.buy, ...f.sell].reduce((a, b) => a + b, 0)); };
+  assert.equal(sum(minute), 300 * 810);
+  assert.equal(sum(minute - MINUTE), 300 * 810, 'the minute the hole began in: live trades and those read back, together');
+  assert.equal(Math.round(engine.footprint(id, MINUTE, minute, minute + MINUTE, 1).bars.reduce((s, b) => s + b.buyUsd + b.sellUsd, 0)), 300 * 810);
+}));

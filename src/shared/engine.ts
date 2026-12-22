@@ -967,7 +967,8 @@ export class Engine {
     const rows = result.rows.map(r => ({ instrumentId: id, tradeId: r.tradeId, side: r.side, price: r.price, notionalUsd: r.notionalUsd, sourceTimestamp: r.t }));
     const accepted: typeof rows = [];
     this.footprints.ingest(rows, row => { const r = byId.get(String(row.tradeId)); if (r) { taken.push(r); accepted.push(row as (typeof rows)[number]); } }, true);
-    this.flows.ingest(accepted);
+    // A minute whose flow alone came with the recorded history holds these trades already: only its footprint lacked them.
+    this.flows.ingestPast(accepted);
     const orders = rebuildOrders(id, taken);
     this.footprints.countOrders(orders);
     this.printStream.ingest(orders.map(orderRow), false);

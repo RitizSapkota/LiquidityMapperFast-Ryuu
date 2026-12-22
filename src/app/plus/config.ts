@@ -70,7 +70,7 @@ export const PLUS_LEVELS_FROM = Date.UTC(2026, 2, 25);
  * Plus through Patreon (the tiers): the membership page where it is joined, its monthly price in dollars, and the higher tier that includes it
  * (Karl, 2026-12-02: Plus is $10 a month through Patreon, included in the $100 "Inner Circle" tier). Patreon takes the payments.
  */
-export const PATREON = { join: 'https://www.patreon.com/c/KarlNiebuhr/membership', monthlyUsd: 10, tier: 'Inner Circle', tierUsd: 100 } as const;
+export const PATREON = { join: 'https://ryuucapital.xyz/join', monthlyUsd: 10, tier: 'Inner Circle', tierUsd: 100 } as const;
 export const plusOnSale = (): boolean => PADDLE.token !== '' && PADDLE.monthly.id !== '';
 /**
  * Whether the receipt form (the email and the invoice number bring Plus back) is offered while the checkout is closed. Set it to true when the
