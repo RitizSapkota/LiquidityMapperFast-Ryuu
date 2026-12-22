@@ -1,7 +1,7 @@
 {
  "id": "2026-12-22-faster-heatmap",
  "date": "2026-12-22",
- "kind": "improved",
+ "kind": "better",
  "text": {
   "en": "On a first visit the heatmap appears sooner: the part on screen loads first, the rest follows. The wall size steps above the chart now follow the full map. Before, they could stay far too low after loading, so most walls wore the top colour, above all on phones.",
   "de": "Beim ersten Besuch erscheint die Heatmap früher: Zuerst lädt der sichtbare Teil, der Rest folgt. Die Stufen der Wandgrößen über dem Chart richten sich jetzt nach der vollständigen Karte. Zuvor konnten sie nach dem Laden viel zu niedrig bleiben, sodass die meisten Wände die höchste Farbe trugen, vor allem auf dem Handy.",
