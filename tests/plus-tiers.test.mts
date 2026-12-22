@@ -1191,7 +1191,7 @@ test('the pop-up of a local member renders the animated self-healing card reflec
     pop.destroy(); body.replaceChildren();
     const old = createStatusPop({ member: member('on', 10) as never, redraw: () => {}, close: () => {}, see: () => {}, heal: () => ({ ...heal, allowed: true, older: true, state: { ...heal.state, connected: false, state: 'idle' } }) as never, tiers: true, ent: () => 10 });
     old.build(body as unknown as HTMLElement);
-    assert.equal(body.querySelector('.pp-heal-st')!.textContent, 'Your recorder is too old for this. Update it and start it again: Run locally has the steps.');
+    assert.equal(body.querySelector('.pp-heal-st')!.textContent, 'Your recorder is too old for this. Update it and start it again.');
     assert.ok(body.querySelector('.pp-heal-vis')!.classList.contains('off'));
     assert.deepEqual(['off', 'err', 'run', 'ok', 'wait'].filter(tone => body.querySelector('.pp-heal-dot')!.classList.contains(tone)), ['off']);
     old.destroy(); body.remove();
@@ -1221,7 +1221,7 @@ test('Connect AI says a recorder from before the membership is too old, and one 
   } finally { done(); Object.assign(globalThis, saved); reset(); }
 });
 
-test('on a phone each line of the pop-up of a member closes it and opens its feature, +PnL positions (not on phones) left out (Karl, 2026-12-08)', () => {
+test('on a phone each line of the pop-up of a member closes it and opens its feature, PnL positions (not on phones) left out (Karl, 2026-12-08)', () => {
   const page = new FakePage(), done = page.install();
   try {
     reset();
@@ -1473,7 +1473,7 @@ test('a refused start: in a frame the login opens the Plus page at top level, an
   const opened: string[] = [];
   let started = 0;
   assert.equal(pressLogin({ framed: true, open: url => { opened.push(url); }, start: () => { started++; } }), 'opened');
-  assert.deepEqual(opened, ['https://liquiditymapper.com/plus/']); assert.equal(started, 0, 'no attempt kept, no trip from the frame');
+  assert.deepEqual(opened, ['https://ryuucapital.xyz/terminal/plus/']); assert.equal(started, 0, 'no attempt kept, no trip from the frame');
   assert.equal(pressLogin({ framed: false, origin: 'https://liquiditymapper.com', hostname: 'liquiditymapper.com', open: url => { opened.push(url); }, start: () => { started++; } }), 'started');
   assert.equal(started, 1); assert.equal(opened.length, 1);
   assert.match(fs.readFileSync('src/app/plus/patreon.ts', 'utf8'), /onclick: \(\) => \{ \(o\.start \?\? \(\(\) => \{ pressLogin\(\); \}\)\)\(\); \}/);
@@ -1503,7 +1503,7 @@ test('a copy served from another origin opens the Plus page on the site for the 
     for (const [origin, hostname] of [['https://lmf.example.org', 'lmf.example.org'], ['https://liquiditymapper.pages.dev', 'liquiditymapper.pages.dev'], ['http://liquiditymapper.com', 'liquiditymapper.com'], ['null', ''], ['http://192.168.1.5:8787', '192.168.1.5'], ['https://localhost:8787', 'localhost']] as const) {
       const r = press(origin, hostname);
       assert.equal(r.went, 'opened', origin);
-      assert.deepEqual(r.opened, ['https://liquiditymapper.com/plus/'], `${origin}: the Plus page on the site, in a new tab`);
+      assert.deepEqual(r.opened, ['https://ryuucapital.xyz/terminal/plus/'], `${origin}: the Plus page on the site, in a new tab`);
       assert.equal(r.started, 0, `${origin}: no attempt kept, no trip the Worker would refuse`);
     }
     for (const [origin, hostname] of [['https://liquiditymapper.com', 'liquiditymapper.com'], ['https://www.liquiditymapper.com', 'www.liquiditymapper.com'], ['http://127.0.0.1:8787', '127.0.0.1'], ['http://localhost:8787', 'localhost'], ['http://localhost:5173', 'localhost'], ['http://127.0.0.1:8788', '127.0.0.1']] as const) {

@@ -70,7 +70,7 @@ export const PALETTES: Record<string, Palette> = {
   // status bar, amber #FF9900 for focus, inputs and the active badges.
   desk: { label: 'Wall St', dark: true, frame: 'editor', heat: 'amber', bg: '#000000', panel: '#0a0c0e', text: '#e6e9ed', muted: '#8f98a6', line: '#1e293b', accent: '#ff9900', ui: '#ff9900',
     bid: '#00e676', bidSoft: '#0a3b29', ask: '#ff3b30', askSoft: '#4a1616', candleUp: '#00e676', candleDown: '#ff3b30', poc: '#3b9eff', level: '#a7b0bc', vwap: '#36d6e7',
-    chrome: { face: '#181c22', title: '#181c22', bar: '#00cc00', barText: '#000000' } },
+    chrome: { face: '#181c22', title: '#181c22', bar: '#00cc00', barText: '#000000', edgeTab: '#ffc940' } },
   classic: { label: 'Classic 95', dark: false, frame: 'bevel', bg: '#ffffff', panel: '#ffffff', text: '#000000', muted: '#444444', line: '#dfdfdf', accent: '#000080', ui: '#000080',
     bid: '#008000', bidSoft: '#c8e6c8', ask: '#800000', askSoft: '#ecc8c8', candleUp: '#008000', candleDown: '#800000', poc: '#800080', level: '#808080', vwap: '#008080',
     chrome: { edge: '#0a0a0a', edgeLit: '#ffffff', hi: '#dfdfdf', lo: '#808080', face: '#c0c0c0', title: '#c0c0c0', well: '#ffffff', bar: '#000080', barText: '#ffffff' } },
@@ -201,6 +201,12 @@ export interface Chrome {
    * caution is not a failure), moved toward the text as `warn` is until it reads.
    */
   caution: string;
+  /**
+   * The edge tabs (Order Book, News, Wallets, Chat, DOM on the right; the flow panes, Tape and Watchlist on the left): the theme's accent, or its
+   * own pinned one (`chrome.edgeTab`: Wall St's yellow), moved toward the text until it reads at 4.5:1 or more on the page, the panel, a face and a title strip (owner, 2026-12-21: the
+   * tabs were "hardly visible"). An accent that is the text colour itself (Light's near-black, Blue Mode's white on yellow type) gives way to `ui`.
+   */
+  edgeTab: string;
 }
 
 const channelLight = (c: number): number => c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
@@ -221,6 +227,22 @@ export const CAUTION = '#e6a700';
 /** `base` as words: left as it is when it already reads (4.6:1) on the panel, the face and the title strip, else moved toward the text colour until it does. */
 function wordsOf(base: string, p: Palette, face: string, title: string): string {
   const worst = (tone: string): number => Math.min(contrastRatio(tone, p.panel), contrastRatio(tone, face), contrastRatio(tone, title));
+  let amount = 0, tone = base;
+  while (amount < 1 && worst(tone) < 4.6) { amount = Math.min(1, amount + 0.04); tone = mixHex(base, p.text, amount); }
+  return tone;
+}
+
+/** The share of the tab's colour in its background, at rest and open (styles.css: `color-mix(… 9% …)` and `16%`). */
+export const EDGE_WASH = 0.09, EDGE_WASH_ON = 0.16;
+/** The edge tabs' colour (`Chrome.edgeTab`): exported for the tests, which hold every theme to 4.5:1. */
+export function edgeTabOf(p: Palette, face: string, title: string, pinned?: string): string {
+  // Wall St's yellow is pinned in its chrome (owner, 2026-12-21: "highlight them yellow in Wall St theme"), so a copy of it keeps it.
+  // The theme's own accent (Ember's yellow too: Tester, 2026-12-21, its tabs went grey-green); the second colour only where the accent is the text.
+  const base = pinned ?? (contrastRatio(p.accent, p.text) < 1.15 ? p.ui : p.accent);
+  // Read on what it is painted on too (Tester, 2026-12-21): the tab's own wash of its colour, 9% at rest and 16% open or under the pointer
+  // (styles.css), which lowered a light theme's tab below 4.5:1.
+  const worst = (tone: string): number => Math.min(contrastRatio(tone, p.bg), contrastRatio(tone, p.panel), contrastRatio(tone, face), contrastRatio(tone, title),
+    contrastRatio(tone, mixHex(p.panel, tone, EDGE_WASH)), contrastRatio(tone, mixHex(p.panel, tone, EDGE_WASH_ON)));
   let amount = 0, tone = base;
   while (amount < 1 && worst(tone) < 4.6) { amount = Math.min(1, amount + 0.04); tone = mixHex(base, p.text, amount); }
   return tone;
@@ -286,7 +308,7 @@ export function chromeFor(p: Palette, strength: number = FRAME_STRENGTH[p.frame]
     if (pins.barText) out.barText = pins.barText;
     if (pins.shadow) out.shadow = pins.shadow;
   }
-  return { ...out, warn: wordsOf(p.ask, p, out.face, out.title), caution: wordsOf(CAUTION, p, out.face, out.title) };
+  return { ...out, warn: wordsOf(p.ask, p, out.face, out.title), caution: wordsOf(CAUTION, p, out.face, out.title), edgeTab: edgeTabOf(p, out.face, out.title, pins?.edgeTab) };
 }
 const cautions = new WeakMap<Palette, string>();
 /** A palette's caution words colour (`chromeFor(p).caution`), worked out once a palette: what a canvas draws a warning in (map-top.ts). */
@@ -296,8 +318,8 @@ export function cautionInk(p: Palette): string {
   return ink;
 }
 
-function derivedChrome(p: Palette, s: number): Omit<Chrome, 'warn' | 'caution'> {
-  const edgeOf = (c: Omit<Chrome, 'edgeLit' | 'warn' | 'caution'>): Omit<Chrome, 'warn' | 'caution'> => ({ ...c, edgeLit: c.edge });
+function derivedChrome(p: Palette, s: number): Omit<Chrome, 'warn' | 'caution' | 'edgeTab'> {
+  const edgeOf = (c: Omit<Chrome, 'edgeLit' | 'warn' | 'caution' | 'edgeTab'>): Omit<Chrome, 'warn' | 'caution' | 'edgeTab'> => ({ ...c, edgeLit: c.edge });
   return p.dark
     ? edgeOf({ edge: outline(p.panel, p.text, 0.3 + 0.1 * s, 3.1), hi: mixHex(p.panel, '#ffffff', 0.16 * s), lo: mixHex(p.panel, '#000000', 0.55 * s), face: surface(p, '#ffffff', 0.04 * s),
       title: surface(p, '#ffffff', 0.08 * s), well: mixHex(p.bg, '#000000', 0.3), bar: darkBar(p), barText: p.text, shadow: `rgba(0, 0, 0, ${(0.55 * s).toFixed(2)})` })
@@ -316,15 +338,19 @@ export function themeVars(palette: Palette): Record<string, string> {
     'candle-up': palette.candleUp, 'candle-down': palette.candleDown, ...chromeFor(palette) };
 }
 
+/** Non-sensitive boot surface hint (background, dark flag, browser theme-color) read inline by `index.html` to avoid a white flash on reload. */
+export const BOOT_SURFACE_KEY = 'hlm-boot-surface';
+
 /** The colour of the browser's own bars (a phone's status bar and address bar): the page's, and in the bevel frame the grey of the top bar, so the two meet. */
 export function themeColorOf(palette: Palette): string { return palette.frame === 'bevel' ? chromeFor(palette).face : palette.bg; }
 
 /**
  * `preview` (a theme under the pointer, 2026-12-07): its colours only. The frame and the palette name stay the shown theme's, because they
  * change the layout (Jade's bevel frame, Desk's function-key strip): previewing them moved the menu or button under the pointer, the click
- * missed and the screen flashed back. The whole theme comes with the click.
+ * missed and the screen flashed back. The whole theme comes with the click. `persist` keeps the page's surface for the next load's first
+ * paint (BOOT_SURFACE_KEY); a preview never does.
  */
-export function applyTheme(name: string, preview = false): Palette {
+export function applyTheme(name: string, preview = false, persist = !preview): Palette {
   const palette = paletteOf(name);
   const root = document.documentElement;
   for (const [key, value] of Object.entries(themeVars(palette))) root.style.setProperty(`--${key.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`)}`, value);
@@ -334,7 +360,13 @@ export function applyTheme(name: string, preview = false): Palette {
   root.dataset.palette = name;
   // Ryuu Capital: the house themes draw the flat institutional skin (ryuu-skin.css) instead of the boxed decks.
   if (RYUU_SKIN.has(name)) root.dataset.skin = 'ryuu'; else delete root.dataset.skin;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', themeColorOf(palette));
+  const barColor = themeColorOf(palette);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', barColor);
+  if (persist) {
+    try {
+      localStorage.setItem(BOOT_SURFACE_KEY, JSON.stringify({ bg: palette.bg, dark: palette.dark, color: barColor }));
+    } catch { /* storage unavailable */ }
+  }
   return palette;
 }
 export function rgb(hex: string): [number, number, number] {

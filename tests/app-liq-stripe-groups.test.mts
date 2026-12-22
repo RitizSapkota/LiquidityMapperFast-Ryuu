@@ -431,7 +431,7 @@ test('a short map gives the note fewer lines, so the stripe\'s captions keep the
   }
   const pane = fs.readFileSync('src/app/panes/heat-pane.ts', 'utf8');
   // `layNote` lays it out in `noteMostLines`, then fewer where the volume strip's names stand (tests/app-liq-split-phone.test.mts).
-  assert.match(pane, /layNote\(measure, note, Math\.max\(40, pw - 24\), \{ ph, under, foot \}\)/, 'the pane lays the note out by the map\'s height');
+  assert.match(pane, /layNote\(measure, note, Math\.max\(40, pw - 16 - x\), \{ ph, under, foot \}\)/, 'the pane lays the note out by the map\'s height');
 });
 
 test('a thin take profits\' lane starts on a dash, so it is never all gap; a wider one keeps the plot\'s one pattern (Sol, review 2026-11-19)', () => {

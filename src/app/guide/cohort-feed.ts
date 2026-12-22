@@ -212,7 +212,11 @@ export function cohortView(): CohortView | null {
       if (o.coin !== coin) continue;
       const kind = /take profit/i.test(o.orderType) ? 'tp' : /stop/i.test(o.orderType) ? 'stop' : null;
       const px = Number(o.triggerPx) || Number(o.limitPx);
-      if (kind && px > 0) triggers.push({ price: px, usd: px * (Number(o.sz) || Number(o.origSz) || 0), kind, groups });
+      // A take profit or stop set on the whole position carries no size of its own (Hyperliquid sends 0): it closes the account's position in
+      // that coin, so it is that position's size (owner, 2026-12-21: these read as $0 and left the table's stop and take-profit columns empty).
+      const own = Number(o.sz) || Number(o.origSz) || 0;
+      const size = own || Math.abs(Number(positions.get(a)?.find(p => p.coin === coin)?.szi) || 0);
+      if (kind && px > 0 && size > 0) triggers.push({ price: px, usd: px * size, kind, groups });
     }
   }
   const snapshot = trades;

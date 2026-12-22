@@ -39,8 +39,8 @@ export const changeText = (c: number | null): string => c === null || !Number.is
 
 /** The exchange a row's numbers come from. */
 export type WlSource = 'hyperliquid' | 'bybit' | 'binance';
-/** One market's numbers, each from `source` alone: price of one coin, 24 h change in percent, open interest and 24 h volume in dollars. */
-export interface WlQuote { price: number; change: number | null; oiUsd: number | null; volumeUsd: number | null; source: WlSource }
+/** One market's numbers, each from `source` alone, read at `at`: price of one coin, 24 h change in percent, open interest and 24 h volume in dollars. */
+export interface WlQuote { price: number; change: number | null; oiUsd: number | null; volumeUsd: number | null; source: WlSource; at?: number }
 export interface WlRow { coin: string; kind: TradfiKind | null; quote: WlQuote | null }
 
 export type WlView = 'mine' | 'top' | 'all';
@@ -115,6 +115,19 @@ export const stillMissing = (coins: readonly Coin[], have: readonly Map<string, 
 export function buildRows(names: readonly string[], sources: readonly Map<string, WlQuote>[]): WlRow[] {
   return names.map(coin => ({ coin, kind: tradfiKind(coin), quote: sources.find(m => m.has(coin))?.get(coin) ?? null }));
 }
+
+/** `quotes` with the moment they were read. */
+export function readAt(quotes: Map<string, WlQuote>, at: number): Map<string, WlQuote> { for (const q of quotes.values()) q.at = at; return quotes; }
+/** `rows` with, where an exchange did not answer this time, the numbers last read (`before`), which keep their own time (`quoteOld`). */
+export function keepLast(rows: readonly WlRow[], before: readonly WlRow[]): WlRow[] {
+  const was = new Map(before.map(r => [r.coin, r.quote]));
+  return rows.map(r => r.quote ? r : { ...r, quote: was.get(r.coin) ?? null });
+}
+/** How many reads missed in a row make a price old: one lost answer is not worth a word. */
+export const OLD_READS = 3;
+/** Whether a price is old enough to say so: `OLD_READS` reads missed (`every` ms apart), Bybit's after the time its list is kept (`kept`). */
+export const quoteOld = (q: WlQuote | null, now: number, every: number, kept: number): boolean =>
+  !!q && q.at !== undefined && now - q.at > every * OLD_READS + (q.source === 'bybit' ? kept : 0);
 
 /** What a column sorts by; null where the row has no such number. */
 export function sortValue(row: WlRow, key: Exclude<WlSort, 'coin'>): number | null {

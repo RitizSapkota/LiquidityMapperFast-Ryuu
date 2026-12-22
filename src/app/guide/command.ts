@@ -24,7 +24,7 @@ const COMMANDS: readonly Command[] = [
   { word: 'TERMINAL', hint: 'Back to the full terminal', run: () => { location.href = '/terminal/'; } },
   { word: 'MON', hint: 'Market monitor: every perp, price, change, volume, open interest, funding', run: tab('screener', 'MON') },
   { word: 'MOV', hint: 'Top movers: gainers, losers, most traded, funding extremes', run: tab('screener', 'MOV') },
-  { word: 'CAL', hint: 'Crypto calendar: funding times, options and futures expiries, CME weekend gap', run: tab('screener', 'CAL') },
+  { word: 'CAL', hint: 'Crypto calendar: funding times, options and futures expiries, US open', run: tab('screener', 'CAL') },
   { word: 'NEWS', hint: 'Show the live news panel', run: () => { void import('./news.ts').then(m => m.toggleNews(true)); } },
   { word: 'FLOW', hint: 'Show Flow history (liquidations, OI change, orders by size)', run: s => s.set({ show: { ...s.state.show, sizes: true } }) },
   { word: 'AI', hint: 'Ask Astraeus, the AI analyst', run: s => { void import('./ai.ts').then(m => m.toggleAsk(s, true)); } },

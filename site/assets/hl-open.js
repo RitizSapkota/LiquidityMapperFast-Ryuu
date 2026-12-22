@@ -1,6 +1,6 @@
 // Ryuu Capital (sprint 5, directive 19 §2): the Hyperliquid Open Data layer on Smart Money & Cohorts. Two views of every Hyperliquid BTC
-// position, split into HyperTracker's profitable traders (all-time perp PnL above zero) and everyone else, from the levels service the
-// terminal already reads (liquiditymapper.com, its files are public):
+// position, split into the profitable traders (all-time perp PnL above zero) and everyone else, from the levels service the
+// terminal already reads (its files are public):
 //   1. Liquidations + stops: where each group's positions would be liquidated, plus the stop orders they have set, as two profiles side by
 //      side around the price (everyone else = everyone less the profitable traders, bin by bin, from the same snapshot's files).
 //   2. What each group opened: the change in the longs and the shorts held by each group, window by window (6 h, UTC), counted in coins and

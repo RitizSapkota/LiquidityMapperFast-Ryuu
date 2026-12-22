@@ -104,15 +104,14 @@ test('the status bar\'s first buttons: both words, then Connect AI\'s goes, then
   assert.deepEqual(asked, [2, 2, 1, 2, 1, 2], 'most words first, one fewer at a time');
   assert.equal(leadWords(2, () => 0, 1000), null, 'not measured (a phone): no answer');
   const main = read('src', 'app', 'main.ts');
-  assert.ok(main.includes('new StatusLeads(statusbar, [runLocal.root, connectAi.root])'), 'Run locally first: its word is the last to go');
-  assert.ok(main.includes('toolbar.hostStatusControls(statusbar.controls, statusbar.notices, [runLocal.root, connectAi.root])'));
+  // Ryuu (2026-12-21): both serve a copy a person runs themselves, so the page loads neither, and no pack says their words.
+  assert.doesNotMatch(main, /run-local\/|ai-connect\/|status-leads/);
+  assert.ok(main.includes('toolbar.hostStatusControls(statusbar.controls, statusbar.notices, [])'));
 });
 
-test('the guide has the section the panel links to, and says what the feature is first', () => {
-  const section = SECTIONS.find(s => s.id === 'connect-ai');
-  assert.ok(section, 'the guide has the section');
-  const first = section.blocks[0];
-  assert.ok(first?.t === 'p' && first.text.startsWith('**Connect AI**'));
+test('the guide says nothing of it', () => {
+  assert.equal(SECTIONS.find(s => s.id === 'connect-ai'), undefined);
+  assert.ok(!SECTIONS.some(s => !s.tiers && /Connect AI|Run locally/.test(JSON.stringify(s))));
 });
 
 // ---- The membership for the person's AI ------------------------------------------------------------------------------------------------

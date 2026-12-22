@@ -1,0 +1,10 @@
+# Cloudflare Pages reads this file from the root of what is published (the terminal's own copy, one folder down, is not read).
+# Every file under terminal/assets/ carries a hash of its contents in its name, so a browser may keep it for a year.
+/terminal/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/terminal/manifest.webmanifest
+  Cache-Control: public, max-age=86400
+
+/terminal/icons/*
+  Cache-Control: public, max-age=604800

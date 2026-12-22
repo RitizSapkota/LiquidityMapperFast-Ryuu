@@ -13,13 +13,13 @@ import { niceStep } from '../view.ts';
 import { measureInfoBox, paintInfoBox } from '../infobox.ts';
 import { binsIn, dollarPriceOf, liqProfile, standingBelow, standingSaid, TAKE_DASH, type LiqLevels, type LiqProfile, type LiqSet, type LiqStanding } from '../liq-levels.ts';
 import { compareLocked, curveOf, groupName, groupTitle, heldBack, kindName, kindTitle, liveAsk, lockedNote, narrowView, pairOf, plusOn, takesBeside, viewKey, type LiqPair, type LiqView } from '../liq-view.ts';
-import { liqNote, liqRatioWords, liqWhy, narrowFor, narrowNote, ordersAbsent, sideTitle, snapshotGap, splitName, takesRatioWords, tpRatioWords } from '../liq-words.ts';
+import { liqNote, liqRatioWords, liqWhy, otherCoinText, narrowFor, narrowNote, ordersAbsent, sideTitle, snapshotGap, splitName, takesRatioWords, tpRatioWords } from '../liq-words.ts';
 import { LADDER_GAP, bandQuantiles, columnRatioBadge, gatedBandStyle, ladderColumns, ladderColumnsFit, profileShades, shadedBandStyle } from '../liq-split.ts';
 import { RIM_PX, type Box, type LadderFrame } from '../glass/liq-rim.ts';
 import { positiveMedian } from '../liq-math.ts';
 import { phoneProbeFacts, probeBoxLines, probeColumnsLines, probeWrap, type ProbeFacts } from '../liq-box.ts';
 import { groupStep, keptSplitNote, lastOnTip, toggleLevels } from '../levels-control.ts';
-import { traderSplit, type LiqSplit } from '../liq-url.ts';
+import { liqCovered, traderSplit, type LiqSplit } from '../liq-url.ts';
 import { chipState, isGroupCell, lockedCell, paidChip, phoneColumns, phoneSplit, pressWhat, pressWho, WHAT_CHIPS, WHO_CELLS, type ChipPress, type WhatChip, type WhoCell } from '../liq-chips.ts';
 import { togglePlus } from '../plus/panel.ts';
 import { PLUS_NAME } from '../plus/name.ts';
@@ -255,12 +255,10 @@ export class LiqPane {
     this.#summary.hidden = true; this.#tpSummary.hidden = true; this.#pulse.hidden = true;
     // Another coin than BTC has no levels to choose among, so none of the buttons: the reason and the way to BTC's levels (Karl, 2026-11-30:
     // the buttons stood live-looking over "BTC only for now"). The coin is the page's for its whole life: choosing another loads it again.
-    if (currentCoin().coin !== BTC.coin) {
-      this.#other.append(el('p', { textContent: t('Liquidation levels are for BTC only for now.') }),
-        el('button', { type: 'button', class: 'liq-to-btc', textContent: t('Switch to BTC'), onclick: () => switchCoin(BTC.coin) }));
-      this.#other.hidden = false;
-      this.root.classList.add('other-coin');
-    }
+    // Ryuu (2026-12-21): every Hyperliquid coin has levels now (the tracked wallets'), unless the Office has them off.
+    // Judged again on each tick (Tester, 2026-12-21: judged once, before the Office's switches had come, an ETH page with them off kept the
+    // buttons over "BTC only"), with the reason the source has.
+    this.#syncOther();
     parent.append(this.root);
     this.#ctx = this.#canvas.getContext('2d')!;
     this.#syncChips();
@@ -438,9 +436,22 @@ export class LiqPane {
     return key(now) === key(asked) ? asked : ask(now);
   }
 
+  #otherSaid = '';
+  #syncOther(): void {
+    const src = this.hub.liqLevels, other = !liqCovered(currentCoin()) || src.state === 'other-coin';
+    const said = other ? otherCoinText(src.state === 'other-coin' ? src.otherWhy() : 'off') : '';
+    if (said === this.#otherSaid) return;
+    this.#otherSaid = said;
+    this.#other.replaceChildren(...(other ? [el('p', { textContent: said }),
+      el('button', { type: 'button', class: 'liq-to-btc', textContent: t('Switch to BTC'), onclick: () => switchCoin(BTC.coin) })] : []));
+    this.#other.hidden = !other;
+    this.root.classList.toggle('other-coin', other);
+  }
+
   #tick(): void {
     const src = this.hub.liqLevels;
     this.#ensure();
+    this.#syncOther();
     // The chart's price takes levels away from every set held, a split's right half's too, whether or not the left half has levels (Sol,
     // review 2026-11-19, round 2): never for another coin's price.
     if (!replaying() && src.state !== 'off' && src.state !== 'other-coin') src.observe(dollarPriceOf(this.store.state));
@@ -551,7 +562,7 @@ export class LiqPane {
     const takeNote = fit.cols.some(v => takesBeside(v)) ? t('Take profits are dashed, on a scale of their own.') : '';
     if (fit.cols.length > 1) { this.#paintColumns(ctx, p, fit.cols, split, asked.right, W, H, [fit.note, lockSaid], takeNote); return; }
     const view = fit.cols[0]!, one = this.#setOf(view, asked.right), levels = one.levels;
-    const why = replaying() ? t('Liquidation levels show the live market only.') : src.state === 'other-coin' ? t('Liquidation levels are for BTC only for now.')
+    const why = replaying() ? t('Liquidation levels show the live market only.') : src.state === 'other-coin' ? otherCoinText(src.otherWhy())
       : !levels || one.state !== 'ready' ? liqWhy(one, one.asOfs().liq) || t('Liquidation levels are loading.') : '';
     const s = why ? null : one.standing();
     if (!s || !levels) { this.#setNote([fit.note, lockSaid, takeNote]); this.#empty(why || t('Liquidation levels are loading.')); return; }
@@ -610,7 +621,7 @@ export class LiqPane {
   #paintColumns(ctx: CanvasRenderingContext2D, p: Palette, views: readonly LiqView[], split: LiqSplit, right: LiqView | null, W: number, H: number, notes: readonly string[] = [], takeNote = ''): void {
     const src = this.hub.liqLevels, state = this.store.state, xR = W - AXIS, mid = H / 2, half = H / 2 - PAD, n = views.length;
     const trader = traderSplit(split), names = views.map(v => split === 'kinds' ? kindName(v.liq ? 'liq' : 'stops') : groupName(v.group));
-    const whyOf = (set: LiqSet): string => replaying() ? t('Liquidation levels show the live market only.') : src.state === 'other-coin' ? t('Liquidation levels are for BTC only for now.')
+    const whyOf = (set: LiqSet): string => replaying() ? t('Liquidation levels show the live market only.') : src.state === 'other-coin' ? otherCoinText(src.otherWhy())
       : !set.levels || set.state !== 'ready' ? liqWhy(set, set.asOfs().liq) || t('Liquidation levels are loading.') : '';
     const at = ladderColumns(xR, n);
     const cols: Col[] = views.map((view, i) => {

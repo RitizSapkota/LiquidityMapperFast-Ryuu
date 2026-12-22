@@ -1,3 +1,4 @@
+import { siteAnswer } from '../guide/shared-calls.ts';
 import type { Store } from '../store.ts';
 import type { Liquidation } from '../../shared/liquidations.ts';
 import type { AlertPanel } from '../sound/alerts.ts';
@@ -52,7 +53,7 @@ export class AstraeusWatch {
   /** Asks the site who may use it; with no answer (a page served without the site's functions) it is allowed. */
   async check(): Promise<Access> {
     try {
-      const site = await fetch('/api/site').then(r => r.ok ? r.json() as Promise<{ alerts?: string }> : null);
+      const site = await siteAnswer<{ alerts?: string }>().catch(() => null);
       if (!site || site.alerts === 'everyone') this.access = 'ok';
       else {
         const me = await fetch('/api/ai', { credentials: 'same-origin' }).then(r => r.ok ? r.json() as Promise<{ member?: boolean }> : null);

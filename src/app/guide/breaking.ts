@@ -3,6 +3,7 @@
  * Fed, the SEC, exchanges' announcements), in a slim strip over the foot of the chart for 20 minutes after it was published. Its link
  * opens the story; × puts that story away (remembered in this browser). Members only; Office switch `breaking`.
  */
+import { newsFeed } from './shared-calls.ts';
 import { el } from '../dom.ts';
 import { t } from '../i18n.ts';
 import { switchedOff } from './announce.ts';
@@ -42,7 +43,7 @@ export function mountBreaking(): void {
   close.onclick = () => { if (!shown) return; try { localStorage.setItem(SEEN, JSON.stringify([shown.id, ...readSeen()].slice(0, 200))); } catch { /* storage off */ } paint(); };
   const poll = async (): Promise<void> => {
     if (document.hidden) return;
-    try { const feed = await (await fetch('/api/news', { cache: 'no-store' })).json() as { items?: NewsItem[] }; if (Array.isArray(feed.items)) items = feed.items; } catch { /* the feed is down: what is shown stays */ }
+    try { const feed = await newsFeed<{ items?: NewsItem[] }>(); if (Array.isArray(feed.items)) items = feed.items; } catch { /* the feed is down: what is shown stays */ }
     paint();
   };
   void poll();

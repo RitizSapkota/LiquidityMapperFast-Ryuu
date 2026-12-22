@@ -185,3 +185,11 @@ test("the server's page asks nothing beyond the reference market, as before", as
   await hub.loadSeries(true);
   assert.deepEqual(source.asked, [PERP, PERP]);
 });
+
+test('how fresh each market is is in the store by its instrument id, and empty until a source says', async () => {
+  const source = new FakeSource('browser', BYBIT, new Map([[BYBIT, [row(100)]]])), { store } = await opened(source);
+  assert.deepEqual(store.state.feeds, {});
+  const okx = { id: 'okx', instrumentId: OKX, lastBookAt: 5, lastTradeAt: 3, bookLive: true, trades: 'live' as const };
+  source.handlers!.onFeeds!([okx]); assert.deepEqual(store.state.feeds, { [OKX]: okx });
+  source.handlers!.onFeeds!([]); assert.deepEqual(store.state.feeds, {}, 'a market that was switched off is gone');
+});

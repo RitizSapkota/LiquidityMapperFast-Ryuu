@@ -1,7 +1,7 @@
 import { PROFILE_ANCHOR_REACH_MS, PROFILE_FINE_REACH_MS } from './traded/anchor.ts';
 import { connectionStatus } from './net.ts';
 import type { BootstrapState, DataSource, FootprintResponse, TickMessage } from './source.ts';
-import { PrintBook, fromWire, printsOfAll, wholeFrom, type Print, type PrintsOf } from './prints.ts';
+import { PrintBook, fromWire, printsOfAll, wholeFrom, type Print, type PrintSlice, type PrintsOf } from './prints.ts';
 import { LiquidationBook, fromWire as liquidationFromWire, type Liquidation } from './liquidations.ts';
 import { LIQUIDATIONS_PER_ANSWER } from '../shared/liquidations.ts';
 import { FlowBook } from './flow-book.ts';
@@ -842,6 +842,7 @@ export class Hub {
         this.#post({ type: 'live', books: frame.books, now: Date.now(), asOf: frame.asOf });
       },
       onTick: tick => this.#tick(tick),
+      onFeeds: feeds => this.store.set({ feeds: Object.fromEntries(feeds.map(f => [f.instrumentId, f])) }),
       onLayers: message => this.store.set({ layers: message.layers }),
       onFlow: items => { this.flow.apply(items); this.onFlowChanged(); },
       onTape: batch => { if (!this.#tapeOn || !this.tape) return; this.tape.add(batch, this.#connection, performance.now(), Date.now()); this.onTape(); },
@@ -1666,6 +1667,26 @@ export class Hub {
     if (this.mapFirst()) await this.#afterMap();
     signal?.throwIfAborted();
     return this.source.printsOf ? this.source.printsOf(from, to, minUsd, only, signal) : printsOfAll(await this.source.prints(from, to, minUsd), minUsd, only);
+  }
+
+  /**
+   * Every order from `minUsd` in the `ms` from each of `starts` (`DataSource.printsAt`), a source without that question asked for each, a few at a time: a
+   * server answers one in some 7 ms and has one thread, and the page six connections to it.
+   */
+  async printsAt(starts: readonly number[], ms: number, minUsd: number, signal: AbortSignal): Promise<PrintSlice[]> {
+    if (this.mapFirst()) await this.#afterMap();
+    signal.throwIfAborted();
+    if (this.source.printsAt) return this.source.printsAt(starts, ms, minUsd);
+    const out: PrintSlice[] = [], source = this.source;
+    let next = 0;
+    await Promise.all(Array.from({ length: 3 }, async () => {
+      while (next < starts.length) {
+        const i = next++, rows = await source.prints(starts[i]!, starts[i]! + ms, minUsd);
+        signal.throwIfAborted();
+        out[i] = { prints: rows, floor: wholeFrom(rows, minUsd) };
+      }
+    }));
+    return out;
   }
 
   /**

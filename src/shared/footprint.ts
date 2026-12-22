@@ -683,10 +683,13 @@ export class FootprintRecorder {
    * marked seen) but kept, and taken first with the next fills (at most UNTAKEN_MAX; one whose minute the retention has passed meanwhile is
    * let go, as that minute was): a connector's trade comes once, and one handed over again (the feed's recent trades come on every pass)
    * is then seen and taken once. Only a fill more than `memoryMs` late reads the store at all. `taken` is told each fill accepted (the
-   * coverage record's seam: a list handed over whole every pass says which of its fills are new only here).
+   * coverage record's seam: a list handed over whole every pass says which of its fills are new only here). `past`: fills read back from a
+   * venue's history: they are remembered as older than every live one, so thousands of them never push out the ids of the live fills a feed
+   * may send again (which then counted twice).
    */
-  ingest(trades: Iterable<TradeLike>, taken?: (trade: TradeLike) => void): number {
+  ingest(trades: Iterable<TradeLike>, taken?: (trade: TradeLike) => void, past = false): number {
     let accepted = 0;
+    const late = new Map<string, Set<string>>();
     const cutoff = this.now() - this.#retentionMs, kept = new Set<string>();
     // A waiting fill whose minute the retention has passed goes, counted as seen, as it would have been had it been taken (a copy handed
     // over again does not bring the minute back).
@@ -705,7 +708,7 @@ export class FootprintRecorder {
       const side = String(trade.side).toLowerCase();
       if (!id || !key || !(price > 0) || !(usd > 0) || !Number.isFinite(t) || (side !== 'buy' && side !== 'sell')) continue;
       let seen = this.#seen.get(id); if (!seen) { seen = new Set(); this.#seen.set(id, seen); }
-      if (seen.has(key)) continue;
+      if (seen.has(key) || late.get(id)?.has(key)) continue;
       const minute = Math.floor(t / MINUTE) * MINUTE;
       // Read back first: a store that fails here leaves the fill unseen and nothing changed.
       let bins: Bins | undefined;
@@ -717,7 +720,7 @@ export class FootprintRecorder {
         continue;
       }
       const restored = bins !== undefined;
-      seen.add(key);
+      if (past) { let keys = late.get(id); if (!keys) { keys = new Set(); late.set(id, keys); } keys.add(key); } else seen.add(key);
       if (seen.size > 30_000) { const keep = [...seen].slice(-10_000); seen.clear(); for (const k of keep) seen.add(k); }
       let step = this.#steps.get(id);
       if (!step) { step = gridStepFor(price) / FINE_DIV; this.#steps.set(id, step); }
@@ -739,6 +742,7 @@ export class FootprintRecorder {
       accepted++;
       taken?.(trade);
     }
+    for (const [id, keys] of late) { const all = [...keys, ...this.#seen.get(id)!]; this.#seen.set(id, new Set(all.length > 30_000 ? all.slice(-10_000) : all)); }
     return accepted;
   }
 

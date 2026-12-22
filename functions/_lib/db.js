@@ -46,10 +46,30 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS cohort_pos (a TEXT PRIMARY KEY, at INTEGER NOT NULL, body TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS cohort_ord (a TEXT PRIMARY KEY, at INTEGER NOT NULL, body TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS cohort_meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)',
+  // 2026-12-21: 40 wallets to a row (the every-minute job wrote one row each).
+  'CREATE TABLE IF NOT EXISTS cohort_pack (slot INTEGER PRIMARY KEY, at INTEGER NOT NULL, body TEXT NOT NULL)',
+  // 2026-12-21: Stripe checkouts already turned into access (at), and when their return link signed a browser in (used).
+  'CREATE TABLE IF NOT EXISTS checkouts (id TEXT PRIMARY KEY, at INTEGER, used INTEGER)',
+  // Emailed links that were opened (each works once), and counters that run out (sign-in emails per address and per connection).
+  'CREATE TABLE IF NOT EXISTS used_links (n TEXT PRIMARY KEY, at INTEGER NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS limits (k TEXT PRIMARY KEY, n INTEGER NOT NULL, until INTEGER NOT NULL)',
+  // What the owner should look at (Back Office, Overview): refunds, disputes, a monthly plan still running beside Lifetime. ref: once each.
+  `CREATE TABLE IF NOT EXISTS flags (id INTEGER PRIMARY KEY AUTOINCREMENT, ref TEXT NOT NULL UNIQUE, at INTEGER NOT NULL, kind TEXT NOT NULL, email TEXT,
+    customer TEXT, detail TEXT, done INTEGER)`,
 ];
+/** What happened to saved work under id `who`. what 'from:<other id>': its work was copied, up to the change made at `at`.
+ *  what 'gone:<kind>:<key>': the member deleted that item at `at`, so an older copy never comes back. */
+export const WORK_LOG = 'CREATE TABLE IF NOT EXISTS work_log (who TEXT NOT NULL, what TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (who, what))';
 // Columns added to tables that already exist (each fails harmlessly once it is there).
 const MIGRATE = [
   'ALTER TABLE users ADD COLUMN display_name TEXT',   // directive 16 §1: "What should we call you?"
+  // 2026-12-21. who: the account's one permanent id for saved work and chat, whatever its plan becomes. email_ok: empty for accounts made
+  // before this date (trusted), 0 until the email is confirmed by a link, then when. born: the checkout that made the account.
+  'ALTER TABLE users ADD COLUMN who TEXT', 'ALTER TABLE users ADD COLUMN email_ok INTEGER', 'ALTER TABLE users ADD COLUMN born TEXT',
+  'ALTER TABLE subs ADD COLUMN due_mail INTEGER', 'ALTER TABLE ai_usage ADD COLUMN tcw INTEGER NOT NULL DEFAULT 0',
+  // Saved work brought together under an account's permanent id (functions/_lib/member.js). Here, not in SCHEMA: if it cannot be made, only
+  // the bringing together waits; the site and sign-in go on.
+  WORK_LOG,
 ];
 
 let ready = null;
@@ -68,6 +88,9 @@ export const DEFAULTS = {
   astraeus: 'soon',           // 'on' | 'soon': with 'soon' members see "coming soon"; the owner can always use it (to try it before launch)
   ai_daily_limit: '30',
   ai_effort: 'medium',        // 'medium' | 'high'
+  // 2026-12-21: questions per member per month, and the US$ a day after which Astraeus rests until 00:00 UTC. 0: no limit. The owner is exempt.
+  ai_month_limit: '0', ai_day_spend: '0',
+  chat_keep_days: '0',        // desk chat messages older than this are deleted by the daily job; 0: kept
   terminal_paywall: 'on',     // 'on': the terminal is members-only (directive 18 default); 'off': anyone can open it. Back office, Overview.
   alerts_access: 'members',   // Astraeus Alerts in the terminal: 'members' or 'everyone'
   announce_on: 'off', announce_text: '', announce_level: 'info', announce_link: '',
@@ -107,7 +130,13 @@ export const DEFAULTS = {
   flag_replayfiles: 'everyone',
   flag_tradfi: 'everyone',
   flag_namedlevels: 'everyone',
+  flag_edgetabs: 'everyone',
+  flag_levelorders: 'everyone',
+  flag_liqcoins: 'everyone',
   flag_dockpanels: 'everyone',
+  // Ryuu (2026-12-21, upstream merge): Bar in the status bar arranges the desktop top bar (src/app/bar/), and scripts' tables on the chart (script/table.ts).
+  flag_barcustom: 'off',
+  flag_scripttables: 'everyone',
   // Ryuu (2026-12-21, owner): the watchlist with every market, OI and volume, My list / Top markets / All, Pin open (src/app/guide/watchlist-pane.ts).
   flag_watchlist: 'everyone',
   flag_workspaces: 'everyone',
@@ -149,6 +178,7 @@ export const DEFAULTS = {
   gate_cohorts: 'everyone', gate_academy: 'members', gate_etf: 'everyone', gate_screener: 'everyone', gate_whales: 'everyone', gate_markets: 'everyone', gate_flows: 'everyone',
 };
 let cached = null, cachedAt = 0;
+const LAST_GOOD = new Request('https://ryuu-cache.internal/settings-last-good');
 /** All settings (defaults filled in), cached for 30 seconds per worker. */
 export async function settings(env) {
   if (cached && Date.now() - cachedAt < 30_000) return cached;
@@ -159,7 +189,14 @@ export async function settings(env) {
       out._db = true;
       for (const r of (await d.prepare('SELECT key, value FROM settings').all()).results ?? []) if (r.key in DEFAULTS) out[r.key] = r.value;
     }
-  } catch (e) { console.error('settings', e); }
+  } catch (e) {
+    // The database is unreachable: the owner's last known choices, not the built-in ones (2026-12-21).
+    console.error('settings', e);
+    const kept = cached?._db ? cached : await globalThis.caches?.default.match(LAST_GOOD).then((r) => r?.json()).catch(() => null);
+    cached = kept ? { ...DEFAULTS, ...kept } : out; cachedAt = Date.now();
+    return cached;
+  }
+  if (out._db) await globalThis.caches?.default.put(LAST_GOOD, new Response(JSON.stringify(out), { headers: { 'Cache-Control': 'max-age=604800' } })).catch(() => {});
   cached = out; cachedAt = Date.now();
   return out;
 }
@@ -173,6 +210,19 @@ export async function saveSettings(env, patch) {
 export async function audit(env, action, target = '', detail = '') {
   try { const d = await db(env); if (d) await d.prepare('INSERT INTO audit (at, action, target, detail) VALUES (?, ?, ?, ?)').bind(Date.now(), action, target, String(detail).slice(0, 500)).run(); }
   catch (e) { console.error('audit', e); }
+}
+
+/** Counts one use of `k` and answers whether it is still within `max` per `ms`. Without a database nothing is counted. */
+export async function within(d, k, max, ms, now = Date.now()) {
+  if (!d) return true;
+  const r = await d.prepare(`INSERT INTO limits (k, n, until) VALUES (?1, 1, ?2) ON CONFLICT(k) DO UPDATE SET
+    n = CASE WHEN limits.until <= ?3 THEN 1 ELSE limits.n + 1 END, until = CASE WHEN limits.until <= ?3 THEN ?2 ELSE limits.until END RETURNING n`).bind(k, now + ms, now).first();
+  return (r?.n ?? 1) <= max;
+}
+
+/** Something for the owner to look at (Back Office, Overview), once per `ref`. */
+export async function flag(d, ref, kind, { email = '', customer = '', detail = '' } = {}) {
+  if (d) await d.prepare('INSERT OR IGNORE INTO flags (ref, at, kind, email, customer, detail) VALUES (?, ?, ?, ?, ?, ?)').bind(ref, Date.now(), kind, normEmail(email), customer || null, String(detail).slice(0, 300)).run();
 }
 
 // ---- passwords (PBKDF2-SHA256, 100,000 rounds: the most Cloudflare Workers allow) ----

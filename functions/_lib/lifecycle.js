@@ -7,7 +7,8 @@
 // Every email goes from noreply@ryuucapital.xyz (EMAIL_FROM overrides) through Resend, in the brand's dark look, and holds in Gmail dark mode.
 import { DEFAULT_FROM, SITE } from './site.js';
 import { stripe } from './stripe.js';
-import { db, normEmail } from './db.js';
+import { db, normEmail, settings } from './db.js';
+import { chatDb } from './chat.js';
 
 const DAY = 86_400_000;
 const REMIND_EVERY_MONTHS = 6, REMIND_LEAD_DAYS = 3;
@@ -99,6 +100,29 @@ export const reminderMail = (origin, startedMs, nextMs, price) => brandMail({
   button: { text: 'Manage or cancel my subscription', href: `${origin}/members#account` },
 });
 
+// 2026-12-21: Lifetime bought while a monthly plan is running. We never cancel it for them.
+export const bothMail = (origin, renewsMs) => brandMail({
+  origin, subject: 'Your monthly plan is still running', label: 'CHECK YOUR BILLING', heading: 'You now have Lifetime, and a monthly plan too.',
+  paras: [
+    'Thank you for buying the Lifetime Membership. Your earlier **monthly plan is still active and will keep charging** until you cancel it.',
+    renewsMs ? `Its next payment is due on **${longDate(renewsMs)}**.` : 'Its next payment is due at the start of your next monthly period.',
+    'To stop it: Member area → **Manage / Cancel Subscription**. Your Lifetime access stays.',
+  ],
+  button: { text: 'Cancel the monthly plan', href: `${origin}/members#account` },
+});
+export const sendBoth = (env, origin, to, m, sessionId) => sendMail(env, to, bothMail(origin, m.plan?.renews), `both-${sessionId}`);
+
+// 2026-12-21: a renewal payment failed. Stripe tries again by itself; access stays meanwhile.
+export const dueMail = (origin, price) => brandMail({
+  origin, subject: 'Your Ryuu Membership payment did not go through', label: 'PAYMENT FAILED', heading: 'Your last payment did not go through.',
+  paras: [
+    `The payment for your Ryuu Membership (${price}) was declined. **You still have access** while it is tried again.`,
+    'To keep your membership, check or change your card: Member area → **Manage / Cancel Subscription**.',
+    'If you have already fixed this, you can ignore this email.',
+  ],
+  button: { text: 'Update my card', href: `${origin}/members#account` },
+});
+
 /** Sends one email through Resend (idempotent by key). Throws when Resend refuses; 'skipped' without a key or an address. */
 export async function sendMail(env, to, mail, key) {
   if (!env.RESEND_API_KEY || !to) return 'skipped';
@@ -120,12 +144,12 @@ async function customerEmail(env, sub) {
 }
 
 /** Keeps the subscription's row current (start date, status, email). */
-export async function recordSub(d, sub, email) {
-  if (!d || !sub?.id) return;
+export async function recordSub(d, sub, email) { if (d && sub?.id) await subRow(d, sub, email).run(); }
+function subRow(d, sub, email) {
   const started = 1000 * (sub.start_date || sub.created || 0) || null, customer = typeof sub.customer === 'string' ? sub.customer : sub.customer?.id ?? null;
-  await d.prepare(`INSERT INTO subs (subscription, customer, email, started, status, updated) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+  return d.prepare(`INSERT INTO subs (subscription, customer, email, started, status, updated) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
     ON CONFLICT(subscription) DO UPDATE SET customer = COALESCE(?2, subs.customer), email = COALESCE(NULLIF(?3, ''), subs.email),
-      started = COALESCE(subs.started, ?4), status = ?5, updated = ?6`).bind(sub.id, customer, email || '', started, String(sub.status || ''), Date.now()).run();
+      started = COALESCE(subs.started, ?4), status = ?5, updated = ?6`).bind(sub.id, customer, email || '', started, String(sub.status || ''), Date.now());
 }
 
 /**
@@ -146,6 +170,11 @@ export async function onSubscriptionEvent(env, origin, event) {
     return `end notice ${r}`;
   }
   if (event.type === 'customer.subscription.updated') {
+    if (sub.status === 'past_due' && prev.status && prev.status !== 'past_due') {
+      const r = await sendMail(env, email, dueMail(origin, planPrice(sub)), `due-${sub.id}-${event.id || event.created || ''}`);
+      if (r === 'sent' && d) await d.prepare('UPDATE subs SET due_mail = ? WHERE subscription = ?').bind(Date.now(), sub.id).run();
+      return `payment failed notice ${r}`;
+    }
     const cancelling = (sub.cancel_at_period_end && prev.cancel_at_period_end === false) || (sub.cancel_at && 'cancel_at' in prev && !prev.cancel_at);
     if (!cancelling) return 'recorded';
     const ends = 1000 * (sub.cancel_at || 0) || periodEnd(sub);
@@ -180,13 +209,15 @@ export async function renewalRun(env, origin = SITE, now = Date.now()) {
   let after;
   for (let page = 0; page < 50; page++) {
     const list = await stripe(env, 'GET', '/subscriptions', { status: 'active', limit: 100, expand: ['data.customer'], ...(after ? { starting_after: after } : {}) }, { version: '' });
-    for (const sub of list.data ?? []) {
-      out.checked++;
-      const email = await customerEmail(env, sub).catch(() => '');
-      await recordSub(d, sub, email).catch(() => {});
+    // One batch to record the page and one to read it back, however many members there are (2026-12-21; it was two calls each).
+    const subs = [];
+    for (const sub of list.data ?? []) subs.push([sub, await customerEmail(env, sub).catch(() => '')]);
+    out.checked += subs.length;
+    if (subs.length) await d.batch(subs.map(([sub, email]) => subRow(d, sub, email)));
+    const rows = subs.length ? await d.batch(subs.map(([sub]) => d.prepare('SELECT started, reminders FROM subs WHERE subscription = ?').bind(sub.id))) : [];
+    for (const [i, [sub, email]] of subs.entries()) {
       if (sub.cancel_at_period_end || sub.cancel_at) { out.skipped++; continue; }   // already cancelling: the confirmation said when it ends
-      const row = await d.prepare('SELECT started, reminders FROM subs WHERE subscription = ?').bind(sub.id).first();
-      const k = reminderDue(row?.started || 1000 * sub.start_date, now, row?.reminders || 0);
+      const row = rows[i]?.results?.[0], k = reminderDue(row?.started || 1000 * sub.start_date, now, row?.reminders || 0);
       if (!k) continue;
       try {
         const r = await sendMail(env, email, reminderMail(origin, row?.started || 1000 * sub.start_date, periodEnd(sub), planPrice(sub)), `renewal-${sub.id}-${k}`);
@@ -204,6 +235,11 @@ export async function purgeUsage(env, now = Date.now()) {
   const d = await db(env);
   if (!d) return 0;
   const cut = new Date(now - 396 * DAY).toISOString().slice(0, 10);
-  const r = await d.batch(['pings', 'tally', 'ai_usage'].map((t) => d.prepare(`DELETE FROM ${t} WHERE day < ?`).bind(cut)));
+  // 2026-12-21: also spent link codes and counters, and desk chat messages past the keeping time the owner chose (0: kept).
+  const keep = Math.floor(Number((await settings(env)).chat_keep_days)) || 0;
+  if (keep > 0) await chatDb(d);
+  const r = await d.batch([...['pings', 'tally', 'ai_usage'].map((t) => d.prepare(`DELETE FROM ${t} WHERE day < ?`).bind(cut)),
+    d.prepare('DELETE FROM used_links WHERE at < ?').bind(now - DAY), d.prepare('DELETE FROM limits WHERE until < ?').bind(now),
+    ...(keep > 0 ? [d.prepare('DELETE FROM chat_msg WHERE at < ? AND pin = 0').bind(now - keep * DAY)] : [])]);
   return r.reduce((n, x) => n + (x.meta?.changes ?? 0), 0);
 }

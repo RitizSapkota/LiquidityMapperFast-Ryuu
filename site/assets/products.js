@@ -8,6 +8,7 @@
   var root = document.getElementById('app');
   var h = function (tag, props) { var n = Object.assign(document.createElement(tag), props || {}); for (var i = 2; i < arguments.length; i++) { var k = arguments[i]; if (k != null && k !== false) n.append(k); } return n; };
   var SVG = 'http://www.w3.org/2000/svg';
+  var TOUCH = window.matchMedia('(hover: none)').matches;   // a phone or tablet: the hints say tap, not hover
   var s = function (tag, attrs) { var n = document.createElementNS(SVG, tag); Object.keys(attrs || {}).forEach(function (k) { n.setAttribute(k, attrs[k]); }); return n; };
   var BIN = 'https://data-api.binance.vision/api/v3/';
   var COINS = ['BTC', 'ETH', 'HYPE', 'SOL', 'XRP', 'BNB', 'DOGE', 'ADA', 'TRX', 'AVAX', 'LINK', 'SUI', 'TON', 'DOT', 'LTC', 'BCH', 'NEAR', 'APT', 'UNI', 'PEPE', 'SHIB', 'ICP', 'ETC', 'FIL', 'ATOM', 'ARB', 'OP', 'INJ', 'HBAR', 'XLM', 'AAVE', 'SEI', 'TIA', 'WIF', 'RENDER', 'FET', 'ENA', 'ONDO', 'TAO', 'WLD', 'JUP'];
@@ -37,7 +38,7 @@
     // Directive 22 §5.3 (2026-12-09): a colour-scale legend for the pill chosen, and a docked inspector strip above the map in place of the
     // floating box that covered the tiles around it and the menus.
     var legend = h('div', { className: 'pr-legend', ariaLive: 'polite' });
-    var hint = function () { tip.replaceChildren(h('small', { textContent: 'Hover or tab to a tile to read it here · click to open it in the terminal' })); };
+    var hint = function () { tip.replaceChildren(h('small', { textContent: TOUCH ? 'Tap a tile to open its chart' : 'Hover or tab to a tile to read it here · click to open its chart' })); };
     var note = status('Loading market data…'), top = h('div', { className: 'pr-tier1' }), box = h('div', { className: 'pr-heat' }), tip = h('div', { className: 'pr-inspect', role: 'status' });
     hint();
     root.append(bar, legend, note, tip, top, box, h('p', { className: 'in-credit', textContent: 'Tiles: 41 large coins; BTC, ETH, HYPE and SOL always shown on top. Size: 24-hour spot volume (Binance) or open interest (Bybit USDT perpetuals), on a square-root scale so small coins stay readable. Colour: price change over 1h, 4h or 24h (Binance spot), or the current funding rate scaled to 8 hours (Bybit). Click a tile to open it in the terminal. Data: Binance and Bybit public market data, refreshed every minute.' }));
@@ -50,11 +51,12 @@
       var ramp = h('i', { className: 'pr-ramp' }); ramp.style.background = 'linear-gradient(90deg, ' + tone(-m, m) + ', ' + tone(-m / 2, m) + ', ' + cssv('--panel', '#1a1f24') + ', ' + tone(m / 2, m) + ', ' + tone(m, m) + ')';
       legend.replaceChildren(h('span', { className: 'pr-lab', textContent: colourBy === 'fund' ? 'Funding (8h)' : colourBy + ' change' }), h('em', { textContent: lab(-m) }), ramp, h('em', { textContent: '+' === lab(m)[0] ? lab(m) : '+' + lab(m).replace(/^\+/, '') }));
     };
-    var go = function (c) { location.href = '/terminal/?coin=' + encodeURIComponent(c); };
+    // A coin the terminal does not carry says so here instead of opening another coin's chart.
+    var go = function (c) { window.ryuuCoin.carried(c).then(function (ok) { if (ok === false) { tip.replaceChildren(h('b', { textContent: c }), h('small', { textContent: 'Not in the terminal yet, so there is no chart to open' })); return; } location.href = window.ryuuCoin.href(c); }); };
     var showTip = function (e, it) {
       tip.replaceChildren(h('b', { textContent: it.name + ' · ' + price(it.px) }),
         h('span', {}, '1h ', h('em', { className: it.c1h >= 0 ? 'up' : 'dn', textContent: it.c1h == null ? '—' : pct(it.c1h, 2) }), ' · 4h ', h('em', { className: it.c4h >= 0 ? 'up' : 'dn', textContent: it.c4h == null ? '—' : pct(it.c4h, 2) }), ' · 24h ', h('em', { className: it.c24h >= 0 ? 'up' : 'dn', textContent: pct(it.c24h, 2) })),
-        h('span', { textContent: '24h volume (spot) ' + usd(it.vol) }), h('span', { textContent: 'Open interest ' + (it.oi == null ? '—' : usd(it.oi)) }), h('span', { textContent: 'Funding (8h) ' + fund(it.f) }), h('small', { textContent: 'Click to open in the terminal' }));
+        h('span', { textContent: '24h volume (spot) ' + usd(it.vol) }), h('span', { textContent: 'Open interest ' + (it.oi == null ? '—' : usd(it.oi)) }), h('span', { textContent: 'Funding (8h) ' + fund(it.f) }), h('small', { textContent: 'Click to open its chart' }));
     };
     var hook = function (n, it) { n.addEventListener('mousemove', function (e) { showTip(e, it); }); n.addEventListener('mouseleave', hint); n.addEventListener('focus', function (e) { showTip(e, it); }); n.addEventListener('blur', hint); n.addEventListener('click', function () { go(it.name); }); n.tabIndex = 0; n.setAttribute('role', 'link'); n.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(it.name); }); return n; };
     var paint = function () {
@@ -124,7 +126,7 @@
     root.append(h('div', { className: 'pr-ctrls' }, tabs, search, h('span', { className: 'pr-lab', textContent: 'Period' }), viewG, cmp), note, drill, wrap,
       h('div', { className: 'pr-ctrls' }, h('span', { className: 'pr-lab', textContent: 'By ' + 'period' }), statG), chart,
       h('p', { className: 'in-credit', textContent: 'Each cell: the change from the period\'s first price to its last on Binance spot (USDT pair), so history starts when Binance listed the pair (BTC: August 2017). The running period is marked * and left out of the averages. Drill-down highs, lows and the deepest fall come from Binance daily candles.' }));
-    var hintDrill = function () { drill.replaceChildren(h('small', { textContent: 'Hover a cell for its open, close, high and low · click it for the deepest fall inside the period' })); };
+    var hintDrill = function () { drill.replaceChildren(h('small', { textContent: TOUCH ? 'Tap a cell for its open, close, high and low, and the deepest fall inside the period' : 'Hover a cell for its open, close, high and low · click it for the deepest fall inside the period' })); };
     hintDrill();
     var pillsOf = function (g, map, get, set) { g.replaceChildren.apply(g, Object.keys(map).map(function (k) { return h('button', { type: 'button', textContent: map[k], ariaPressed: String(get() === k), onclick: function () { set(k); pillsOf(g, map, get, set); render(); } }); })); };
     pillsOf(viewG, { month: 'Monthly', quarter: 'Quarterly' }, function () { return view; }, function (k) { view = k; });
@@ -379,7 +381,7 @@
       tbody.replaceChildren.apply(tbody, shown.slice(0, window.ryuuPreview ? 5 : 100).map(function (r) {
         var what = r.kind === 'liq' ? (r.buy ? 'Short liquidated' : 'Long liquidated') : (r.buy ? 'Market buy' : 'Market sell') + (r.fills > 1 ? ' · ' + r.fills + ' fills' : '');
         return h('tr', { className: r.kind === 'liq' ? 'liq' : '' }, h('td', { textContent: new Date(r.t).toLocaleTimeString() }), h('td', { textContent: r.venue }), h('td', {}, h('b', { textContent: r.coin })), h('td', { className: r.buy ? 'up' : 'dn', textContent: what }), h('td', { textContent: usd(r.usd) }), h('td', { textContent: r.px.toLocaleString(undefined, { maximumSignificantDigits: 6 }) }),
-          h('td', {}, h('a', { className: 'pr-inspect', href: '/terminal/?coin=' + encodeURIComponent(r.coin), textContent: 'Inspect in Terminal →' })));
+          h('td', {}, window.ryuuCoin.link(r.coin, 'Inspect in Terminal →', 'pr-inspect')));
       }));
       if (window.ryuuPreview && !lockedW) { lockedW = true; window.ryuuLock(tbody.closest('.in-card'), { title: 'Unlock the Full Whale Tracker', text: 'You are seeing the last 5 prints. Members get the full live tape: every $50K+ market order and liquidation on Binance, Bybit and Hyperliquid, filters by size and coin, and one click into the terminal.', cols: 7, first: '00:00:00', cell: '$000k' }); }
       if (!shown.length) tbody.append(h('tr', {}, h('td', { colSpan: 7, className: 'pr-na', textContent: rows.length ? 'Nothing this size yet for this filter: try a smaller size or All coins.' : 'Loading recent trades…' })));
@@ -497,7 +499,7 @@
         list.append(h('div', { className: 'pr-ev ' + e.kind + (e.t < now ? ' past' : '') },
           h('time', { dateTime: d.toISOString(), textContent: d.toLocaleDateString(undefined, opt({ weekday: 'short', day: 'numeric' })) + ' · ' + d.toLocaleTimeString(undefined, opt({ hour: '2-digit', minute: '2-digit' })) + (utc ? ' UTC' : '') }),
           h('div', {}, h('b', { textContent: e.what }), h('small', { textContent: e.detail })),
-          h('dl', { className: 'pr-fig' }, h('dt', { textContent: 'Previous' }), h('dd', { textContent: fg[0] || '—' }), h('dt', { textContent: 'Forecast' }), h('dd', { textContent: '—', title: 'Consensus forecasts are licensed data; none shown' }), h('dt', { textContent: 'Actual' }), h('dd', { className: fg[1] ? 'act' : '', textContent: fg[1] || (e.t < now ? 'pending' : '—') })),
+          h('dl', { className: 'pr-fig' }, h('dt', { textContent: 'Previous' }), h('dd', { textContent: fg[0] || '—' }), h('dt', { textContent: 'Actual' }), h('dd', { className: fg[1] ? 'act' : '', textContent: fg[1] || (e.t < now ? 'pending' : '—') })),
           h('a', { href: e.src, target: '_blank', rel: 'noopener noreferrer', textContent: e.who + ' ↗' }),
           h('span', { className: 'pr-in', textContent: e.t > now ? 'in ' + until(e.t - now) : 'done' })));
       });

@@ -23,6 +23,9 @@ export class RecordedBefore {
     }
   }
 
+  /** The time up to which trades of `id` are held from before the start (0: none are). */
+  heldTo(id: string): number { return this.#until.get(id) ?? 0; }
+
   /** Whether a trade of `id` stamped `t` is one the recordings already hold. */
   holds(id: string, t: number): boolean {
     const until = this.#until.get(id);

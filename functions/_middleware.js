@@ -6,6 +6,10 @@ import { lifeOffered } from './_lib/stripe.js';
 import { rulePath } from './_lib/path.js';
 
 const TERMINAL = /^\/terminal(\/|$)/;
+// The terminal build carries short drafts of these three pages: the site's own are the ones that count (2026-12-21).
+const LEGAL = /^\/terminal\/(terms|privacy|refunds)(\/index)?(\.html)?\/?$/;
+// Open on purpose, and linked from nowhere: the licence notice that goes with the terminal's code.
+const NOTICE = /^\/terminal\/licenses(\/index)?(\.html)?\/?$/;
 const PROTECTED = [/^\/licen[cs]es(\.html)?\/?$/, /^\/members(\.html)?\/?$/, /^\/discord(\.html)?\/?$/, /^\/chat(\.html)?\/?$/, /^\/account(\.html)?\/?$/];
 // Directive 21 §5-6 (2026-12-09): the owner's access switch per product (Back Office, Access): everyone, members only, or hidden (a
 // maintenance page; the owner still sees it). Smart Money & Cohorts and the Academy are members-only unless the owner opens them.
@@ -26,8 +30,8 @@ function gatePage(name, hidden) {
     : `<span class="eyebrow">Members</span><h1>${esc(name)} is for members.</h1><p>It is part of the Ryuu Capital membership, with the terminal, the private Discord and the Academy.</p><p><a class="btn btn-primary" href="/join">Become a member</a> <a class="btn btn-ghost" href="/signin?next=${encodeURIComponent('/')}">Member sign in</a></p>`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${esc(name)} · Ryuu Capital</title><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/site.css"></head><body><main class="wrap" style="min-height:70vh;display:grid;place-items:center"><div class="plan" style="max-width:520px;text-align:left">${body}</div></main></body></html>`;
 }
-// The back office: the owner only.
-const OFFICE = [/^\/office(\.html)?\/?$/, /^\/assets\/office\.js$/];
+// The back office: the owner only, with every script of its own (assets/office.js and any assets/office-*.js).
+const OFFICE = [/^\/office(\.html)?\/?$/, /^\/assets\/office(-[^/]*)?\.js$/];
 // Directive 18 §2 (2026-12-08): the terminal is members-only (or a valid review link) by default, with no public preview. The owner can
 // open it to everyone from the back office (Overview, Terminal access: Public); a Cloudflare variable TERMINAL_PAYWALL = on forces the lock.
 
@@ -134,8 +138,11 @@ async function route(context) {
     }
   }
   const office = OFFICE.some((r) => r.test(path));
-  // The terminal's pages (/terminal/, its second chart and framed pages) are locked; its code files (open source) load for everyone.
-  const termPage = TERMINAL.test(path) && (/^\/terminal(\/index)?\/?$/.test(path) || path.endsWith('.html'));
+  // The terminal's pages (/terminal/, its second chart, framed pages and any page folder) are locked; its code files (open source) load
+  // for everyone. A page is an address ending in .html or without a file ending.
+  const legal = path.match(LEGAL);
+  if (legal) return new Response(null, { status: 301, headers: { Location: `${url.origin}/${legal[1]}`, 'Cache-Control': 'public, max-age=3600' } });
+  const termPage = TERMINAL.test(path) && !NOTICE.test(path) && (path.endsWith('.html') || !/\.[a-z0-9]+$/.test(path));
   const terminal = termPage && (env.TERMINAL_PAYWALL === 'on' || (await settings(env)).terminal_paywall !== 'off');
   const locked = office || terminal || PROTECTED.some((r) => r.test(path));
   if (!locked) return next();

@@ -183,3 +183,13 @@ test('where the long history begins is known ahead of it (a first view is framed
   say(worker, { type: 'history' });
   assert.equal(source.archiveAhead(), null);
 });
+
+test('how fresh each market is reaches the page as the engine says it, also for a page that listens later', async () => {
+  const { worker, source } = make(), feeds = [{ id: 'okx', instrumentId: 'okx:BTC-USDT-SWAP', lastBookAt: 5, lastTradeAt: 3, bookLive: true, trades: 'reconnecting' }];
+  say(worker, { type: 'ready' }); say(worker, { type: 'feeds', feeds });
+  const got: unknown[] = [];
+  source.connect({ onOpen() {}, onFeeds: (f: unknown) => got.push(f) } as unknown as Parameters<typeof source.connect>[0]);
+  await turn();
+  assert.deepEqual(got, [feeds], 'the last word, at once');
+  say(worker, { type: 'feeds', feeds: [] }); assert.deepEqual(got, [feeds, []]);
+});

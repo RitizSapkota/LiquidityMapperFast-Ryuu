@@ -1,0 +1,19 @@
+{
+ "id": "2026-12-17-tips-let-go",
+ "date": "2026-12-17",
+ "kind": "fixed",
+ "text": {
+  "en": "A button's explanation no longer stays open over the chart once the pointer has left the button.",
+  "de": "Die Erklärung einer Taste bleibt nicht mehr über dem Chart stehen, wenn der Zeiger die Taste verlassen hat.",
+  "es": "La explicación de un botón ya no se queda abierta sobre el gráfico cuando el puntero sale del botón.",
+  "fr": "L'explication d'un bouton ne reste plus ouverte sur le graphique une fois que le pointeur a quitté le bouton.",
+  "it": "La spiegazione di un pulsante non resta più aperta sul grafico quando il puntatore lascia il pulsante.",
+  "ja": "ボタンの説明は、ポインターが離れるとすぐに閉じ、チャートの上に残らなくなりました。",
+  "ko": "버튼 설명이 포인터가 버튼을 벗어난 뒤에도 차트 위에 남아 있던 문제를 고쳤습니다.",
+  "pt": "A explicação de um botão não fica mais aberta sobre o gráfico depois que o ponteiro sai do botão.",
+  "ru": "Пояснение к кнопке больше не остаётся открытым поверх графика, когда курсор ушёл с кнопки.",
+  "tr": "Bir düğmenin açıklaması, imleç düğmeden ayrıldıktan sonra artık grafiğin üzerinde açık kalmıyor.",
+  "uk": "Пояснення до кнопки більше не залишається відкритим поверх графіка, коли курсор пішов із кнопки.",
+  "zh": "指针离开按钮后，按钮的说明不再停留在图表上方。"
+ }
+}

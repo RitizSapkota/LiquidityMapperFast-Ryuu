@@ -201,7 +201,7 @@ const cannotStart = (): string => t('The login cannot start: this browser does n
 /** The Worker could not check Patreon (503 `upstream`, Retry-After 300), for a claim or a renewal: any pass in force is kept meanwhile. */
 const patreonDown = (): string => t('Patreon could not be checked just now. Try again in a few minutes.');
 /** Where a Patreon login works: the Worker refused this page's origin (403 `forbidden_origin`), or the page is somewhere else. */
-const onlySite = (): string => t('Patreon login works on liquiditymapper.com, or on a local copy opened at 127.0.0.1 or localhost.');
+const onlySite = (): string => t('Patreon login works on ryuucapital.xyz, or on a local copy opened at 127.0.0.1 or localhost.');
 /** Said for a login that came back to a tab which had not started it (`strayReturn`). */
 const loginElsewhere = (): string => t('The Patreon login did not finish in this tab. Log in again here.');
 /**

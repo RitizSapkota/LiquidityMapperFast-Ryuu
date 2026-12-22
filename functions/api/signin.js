@@ -1,11 +1,13 @@
 // POST /api/signin { email }: "Email me a sign-in link" (also how a member sets a password the first time, or after forgetting it). If the email
 // belongs to a Stripe customer with an active subscription, or to an account with free access granted in the back office, a link valid for
 // 20 minutes is emailed (Resend). The answer is the same either way, so the form cannot be used to find out who is a member.
-// GET /api/signin?t=token: the emailed link; sets the member cookie, then the account page (to set a password) or the member area.
+// GET /api/signin?t=token: the emailed link: a page that continues by itself (POST, form field t). That sets the member cookie, then the account
+// page (to set a password) or the member area. Each link works once, and mail scanners that open links do not use it up.
+// Opening it shows the email is theirs, so the sign-in belongs to the account with that email from then on (functions/_lib/member.js).
 import { DEFAULT_FROM, siteOrigin } from '../_lib/site.js';
 import { json, stripe } from '../_lib/stripe.js';
-import { activeByEmail, grantCookie, memberCookie, sign, subscriptionActive, unsign } from '../_lib/member.js';
-import { db, grantCurrent } from '../_lib/db.js';
+import { activeByEmail, confirmedAccount, grantCookie, joinWork, memberCookie, readMember, sign, subscriptionActive, unsign } from '../_lib/member.js';
+import { db, grantCurrent, within } from '../_lib/db.js';
 import { useInvite } from '../_lib/invite.js';
 import { HUMAN_ERROR, humanOk } from '../_lib/human.js';
 
@@ -59,32 +61,44 @@ Ryuu Capital`,
   };
 }
 
+const WINDOW_MS = 15 * 60_000;
+const hex = (u8) => [...u8].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+/** Emails a sign-in (or password reset) link when the email has access. The caller has checked the limits. */
+export async function emailLink(env, d, email, reset, requestUrl) {
+  const u = d && await d.prepare('SELECT id, access, until, paused, customer FROM users WHERE email = ?').bind(email).first();
+  let claim = null;
+  if (u?.paused) return false;
+  if (grantCurrent(u)) claim = { g: u.id };
+  else { const m = await activeByEmail(env, email, u?.customer || ''); if (m) claim = { c: m.customer, s: m.subscription }; }
+  if (!claim) return false;
+  const token = await sign(env, { ...claim, m: email, n: hex(crypto.getRandomValues(new Uint8Array(12))), e: Date.now() + 20 * 60_000, k: 'signin', ...(reset ? { r: 1 } : {}) });
+  const link = `${siteOrigin(env, requestUrl)}/api/signin?t=${encodeURIComponent(token)}`;
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from: env.EMAIL_FROM || DEFAULT_FROM, to: [email], ...mail(reset, link, email) }),
+  });
+  if (!res.ok) throw new Error(`email service answered ${res.status}`);
+  return true;
+}
+/** At most 3 emails to one address and 10 from one connection in 15 minutes, whoever the address belongs to. */
+export async function mayEmail(env, d, request, email) {
+  const ip = request.headers.get('CF-Connecting-IP');
+  return (!ip || await within(d, `mail:ip:${ip}`, 10, WINDOW_MS)) && await within(d, `mail:to:${email}`, 3, WINDOW_MS);
+}
+
 export async function onRequestPost({ request, env }) {
+  if (/^application\/x-www-form-urlencoded/i.test(request.headers.get('Content-Type') || '')) return open(request, env);
   let email = '', reset = false, human = '';
   try { const b = await request.json(); email = String(b.email || '').trim().toLowerCase(); reset = b.reset === true; human = b.human; } catch { /* empty */ }
   if (!(await humanOk(env, request, human))) return json({ error: HUMAN_ERROR }, 400);
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: 'Enter the email you joined with.' }, 400);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return json({ error: 'Enter the email you joined with.' }, 400);
   if (!env.STRIPE_SECRET_KEY || !env.RESEND_API_KEY) return json({ error: `Email sign-in is not switched on yet. Contact ${env.SUPPORT_EMAIL || 'support'} and we will get you in.` }, 503);
   try {
     const d = await db(env).catch(() => null);
-    const u = d && await d.prepare('SELECT id, access, until, paused FROM users WHERE email = ?').bind(email).first();
-    let claim = null;
-    if (u?.paused) claim = null;
-    else if (grantCurrent(u)) claim = { g: u.id };
-    else { const m = await activeByEmail(env, email); if (m) claim = { c: m.customer, s: m.subscription }; }
-    if (claim) {
-      const origin = siteOrigin(env, request.url);
-      const token = await sign(env, { ...claim, m: email, e: Date.now() + 20 * 60_000, k: 'signin', ...(reset ? { r: 1 } : {}) });
-      const link = `${origin}/api/signin?t=${encodeURIComponent(token)}`;
-      const res = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          from: env.EMAIL_FROM || DEFAULT_FROM, to: [email], ...mail(reset, link, email),
-        }),
-      });
-      if (!res.ok) throw new Error(`email service answered ${res.status}`);
-    }
+    if (!(await mayEmail(env, d, request, email).catch(() => true))) return json({ error: 'Several links were asked for already. Check your inbox and spam folder, or try again in 15 minutes.' }, 429);
+    await emailLink(env, d, email, reset, request.url);
     return json(reset ? SENT_RESET : SENT);
   } catch (err) {
     console.error('signin', err);
@@ -92,25 +106,37 @@ export async function onRequestPost({ request, env }) {
   }
 }
 
+const valid = (data) => !!data && ['signin', 'invite'].includes(data.k) && data.e > Date.now();
+
 export async function onRequestGet({ request, env }) {
-  const url = new URL(request.url), data = await unsign(env, url.searchParams.get('t'));
-  if (!data || !['signin', 'invite'].includes(data.k) || !(data.e > Date.now())) return Response.redirect(`${url.origin}/signin?error=expired`, 302);
+  const url = new URL(request.url), t = url.searchParams.get('t') || '';
+  if (!valid(await unsign(env, t))) return Response.redirect(`${url.origin}/signin?error=expired`, 302);
+  // The token is base64url and one dot, checked above: safe inside the attribute.
+  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Signing you in · Ryuu Capital</title><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/site.css"></head>
+<body><main class="wrap" style="max-width:440px;padding:16vh 20px;text-align:center"><h1 style="font-size:26px">Signing you in</h1><p class="muted">If nothing happens, press the button.</p>
+<form method="post" action="/api/signin"><input type="hidden" name="t" value="${t.replace(/[^A-Za-z0-9_.-]/g, '')}"><button class="btn btn-primary" type="submit">Continue</button></form></main>
+<script>document.forms[0].submit()</script></body></html>`, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'same-origin' } });
+}
+
+async function open(request, env) {
+  const url = new URL(request.url), t = String((await request.formData().catch(() => null))?.get('t') || ''), data = await unsign(env, t);
+  const go = (to, cookie) => new Response(null, { status: 303, headers: [['Location', `${url.origin}${to}`], ['Cache-Control', 'no-store'], ...[cookie].flat().filter(Boolean).map((v) => ['Set-Cookie', v])] });
+  if (!valid(data)) return go('/signin?error=expired');
   const d = await db(env).catch(() => null);
-  // An invite from the back office works once: a used or replaced link goes to sign in (where an emailed link or the password still works).
-  if (data.k === 'invite' && !(d && data.m && data.n && await useInvite(d, data.m, data.n))) return Response.redirect(`${url.origin}/signin?error=used`, 302);
-  const u = d && data.m ? await d.prepare('SELECT id, pass, access, until, paused FROM users WHERE email = ?').bind(data.m).first() : null;
-  if (u?.paused) return Response.redirect(`${url.origin}/signin?error=paused`, 302);
-  let cookie;
-  if (data.g) {
-    if (!grantCurrent(u) || u.id !== data.g) return Response.redirect(`${url.origin}/signin?ended=1`, 302);
-    cookie = await grantCookie(env, data.g);
-  } else {
-    try {
-      if (!(await subscriptionActive(env, data.s))) return Response.redirect(`${url.origin}/signin?ended=1`, 302);
-    } catch { return Response.redirect(`${url.origin}/signin?error=stripe`, 302); }
-    cookie = await memberCookie(env, data.c, data.s);
-  }
-  // A password reset, or no password yet (and passwords are set up): the account page, to choose one.
-  const to = d && data.r ? '/account?reset=1' : d && !u?.pass ? '/account?first=1' : '/members';
-  return new Response(null, { status: 302, headers: { Location: `${url.origin}${to}`, 'Set-Cookie': cookie, 'Cache-Control': 'no-store' } });
+  try {
+    // An invite from the back office and a sign-in link each work once: a used or replaced one goes to sign in.
+    if (data.k === 'invite' && !(d && data.m && data.n && await useInvite(d, data.m, data.n))) return go('/signin?error=used');
+    if (data.k === 'signin' && d && !((await d.prepare('INSERT OR IGNORE INTO used_links (n, at) VALUES (?, ?)').bind(data.n || t.slice(-32), Date.now()).run()).meta?.changes > 0)) return go('/signin?error=used');
+    const old = d && data.m ? await d.prepare('SELECT id, access, until, paused FROM users WHERE email = ?').bind(data.m).first() : null;
+    if (old?.paused) return go('/signin?error=paused');
+    if (data.g && (!grantCurrent(old) || old.id !== data.g)) return go('/signin?ended=1');
+    if (!data.g && !(await subscriptionActive(env, data.s))) return go('/signin?ended=1');
+    const u = d && data.m ? await confirmedAccount(d, data.m, data.c, await readMember(request, env).catch(() => ({}))) : null;
+    if (u) await joinWork(d, u, data.c);
+    const cookie = data.g ? await grantCookie(env, data.g, 0, u?.tag ? { p: u.tag } : {}) : await memberCookie(env, data.c, data.s, 0, u?.id, u?.tag);
+    // The earlier password ended with this link (confirmedAccount): the account page says so and asks for a new one, now and until it is set.
+    if (u?.cleared) return go('/account?first=1&new=1', [cookie, 'ryuu_pw=; Path=/; Max-Age=0; Secure; SameSite=Lax']);
+    // A password reset, or no password yet (and passwords are set up): the account page, to choose one.
+    return go(d && data.r ? '/account?reset=1' : d && !u?.pass ? '/account?first=1' : '/members', cookie);
+  } catch (err) { console.error('signin', err); return go('/signin?error=stripe'); }
 }

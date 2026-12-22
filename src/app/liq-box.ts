@@ -11,6 +11,7 @@ import { distanceText } from './panes/ladder-info.ts';
 import { binsIn, binsTotal, levelsInCoins, onTheWay, partsBetween, partsOnTheWay, partsSaid, rowInCoins, standingBelow, standingSaid, type LevelsKind, type LiqLevels, type LiqParts, type LiqProfile, type LiqRow, type LiqSet, type LiqStanding } from './liq-levels.ts';
 import { countLabel, ordersAbsent, partsText, sideTitle, splitLabel, splitText, topLabel } from './liq-words.ts';
 import { amount, inCoins } from './units.ts';
+import { currentCoin } from './coin.ts';
 
 /** An amount as the boxes write it, in the page's units: "$1.2M", or "13.2 BTC" in coins (app/units.ts). */
 export const dollars = (value: number): string => amount(value);
@@ -69,8 +70,11 @@ export function stripeBoxLines(row: LiqRow, kind: LevelsKind, price: number, sta
       lines.push({ label: countLabel(kind), text: String(row[`${side}Wallets`]) });
       if (top > 0) lines.push({ label: topLabel(kind), text: `${dollars(top)} (${Math.round(share * 100)}%)` });
     }
-    if (!parts) lines.push({ label: splitLabel(kind), text: `${dollars(iso)} / ${dollars(total - iso)}` });
+    // Another coin's levels are the tracked wallets' (Tester, 2026-12-21): they keep no margin mode, so no isolated / cross split, and the box
+    // says they are a sample.
+    if (!parts && !(kind === 'liq' && currentCoin().coin !== 'BTC')) lines.push({ label: splitLabel(kind), text: `${dollars(iso)} / ${dollars(total - iso)}` });
   }
+  if (lines.length && currentCoin().coin !== 'BTC') lines.push({ text: t('tracked wallets only, a sample, not the whole market'), color: 'muted', wrap: true, rule: true });
   return lines;
 }
 

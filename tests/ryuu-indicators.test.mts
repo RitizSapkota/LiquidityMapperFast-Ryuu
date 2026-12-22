@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { analyze, runScript } from '../src/app/script/lang/engine.ts';
 import { INDICATORS, withIndicator, indicatorId } from '../src/app/guide/indicators.ts';
 import type { BarInputs } from '../src/app/script/inputs.ts';
@@ -53,4 +54,20 @@ test('Hull Suite: the HMA and THMA are the weighted averages they are defined as
   const hma = runScript('x', ind.source, {}, inp), thma = runScript('x', ind.source, { mode: 'THMA' }, inp);
   assert.ok(Math.abs(last(hma as never, 'MHULL') - wma(raw, Math.sqrt(L), n)) < 1e-6);
   assert.ok(Math.abs(last(thma as never, 'MHULL') - wma(rawT, P, n)) < 1e-6);
+});
+
+test('order-flow signals are drawn on closed candles only', () => {
+  const src = INDICATORS.find(i => i.key === 'ofsig')!.source, n = 30, col = (f: (i: number) => number): Float64Array => Float64Array.from({ length: n }, (_, i) => f(i));
+  // Heavy selling into a last candle that holds: absorption, once it has closed.
+  const inp = (forming: boolean): BarInputs => ({ tf: HOUR, time: col(i => i * HOUR), forming, open: col(() => 100), high: col(() => 101), low: col(() => 90), close: col(() => 100), volume: col(i => i === n - 1 ? 100 : 10),
+    sources: { '': { buy: col(i => i === n - 1 ? 10 : 5), sell: col(i => i === n - 1 ? 90 : 5) } } }) as unknown as BarInputs;
+  const marks = (forming: boolean): number => { const r = runScript('x', src, {}, inp(forming)); assert.ok(r.ok, JSON.stringify(r)); return JSON.stringify(r).split('buyers absorbed it').length - 1; };
+  assert.ok(marks(true) <= marks(false));
+  const shown = (forming: boolean): number => { const r = runScript('x', src, {}, inp(forming)); return r.ok ? r.plots.flatMap(p => Object.values(p.fields as unknown as Record<string, ArrayLike<number>>)).filter(v => v[n - 1] === 90).length : -1; };
+  assert.equal(shown(true), 0, 'nothing on the candle under way');
+});
+
+test('with the heatmap switched off its Key bands and their touch marks go too', () => {
+  const src = readFileSync(new URL('../../../src/app/panes/heat-pane.ts', import.meta.url), 'utf8');
+  assert.match(src, /#keyBandsOn\(state: AppState\): boolean \{ return !heatOff\(\) &&/);
 });

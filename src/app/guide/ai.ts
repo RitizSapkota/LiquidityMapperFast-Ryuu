@@ -3,8 +3,6 @@ import { currentCoin } from '../coin.ts';
 import { heatOff } from '../ryuu-extras.ts';
 import type { Store } from '../store.ts';
 import { makeOrb } from './orb.ts';
-import { microNow } from './micro.ts';
-import { stressScore } from './log-setup.ts';
 import { switchedOff } from './announce.ts';
 
 /**
@@ -69,7 +67,7 @@ async function chartFacts(): Promise<Record<string, unknown>> {
   const s = store!.state, coin = currentCoin().coin;
   const market = s.markets.find(m => m.id === s.marketId);
   const layers = Object.entries(s.show).filter(([, on]) => on).map(([k]) => k);
-  if (s.liqLevels.on) layers.push('liquidation levels');
+  if (s.liqLevels.on) layers.push(coin === 'BTC' ? 'liquidation levels' : 'liquidation levels (tracked wallets only: a sample, not the whole market)');
   if (!heatOff()) layers.push('heatmap');
   const indicators = [...document.querySelectorAll<HTMLElement>('[id^="ryuu-ind-"]')].map(n => n.id.slice('ryuu-ind-'.length));
   const verdict = [...document.querySelectorAll<HTMLElement>('.liq-verdict')].find(n => n.offsetHeight > 0)?.innerText.trim();
@@ -133,7 +131,7 @@ function renderCommittee(into: HTMLElement, text: string, streaming: boolean): v
   const parts = text.split(/^###\s*/m).filter(x => x.trim()).map(x => { const i = x.indexOf('\n'); return { title: (i < 0 ? x : x.slice(0, i)).trim(), body: i < 0 ? '' : x.slice(i + 1) }; });
   into.replaceChildren();
   into.classList.add('ask-committee');
-  const names = ['Orderflow Agent', 'Cohorts Agent', 'Structure Agent'], about: Record<string, string> = { 'Orderflow Agent': 'CVD · OFI · VPIN · walls', 'Cohorts Agent': 'Hyperliquid wallet groups', 'Structure Agent': 'TPO · funding · open interest' };
+  const names = ['Orderflow Agent', 'Cohorts Agent', 'Structure Agent'], about: Record<string, string> = { 'Orderflow Agent': 'CVD · pressure · walls', 'Cohorts Agent': 'Hyperliquid wallet groups', 'Structure Agent': 'TPO · funding · open interest' };
   const grid = el('div', { class: 'cm-agents' });
   names.forEach(name => {
     const part = parts.find(x => x.title.startsWith(name)), lastIdx = parts.length - 1, at = part ? parts.indexOf(part) : -1;
@@ -153,21 +151,15 @@ function build(): HTMLElement {
 
   const close = el('button', { type: 'button', class: 'nw-btn', textContent: '✕', ariaLabel: 'Close Astraeus', tip: 'Close Astraeus' });
   const clear = el('button', { type: 'button', class: 'nw-btn', textContent: 'New chat', tip: 'Start a new conversation.' });
-  const readBtn = el('button', { type: 'button', class: 'nw-btn ask-read', textContent: 'Read This Chart', tip: 'Three agents read the live data (Orderflow: CVD, OFI, VPIN, walls · Cohorts: the Hyperliquid wallet groups · Structure: session TPO, funding, open interest) and a committee sums it up in three bullets. Data synthesis only, not financial advice.' });
+  const readBtn = el('button', { type: 'button', class: 'nw-btn ask-read', textContent: 'Read This Chart', tip: 'Three agents read the live data (Orderflow: CVD, pressure, walls · Cohorts: the Hyperliquid wallet groups · Structure: session TPO, funding, open interest) and a committee sums it up in three bullets. Data synthesis only, not financial advice.' });
   const left = el('span', { class: 'ask-left' });
   const log = el('div', { class: 'ask-log', role: 'log', ariaLive: 'polite', ariaLabel: 'Conversation' });
   const input = el('textarea', { class: 'ask-input', rows: 2, maxLength: 2000, placeholder: 'Ask Astraeus about your chart, a tool or the markets…', ariaLabel: 'Your question' });
   const send = el('button', { type: 'button', class: 'ask-send', textContent: 'Ask' });
   const chart = el('input', { type: 'checkbox', checked: true });
-  // Directive 20 §5.1: the Neural Core. Its pace follows the live Market Stress score (VPIN, Kyle's lambda, OFI) and quickens while answering.
-  const orb = makeOrb(104), coreText = el('small', { class: 'ask-core-text' });
-  const core = el('div', { class: 'ask-core ryuu-flag-orb' }, orb.el, el('div', {}, el('b', { textContent: 'Neural Core' }), coreText));
-  const paintCore = (): void => {
-    const m = microNow(), sc = stressScore(m);
-    orb.setStress(sc);
-    coreText.textContent = sc === null ? 'Market Stress: reading the flow…' : `Market Stress ${sc}/100 · VPIN ${m.vpin === null ? 'n/a' : m.vpin.toFixed(2)} · liquidity ${m.fragility ?? 'n/a'}`;
-  };
-  setInterval(() => { if (!p.hidden && !switchedOff('orb')) paintCore(); }, 2000);
+  // Directive 20 §5.1: the Neural Core. A steady pace that quickens while answering.
+  const orb = makeOrb(104);
+  const core = el('div', { class: 'ask-core ryuu-flag-orb' }, orb.el, el('div', {}, el('b', { textContent: 'Neural Core' }), el('small', { class: 'ask-core-text', textContent: 'Reads the live numbers of your chart when you ask.' })));
   const p = el('aside', { class: 'ask-panel', ariaLabel: 'Astraeus' },
     el('div', { class: 'nw-head' }, el('b', { textContent: 'ASTRAEUS' }), el('span', { class: 'ask-tag', textContent: 'AI ANALYST' }), el('span', { class: 'nw-sp' }), left, readBtn, clear, close),
     core,
@@ -308,7 +300,7 @@ function build(): HTMLElement {
   close.onclick = () => toggleAsk(store!, false);
   clear.onclick = () => { if (busy) controller?.abort(); turns.length = 0; save(); paint(); };
   addEventListener('resize', () => { if (open && panel) place(panel); });
-  paint(); paintCore();
+  paint();
   void fetch('/api/ai', { credentials: 'same-origin' }).then(r => r.ok ? r.json() as Promise<{ member: boolean; live: boolean }> : null)
     .then(st => { if (st && !st.live) gate(st.member ? 'soon' : 'members'); }).catch(() => {});
   return p;

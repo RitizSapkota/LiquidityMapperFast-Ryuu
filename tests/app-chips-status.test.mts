@@ -27,7 +27,8 @@ const entry = (id: string, state: VenueEntry['state'], selected = true): VenueEn
 test('the venue summary counts the chosen venues that are drawing and names the ones in trouble', () => {
   const s = venueSummary([entry('a', 'live'), entry('b', 'live'), entry('c', 'error'), entry('d', 'blocked'), entry('e', 'connecting'), entry('f', 'off', false)]);
   assert.deepEqual([s.live, s.total, s.trouble], [2, 5, ['C', 'D']]);
-  assert.deepEqual(venueSummary([]), { live: 0, total: 0, trouble: [] });
+  assert.deepEqual(venueSummary([]), { live: 0, total: 0, trouble: [], trades: [] });
+  assert.deepEqual(venueSummary([{ ...entry('a', 'live'), trades: 'reconnecting' }, { ...entry('b', 'live'), trades: 'waiting' }, { ...entry('c', 'error'), trades: 'reconnecting' }]).trades, ['A'], 'its book is live and its trades are not');
 });
 
 test('how long ago is said in seconds, minutes or hours', () => {
@@ -49,6 +50,11 @@ test('the status says whether the data flows, how many venues are live, how old 
   assert.match(trouble.mark!.tip, /may be down/);
   assert.equal(trouble.recording, null); assert.equal(trouble.source, 'Server');
   assert.equal(statusInfo({ ...state, mark: { price: 0, asOf: 0 } }, [], 0, 'browser', now).mark, null);
+  // Ryuu (2026-12-21): the page's reader being up is not "live" while no exchange answers.
+  const none = [entry('a', 'error'), entry('b', 'error')];
+  assert.deepEqual(statusInfo(state, none, 0, 'browser', now).connection, { text: 'reconnecting', state: 'down' });
+  assert.deepEqual(statusInfo({ ...state, mark: { price: 0, asOf: 0 } }, none, 0, 'server', now).connection, { text: 'connecting', state: 'down' });
+  assert.equal(statusInfo(state, [entry('a', 'live'), entry('b', 'error')], 0, 'browser', now).connection.state, 'live');
   assert.equal(statusInfo(state, [], 0, 'browser', now).venues, null);
   assert.ok(STALE_PRICE_MS >= 10_000);
 });

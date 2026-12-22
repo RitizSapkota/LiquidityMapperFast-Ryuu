@@ -7,7 +7,7 @@
  */
 import { inEnglish } from '../../i18n.ts';
 import { errorText, warningText } from '../messages.ts';
-import { PLOT_FIELDS, type PlotKind, type Warning } from '../protocol.ts';
+import { MAX_TABLE_ROWS, MAX_TABLE_VALUES, PLOT_FIELDS, TABLE_TEXT, type PlotKind, type ScriptTable, type Warning } from '../protocol.ts';
 import { MAX_SCRIPTS, MAX_SOURCE_CHARS, SCRIPT_API } from '../records.ts';
 import { EXCHANGES, FULL_RUN_MS, MAX_PLOTS, MAX_SOURCES, PLOTS, RUN_MS, STEPS_PER_CANDLE } from './analysis.ts';
 import { BUILTINS } from './builtins.ts';
@@ -32,6 +32,7 @@ export const INPUTS: readonly { name: string; is: string }[] = [
   { name: 'bar', is: 'The same candle and flow as one object: bar.open, .high, .low, .close, .volume, .vbuy, .vsell, .lbuy, .lsell, .oichg, .timestamp (seconds), and .recorded: 1 where vbuy and vsell were recorded on this page, 0 where they come from the Binance markets\' own candles, NaN where neither is known.' },
   { name: 'renderer', is: 'renderer.length is the number of candles so far, this one included; renderer.timestamp the candle\'s start (seconds), renderer.timeframe its length (seconds); renderer.forming is true on the candle still under way (the newest, until it closes) and false on every closed one; renderer.last is true on the newest candle the script reads, under way or not (a replay, a quiet market), and false on all the others: where a label of the newest value goes (a mark with shape=tag stands it at the right edge).' },
   { name: 'theme', is: "The page's colours, read-only: theme.dark (whether the chart's background is dark), theme.background, theme.text, theme.up and theme.down (its candles' colours), as colour texts. A script coloured from them follows the theme the person picks, and runs again when it changes." },
+  { name: 'standing', is: 'Live standing levels on the newest live candle (NaN in history/replay): standing.price, .coin, .asOf, .ordersAsOf (seconds), and standing.liq/.stops/.takes(lo, hi, group?, unit?). group: "all" (default), "profitable", "losing"; unit: "usd" (default), "coins".' },
   { name: 'options', is: 'options.name is the value of the option called name (declared with option(...) or set in the panel).' },
   { name: 'fns', is: 'fns[k] is the k-th call of a function that keeps a history (sma, ema, cum, ...), counted in the order they are written; fns[k].state = {} starts it again.' },
 ];
@@ -45,6 +46,9 @@ export const GLOBALS: readonly { name: string; is: string }[] = [
   { name: 'depthatclose()', is: "Whether the books read at this candle are their books at its close (true), as the page and an up-to-date server record them, or averages over the candle (false: a server from before); NaN where no book of the set has depth for the candle. It says how the book was sampled, not how fresh it is: where a candle's last minute was not recorded, its latest recorded minute stands in. The Depth bands example reads askdepth and biddepth where it is true, depthabove and depthbelow where not." },
   { name: 'depthbooks()', is: 'How many order books of the set read (see askdepth) have their depth recorded for the candle: 0 where none was.' },
   { name: 'alert(text, sound=, when=)', is: 'An alert: the page lists text and makes a sound, through its Sounds switch (off: nothing happens) and the cap on how many alerts come at once. Only the candle under way and the last closed one alert; each call alerts once a candle, never for what was already there when the script started, and one call at most every 20 s. sound is chime (the default), rise, fall, tick or none (listed, silent). when=bar (the default) alerts as soon as the call runs in the candle; when=close once the candle has closed with the call made. A replay never alerts.' },
+  { name: 'table.row(name, value, ..., band=)', is: `One row of the map table: a name and up to ${MAX_TABLE_VALUES} values (text, number or {value: x, color: c}; NaN/null show a dash; a name alone is a heading). Optional band=[lo, hi] (or [lo, hi, color]) lights that price zone on hover. Written on the newest candle only. At most ${MAX_TABLE_ROWS} rows, ${TABLE_TEXT} chars a cell.` },
+  { name: 'table.columns(title, ...)', is: 'Titles for the values of the table\'s rows, not for the names: table.columns("Long", "Short") over table.row("Won", 4, 2). Leave it out where each row has one value.' },
+  { name: 'table.place(where, size=)', is: 'Where the table starts on the map and how large: table.place("top right", size="large"). where is "top left" (the default), "top middle", "top right", "bottom left", "bottom middle" or "bottom right"; size is "small", "normal" (the default), "large" or "huge". Either can be left out or come from an option. The person can drag and resize the table; that counts until the script asks for another.' },
   { name: 'nz(x, y)', is: 'x, or y (default 0) when x is NaN, undefined or null.' },
   { name: 'na(x)', is: 'Whether x is NaN, undefined or null.' },
   { name: 'rgb(r, g, b) / rgba(r, g, b, a)', is: 'A colour text. Colours are also CSS texts ("#ff9900", "rgba(0,170,140,0.5)") or names (red, teal, transparent, ...).' },
@@ -106,6 +110,7 @@ export const NOT_SUPPORTED: readonly string[] = [
   'single markets by name (EXCHANGE:pair): read markets with source(x, exchange=..., type=..., quote=...)',
   'trade counts: cbuy and csell read NaN',
   'the series, utils and vars objects of chart libraries, and price-scale or series calls',
+  'table.cell, and a table\'s borders or place in pixels: use table.row and table.place',
   'Pine Script: no //@version, no ta.*, no plot(), no close / high / low as bare names (use $price.close), no := (use =)',
 ];
 
@@ -114,9 +119,10 @@ export const RULES: readonly string[] = [
   'A script is JavaScript-shaped code run once for each candle of the chart, oldest first, drawing plots from what it reads.',
   'Statements: var, let, const, if / else, for (;;), while, do ... while, break, continue, function name(...) { ... }, return; expressions as in JavaScript, arrow functions and ternaries included. As in JavaScript, a line break ends a statement only where the next line cannot carry it on: x = 1 followed by a line + 2 is x = 3, and a line that starts with ( or [ carries on the line before it. Two statements on one line need a semicolon; end a statement with one when the next line starts with an operator or a bracket.',
   'A name assigned without var, let or const anywhere in the script (x = ...) keeps its value from candle to candle and starts at 0; x[1] is its value one candle back (x[n], n candles back; the first candle reads itself). Such names are one name whatever their case. A var, let or const starts again each candle.',
-  'Plot calls, option(...), source(...) and alert(...) take named arguments: line(x, title="CVD", color=red, lineWidth=2); a bare word as a named value is a text (title=CVD). Every other function takes its arguments by position only, and ignores a named one: write sma(x, 20), not sma(x, length=20).',
+  'Plot calls, option(...), source(...), alert(...), table.row(...), table.place(...) and standing.* take named arguments: line(x, title="CVD", color=red, lineWidth=2); a bare word as a named value is a text (title=CVD). Every other function goes by position and ignores a named one: write sma(x, 20), not sma(x, length=20).',
   "A plot's named arguments are its style, read once, at its first call: what changes from candle to candle goes in its values, by position or in a point object (a mark's text, tip and colour: mark(v, text, tip, colour) or mark({value: v, text: t, color: c}); a line's colour: line({value: x, color: c})). A level is the one plot that can be drawn from an earlier candle: level(price, from, to, text) starts it at the candle from names.",
   "Plots are line, area, histogram, baseline, candlestick, plotbar, cloudarea, brokenarea, mark, level (each also as plotline, plothistogram, ...). Each takes title=, priceScaleId=, scaleMargins={top: 0.1, bottom: 0.1} and visible=, and the style its kind reads (see Plots: a candlestick has upColor and downColor, not color); a kind ignores the style it does not read. lineWidth is 1 to 6; lineStyle is 0 solid, 1 dotted, 2 dashed, 3 long dashes, 4 sparse dots. A point can be an object: line({time: time, value: x, color: c}) colours that candle's point.",
+  'A table on the chart: table.row("Won", won), table.columns("Long", "Short"), optional band=[lo, hi] on table.row to highlight a price zone on hover, and table.place(...) for corner/size. Cell colour: {value: x, color: theme.up}.',
   "A script draws in a row of its own under the map, or on the map, where plots on the default price scale (priceScaleId right) stand at their prices and the others on scales of their own; the Draw setting in its panel chooses. $price.color colours the map's candles.",
   'A candle whose flow is known neither from the recording nor from Binance\'s own candles, or whose liquidations were not recorded (no candle reports them), reads NaN: the functions skip it (they do not take it as 0) and a plot draws nothing there. Use nz(x) where 0 is meant.',
   'Each call of a function with a history (sma, ema, cum, ...) keeps its own: call them at fixed places, not in a loop over windows (a loop would share one).',
@@ -186,7 +192,7 @@ export const ERRORS: readonly { code: string; wrong?: string; right?: string; sh
 ];
 
 /** The warnings, which do not stop a script. */
-export const WARNINGS: readonly string[] = ['no-counts', 'unknown-reference', 'unsupported-member', 'no-plots', 'no-markets', 'unset-option', 'unread-source', 'liquidations-cut', 'long-window'];
+export const WARNINGS: readonly string[] = ['no-counts', 'unknown-reference', 'unsupported-member', 'no-plots', 'no-markets', 'unset-option', 'unread-source', 'liquidations-cut', 'long-window', 'table-argument', 'table-place', 'table-cut'];
 
 /** What an error or a warning says, in English, as the panel says it (X standing for the name or the text it is about). */
 export const errorSentence = (code: string, detail = 'X'): string => inEnglish(() => errorText({ code, line: 0, col: 0, detail } as ScriptError));
@@ -214,6 +220,7 @@ export function referenceMarkdown(): string {
   out.push('## Functions with a history', '', 'Each call in the text keeps its own history.', '', '| Call | What it gives |', '|---|---|', ...FUNCTIONS.map(f => `| \`${cell(f.call)}\` | ${cell(f.is)} |`), '');
   out.push('## Plots', '', `Every kind also takes ${PLOT_COMMON}; the style keys of the other kinds do nothing in it.`, '', '| Kind | Calls | Fields of a point | Style it reads | What it draws |', '|---|---|---|---|---|');
   for (const p of PLOT_KINDS) out.push(`| ${p.kind} | ${callsOf(p.kind).map(c => `\`${c}\``).join(', ')} | ${PLOT_FIELDS[p.kind].join(', ')} | ${p.style} | ${cell(p.is)} |`);
+  out.push('', '## A table on the chart', '', 'A script that writes figures rather than drawing them:', '', '```js', TABLE_EXAMPLE, '```');
   out.push('', '## Markets', '', `source(x, exchange=...) takes these exchange names: ${Object.keys(EXCHANGES).join(', ')}. type= is spot or perp; quote= is the quote currency (USDT, USDC, USD, ...). A filter can also be an option: exchange=options.venue.`, '');
   out.push('## Not supported', '', ...NOT_SUPPORTED.map(n => `- ${n}`), '');
   out.push('## Limits', '', `At most ${MAX_SCRIPTS} scripts of ${MAX_SOURCE_CHARS.toLocaleString('en')} characters, ${MAX_PLOTS} plots and ${MAX_SOURCES} different sets of markets a script (the unfiltered one counted); about ${STEPS_PER_CANDLE.toLocaleString('en')} steps a candle; ${FULL_RUN_MS / 1000} s a run from the first candle and ${RUN_MS / 1000} s a live update of the newest candles; arrays of ${MAX_ARRAY.toLocaleString('en')} elements and texts of ${MAX_TEXT.toLocaleString('en')} characters. A run that passes them stops with its line and column.`, '');
@@ -257,7 +264,7 @@ export function referenceData(): Record<string, unknown> {
     exchanges: Object.keys(EXCHANGES), notSupported: NOT_SUPPORTED, limits: LIMITS,
     errors: ERRORS.map(e => ({ code: e.code, message: errorSentence(e.code), when: e.when, ...(e.note ? { note: e.note } : {}), ...(e.shown ?? (e.wrong ? { wrong: e.wrong, right: e.right } : {})) })),
     warnings: WARNINGS.map(code => ({ code, message: warningSentence(code) })),
-    example: EXAMPLE,
+    example: EXAMPLE, tableExample: TABLE_EXAMPLE,
   };
 }
 
@@ -279,10 +286,23 @@ export function llmsText(): string {
     '## The page',
     '',
     `- [Ryuu Terminal](${SITE}): the map. Address parameters: ?coin=ETH (the coin), ?lang=de (the language), ?source=browser (read the exchanges from the browser), ?persist=0 (keep nothing in the browser); #guide opens the guide.`,
-    '- In a browser that offers page tools to agents (WebMCP, document.modelContext), the open page offers: get_page, get_script_language, list_scripts, get_script, read_script, try_script (runs a script once over the chart; saves nothing), propose_script (opens a draft the person saves or drops) and set_timeframe. No tool saves a script, switches one on or reaches anything beyond the page.',
+    '- In a browser that offers page tools to agents (WebMCP, document.modelContext), the open page offers: get_page, get_script_language, list_scripts, get_script, read_script, try_script (runs a script once over the chart; saves nothing), propose_script (opens a draft the person saves or drops), set_timeframe, get_toolbar (reads the desktop top bar arrangement, control catalog, or opt-in local usage summary) and propose_toolbar (previews a bar layout draft live for the person to keep or revert). No tool saves a script or bar layout, switches a feature on or reaches anything beyond the page.',
     '',
   ].join('\n');
 }
+
+/** A script whose table counts what happened: kept names count on every candle, the newest writes them, a column a side. */
+export const TABLE_EXAMPLE = `// How often the next candle went the same way, after a rising and after a falling one.
+var up = $price.close > $price.open, down = $price.close < $price.open
+if (wasUp) { ups = ups + 1; if (up) upsOn = upsOn + 1 }
+if (wasDown) { downs = downs + 1; if (down) downsOn = downsOn + 1 }
+wasUp = up; wasDown = down
+function share(part, all) { return all > 0 ? (100 * part / all).toFixed(0) + "%" : "-" }
+if (renderer.last) {
+  table.columns("After a rise", "After a fall")
+  table.row("Candles", ups, downs)
+  table.row("Went on", {value: share(upsOn, ups), color: theme.up}, {value: share(downsOn, downs), color: theme.down})
+}`;
 
 /** What Copy for AI is given: the script as it stands in the editor, and what the page last found and drew. */
 export interface BundleInput {
@@ -295,6 +315,8 @@ export interface BundleInput {
   warnings: readonly Warning[];
   /** What the last run drew: each plot's title, kind, and its newest values. */
   plots: readonly { title: string; kind: PlotKind; last: readonly number[] }[];
+  /** The table it wrote at the newest candle, where it writes one. */
+  table?: ScriptTable;
   /** The chart it ran on: market, timeframe, candles. */
   chart: { market: string; timeframe: string; candles: number } | null;
 }
@@ -302,7 +324,7 @@ export interface BundleInput {
 const fmt = (v: number): string => !Number.isFinite(v) ? 'NaN' : Math.abs(v) >= 1e6 || (Math.abs(v) < 1e-3 && v !== 0) ? v.toExponential(4) : String(Math.round(v * 1e6) / 1e6);
 
 /** How much of each part Copy for AI carries, so that what it copies stays a size an assistant takes in one paste. */
-export const BUNDLE = { scriptChars: 30_000, lineChars: 400, options: 40, optionChars: 200, notes: 20, plots: 16, nameChars: 80 } as const;
+export const BUNDLE = { scriptChars: 30_000, lineChars: 400, options: 40, optionChars: 200, notes: 20, plots: 16, rows: 12, nameChars: 80 } as const;
 
 /** A text taken from the script (a name, a title, an option, a name quoted in an error) on one line and cut short: it stays one item. */
 export const oneLine = (s: string, max: number = BUNDLE.nameChars): string => {
@@ -384,10 +406,16 @@ export function aiBundle(b: BundleInput): string {
   const more = Math.max(0, errors.length - BUNDLE.notes) + Math.max(0, warnings.length - BUNDLE.notes);
   if (more) out.push(`- and ${more} more`);
   out.push('');
-  if (b.plots.length && b.chart) {
+  const table = b.table;
+  if ((b.plots.length || table) && b.chart) {
     out.push(`## What it last drew (${oneLine(b.chart.market)}, ${oneLine(b.chart.timeframe)} candles, ${b.chart.candles} of them)`, '');
     for (const p of b.plots.slice(0, BUNDLE.plots)) out.push(`- ${quoted(p.title || p.kind)} (${p.kind}): newest ${p.last.map(fmt).join(' / ')}`);
     if (b.plots.length > BUNDLE.plots) out.push(`- and ${b.plots.length - BUNDLE.plots} more plots`);
+    if (table) {
+      out.push(`- its table${table.columns.length ? `, with the columns ${table.columns.map(c => quoted(c)).join(', ')}` : ''}:`);
+      for (const r of table.rows.slice(0, BUNDLE.rows)) out.push(`  - ${r.map(c => quoted(c.text)).join(' | ')}`);
+      if (table.rows.length > BUNDLE.rows) out.push(`  - and ${table.rows.length - BUNDLE.rows} more rows`);
+    }
     out.push('');
   }
   return out.join('\n');

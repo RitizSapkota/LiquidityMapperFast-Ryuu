@@ -18,7 +18,7 @@ const packsDir = path.join(appRoot, 'i18n');
  * and the columns and README of the data downloads (`data/csv.ts`: files read the same in every language).
  */
 // Ryuu Capital: astraeus/ (Astraeus Alerts' feed) is English, like Ryuu's other panels under guide/.
-const SKIPPED = /^(format\.ts|guide\/|astraeus\/|venues\.ts|i18n|boot\.ts|worker\/|wire\.ts|watermark\.ts|theme\.ts$|browser\/feeds|script\/lang\/|agent\/|fps\/report\.ts|run-local\/prompt\.ts|ai-connect\/prompt\.ts|heatmap\/gl\.ts$|data\/csv\.ts)/;
+const SKIPPED = /^(format\.ts|guide\/|astraeus\/|venues\.ts|i18n|boot\.ts|worker\/|wire\.ts|watermark\.ts|theme\.ts$|browser\/feeds|script\/lang\/|agent\/|fps\/report\.ts|run-local\/prompt\.ts|ai-connect\/prompt\.ts|bar\/prompt\.ts|heatmap\/gl\.ts$|data\/csv\.ts)/;
 
 /** Every English text the page asks to have translated (the calls to t() and tn() in the source, the guide's own chrome included). */
 const keysInPage = (): Set<string> => new Set(keysInSource().keys());
@@ -129,9 +129,11 @@ function untranslated(): string[] {
 const ALLOWED = new Set<string>();
 /** Files that hold only such names: the trader groups' nicknames, Ryuu's own, the same in every language. */
 const NAME_FILES = ['trader-names.ts:'];
+/** Words of the scripts' language, the same in every language: the places of table.place. What a person reads of them is said through t(). */
+const SCRIPT_WORDS = / {2}(top|bottom) (left|middle|right)$/;
 
 test('no text a person reads is left outside t() (add a new sentence to the page the way the others are: t(\'...\'))', () => {
-  const left = untranslated().filter(line => !ALLOWED.has(line) && !NAME_FILES.some(file => line.startsWith(file)));
+  const left = untranslated().filter(line => !ALLOWED.has(line) && !NAME_FILES.some(file => line.startsWith(file)) && !SCRIPT_WORDS.test(line));
   assert.deepEqual(left, []);
 });
 

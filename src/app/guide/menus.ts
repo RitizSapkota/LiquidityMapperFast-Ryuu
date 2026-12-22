@@ -67,7 +67,7 @@ export function appsMenu(_store: Store): HTMLElement {
     { title: 'Intelligence', items: [
       app('Screener', 'Every perp: price, change, volume, OI, funding', desk('MON')),
       app('Movers', 'Gainers, losers, most traded, funding extremes', desk('MOV')),
-      app('Calendar', 'Funding, expiries, CME gap, US open', desk('CAL')),
+      app('Calendar', 'Funding, expiries, macro dates, US open', desk('CAL')),
       flag(app('Money Flow', 'Live taker flow between stablecoins and coins', open('flows')), 'flows'),
       flag(app('ETF Flows', 'US spot BTC, ETH, SOL ETF flows: latest session and daily history', open('etf')), 'etf'),
       flag(app('Wallet Cohorts', 'How the biggest Hyperliquid traders are positioned', open('cohorts')), 'cohorts'),

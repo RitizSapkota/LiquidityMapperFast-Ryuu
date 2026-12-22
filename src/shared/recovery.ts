@@ -40,6 +40,8 @@ export interface HistorySource {
   readonly mode: 'forward' | 'back' | 'latest';
   /** Trade ids are whole numbers that rise with time, so a seam can be drawn by id. */
   readonly ordered: boolean;
+  /** The live feed's one row can stand for several of the history's (OKX): a seam says whether it names the first of them (`SeamTrade.exact`). */
+  readonly merged?: true;
   /** The fewest ms between two requests to the venue, well inside its published limit. */
   readonly paceMs: number;
   /** Rows of a full page. */
@@ -58,6 +60,11 @@ export function compareIds(a: string, b: string): number {
   return x.length !== y.length ? x.length - y.length : x < y ? -1 : x > y ? 1 : 0;
 }
 const isWhole = (id: string): boolean => /^\d+$/.test(id);
+/** The id of the first fill of a row that stands for `count` fills with consecutive ids up to `id`; null when the row does not say. */
+export function firstFillId(id: string, count: unknown): string | null {
+  const n = Number(count);
+  return isWhole(id) && count !== undefined && count !== '' && Number.isSafeInteger(n) && n >= 1 && BigInt(id) >= BigInt(n) ? (BigInt(id) - BigInt(n - 1)).toString() : null;
+}
 const nextId = (id: string): string => (BigInt(id) + 1n).toString();
 
 // ---- The venues ---------------------------------------------------------------------------------------------------------------------
@@ -93,7 +100,7 @@ export function historySource(venue: string, listing: Pick<Listing, 'symbol' | '
       const base = `https://www.okx.com/api/v5/market/history-trades?instId=${sym}&limit=100`, contract = venue === 'okx' ? listing.contract ?? 1 : 1;
       return {
         // 20 requests in 2 s.
-        venue, bucket: 'okx-history-trades', mode: 'back', ordered: true, pageRows: 100, paceMs: 150,
+        venue, bucket: 'okx-history-trades', mode: 'back', ordered: true, merged: true, pageRows: 100, paceMs: 150,
         request: c => ({ url: c && 'olderThan' in c ? `${base}&type=1&after=${c.olderThan}` : base }),
         parse: body => { const b = rec(body); return b && b.code === '0' ? rows(b.data, r => trade(r.tradeId, r.side === 'buy' ? 'buy' : r.side === 'sell' ? 'sell' : null, num(r.px), num(r.sz), num(r.ts), unit, contract)) : null; },
       };
@@ -156,8 +163,10 @@ export interface RecoveryResult { job: RecoveryJob; rows: HistoryTrade[]; covere
 /** Whether a row is older than the gap (by id where they rise with time, else by time), or newer than it. */
 const below = (job: RecoveryJob, r: HistoryTrade): boolean => job.before && job.source.ordered && isWhole(r.tradeId) && isWhole(job.before.id) ? compareIds(r.tradeId, job.before.id) <= 0
   : job.before ? r.t < job.before.t || (r.t === job.before.t && r.tradeId === job.before.id) : r.t < job.from;
-const above = (job: RecoveryJob, r: HistoryTrade): boolean => job.after && job.source.ordered && isWhole(r.tradeId) && isWhole(job.after.id) ? compareIds(r.tradeId, job.after.id) >= 0
-  : job.after ? r.t > job.after.t || r.tradeId === job.after.id : r.t >= job.to;
+/** A seam that does not say it is a row's first fill (recorded by an older build, or read from a recorded hour): the row's fills share its time, so nothing from that time on is taken. */
+const inRow = (job: RecoveryJob, r: HistoryTrade): boolean => job.source.merged === true && job.after !== null && !job.after.exact && r.t >= job.after.t;
+const above = (job: RecoveryJob, r: HistoryTrade): boolean => inRow(job, r) || (job.after && job.source.ordered && isWhole(r.tradeId) && isWhole(job.after.id) ? compareIds(r.tradeId, job.after.id) >= 0
+  : job.after ? r.t > job.after.t || r.tradeId === job.after.id : r.t >= job.to);
 
 /** Rows in exchange-time order, ties by id where ids rise with time. */
 export function chronological(list: readonly HistoryTrade[], ordered: boolean): HistoryTrade[] {
@@ -283,6 +292,61 @@ export async function runRecovery(jobs: readonly RecoveryJob[], fetcher: History
   };
   await Promise.all(Array.from({ length: Math.max(1, budget.inflight) }, worker));
   return { results, pages, rows: rowsRead, ms: now() - start, stoppedBy, failed: [...failed] };
+}
+
+// ---- When to recover ----------------------------------------------------------------------------------------------------------------
+
+/**
+ * What the engine recovers on its own (`Engine.autoRecover`): the holes of the last `lookbackMs`, `settleMs` after a market's recording began
+ * or began again (so the markets that come back together are read in one action), an action at most every `restMs` and `perHour` an hour, each
+ * within `RECOVERY_BUDGET`. A hole one action did not finish is asked for again, up to `actions` in all; what is left then stays a hole.
+ */
+export interface AutoRecovery { lookbackMs: number; settleMs: number; restMs: number; actions: number; perHour: number }
+export const AUTO_RECOVERY: Readonly<AutoRecovery> = Object.freeze({ lookbackMs: 30 * MINUTE, settleMs: 4_000, restMs: 65_000, actions: 3, perHour: 20 });
+
+/** When the next automatic action is due, and for which markets. It holds no timer: the engine's loop asks it. */
+export class RecoverySchedule {
+  readonly #waiting = new Map<string, number>();
+  #dueAt = Infinity; #lastAt = -Infinity; readonly #ran: number[] = [];
+  constructor(private readonly rules: AutoRecovery = AUTO_RECOVERY, private readonly random: () => number = Math.random) {}
+
+  /** `id`'s recording began, or began again after a hole: its holes are looked for, with as many actions as a new hole gets. */
+  opened(id: string, now: number): void { this.#want(id, 1, now + this.rules.settleMs * (1 + this.random())); }
+  #want(id: string, action: number, at: number): void {
+    this.#waiting.set(id, action);
+    // The first of several markets sets the time, so one that comes and goes never holds the others up.
+    this.#dueAt = Math.max(Math.min(this.#dueAt, at), this.#lastAt + this.rules.restMs);
+  }
+  /** The markets to recover now, each with the number of its action (none: not yet). */
+  take(now: number): Map<string, number> | null {
+    if (!this.#waiting.size || now < this.#dueAt) return null;
+    while (this.#ran.length && now - this.#ran[0]! >= HOUR) this.#ran.shift();
+    if (this.#ran.length >= this.rules.perHour) return null;
+    const out = new Map(this.#waiting);
+    this.#waiting.clear(); this.#dueAt = Infinity; this.#lastAt = now; this.#ran.push(now);
+    return out;
+  }
+  /** An action ended: `asked` nothing (no hole) costs nothing; the markets in `left` still have holes worth another try. */
+  done(taken: ReadonlyMap<string, number>, asked: boolean, left: readonly string[], now: number): void {
+    if (!asked) { this.#ran.pop(); this.#lastAt = -Infinity; return; }
+    for (const id of left) { const n = taken.get(id) ?? 1; if (n < this.rules.actions && !this.#waiting.has(id)) this.#want(id, n + 1, now + this.rules.restMs); }
+  }
+}
+
+/**
+ * The holes of a market after a restart, without the parts that hold trades already. The ids of trades recorded before the start are not known
+ * any more, so one of them read back would count twice: `heldTo` is the time of the newest trade held from before (0: none). A hole that ends
+ * by then belongs to the earlier session, which had its own tries at it. One that reaches past it begins after its last held trade: at once
+ * where that trade is the one the stretch before the hole ends with, else (trades taken while no stretch was open) at `heldTo`.
+ */
+export function holesSince(gaps: readonly CoverGap[], heldTo: number, sessionFrom: number): CoverGap[] {
+  return gaps.flatMap(g => {
+    if (g.from >= sessionFrom || heldTo <= 0) return [g];
+    if (g.to <= heldTo) return [];
+    if (g.before ? heldTo < g.before.t + 1_000 : heldTo < g.from) return [g];
+    const from = Math.max(g.from, heldTo + 1);
+    return g.to > from ? [{ from, to: g.to, before: null, after: g.after }] : [];
+  });
 }
 
 // ---- Planning -----------------------------------------------------------------------------------------------------------------------

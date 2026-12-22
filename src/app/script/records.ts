@@ -3,13 +3,16 @@
  * back. Nothing here runs a script. A file can come from anywhere, so every field is read again (`readScripts`), as an imported layout is.
  */
 
+import { readSpot } from './table-place.ts';
 import { SCRIPT_API, type OptionValue, type ScriptRecord } from './types.ts';
 export { SCRIPT_API, type OptionValue, type ScriptRecord };
 
 /** Where the scripts are kept in this browser. */
 export const SCRIPTS_KEY = 'hlm-scripts-v1';
 /** The marker and version of a scripts file written by Export. */
-export const FILE_FORMAT = 'liquiditymapperfast-scripts', FILE_VERSION = 1;
+export const FILE_FORMAT = 'ryuu-scripts', FILE_VERSION = 1;
+/** The marker of the files written before 2026-12-21, still read. */
+const OLD_FILE_FORMAT = 'liquiditymapperfast-scripts';
 export const MAX_SCRIPTS = 20, MAX_NAME = 40, MAX_SOURCE_CHARS = 60_000, MAX_FILE_CHARS = 2_000_000;
 /** The tallest and the shortest a script's row in the pane may be (px), and where it starts. */
 export const ROW_MIN = 40, ROW_MAX = 600, ROW_DEFAULT = 110;
@@ -66,7 +69,8 @@ export function readScript(raw: unknown): ScriptRecord | null {
   const id = typeof r.id === 'string' && ID_RE.test(r.id) ? r.id : newId(name);
   const api = typeof r.api === 'number' && Number.isInteger(r.api) && r.api >= 1 ? Math.min(r.api, 999) : SCRIPT_API;
   const height = typeof r.height === 'number' && Number.isFinite(r.height) ? Math.max(ROW_MIN, Math.min(ROW_MAX, Math.round(r.height))) : ROW_DEFAULT;
-  return { id, name, source: r.source.replace(/\r\n?/g, '\n'), options: readOptions(r.options), on: r.on !== false, ...(r.hidden === true ? { hidden: true } : {}), api, height, place: r.place === 'map' ? 'map' : 'pane' };
+  const spot = readSpot(r.spot);
+  return { id, name, source: r.source.replace(/\r\n?/g, '\n'), options: readOptions(r.options), on: r.on !== false, ...(r.hidden === true ? { hidden: true } : {}), ...(r.folded === true ? { folded: true } : {}), ...(spot ? { spot } : {}), api, height, place: r.place === 'map' ? 'map' : 'pane' };
 }
 
 /** Scripts from storage or a file: the valid ones, at most `MAX_SCRIPTS`, one per id (the later one wins). */
@@ -132,7 +136,7 @@ export function importText(text: string, fallbackName: string): { scripts: Scrip
     let raw: unknown;
     try { raw = JSON.parse(trimmed); } catch { raw = undefined; }
     if (raw !== undefined) {
-      const own = raw && typeof raw === 'object' && (raw as { format?: unknown }).format === FILE_FORMAT;
+      const own = raw && typeof raw === 'object' && [FILE_FORMAT, OLD_FILE_FORMAT].includes((raw as { format?: unknown }).format as string);
       // A scripts file of a later version may mean things this page reads otherwise: refused, not read as this version.
       if (own) { const v = (raw as { version?: unknown }).version; if (typeof v !== 'number' || v > FILE_VERSION) return { error: 'newer' }; }
       const scripts = own ? readScripts((raw as { scripts?: unknown }).scripts) : indicatorsIn(raw);

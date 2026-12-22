@@ -4,7 +4,7 @@
 // file and what is wrong in it: a list that is published half translated is worse than none.
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Plugin } from 'vite';
+import { loadEnv, type Plugin } from 'vite';
 import { LANGUAGES } from '../src/app/i18n.ts';
 import { KINDS, NEWS_VERSION, TEXT_MAX, builtInIds, dayOf, isKind, isRecord, newestFirst, type NewsSource } from '../src/app/news/news.ts';
 
@@ -54,6 +54,12 @@ export function readEntries(dir: string): NewsSource[] {
   return entries;
 }
 
+/**
+ * The entries a build shows. Ryuu (2026-12-21): what only Plus members have is left out of a build that does not read the Plus layers
+ * (`VITE_RYUU_PLUS_DATA`, src/app/ryuu.ts): its members could open none of it. The entry files stay, for the day the switch goes on.
+ */
+export const shownEntries = (entries: readonly NewsSource[], plusData: boolean): NewsSource[] => entries.filter(entry => plusData || !entry.plus);
+
 /** The files to serve: their paths from the site's root, and what is in them. */
 export const newsFilesOf = (entries: readonly NewsSource[]): Map<string, string> => new Map(CODES.map(code => [`news/${code}.json`, newsFile(entries, code)]));
 
@@ -63,11 +69,17 @@ export const newsFilesOf = (entries: readonly NewsSource[]): Map<string, string>
  * newest; nothing else in the build names them (no preload), and the page has no service worker that could hold them back.
  */
 export function newsFiles(dir: string): Plugin {
+  let plusData = false;
+  const shown = (): NewsSource[] => shownEntries(readEntries(dir), plusData);
   return {
     name: 'lmf-news-files',
-    config: () => ({ define: { __NEWS_IDS__: JSON.stringify(builtInIds(readEntries(dir)).join(' ')) } }),
+    config: (config, env) => {
+      const from = config?.envDir === false ? process.env : loadEnv(env?.mode ?? 'production', path.resolve(config?.root ?? '.', config?.envDir || '.'), 'VITE_');
+      plusData = String(from.VITE_RYUU_PLUS_DATA ?? 'false').toLowerCase() === 'true';
+      return { define: { __NEWS_IDS__: JSON.stringify(builtInIds(shown()).join(' ')) } };
+    },
     generateBundle() {
-      for (const [fileName, source] of newsFilesOf(readEntries(dir))) this.emitFile({ type: 'asset', fileName, source });
+      for (const [fileName, source] of newsFilesOf(shown())) this.emitFile({ type: 'asset', fileName, source });
     },
     configureServer(server) {
       // Read again at each question, so an entry being written shows at once (the ids built in are those of the server's start).
@@ -75,7 +87,7 @@ export function newsFiles(dir: string): Plugin {
         const name = /^\/(news\/[a-z]{2}\.json)(?:\?|$)/.exec(req.url ?? '')?.[1];
         if (name === undefined) { next(); return; }
         try {
-          const source = newsFilesOf(readEntries(dir)).get(name);
+          const source = newsFilesOf(shown()).get(name);
           if (source === undefined) { res.statusCode = 404; res.end(); return; }
           res.setHeader('content-type', 'application/json; charset=utf-8'); res.setHeader('cache-control', 'no-cache'); res.end(source);
         } catch (error) { next(error); }

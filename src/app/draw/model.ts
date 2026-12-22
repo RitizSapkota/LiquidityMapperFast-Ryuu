@@ -282,7 +282,9 @@ export function capReached(doc: DrawDoc, coin: string, adding = 1): 'coin' | 'to
 }
 
 /** The file drawings are written to and read back from. */
-export const DRAW_FILE_FORMAT = 'liquiditymapperfast-drawings';
+export const DRAW_FILE_FORMAT = 'ryuu-drawings';
+/** The marker of the files written before 2026-12-21, still read. */
+const OLD_DRAW_FILE_FORMAT = 'liquiditymapperfast-drawings';
 export const MAX_IMPORT_CHARS = 4 * 1_048_576;
 
 /**
@@ -294,7 +296,7 @@ export function importInto(doc: DrawDoc, text: string, now: number = Date.now())
   let raw: unknown;
   try { raw = JSON.parse(text); } catch { return { doc, added: 0, skipped: 0, error: 'format' }; }
   const file = raw as { format?: unknown; version?: unknown } | null;
-  if (!file || typeof file !== 'object' || file.format !== DRAW_FILE_FORMAT) return { doc, added: 0, skipped: 0, error: 'format' };
+  if (!file || typeof file !== 'object' || (file.format !== DRAW_FILE_FORMAT && file.format !== OLD_DRAW_FILE_FORMAT)) return { doc, added: 0, skipped: 0, error: 'format' };
   const read = readDoc(raw);
   if (!read) return { doc, added: 0, skipped: 0, error: 'version' };
   const coins: Record<string, Drawing[]> = Object.fromEntries(Object.entries(doc.coins).map(([c, list]) => [c, [...list]]));

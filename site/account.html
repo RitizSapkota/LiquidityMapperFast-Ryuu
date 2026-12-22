@@ -19,6 +19,7 @@
     .si h1 { font: 700 30px/1.1 var(--font-display); margin: 12px 0 10px; }
     .si input { width: 100%; box-sizing: border-box; font: inherit; padding: 11px 13px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--text); margin: 12px 0; }
     .si .msg { min-height: 1.4em; }
+    .si [hidden] { display: none !important; }
   </style>
 </head>
 <body data-member-bar>
@@ -50,6 +51,7 @@
       <p class="fine">Use 10 or more characters, mixing letters with numbers or symbols. A password manager can make one for you.</p>
       </div>
       <button class="btn btn-primary" type="submit" id="go">Save</button>
+      <button class="btn btn-primary" type="button" id="confirm" hidden>Email me the link</button>
       <p class="fine msg" id="msg" role="status"></p>
       <p class="fine"><a href="members.html">Back to the member area</a> · <a href="/api/signout">Sign out</a></p>
     </form>
@@ -79,13 +81,33 @@
         if (a.review) { intro.textContent = 'This is a read-only review session: names and passwords cannot be changed here.'; nameIn.value = 'Reviewer'; lock(); return; }
         if (!a.passwords) { intro.textContent = 'Accounts are being switched on. Until then, sign in with an emailed link.'; lock(); return; }
         document.getElementById('email').value = a.email || '';
+        // 2026-12-21: this membership was paid with an email that already has an account: an emailed link shows it is theirs, and joins them.
+        if (a.confirm) {
+          document.getElementById('title').textContent = 'Is this your email?';
+          intro.textContent = a.email + ' already has a Ryuu Capital account. Open the link we email you and this membership joins it, with your saved work. Until then your membership works as normal.';
+          document.querySelectorAll('#pw-block, #dname, #name-hint, label[for=dname], #go').forEach(function (x) { x.hidden = true; });
+          var cb = document.getElementById('confirm'); cb.hidden = false;
+          cb.onclick = function () {
+            cb.disabled = true; say('Sending…');
+            fetch('/api/signin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: a.email }) }).then(function (r) { return r.json(); })
+              .then(function (j) { say(j.ok ? 'Sent to ' + a.email + '. The link works for 20 minutes, once.' : j.error || 'Please try again.', j.ok ? 'ok' : 'err'); cb.disabled = !!j.ok; })
+              .catch(function () { say('Could not reach the server. Check your connection.', 'err'); cb.disabled = false; });
+          };
+          return;
+        }
         nameIn.value = a.displayName || '';
         var first = q.get('first') || !a.hasPassword;
         if (q.get('first') && a.hasPassword && next && !q.get('reset')) { location.replace(next); return; }
         document.getElementById('title').textContent = q.get('reset') ? 'Choose a new password' : first ? 'Set up your account' : 'Your account';
         document.getElementById('pass-lbl').textContent = a.hasPassword ? 'New password (leave empty to keep yours)' : 'Choose a password';
         go.textContent = first ? 'Save and continue' : 'Save';
-        if (q.get('reset')) { intro.textContent = 'Signed in as ' + (a.email || 'you') + '. Choose a new password below; your old one stops working once you save.'; return; }
+        if (q.get('reset')) { intro.textContent = 'Signed in as ' + (a.email || 'you') + '. Choose a new password below; your old one stops working once you save, and your other devices are signed out.'; return; }
+        // The first emailed link ends a password set before it (functions/_lib/member.js, confirmedAccount).
+        if (q.get('new') && !a.hasPassword) {
+          document.getElementById('title').textContent = 'Choose a new password';
+          intro.textContent = 'Your email is now confirmed. To keep your account safe, the password set before this no longer works and other devices are signed out. Choose a new one below.';
+          return;
+        }
         intro.textContent = first ? 'Welcome in. Tell us what to call you, then set a password so next time you can sign in with ' + (a.email || 'your email') + ' and this password.'
           : 'Signed in as ' + (a.email || 'your email') + '. Change your name or your password.';
         if (first && !a.displayName) nameIn.focus();

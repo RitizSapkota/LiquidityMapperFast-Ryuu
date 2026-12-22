@@ -1,3 +1,4 @@
+import { storedAs } from '../ryuu-extras.ts';
 import { readDoc, type DrawDoc } from './model.ts';
 
 /**
@@ -26,7 +27,7 @@ export function browserStore(storage: Storage | null = safeStorage()): DrawStore
     save(doc) {
       try { storage?.setItem(DRAW_KEY, JSON.stringify(doc)); return storage !== null; } catch { return false; }
     },
-    onOtherTab(listener) { window.addEventListener('storage', e => { if (e.key === DRAW_KEY) listener(); }); },
+    onOtherTab(listener) { window.addEventListener('storage', e => { if (e.key === storedAs(DRAW_KEY)) listener(); }); },
   };
 }
 

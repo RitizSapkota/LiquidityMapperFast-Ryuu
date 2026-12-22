@@ -10,10 +10,10 @@ import { DEFAULT_FROM } from './site.js';
 
 /** Who the link signs in as: free access granted here, else an active Stripe membership; null when the person has no access. */
 async function claimFor(env, d, email) {
-  const u = await d.prepare('SELECT id, access, until, paused FROM users WHERE email = ?').bind(email).first();
+  const u = await d.prepare('SELECT id, access, until, paused, customer FROM users WHERE email = ?').bind(email).first();
   if (u?.paused) return null;
   if (grantCurrent(u)) return { g: u.id };
-  if (env.STRIPE_SECRET_KEY) { const m = await activeByEmail(env, email).catch(() => null); if (m) return { c: m.customer, s: m.subscription }; }
+  if (env.STRIPE_SECRET_KEY) { const m = await activeByEmail(env, email, u?.customer || '').catch(() => null); if (m) return { c: m.customer, s: m.subscription }; }
   return null;
 }
 

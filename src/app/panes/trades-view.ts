@@ -1,3 +1,4 @@
+import { delayed, replayView } from '../replay/clock.ts';
 import { el } from '../dom.ts';
 import { t, tn } from '../i18n.ts';
 import { clock, clockSeconds, usd as fmtUsd } from '../format.ts';
@@ -77,6 +78,8 @@ export class TradesView {
   #floor = el('select', { class: 'trades-floor', ariaLabel: t('Smallest order') });
   #pinBtn = el('button', { type: 'button', class: 'trades-pin', textContent: '◆', ariaLabel: t('Pin recent liquidations'), tip: t('Pin recent liquidations above the Tape') });
   #status = el('span', { class: 'trades-status' });
+  /** Over every view while a replay runs: the Tape shows orders as they come in now, never the moment replayed. */
+  #liveNote = el('div', { class: 'trades-live', role: 'status', hidden: true, textContent: t('Not the replay: these are live orders.') });
   #body = el('div', { class: 'trades-body' });
   #inspector = el('div', { class: 'trades-inspector', hidden: true, role: 'region', ariaLabel: t('Block details') });
   readonly liqStrip: LiqStrip;
@@ -138,7 +141,7 @@ export class TradesView {
     this.liqStrip = new LiqStrip(store);
     this.#bar.append(this.#mode, this.#unit, this.#floor, this.#pinBtn, this.#status);
     this.#body.append(this.blocks.root, this.orders.root, this.#inspector);
-    this.root.append(this.#bar, this.liqStrip.root, this.#body);
+    this.root.append(this.#bar, this.#liveNote, this.liqStrip.root, this.#body);
     // A mouse over the list or the details beside it holds the blocks; leaving both lets them go (a finger's hold is the sheet's or the key's).
     this.#body.addEventListener('pointerenter', e => { if (e.pointerType !== 'touch') this.blocks.pointerWithin(true); });
     this.#body.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') this.blocks.pointerWithin(false); });
@@ -200,7 +203,8 @@ export class TradesView {
   }
 
   dispose(): void { window.clearTimeout(this.#jobTimer); window.clearTimeout(this.#fillTimer); window.clearInterval(this.#tick); this.orders.dispose(); this.liqStrip.dispose(); }
-  #unitNow(): number { return this.store.state.trades.unit; }
+  /** The free chart has only the order list, which says why it is empty: the blocks count live orders as well. */
+  #unitNow(): number { return delayed() ? 0 : this.store.state.trades.unit; }
   #set(change: Partial<TradesSettings>): void { this.store.set({ trades: { ...this.store.state.trades, ...change } }); }
 
   setShown(shown: boolean): void {
@@ -230,7 +234,7 @@ export class TradesView {
     // calls only this one then (the rows would keep the old zone's times, the old whale's sizes).
     this.blocks.whale = this.#whale(); this.orders.redraw(); this.blocks.redrawAll(); this.#inspected = '';
     this.#syncMenus();
-    const s = this.store.state.trades, unit = s.unit, blocksOn = unit > 0;
+    const s = this.store.state.trades, unit = this.#unitNow(), blocksOn = unit > 0;
     this.liqStrip.setShown(this.#shown && s.pinLiq && s.mode !== 'liquidations');
     this.blocks.root.hidden = !blocksOn; this.orders.root.hidden = blocksOn;
     this.blocks.setShown(this.#shown && blocksOn); this.orders.setShown(this.#shown && !blocksOn);
@@ -244,7 +248,7 @@ export class TradesView {
     this.#layout(); this.#syncStatus(); this.invalidate();
   }
   /** Something the rows are drawn with changed (the whale size, the time zone, a replay): drawn again as they stand. */
-  redraw(): void { this.#syncMenus(); this.blocks.whale = this.#whale(); this.orders.redraw(); this.blocks.redrawAll(); this.liqStrip.refresh(true); this.#inspected = ''; this.#inspect(); }
+  redraw(): void { this.#syncMenus(); this.#syncStatus(); this.blocks.whale = this.#whale(); this.orders.redraw(); this.blocks.redrawAll(); this.liqStrip.refresh(true); this.#inspected = ''; this.#inspect(); }
 
   /** New liquidations arrived or finished loading: refresh blocks, order list, pinned strip and inspector. */
   liquidationsChanged(): void {
@@ -591,6 +595,8 @@ export class TradesView {
     if (wide) this.#inspect();
   }
   #syncStatus(): void {
+    const past = (replayView()?.from ?? 0) > 0;
+    if (this.#liveNote.hidden === past) this.#liveNote.hidden = !past;
     const unit = this.#unitNow(), s = this.store.state.trades, liqMode = s.mode === 'liquidations';
     // With the Spot or Perp filter on, the status names the kind first (a phone's filter is in Settings, out of sight).
     const scope = this.#counted().scope, kind = scope === 'all' ? '' : scope === 'spot' ? t('Spot') : t('Perp');

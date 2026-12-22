@@ -1,4 +1,4 @@
-import type { VenueStatus } from '../shared/engine.ts';
+import type { FeedTimes, VenueStatus } from '../shared/engine.ts';
 import type { FlowFrame } from '../shared/flow.ts';
 import { checkTape } from '../shared/tape.ts';
 import { TIMEFRAMES } from '../shared/series.ts';
@@ -15,8 +15,8 @@ import { parseAbsorptionAnswer, parseAbsorptionLive, parseAbsorptionProfile, typ
 import { parseCoverage, type CoverageAnswer, type CoverageMetric } from '../shared/coverage.ts';
 import type { RecoveryReport, RecoveryRequest } from '../shared/engine.ts';
 import type { FeedsIn, FeedsOut, RpcCall, RpcResult } from './browser/protocol.ts';
-import { printsOfOnly, type Print, type PrintsOf } from './prints.ts';
-import type { BootstrapState, DataSource, FootprintResponse, LiveHandlers, SavingState, TickMessage, VenueCatalog, VenueControl, VenueEntry } from './source.ts';
+import { printsOfOnly, type Print, type PrintSlice, type PrintsOf } from './prints.ts';
+import type { BootstrapState, DataSource, FlowReach, FootprintResponse, LiveHandlers, SavingState, TickMessage, VenueCatalog, VenueControl, VenueEntry } from './source.ts';
 import type { ColumnsFrame, LevelsFrame } from './wire.ts';
 import type { CandleRow, OiBar } from './store.ts';
 import { t } from './i18n.ts';
@@ -79,14 +79,17 @@ function detailText(detail: string): string {
 
 function statusText(venue: VenueStatus): string {
   switch (venue.state) {
-    case 'live': return venue.detail ? t('live — {detail}', { detail: detailText(venue.detail) }) : t('live');
+    case 'live': {
+      const said = [...(venue.detail ? [detailText(venue.detail)] : []), ...(venue.trades === 'reconnecting' ? [t('trades reconnecting')] : [])];
+      return said.length ? t('live — {detail}', { detail: said.join(', ') }) : t('live');
+    }
     case 'connecting': return t('connecting…');
     case 'off': return t('off');
     case 'blocked': return BLOCKED_TEXT;
     case 'error': return venue.detail || t('connection failed');
   }
 }
-export const toEntry = (venue: VenueStatus): VenueEntry => ({ id: venue.id, name: venue.name, supported: venue.listed, recommended: venue.recommended, selected: venue.selected, status: venue.listed ? statusText(venue) : t('does not list this coin'), state: venue.state });
+export const toEntry = (venue: VenueStatus): VenueEntry => ({ id: venue.id, name: venue.name, supported: venue.listed, recommended: venue.recommended, selected: venue.selected, status: venue.listed ? statusText(venue) : t('does not list this coin'), state: venue.state, ...(venue.trades ? { trades: venue.trades } : {}) });
 
 /**
  * The exchanges straight from this browser: the engine runs in a worker (`browser/feeds.worker.ts`) and this class is the page's side of
@@ -107,6 +110,7 @@ export class BrowserSource implements DataSource, VenueControl {
   #statusKnown: Promise<void>;
   #levels: LevelsFrame | null = null;
   #tick: TickMessage | null = null;
+  #feeds: FeedTimes[] | null = null;
   #waited = false;
   /** The minute a quick start (`bootstrap`) said the recording begins, for every market that has not said so of its own yet. */
   #since = 0;
@@ -136,6 +140,13 @@ export class BrowserSource implements DataSource, VenueControl {
    * (`previewing`).
    */
   #previewed = false;
+  /** Whether the worker can extend flow on demand (history enabled and opened on fewer than a day), hours covered, and live loading state. */
+  readonly #flowExtendable: boolean;
+  #flowCoveredHours: number;
+  #flowAskedHours = 0;
+  #flowLoading = false;
+  #flowFrom: number | null = null;
+  readonly #flowWatchers = new Set<(reach: FlowReach) => void>();
 
   /**
    * `historyHours`: how many of the recorded history's latest hours the worker reads on opening, a day by default; `memory`: the device's
@@ -144,6 +155,8 @@ export class BrowserSource implements DataSource, VenueControl {
   constructor(worker: Worker, { persist = true, coin = BTC, tier = 0, historyHours = DAY_HOURS, memory = 'desktop' }: { persist?: boolean; coin?: Coin; tier?: number; historyHours?: number; memory?: MemoryClass } = {}) {
     this.#coin = coin;
     const history = historyUrl(coin.coin);
+    this.#flowExtendable = persist && Boolean(history) && historyHours > 0 && historyHours < DAY_HOURS;
+    this.#flowCoveredHours = history && historyHours > 0 ? Math.min(DAY_HOURS, historyHours) : 0;
     if (history) this.#archive = new ArchiveClient(history);
     this.#longShort = new LongShortCache(webGet, true, undefined, undefined, undefined, undefined, undefined, persist ? new IdbLsStore() : null);
     this.#worker = worker;
@@ -155,6 +168,7 @@ export class BrowserSource implements DataSource, VenueControl {
     this.#fail = error => {
       if (this.#failure) return;
       this.#failure = error; failReady(error); failKnown(error); this.#rejectCalls(error);
+      if (this.#flowLoading) { this.#flowLoading = false; this.#flowAskedHours = this.#flowCoveredHours; this.#notifyFlowReach(); }
     };
     worker.onmessage = (event: MessageEvent<FeedsOut>) => {
       const message = event.data;
@@ -173,6 +187,15 @@ export class BrowserSource implements DataSource, VenueControl {
           if (message.tiles) this.#archive?.setInfo(message.tiles);
           if (message.to > message.from) this.#handlers?.onLate?.(message.from, message.to);
           break;
+        case 'flowExtended':
+          if (message.from > 0 && Number.isFinite(message.from)) this.#flowFrom = this.#flowFrom === null ? message.from : Math.min(this.#flowFrom, message.from);
+          if (message.ok) this.#flowCoveredHours = Math.max(this.#flowCoveredHours, message.hours);
+          if (message.hours >= this.#flowAskedHours) {
+            this.#flowLoading = false;
+            if (!message.ok) this.#flowAskedHours = this.#flowCoveredHours;
+          }
+          this.#notifyFlowReach();
+          break;
         case 'depthFrom': this.#depthFrom = message.first; this.#handlers?.onDepthFrom?.(); break;
         case 'failed': this.#fail(new Error(message.error)); break;
         case 'levels': this.#levels = message.frame; this.#handlers?.onLevels(message.frame); break;
@@ -181,6 +204,7 @@ export class BrowserSource implements DataSource, VenueControl {
           this.#tick = { t: 'tick', price: tick.price, instrumentId: tick.instrumentId, asOf: tick.asOf, candles: tick.candles, prices: tick.prices };
           this.#handlers?.onTick(this.#tick); break;
         }
+        case 'feeds': this.#feeds = message.feeds; this.#handlers?.onFeeds?.(message.feeds); break;
         case 'prints': this.#handlers?.onPrints(message.items.map(toWire)); break;
         case 'liquidations': this.#handlers?.onLiquidations?.(message.items.map(liquidationWire)); break;
         case 'flow': this.#handlers?.onFlow?.(message.items); break;
@@ -206,7 +230,10 @@ export class BrowserSource implements DataSource, VenueControl {
       const error = new Error(event.message || t('the browser engine'));
       // A worker that never started will answer nothing; one that did start has only had something throw, and may well go on: what was
       // outstanding is failed either way (it may never be answered), and only the first case closes the door.
-      if (this.#started) this.#rejectCalls(error); else this.#fail(error);
+      if (this.#started) {
+        this.#rejectCalls(error);
+        if (this.#flowLoading) { this.#flowLoading = false; this.#flowAskedHours = this.#flowCoveredHours; this.#notifyFlowReach(); }
+      } else this.#fail(error);
     };
     this.#post({ type: 'init', selected: savedSelection(), known: savedKnown(), persist, coin, tier, database: recordingsName(coin.coin), lock: recorderLockName(coin.coin), history: historyUrl(coin.coin), historyHours, memory });
     // Recordings still queued are written as the page goes away.
@@ -283,6 +310,7 @@ export class BrowserSource implements DataSource, VenueControl {
       handlers.onOpen();
       if (this.#levels) handlers.onLevels(this.#levels);
       if (this.#tick) handlers.onTick(this.#tick);
+      if (this.#feeds) handlers.onFeeds?.(this.#feeds);
       if (this.#historyIn) handlers.onHistory?.();
     });
     return { close: () => { if (this.#handlers === handlers) this.#handlers = null; }, tape: on => { this.#tapeOn = on; } };
@@ -307,6 +335,10 @@ export class BrowserSource implements DataSource, VenueControl {
   async prints(from: number, to: number, minUsd?: number): Promise<Print[]> { return this.#call({ method: 'prints', from, to, ...(minUsd !== undefined ? { minUsd } : {}) }); }
   async printsOf(from: number, to: number, minUsd: number, only: PrintsOnly): Promise<PrintsOf> {
     return printsOfOnly(await this.#call({ method: 'prints', from, to, minUsd, only: { max: only.max, ids: [...only.ids] } }), minUsd);
+  }
+  async printsAt(starts: readonly number[], ms: number, minUsd: number): Promise<PrintSlice[]> {
+    const rows = await this.#call({ method: 'printsAt', starts: [...starts], ms, minUsd });
+    return starts.map(t => ({ prints: rows.filter(p => p.t >= t && p.t < t + ms), floor: minUsd }));
   }
   async printSums(ids: string[], from: number, to: number, minUsd: number, stepMs: number): Promise<PrintSumsAnswer> {
     const answer: PrintSumsAnswer | null = await this.#call({ method: 'printSums', ids, from, to, minUsd, stepMs });
@@ -352,6 +384,27 @@ export class BrowserSource implements DataSource, VenueControl {
   /** Whether a view that includes now draws the long history before the page's own depth: when the service's hours carry no book minutes for the coin (ETH, SOL), nothing else fills it. */
   archiveLive(): boolean { return !this.#hourBooks && this.#archive?.first() != null; }
   async flow(ids: string[], from: number, to: number): Promise<FlowFrame> { return this.#call({ method: 'flow', ids, from, to }); }
+  /** Ask the worker to read older flow minutes up to `hours` back (capped at a day); ignored when already covered or history is off. */
+  extendFlow(hours: number): void {
+    if (!this.#flowExtendable || this.#failure || (this.#openedAt > 0 && !this.persisted)) return;
+    if (!Number.isFinite(hours) || !(hours > 0)) return;
+    const want = Math.min(DAY_HOURS, Math.ceil(hours));
+    if (want <= this.#flowCoveredHours || want <= this.#flowAskedHours) return;
+    this.#flowAskedHours = want;
+    const changed = !this.#flowLoading;
+    this.#flowLoading = true;
+    if (changed) this.#notifyFlowReach();
+    this.#post({ type: 'extendFlow', hours: want });
+  }
+  flowReach(): FlowReach { return { loading: this.#flowLoading, from: this.#flowFrom }; }
+  onFlowReach(listener: (reach: FlowReach) => void): () => void {
+    this.#flowWatchers.add(listener);
+    return () => { this.#flowWatchers.delete(listener); };
+  }
+  #notifyFlowReach(): void {
+    const reach = this.flowReach();
+    for (const listener of this.#flowWatchers) listener(reach);
+  }
   async absorption(ids: string[], mins: number[], from: number, to: number, limit: number, since: number): Promise<AbsorptionAnswer> {
     const answer = parseAbsorptionAnswer(await this.#call({ method: 'absorption', ids, mins, from, to, limit, since }), ids);
     if (!answer) throw new Error('the browser engine answered the absorption question with something else');

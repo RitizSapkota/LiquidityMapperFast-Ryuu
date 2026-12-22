@@ -12,8 +12,8 @@ import { flowBadge } from './flow-align.ts';
  * to reload the page), a live tape of the busiest markets and a UTC clock. The screens open over the chart:
  *   MON  market monitor: every Hyperliquid perp with last, 24h change, 24h volume, open interest and funding (sortable, click a row to open it).
  *   MOV  movers: top gainers, losers, the busiest, and the funding extremes.
- *   CAL  the crypto calendar worked out from the venues' own rules: funding times, Deribit expiries, CME month-end expiry, the CME weekend
- *        close and reopen, and the US cash open. Macro releases come from NEWS (MACRO); nothing here is guessed.
+ *   CAL  the crypto calendar worked out from the venues' own rules: funding times, Deribit expiries, CME month-end expiry, CME's
+ *        Saturday maintenance break, and the US cash open. Macro releases come from NEWS (MACRO); nothing here is guessed.
  * One Hyperliquid read (`metaAndAssetCtxs`, every market at once) feeds the tape and the screens, every 15 s, only while one is showing.
  * Directive 12 §2.1 (2026-12-07): the strip is also the desk's status line: the benchmark tickers BTC, ETH, HYPE and SOL pinned before the
  * tape, how many of the chosen venues are live (`11/11 LIVE`, from the same count as the status bar), and the world clocks UTC, NYC, LDN, TYO.
@@ -122,9 +122,10 @@ export function calendar(now: number, days = 14): DeskEvent[] {
       const monthly = d === lastFriday(y, m), quarterly = monthly && m % 3 === 2;
       add(t + 8 * H, quarterly ? 'Options expiry: quarterly' : monthly ? 'Options expiry: monthly' : 'Options expiry: weekly', 'Deribit');
       if (monthly) add(zoned(y, m, d, 16, 0, 'Europe/London'), 'Bitcoin & Ether futures: monthly expiry', 'CME');
-      add(zoned(y, m, d, 16, 0, 'America/Chicago'), 'Crypto futures close for the weekend', 'CME');
     }
-    if (wd === 0) add(zoned(y, m, d, 17, 0, 'America/Chicago'), 'Crypto futures reopen (weekend gap)', 'CME');
+    // CME's crypto futures trade 24/7 since 2026 (cmegroup.com/markets/trade-24-7, read 21 Dec 2026): no weekend close and no weekend gap, only
+    // a maintenance break on Saturday, 2:00 to 4:00 a.m. Chicago (the two minutes on weekdays are left out).
+    if (wd === 6) add(zoned(y, m, d, 2, 0, 'America/Chicago'), 'Crypto futures maintenance break (2 hours)', 'CME');
     if (wd >= 1 && wd <= 5) add(zoned(y, m, d, 9, 30, 'America/New_York'), 'US cash equities open', 'NYSE · Nasdaq');
   }
   return out.sort((a, b) => a.at - b.at);
@@ -306,7 +307,7 @@ function buildScreen(): HTMLElement {
 const ABOUT: Record<DeskScreen, string> = {
   MON: 'Screener: every perpetual on the exchange chosen on the right, with price, 24 h change, volume, open interest and funding. Sort by any column, set filters or a preset, or type what you want in plain English (ASK) to find the markets that match. Click a row to open its chart.',
   MOV: 'Movers: the biggest gainers and losers, the most traded markets, and where funding is most one-sided (a crowded side), over the last 24 hours on the exchange chosen. Click a market to open its chart.',
-  CAL: 'Calendar: the times that move crypto, with a countdown: Fed decisions, US CPI and jobs reports, funding payments, options and futures expiries, the CME weekend gap and the US stock market open.',
+  CAL: 'Calendar: the times that move crypto, with a countdown: Fed decisions, US CPI and jobs reports, funding payments, options and futures expiries, CME\'s Saturday maintenance break and the US stock market open.',
 };
 function head(): HTMLElement {
   const tab = (w: DeskScreen, label: string): HTMLElement => el('button', { type: 'button', class: `dk-tab${w === showing ? ' on' : ''}`, onclick: () => openScreen(w) }, label);

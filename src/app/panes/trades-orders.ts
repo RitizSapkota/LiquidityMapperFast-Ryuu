@@ -516,7 +516,7 @@ export class OrderList {
     const ctx = this.#ctx, w = this.#w, h = this.#h, p = this.#palette, dpr = this.#dpr;
     const rows = this.#getLiqRows(), replay = replaying(), s = this.store.state.trades;
     const oldest = rows.length ? rows[rows.length - 1]!.t : null;
-    const since = oldest === null ? '' : replay ? t('Not the replay: live liquidations since {time}', { time: clockSeconds(oldest) }) : t('Since {time}', { time: clockSeconds(oldest) });
+    const since = oldest === null ? '' : t('Since {time}', { time: clockSeconds(oldest) });
     if (since !== this.since) { this.since = since; this.onSince(); }
     this.root.classList.toggle('replaying', replay);
     const drawn: Drawn[] = []; this.#drawn = drawn;
@@ -576,19 +576,19 @@ export class OrderList {
   #paint(now = performance.now()): void {
     const ctx = this.#ctx, w = this.#w, h = this.#h, p = this.#palette, dpr = this.#dpr;
     if (!this.#shown || w < 40 || h < 20) return;
-    // The free chart (delayed.ts): the order-by-order tape only ever holds live orders, so it stays for members; the blocks tape replays.
+    // The free chart (delayed.ts): every view of the Tape holds live orders only (the blocks count them too), so it stays for members.
     if (delayed()) {
       if (this.since) { this.since = ''; this.onSince(); }
       this.rows.reset(); this.#drawn = [];
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = p.panel; ctx.fillRect(0, 0, this.#canvas.width / dpr, this.#canvas.height / dpr);
       ctx.fillStyle = p.muted; ctx.font = `12px ${MONO}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      paintCentred(ctx, t('Each order is live, so it is for members. Choose 1 second or longer to see the delayed trades.'), w / 2, Math.min(h / 2, 60), w - 24);
+      paintCentred(ctx, t('The Tape is live, so it is for members.'), w / 2, Math.min(h / 2, 60), w - 24);
       return;
     }
     if (this.#isLiqOnly()) { this.#paintLiqs(); return; }
     const ring = this.#index.ring, replay = replaying();
     const heldFrom = ring && ring.written ? readRecord(ring, ring.first).t : null;
-    const since = heldFrom === null ? '' : replay ? t('Not the replay: live orders since {time}', { time: clockSeconds(heldFrom) }) : t('Since {time}', { time: clockSeconds(heldFrom) });
+    const since = heldFrom === null ? '' : t('Since {time}', { time: clockSeconds(heldFrom) });
     if (since !== this.since) { this.since = since; this.onSince(); }
     this.root.classList.toggle('replaying', replay);
     const drawn: Drawn[] = [];

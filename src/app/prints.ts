@@ -48,6 +48,8 @@ export function wholeFrom(rows: readonly Print[], minUsd: number): number {
 export interface PrintsOf { prints: Print[]; floor: number; final: boolean; wide?: boolean;
   /** The answer it was picked out of, where that was everyone's orders: every one of the stretch from `floor` up, so what another row would get. */
   everyone?: readonly Print[] }
+/** Every order of a short stretch from `floor` dollars up, which is the size asked from but where the recording holds less. */
+export interface PrintSlice { prints: Print[]; floor: number }
 /** The same from a source that was asked for those alone: one as long as an answer can be may lack others as large as its smallest. */
 export function printsOfOnly(prints: Print[], minUsd: number): PrintsOf {
   const floor = wholeFrom(prints, minUsd);
@@ -234,3 +236,21 @@ export function readBubbles(saved: unknown): BubbleSettings {
 
 /** Whether a print is left out by the settings: under the smallest order shown, or on the side that is not. */
 export const bubbleHidden = (p: Print, s: BubbleSettings): boolean => p.usd < scaledUsd(s.minUsd) || (s.side !== 'both' && p.side !== s.side);
+
+/**
+ * How many marks (trade bubbles, liquidations) one candle `px` wide may carry: one on the narrow candles of a long view, one more for every
+ * 12 px, eight at most. The live minutes hold far more recorded orders than the hours before them, and without a cap the largest few hundred
+ * in view all stood on the newest candles and hid them (2026-12-21).
+ */
+export const perCandle = (px: number): number => Math.max(1, Math.min(8, 1 + Math.floor(px / 12)));
+/** The size of a mark on a candle `px` wide: half on the thinnest, full from 32 px on. */
+export const markScale = (px: number): number => Math.max(0.5, Math.min(1, 0.5 + px / 64));
+/** `items` with at most `most` in one candle of `tf` ms, the largest kept, in the order given. */
+export function capPerCandle<T extends { t: number; usd: number }>(items: readonly T[], tf: number, most: number): T[] {
+  const seen = new Map<number, number>(), kept = new Set<T>();
+  for (const p of [...items].sort((a, b) => b.usd - a.usd)) {
+    const c = Math.floor(p.t / tf), n = seen.get(c) ?? 0;
+    if (n < most) { seen.set(c, n + 1); kept.add(p); }
+  }
+  return items.filter(p => kept.has(p));
+}

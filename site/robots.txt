@@ -46,3 +46,5 @@ Disallow: /members
 Disallow: /account
 Disallow: /discord
 Disallow: /review/
+
+Sitemap: https://ryuucapital.xyz/sitemap.xml

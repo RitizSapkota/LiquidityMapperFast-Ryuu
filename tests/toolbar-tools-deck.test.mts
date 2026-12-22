@@ -14,7 +14,7 @@ test('with Plus free the header is one row: News, Theme, Apps and Ryuu, the rest
   assert.equal(PLUS_FREE, true, 'Plus is free: the layout without its button is the one shown');
   assert.match(toolbar, /PLUS_FREE\s*\?\s*deck\('tools', ryuuLegend\(\), \[this\.#news, this\.#themeMenu\(\), appsMenu\(this\.store\), ryuuMenu\(\[this\.#simple, this\.#outlook, this\.#ask, this\.#alertsBtn, this\.#chart2, this\.#install\.root, this\.#shot, this\.#logSetup\], \[this\.#questions, this\.#guide, this\.#author\], unhosted\)\]\)/);
   // The clean chart is a candle icon at the bar's left, and the market filter, the venues and the venue mix one Markets drop-down.
-  assert.match(toolbar, /deck\('market', t\('Market'\), \[\.\.\.\(PLUS_FREE \? \[chartIcon\(t\('Open the clean chart'\)\)\] : \[\]\), this\.#coin, this\.#market\], \[\.\.\.\(PLUS_FREE \? \[this\.#marketsMenu\(\)\] : \[this\.#scope, this\.#venuesButton!\]\)/);
+  assert.match(toolbar, /deck\('market', t\('Market'\), \[\.\.\.\(PLUS_FREE \? \[chartIcon\(t\('Open the clean chart'\)\)\] : \[\]\), this\.#coin, \.\.\.star, this\.#market\], \[\.\.\.\(PLUS_FREE \? \[this\.#marketsMenu\(\)\] : \[this\.#scope, this\.#venuesButton!\]\)/);
   // Order flow, the indicators and Ryuu's overlays are one Indicators drop-down.
   assert.match(toolbar, /\? deck\('chart', t\('Chart'\), \[this\.#indicatorsMenu\(/);
   assert.match(toolbar, /:\s*deck\('tools', ryuuLegend\(this\.#flowBadge\), \[this\.#plus, this\.#questions, this\.#guide\], \[this\.#author, this\.#simple, this\.#chart2, this\.#outlook, this\.#news, this\.#ask, this\.#alertsBtn, this\.#install\.root, this\.#shot, this\.#logSetup, \.\.\.unhosted\]\)/, 'sold: as before');
@@ -37,4 +37,10 @@ test('the Plus layout keeps its own columns, and no rule of the free layout reac
   const scoped = placing.filter(line => !line.startsWith('.toolbar.cockpit .deck-tools .deck-row > button'));
   assert.equal(scoped.length, 8, scoped.join('\n'));
   for (const line of scoped) assert.match(line, /\.deck-tools(:not\(\.deck-tools-plus\)|-plus) /, line);
+});
+
+test('the watchlist star stays beside the coin on a bar the person arranged, while it is arranged and after', () => {
+  const custom = /#buildCustomDecks\(spec: BarSpec[\s\S]*?if \(d\.id === 'time'\)/.exec(fs.readFileSync('src/app/toolbar.ts', 'utf8'))?.[0] ?? '';
+  assert.match(custom, /'bar-market-pair' \}, this\.#coin, \.\.\.star, this\.#market\)/);
+  assert.match(custom, /\[pair\] : \[this\.#coin, \.\.\.star, this\.#market\]/);
 });

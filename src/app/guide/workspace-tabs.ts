@@ -1,6 +1,9 @@
 import { el } from '../dom.ts';
 import { t } from '../i18n.ts';
 import { switchedOff } from './announce.ts';
+import { toast } from '../toast.ts';
+import { RESTORED_KEY, WS_VIEW_KEY } from '../backup.ts';
+import { KEPT_KEY, addKept, packKept, putSlot, readKept, slotValues, unpackKept, type Kept, type KeptWhy } from './workspace-keep.ts';
 import { arrangePanes, cellRects, isLayout, placeInPane, slotPrefix, readNamed, saveNamed, packCharts, chartsOf, dropNamed, cleanWsName, staleSlotKeys, fitLayout, MAX_NAMED, PRESET_KEYS, GRID_LAYOUTS, DESK_LAYOUTS, type GridLayout, type NamedWs, type ChartSettings } from './workspace-grid.ts';
 
 /**
@@ -49,6 +52,8 @@ export const cleanName = (v: unknown): string | undefined => { const n = typeof 
  */
 export interface WsState { tabs: WsTab[]; active: string; grid?: { layout: GridLayout; panes: string[] }; split?: string }
 const KEY = 'ryuu-ws-tabs-v1', TERMINAL: WsTab = { id: 'terminal', kind: 'terminal' }, MAX_TABS = 12;
+/** The most a saved list is read with: two windows' tabs together can pass MAX_TABS, and cutting them there would close tabs unasked. */
+const READ_TABS = MAX_TABS * 2;
 
 /** The saved tabs, cleaned (exported for the tests): the terminal first and once, known apps only, single apps once, an active tab that exists. */
 export function readWs(saved: unknown): WsState {
@@ -57,7 +62,7 @@ export function readWs(saved: unknown): WsState {
   const first = Array.isArray(s.tabs) ? s.tabs.find(t => t && t.id === 'terminal') : undefined, tn = cleanName(first?.name);
   if (tn) tabs[0]!.name = tn;
   for (const t of Array.isArray(s.tabs) ? s.tabs : []) {
-    if (!t || typeof t.id !== 'string' || !(t.kind in APPS) || seen.has(t.id) || tabs.length >= MAX_TABS) continue;
+    if (!t || typeof t.id !== 'string' || !(t.kind in APPS) || seen.has(t.id) || tabs.length >= READ_TABS) continue;
     const info = APPS[t.kind as AppKind];
     if (!info.multi && tabs.some(x => x.kind === t.kind)) continue;
     seen.add(t.id); const name = cleanName(t.name), tab: WsTab = name ? { id: t.id, kind: t.kind, name } : { id: t.id, kind: t.kind };
@@ -92,6 +97,28 @@ export function closeTab(s: WsState, id: string): WsState {
   const tabs = s.tabs.filter(t => t.id !== id), active = s.active === id ? tabs[at - 1]!.id : s.active;
   return readWs({ tabs, active, grid: s.grid ? { layout: s.grid.layout, panes: s.grid.panes.filter(p => p !== id) } : undefined });
 }
+/**
+ * Two windows of the terminal share one tab list (review 2026-12-21: each wrote its whole list over the other's). `base` is the list this
+ * window last read or wrote, `mine` what it shows now, `theirs` what is saved now. A tab either window opened stays, a tab either closed
+ * goes (one missing from `theirs` that `base` had was closed there, and does not come back from here), and a name or an order changed here
+ * is kept, else theirs. The tab on the screen and the layout are this window's own.
+ */
+export function mergeWs(base: WsState, mine: WsState, theirs: WsState): WsState {
+  const was = new Map(base.tabs.map(t => [t.id, t])), now = new Map(theirs.tabs.map(t => [t.id, t])), here = new Set(mine.tabs.map(t => t.id));
+  const kept = mine.tabs.filter(t => now.has(t.id) || !was.has(t.id)).map((t): WsTab => {
+    const o = now.get(t.id), b = was.get(t.id);
+    return o ? { ...o, name: b && t.name === b.name ? o.name : t.name } : t;
+  });
+  const opened = theirs.tabs.filter(t => !here.has(t.id) && !was.has(t.id));
+  const order = (tabs: readonly WsTab[], among: ReadonlySet<string>): string => tabs.filter(t => among.has(t.id)).map(t => t.id).join('|');
+  const both = new Set(mine.tabs.filter(t => was.has(t.id)).map(t => t.id));
+  let tabs = [...kept, ...opened];
+  if (order(mine.tabs, both) === order(base.tabs, both)) {
+    const by = new Map(tabs.map(t => [t.id, t]));
+    tabs = [...theirs.tabs.map(t => by.get(t.id)).filter((t): t is WsTab => !!t), ...tabs.filter(t => !now.has(t.id))];
+  }
+  return readWs({ tabs, active: mine.active, grid: mine.grid });
+}
 /** A tab's label: numbered (`2) Clean Chart`), charts after the first counted (`Clean Chart 2`) (exported for the tests). */
 export function tabLabel(s: WsState, tab: WsTab): string {
   const n = s.tabs.indexOf(tab) + 1;
@@ -114,16 +141,53 @@ let changed: (() => void) | null = null;
 /** 2026-12-20 (owner): a visitor's (the free chart's) tabs and layout are for this visit only; every visit starts from the default. */
 const visitor = (): boolean => document.documentElement.dataset.access === 'delayed';
 function store(key: string, value: unknown): void { if (!visitor()) try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage off */ } }
-function save(): void { store(KEY, state); changed?.(); }
+/** What this window last read from storage or wrote there: the list the next merge is made from (`mergeWs`), and its text. */
+let base: WsState = readWs(null), baseText: string | null = null;
+/** Set when another window restores a backup: this one is about to reload and must write nothing over it. */
+let frozen = false;
+/** When a workspace was last opened (or a copy put back) in any window: the other windows' charts then load afresh. */
+let openedAt = 0;
+const copyOf = (s: WsState): WsState => ({ ...s, tabs: s.tabs.map(t => ({ ...t })) });
+function parsed(text: string | null): unknown { try { return JSON.parse(text ?? 'null'); } catch { return null; } }
+function save(): void {
+  if (state && !visitor() && !frozen) {
+    const text = JSON.stringify(openedAt ? { ...state, opened: openedAt } : state);
+    // Not written (the browser is full): the last read stays the base, or the next look would take this window's new tab for one closed elsewhere.
+    if (text === baseText || rawSet(KEY, text)) { baseText = text; base = copyOf(state); }
+    // The tab and layout this window shows, for its own reload: the saved list carries the last window's.
+    try { sessionStorage.setItem(WS_VIEW_KEY, JSON.stringify({ active: state.active, grid: state.grid })); } catch { /* storage off */ }
+  }
+  changed?.();
+}
+/** Take in what another window did to the tabs since this one last read or wrote them (at its `storage` event, and before every change here is saved). */
+function takeOthers(): void {
+  if (!state || visitor() || frozen) return;
+  const text = rawGet(KEY);
+  // Nothing saved: a first visit, or a restore under way; never read as every tab closed.
+  if (text === null || text === baseText) return;
+  const saved = parsed(text), theirs = readWs(saved), next = mergeWs(base, state, theirs), at = Number((saved as { opened?: unknown } | null)?.opened) || 0;
+  const reopened = at > openedAt, before = new Map(state.tabs.map(t => [t.id, t]));
+  openedAt = Math.max(openedAt, at);
+  for (const t of next.tabs) if (t.own && before.has(t.id) && !before.get(t.id)!.own) {
+    // Both windows opened a first Chart tab on the shared keys: this one's becomes a chart of its own, with what it has.
+    try { if (!Object.keys(slotValues(localStorage, t.id)).length) putSlot(localStorage, t.id, slotValues(localStorage, '')); } catch { /* storage off */ }
+    dropView(t.id);
+  }
+  for (const [id, t] of before) if (id !== 'terminal' && (!next.tabs.some(x => x.id === id) || (reopened && t.kind === 'chart'))) dropView(id);
+  if ([...before.values()].some(t => DESK_SCREEN[t.kind]) && !next.tabs.some(t => DESK_SCREEN[t.kind])) void import('./desk.ts').then(m => m.dropScreen());
+  state = next; base = copyOf(theirs); baseText = text;
+}
 /** Sprint 4 §3: the saved workspace (workspace-sync.ts) reads the open tabs, hears when they change, and puts back the account's copy. */
 export const wsNow = (): WsState | null => state;
 export function onWsChange(listener: () => void): void { changed = listener; }
 export function restoreWs(saved: unknown): void {
   const next = readWs(saved);
   if (!bar || !state) { store(KEY, next); return; }
+  takeOthers();
+  // The account's tabs in place of these: a Chart tab that would go is kept as a copy first, in case it was only ever here.
+  if (state.tabs.some(t => t.kind === 'chart' && !next.tabs.some(x => x.id === t.id))) keepOpen('account');
   for (const [id, v] of views) if (id !== 'terminal' && !next.tabs.some(t => t.id === id)) { v.querySelectorAll('iframe').forEach(f => frames.delete(f)); v.remove(); views.delete(id); }
   state = next;
-  store(KEY, state);
   show();
 }
 
@@ -132,15 +196,81 @@ export function restoreWs(saved: unknown): void {
 const NAMED_KEY = 'ryuu-ws-named-v1';
 let named: NamedWs<WsState>[] = [];
 /** The member's named workspaces (workspace-sync.ts saves them to the account with the open tabs). */
-export const namedNow = (): NamedWs<WsState>[] => named;
-export function restoreNamed(saved: unknown): void { named = readNamed(saved, readWs); store(NAMED_KEY, named); }
+export const namedNow = (): NamedWs<WsState>[] => readSaved();
+/** The list as saved now: another window may have saved or deleted one since (review 2026-12-21), so every change starts from it. */
+function readSaved(): NamedWs<WsState>[] {
+  if (visitor()) return named;
+  const text = rawGet(NAMED_KEY);
+  // Nothing saved where something was: storage off or cleared; what is held here stands.
+  return text === null ? named : named = readNamed(parsed(text), readWs);
+}
+function storeNamed(next: NamedWs<WsState>[]): void { named = next; if (!frozen) store(NAMED_KEY, named); }
+/** The account's list in place of this browser's; one saved here after `since` (the last time the two were the same) is kept with it. */
+export function restoreNamed(saved: unknown, since = Infinity): void {
+  const own = readSaved().filter(w => w.at > since), account = Array.isArray(saved) ? saved : [];
+  storeNamed(readNamed([...own, ...account], readWs));
+}
+
+// ---- what was open before (workspace-keep.ts) ---------------------------------------------------------------------------------------------------
+
+/** Copies this browser had no room to keep: for this visit only. */
+let unsaved: Kept<WsState>[] = [];
+export const keptNow = (): Kept<WsState>[] => visitor() ? [] : [...unsaved, ...readKept(parsed(rawGet(KEPT_KEY)), readWs)].sort((a, b) => b.at - a.at);
+function storeKept(list: readonly Kept<WsState>[]): boolean { try { localStorage.setItem(KEPT_KEY, JSON.stringify(list)); return true; } catch { return false; } }
+/**
+ * Keep a copy of the open tabs, their layout and all their charts keep, before they are replaced; `also`, the slots about to be written over.
+ * The copy's id, or null where there is nothing to lose (the Desk alone and no chart's settings to write over) or nothing is kept (a visitor).
+ */
+function keepOpen(why: KeptWhy, name?: string, also: readonly string[] = []): string | null {
+  if (!state || visitor() || frozen) return null;
+  const charts: Kept['charts'] = {};
+  try { for (const slot of new Set([...state.tabs.filter(t => t.kind === 'chart').map(slotOf), ...also])) { const v = slotValues(localStorage, slot); if (Object.keys(v).length) charts[slot] = v; } } catch { /* storage off */ }
+  if (state.tabs.length < 2 && !Object.keys(charts).length) return null;
+  const at = Date.now(), item: Kept<WsState> = { id: `${at.toString(36)}-${Math.random().toString(36).slice(2, 6)}`, at, why, ...(name ? { name } : {}), ws: copyOf(state), charts };
+  let list = addKept(readKept(parsed(rawGet(KEPT_KEY)), readWs), item);
+  // Too full for them all: the oldest go first; with room for not even this one, it is held for this visit.
+  while (!storeKept(list)) { if (list.length > 1) list = list.slice(0, -1); else { unsaved = [item, ...unsaved].slice(0, 1); break; } }
+  return item.id;
+}
+/** Take every tab's page away, so nothing still running in one writes over what is put back. */
+function dropCharts(): void { for (const id of [...views.keys()]) if (id !== 'terminal') dropView(id); }
+/** Put a kept copy back as it was: its tabs, layout, and each chart's settings, drawings and alerts. What is open now is kept as a copy first. */
+export function putBack(id: string): boolean {
+  const k = keptNow().find(x => x.id === id);
+  if (!k || !state) return false;
+  takeOthers();
+  dropCharts();
+  keepOpen('back', undefined, Object.keys(k.charts));
+  // Its own room in storage is given up first: a nearly full browser has none for both.
+  unsaved = unsaved.filter(x => x.id !== id);
+  storeKept(readKept(parsed(rawGet(KEPT_KEY)), readWs).filter(x => x.id !== id));
+  try { for (const [slot, v] of Object.entries(k.charts)) putSlot(localStorage, slot, v); }
+  catch { unsaved = [k, ...unsaved]; show(); toast(t('This browser did not let the page keep it.')); return false; }
+  state = readWs(k.ws); openedAt = Date.now();
+  pruneSlots();
+  show();
+  return true;
+}
+/** Say what happened, with the way back. */
+function offerUndo(text: string, id: string | null): void {
+  if (!id) return;
+  toast(unsaved.some(k => k.id === id) ? `${text} ${t('This browser has no room to keep a copy: Undo works until this page is closed.')}` : text, { action: { label: t('Undo'), run: () => void putBack(id) }, ms: 15_000 });
+}
+/** The newest copy packed, for the account (workspace-sync.ts), and the account's put with this browser's. */
+export async function keptPacked(): Promise<string | null> { const k = keptNow()[0]; return k ? packKept(k) : null; }
+export async function restoreKept(z: unknown): Promise<void> {
+  const [k] = readKept([await unpackKept(z)], readWs);
+  if (!k || visitor() || frozen || keptNow().some(x => x.id === k.id)) return;
+  storeKept(addKept(readKept(parsed(rawGet(KEPT_KEY)), readWs), k));
+}
 function rawGet(key: string): string | null { try { return localStorage.getItem(key); } catch { return null; } }
-function rawSet(key: string, value: string): void { try { localStorage.setItem(key, value); } catch { /* storage off */ } }
+function rawSet(key: string, value: string): boolean { try { localStorage.setItem(key, value); return true; } catch { return false; } }
 const slotOf = (tab: WsTab): string => tab.own ? tab.id : '';
 /** Save the open tabs, the layout and each chart's settings and indicators under `name` (replacing one of the same name). */
 export async function saveWorkspace(name: string): Promise<'saved' | 'name' | 'full' | 'many'> {
   if (!state || !cleanWsName(name)) return 'name';
   const key = cleanWsName(name)!.toLowerCase();
+  readSaved();
   if (named.length >= MAX_NAMED && !named.some(x => x.name.toLowerCase() === key)) return 'many';
   const charts: ChartSettings = {}, ws = state;
   for (const tab of ws.tabs) if (tab.kind === 'chart') {
@@ -150,24 +280,31 @@ export async function saveWorkspace(name: string): Promise<'saved' | 'name' | 'f
   }
   // Packed (several times smaller), or as they are where the browser cannot pack.
   const z = await packCharts(charts);
-  const next = saveNamed(named, z ? { name, at: Date.now(), ws, z } : { name, at: Date.now(), ws, charts });
+  const next = saveNamed(readSaved(), z ? { name, at: Date.now(), ws, z } : { name, at: Date.now(), ws, charts });
   if (!next) return 'full';
-  named = next; store(NAMED_KEY, named); changed?.();
+  storeNamed(next); changed?.();
   return 'saved';
 }
-/** Open a named workspace: its charts' settings go back under their slots, then its tabs and layout (chart frames load afresh). */
+/**
+ * Open a named workspace: its charts' settings go back under their slots, then its tabs and layout (chart frames load afresh). What was open
+ * is kept as a copy first, and Undo is offered.
+ */
 export async function loadWorkspace(name: string): Promise<void> {
-  const w = named.find(x => x.name.toLowerCase() === name.toLowerCase());
+  const w = readSaved().find(x => x.name.toLowerCase() === name.toLowerCase());
   if (!w || !state) return;
   const charts = await chartsOf(w);
   if (!state) return;
+  takeOthers();
+  dropCharts();
+  const kept = keepOpen('open', w.name, Object.keys(charts));
   if (!visitor()) for (const [slot, keys] of Object.entries(charts)) for (const [k, v] of Object.entries(keys)) if (typeof v === 'string') rawSet(slotPrefix(slot || null) + k, v);
-  for (const [id, v] of views) if (id !== 'terminal') { v.querySelectorAll('iframe').forEach(f => frames.delete(f)); v.remove(); views.delete(id); }
-  state = readWs(w.ws);
+  // A browser whose shared chart was never opened would clear these as left from an older version (ryuu-extras.ts `isolateSecondChart`).
+  if (!visitor() && charts['']) rawSet(slotPrefix(null) + 'ryuu-reset-2026-12-15', '1');
+  state = readWs(w.ws); openedAt = Date.now();
   pruneSlots();
   show();
+  offerUndo(t('Opened "{name}". The tabs open before are kept.', { name: w.name }), kept);
 }
-/** Charts moved to windows of their own this visit: their slots stay in use. */
 /**
  * Charts moved to windows of their own: their slots stay in use. Kept in the browser for a week (Tester, 2026-12-20: kept for the visit only,
  * a window opened on an earlier visit lost its settings at the next "Back to the default"), so a window still open keeps them.
@@ -193,14 +330,17 @@ function pruneSlots(): void {
   const inUse = new Set([...popped, ...state.tabs.filter(t => t.own).map(t => t.id)]);
   try { const keys: string[] = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k) keys.push(k); } staleSlotKeys(keys, inUse).forEach(k => localStorage.removeItem(k)); } catch { /* storage off */ }
 }
-export function deleteWorkspace(name: string): void { named = dropNamed(named, name); store(NAMED_KEY, named); changed?.(); }
-/** Back to the default: the Desk alone. Chart tabs' own settings are kept in the saved workspaces, not here. */
+export function deleteWorkspace(name: string): void { storeNamed(dropNamed(readSaved(), name)); changed?.(); }
+/** Back to the default: the Desk alone. The Chart tabs, with their settings and drawings, are kept as a copy, and Undo is offered. */
 export function defaultWorkspace(): void {
   if (!state) return;
-  for (const tab of state.tabs) if (tab.kind !== 'terminal') dropView(tab.id);
+  takeOthers();
+  dropCharts();
+  const kept = state.tabs.length > 1 ? keepOpen('default') : null;
   state = readWs(null);
   pruneSlots();
   show();
+  offerUndo(t('Back to the default. The tabs open before are kept.'), kept);
 }
 
 /** The theme as the frames need it: every custom property the terminal's theme sets, its corner radius, frame and palette name. */
@@ -269,8 +409,9 @@ function cells(): { id: string; left: number; top: number; width: number; height
 function focusCell(id: string | undefined): void { if (id && state?.grid && state.active !== id && state.grid.panes.includes(id)) { state = { ...state, active: id }; show(); } }
 /** The tabs on the screen at the last `show`, in cell order. */
 let drawnCells = '';
-function show(): void {
+function show(keep = true): void {
   if (!state || !list) return;
+  if (keep) takeOthers();
   if (state.grid || state.split) state = readWs(state);
   const active = state.tabs.find(t => t.id === state!.active) ?? state.tabs[0]!;
   const shown = cells(), on = new Set(shown.map(c => c.id)), multi = shown.length > 1;
@@ -318,7 +459,8 @@ function show(): void {
     return b;
   }));
   placeViews();
-  save();
+  // Drawn after another window's change: nothing of this one's to save (saved back, the two would answer each other for ever).
+  if (keep) save();
   dispatchEvent(new Event('resize'));
 }
 let dragging: string | null = null;
@@ -374,7 +516,7 @@ function rename(t: WsTab, b: HTMLElement): void {
   const label = b.querySelector('.ws-name'); if (!label || b.querySelector('input')) return;
   const box = el('input', { type: 'text', class: 'ws-rename', value: t.name ?? '', placeholder: t.kind === 'terminal' ? 'Ryuu Desk' : APPS[t.kind].name, maxLength: 24, ariaLabel: 'Tab name' }) as HTMLInputElement;
   let done = false;
-  const end = (keep: boolean): void => { if (done) return; done = true; if (keep) { const n = cleanName(box.value); if (n) t.name = n; else delete t.name; } show(); };
+  const end = (keep: boolean): void => { if (done) return; done = true; const cur = state?.tabs.find(x => x.id === t.id); if (keep && cur) { const n = cleanName(box.value); if (n) cur.name = n; else delete cur.name; } show(); };
   box.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') end(true); else if (e.key === 'Escape') end(false); });
   box.addEventListener('blur', () => end(true));
   box.addEventListener('click', e => e.stopPropagation());
@@ -432,10 +574,22 @@ export function openApp(kind: AppKind, screen?: 'MON' | 'MOV' | 'CAL'): void {
 /** Put the tab bar on the terminal (main.ts), once, above the toolbar. */
 export function mountWorkspaceTabs(app: HTMLElement): void {
   if (bar) return;
-  let saved: unknown = null, savedNamed: unknown = null;
-  if (!visitor()) try { saved = JSON.parse(localStorage.getItem(KEY) ?? 'null'); savedNamed = JSON.parse(localStorage.getItem(NAMED_KEY) ?? 'null'); } catch { /* none */ }
-  state = readWs(saved);
-  named = readNamed(savedNamed, readWs);
+  if (!visitor()) {
+    baseText = rawGet(KEY);
+    const saved = parsed(baseText) as (Partial<WsState> & { opened?: unknown }) | null;
+    state = readWs(saved); base = copyOf(state); openedAt = Number(saved?.opened) || 0;
+    // A reload of this window (another coin) opens on the tab and layout it had, not on the last window's.
+    let view: Partial<WsState> | null = null;
+    try { view = parsed(sessionStorage.getItem(WS_VIEW_KEY)) as Partial<WsState> | null; } catch { /* storage off */ }
+    if (view && state.tabs.some(x => x.id === view.active)) state = readWs({ tabs: state.tabs, active: view.active, grid: view.grid });
+    named = readNamed(parsed(rawGet(NAMED_KEY)), readWs);
+    // Another window of the terminal changed the tabs or the saved workspaces.
+    addEventListener('storage', e => {
+      if (e.key === RESTORED_KEY) { frozen = true; return; }
+      if (e.key === KEY && e.newValue !== null) { takeOthers(); show(false); }
+      if (e.key === NAMED_KEY || e.key === KEPT_KEY) dispatchEvent(new Event('ryuu-ws-saved'));
+    });
+  } else state = readWs(null);
   list = el('div', { class: 'ws-list', role: 'tablist', ariaLabel: 'Workspace tabs' });
   const plus = el('button', { type: 'button', class: 'ws-plus', textContent: '+', tip: 'Open a chart or an app in a new tab', ariaHasPopup: 'menu' } as Partial<HTMLButtonElement> & { tip: string });
   const pop = el('div', { class: 'ws-pop', role: 'menu', hidden: true });

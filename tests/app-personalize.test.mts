@@ -10,7 +10,7 @@ import { newGalleryState } from '../src/app/layouts/gallery.ts';
 import { keepsSettings } from '../src/app/layouts/layouts.ts';
 import { savedFields } from '../src/app/store.ts';
 import { textSurfaces, surfacesClash } from '../src/app/custom-themes.ts';
-import { RESTORED_KEY, backedKey, ownKey, plusKey } from '../src/app/backup.ts';
+import { OLD_BACKUP_FORMAT, RESTORED_KEY, RYUU_KEYS, WS_VIEW_KEY, backedKey, ownKey, plusKey } from '../src/app/backup.ts';
 
 /** A seeded random source, so a failure can be run again. */
 function rng(seed: number): () => number { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 2 ** 32; }; }
@@ -183,6 +183,8 @@ test('a themes file: refused when it is something else or newer; read by name, a
   assert.deepEqual(importThemes('nope'), { error: 'not-themes' });
   assert.deepEqual(importThemes(JSON.stringify({ format: 'liquiditymapperfast-layouts', layouts: [] })), { error: 'not-themes' });
   assert.deepEqual(importThemes(JSON.stringify({ format: 'liquiditymapperfast-themes', version: 2, themes: [mine] })), { error: 'newer' });
+  assert.match(exportThemes([mine]), /"ryuu-themes"/); assert.doesNotMatch(exportThemes([mine]), /liquiditymapper/i);
+  const oldFile = importThemes(exportThemes([mine]).replace('ryuu-themes', 'liquiditymapperfast-themes')); assert.ok('themes' in oldFile && oldFile.themes.length === 1, 'a file from before 2026-12-21');
   assert.deepEqual(importThemes(JSON.stringify({ format: 'liquiditymapperfast-themes', version: 1, themes: [{ nope: 1 }] })), { error: 'empty' });
   assert.deepEqual(importThemes(' '.repeat(MAX_FILE_CHARS + 1)), { error: 'not-themes' });
   // The file carries no ids; a name already here is replaced and keeps its id, a new one gets its own.
@@ -273,8 +275,8 @@ test('a restore waits for the reload and is written before the page reads anythi
   const local = new MemoryStorage({ 'hlm-app-v2': 'old', 'hlm-drawings-v1': 'mine' }), session = new MemoryStorage();
   assert.equal(queueRestore(session, backupFile(items, 1)), true);
   assert.equal(takeRestore(local, session), true);
-  const { [RESTORED_KEY]: mark, ...restoredItems } = local.obj();
-  assert.deepEqual(restoredItems, items, 'the backup\'s keys and the restore\'s mark, nothing else');
+  const { [RESTORED_KEY]: mark, 'ryuu-ws-sync-at': _ws, 'ryuu-charts-sync-at': _charts, ...restoredItems } = local.obj();
+  assert.deepEqual(restoredItems, items, 'the backup\'s keys, the restore\'s mark and the account copies\' marks (2026-12-21), nothing else');
   assert.ok(Number(mark) > 0, 'other tabs hear of it');
   assert.equal(session.getItem(PENDING_KEY), null);
   assert.equal(restoreResult(session), 'ok'); assert.equal(restoreResult(session), null, 'said once');
@@ -340,4 +342,43 @@ test('the light-or-dark key follows a theme of one\'s own across kinds, and forg
   // Deleted: both slots that held it go back to the defaults.
   registerCustomThemes([]);
   assert.deepEqual(slotsFor({ light: 'latte', dark: made.id }, 'latte'), { light: 'latte', dark: 'desk' });
+});
+
+/** A browser of a member with Chart tabs, workspaces and a watchlist, and beside them everything a backup must never take. */
+const MEMBER: Record<string, string> = {
+  'hlm-app-v2': '{"theme":"dark"}', 'ryuu-ws-tabs-v1': '{"tabs":[{"id":"terminal","kind":"terminal"},{"id":"c2","kind":"chart","own":true}]}', 'ryuu-ws-named-v1': '[{"name":"Swing"}]',
+  'ryuu-watchlist': '["BTC","ETH"]', 'ryuu-pen-v1': '{"BTC":[]}', 'ryuu-c2:hlm-drawings-v1': 'd1', 'ryuu-c2:ryuu-reset-2026-12-15': '1', 'ryuu-c2@c2:hlm-drawings-v1': 'd2', 'ryuu-c2@c2:hlm-app-v2': '{}', 'ryuu-c2@c2:lmf.coin': 'SOL',
+};
+const PRIVATE: Record<string, string> = {
+  'ryuu-session': 's', 'ryuu-vid': 'v', 'ryuu-consent': '1', 'ryuu-chat-name': 'n', 'ryuu-chat-seen': '1', 'ryuu-risk-calc-v1': '{"account":50000}', 'ryuu-privacy': '1', 'ryuu-ws-sync-at': '5', 'ryuu-charts-sync-at': '5',
+  'ryuu-ws-before-v1': '[]', 'ryuu-passcode': 'p', 'ryuu-token': 't', 'ryuu-anything-new': 'x', 'ryuu-c2:lmf.plus': 'k', 'ryuu-c2@c2:lmf.plus.paid': 'k', 'ryuu-c2@c2:other': 'x', 'ryuu-c2@../c2:hlm-app-v2': 'x', 'ryuu-c2:ryuu-session': 's', 'lmf.plus': 'k', 'lmf.coins': '[]',
+};
+
+test('a backup holds the Chart tabs, workspaces, watchlist and pen, by name, and nothing of an account, a session or a visit', () => {
+  const items = collectItems(new MemoryStorage({ ...MEMBER, ...PRIVATE }));
+  assert.deepEqual(items, MEMBER);
+  for (const key of Object.keys(PRIVATE)) assert.equal(ownKey(key), false, key);
+  for (const key of RYUU_KEYS) { assert.equal(ownKey(key), true, key); assert.doesNotMatch(key, /chat|session|consent|vid|token|pass|account|auth|risk|sync/i, key); }
+  const file = backupFile(items, 7);
+  assert.match(file, /"ryuu-backup"/); assert.doesNotMatch(file, /liquiditymapper/i);
+  assert.deepEqual(readBackup(file), { items, savedAt: 7 });
+  assert.deepEqual(readBackup(JSON.stringify({ format: BACKUP_FORMAT, version: 1, items: { ...items, 'ryuu-session': 's' } })), { error: 'not-backup' }, 'and none is written from a file');
+  for (const kind of ['layouts', 'themes', 'scripts']) assert.deepEqual(readBackup(JSON.stringify({ format: `ryuu-${kind}` })), { error: 'other', kind });
+});
+
+test('a restore brings the Chart tabs back exactly; one of an older backup leaves the tabs, workspaces and watchlist here as they are', () => {
+  const local = new MemoryStorage({ 'hlm-app-v2': 'x', 'hlm-scripts-v1': 'gone', 'ryuu-c2@other:hlm-app-v2': 'gone', 'ryuu-watchlist': '["XRP"]', ...PRIVATE }), session = new MemoryStorage({ [WS_VIEW_KEY]: '{"active":"other"}' });
+  assert.ok(queueRestore(session, backupFile(MEMBER, 1))); assert.equal(takeRestore(local, session), true);
+  const { [RESTORED_KEY]: _mark, 'ryuu-ws-sync-at': tabsAt, 'ryuu-charts-sync-at': chartsAt, ...after } = local.obj();
+  const { 'ryuu-ws-sync-at': _a, 'ryuu-charts-sync-at': _b, ...kept } = PRIVATE;
+  assert.deepEqual(after, { ...kept, ...MEMBER });
+  assert.ok(Number(tabsAt) > 1e12 && Number(chartsAt) > 1e12, 'newer than the account\'s copy, which would else be put over it');
+  assert.equal(session.getItem(WS_VIEW_KEY), null);
+  // From before 2026-12-21: it could not hold them, so their absence is no wish to lose them.
+  const old = JSON.stringify({ format: OLD_BACKUP_FORMAT, version: 1, savedAt: 1, items: { 'hlm-app-v2': 'old', 'lmf.coin': 'ETH' } });
+  assert.deepEqual(readBackup(old), { items: { 'hlm-app-v2': 'old', 'lmf.coin': 'ETH' }, savedAt: 1, old: true });
+  const mine = new MemoryStorage({ ...MEMBER, 'hlm-scripts-v1': 'gone', 'ryuu-ws-sync-at': '5' });
+  assert.ok(queueRestore(session, old)); assert.equal(takeRestore(mine, session), true);
+  const { [RESTORED_KEY]: _m, 'ryuu-charts-sync-at': _c, ...then } = mine.obj();
+  assert.deepEqual(then, { ...MEMBER, 'hlm-app-v2': 'old', 'lmf.coin': 'ETH', 'ryuu-ws-sync-at': '5' });
 });

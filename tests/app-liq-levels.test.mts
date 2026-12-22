@@ -25,7 +25,8 @@ const SAMPLE = [[8, 100, 50, 0, 0, 3, 0, 60, 0], [9, 0, 200, 0, 0, 2, 0, 150, 0]
 const levels = (): LiqLevels => parseLiqLevels(doc(SAMPLE), 'BTC')!;
 /** One-minute candles from the snapshot's minute: [start, open, high, low, close, volume]. */
 const candles = (path: [number, number][]): CandleRow[] => path.map(([h, l], i) => [Math.floor(AS_OF / MIN) * MIN + i * MIN, (h + l) / 2, h, l, (h + l) / 2, 1] as CandleRow);
-const tick = (): Promise<void> => new Promise(r => setTimeout(r, 0));
+// The next turn, not a timer: on Windows setTimeout(0) takes 15 ms, and the schedule test below waits some 25,000 times (over six minutes).
+const tick = (): Promise<void> => new Promise(r => setImmediate(r));
 
 test('the file is read field by field, and refused whole when any part is off', () => {
   const l = levels();
@@ -200,7 +201,8 @@ test('the source asks for the file, says when it cannot, retries sooner, keeps t
     return answer;
   };
   const src = new LiqLevelsSource(get, () => now, () => 'http://127.0.0.1:8790/v1/btc/liquidations.json');
-  const other: Coin = { ...BTC, coin: 'ETH' };
+  // A coin without a Hyperliquid market has none (Ryuu, 2026-12-21: every Hyperliquid coin has the tracked wallets' levels).
+  const other = { ...BTC, coin: 'XYZ', markets: { ...BTC.markets, hyperliquid: undefined } } as unknown as Coin;
   src.ensure(other, () => {});
   assert.equal(src.state, 'other-coin');
   assert.equal(asked, 0);
@@ -527,4 +529,16 @@ test('a live file (MarketLens every 5 minutes, 2026-11-24) is asked for again ea
   other.ensure(BTC, () => {}); await tick();
   const said = liqNote(other, FREE_VIEW, other.levels!.asOf);
   assert.ok(!said.includes('Powered by') && !said.includes('Buy now'), said);
+});
+
+test('another Hyperliquid coin reads the tracked wallets\' levels of its own, and none while the Office has them off (Ryuu, 2026-12-21)', async () => {
+  const urls: string[] = [];
+  const get = async (url: string): Promise<unknown> => { if (url.includes('hyperliquid')) return []; urls.push(url); return { ...doc(SAMPLE), coin: 'ETH' }; };
+  const src = new LiqLevelsSource(get, () => NOW, () => 'http://127.0.0.1:8790/v1/btc/liquidations.json');
+  const eth: Coin = { ...BTC, coin: 'ETH' };
+  src.ensure(eth, () => {});
+  await tick();
+  assert.deepEqual(urls.map(u => u.replace(/^[a-z]+:\/\/[^/]*/, '')), ['/api/levels/eth']);
+  assert.equal(src.state, 'ready');
+  assert.equal(src.levels!.coin, 'ETH');
 });

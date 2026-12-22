@@ -1,0 +1,19 @@
+{
+ "id": "2026-12-21-script-tables-reload",
+ "date": "2026-12-21",
+ "kind": "new",
+ "text": {
+  "en": "New in the terminal: scripts can draw tables on the chart that you can drag and resize, a new Liquidation profile script shows what still stands near the BTC price, longer candles drawn while zoomed out are now said in a note, and reloads after an update are much faster. Not financial advice.",
+  "de": "Neu im Terminal: Skripte können Tabellen auf den Chart zeichnen, die du ziehen und in der Größe ändern kannst; ein neues Skript Liquidation profile zeigt, was nahe am BTC-Kurs noch steht; ein Hinweis sagt, wenn beim Herauszoomen längere Kerzen gezeichnet werden; Neuladen geht viel schneller. Keine Finanzberatung.",
+  "es": "Nuevo en el terminal: los scripts pueden dibujar tablas en el gráfico que puedes mover y redimensionar; un nuevo script Liquidation profile muestra lo que sigue en pie cerca del precio de BTC; una nota avisa cuando al alejar se dibujan velas más largas; y recargar es mucho más rápido. No es asesoramiento financiero.",
+  "fr": "Nouveau dans le terminal : les scripts peuvent dessiner des tableaux à déplacer et redimensionner ; un nouveau script Liquidation profile montre ce qui reste près du prix du BTC ; une note signale les bougies plus longues dessinées au dézoom ; le rechargement est bien plus rapide. Pas un conseil financier.",
+  "it": "Novità nel terminale: gli script possono disegnare sul grafico tabelle da spostare e ridimensionare; un nuovo script Liquidation profile mostra ciò che resta vicino al prezzo di BTC; una nota avvisa quando lo zoom indietro disegna candele più lunghe; ricaricare è molto più veloce. Non è una consulenza finanziaria.",
+  "ja": "ターミナルの新機能：スクリプトがチャートに表を描けるようになり、移動やサイズ変更ができます。新しいスクリプト Liquidation profile はBTC価格の近くに残る清算を表示。縮小時に長い足で描くときは注記が出ます。更新後の再読み込みも大幅に高速化。投資助言ではありません。",
+  "ko": "터미널 새 기능: 스크립트가 차트에 표를 그릴 수 있고 끌어서 옮기거나 크기를 바꿀 수 있습니다. 새 스크립트 Liquidation profile은 BTC 가격 근처에 남은 청산을 보여 줍니다. 축소 시 더 긴 캔들로 그리면 안내가 뜨고, 업데이트 후 새로고침이 훨씬 빨라졌습니다. 투자 조언이 아닙니다.",
+  "pt": "Novo no terminal: scripts podem desenhar tabelas no gráfico, que você move e redimensiona; um novo script Liquidation profile mostra o que ainda resta perto do preço do BTC; uma nota avisa quando o zoom desenha velas mais longas; e recarregar ficou muito mais rápido. Não é aconselhamento financeiro.",
+  "ru": "Новое в терминале: скрипты рисуют на графике таблицы, которые можно двигать и растягивать; новый скрипт Liquidation profile показывает, что ещё стоит у цены BTC; заметка сообщает, когда при отдалении рисуются более длинные свечи; перезагрузка стала намного быстрее. Не является финансовой рекомендацией.",
+  "tr": "Terminalde yeni: betikler grafikte taşınıp boyutlandırılabilen tablolar çizebiliyor; yeni Liquidation profile betiği BTC fiyatına yakın kalan likidasyonları gösteriyor; uzaklaştırınca daha uzun mumlar çizildiğinde bir not çıkıyor; yeniden yükleme çok daha hızlı. Yatırım tavsiyesi değildir.",
+  "uk": "Нове в терміналі: скрипти малюють на графіку таблиці, які можна рухати й розтягувати; новий скрипт Liquidation profile показує, що ще стоїть біля ціни BTC; примітка каже, коли при віддаленні малюються довші свічки; перезавантаження стало набагато швидшим. Не є фінансовою порадою.",
+  "zh": "终端新功能：脚本可在图表上绘制可拖动、可调整大小的表格；新脚本 Liquidation profile 显示 BTC 价格附近仍存在的清算；缩小时若改用更长的K线会有提示；更新后的重新加载快得多。不构成投资建议。"
+ }
+}

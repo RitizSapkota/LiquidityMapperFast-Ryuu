@@ -10,7 +10,9 @@ import { copyName } from './layouts/layouts.ts';
  * `MAX_THEMES`) and written to a file and read back like layouts and scripts.
  */
 
-export const CUSTOM_THEMES_KEY = 'hlm-themes-v1', MAX_THEMES = 20, MAX_NAME = 40, FILE_FORMAT = 'liquiditymapperfast-themes', FILE_VERSION = 1;
+export const CUSTOM_THEMES_KEY = 'hlm-themes-v1', MAX_THEMES = 20, MAX_NAME = 40, FILE_FORMAT = 'ryuu-themes', FILE_VERSION = 1;
+/** The marker of the files written before 2026-12-21, still read. */
+const OLD_FILE_FORMAT = 'liquiditymapperfast-themes';
 /** Twenty themes are a few kilobytes; a file far larger is something else. */
 export const MAX_FILE_CHARS = 200_000;
 
@@ -18,7 +20,7 @@ export const MAX_FILE_CHARS = 200_000;
 export const COLOR_KEYS = ['bg', 'panel', 'text', 'muted', 'line', 'accent', 'ui', 'bid', 'bidSoft', 'ask', 'askSoft', 'candleUp', 'candleDown', 'poc', 'level', 'vwap'] as const;
 export type ColorKey = (typeof COLOR_KEYS)[number];
 /** A palette's own frame tones (Classic 95's grey and navy), carried by a copy so it keeps its look; not edited, but read from a file as strictly. */
-const PIN_KEYS = ['edge', 'edgeLit', 'hi', 'lo', 'face', 'title', 'well', 'bar', 'barText'] as const;
+const PIN_KEYS = ['edge', 'edgeLit', 'hi', 'lo', 'face', 'title', 'well', 'bar', 'barText', 'edgeTab'] as const;
 type PinKey = (typeof PIN_KEYS)[number];
 
 export interface CustomTheme {
@@ -177,7 +179,7 @@ export function importThemes(text: string): { themes: CustomTheme[] } | { error:
   if (text.length > MAX_FILE_CHARS) return { error: 'not-themes' };
   let raw: unknown;
   try { raw = JSON.parse(text); } catch { return { error: 'not-themes' }; }
-  if (!raw || typeof raw !== 'object' || (raw as { format?: unknown }).format !== FILE_FORMAT) return { error: 'not-themes' };
+  if (!raw || typeof raw !== 'object' || ![FILE_FORMAT, OLD_FILE_FORMAT].includes((raw as { format?: unknown }).format as string)) return { error: 'not-themes' };
   const version = (raw as { version?: unknown }).version;
   if (typeof version !== 'number' || version > FILE_VERSION) return { error: 'newer' };
   const items = (raw as { themes?: unknown }).themes;

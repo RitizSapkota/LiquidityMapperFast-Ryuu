@@ -26,6 +26,10 @@ const HEAT_OFF = 'hlm-ryuu-heat-off', SIMPLE = 'hlm-ryuu-simple', STARTED = 'hlm
 /** Read once and kept: the heatmap asks every frame. */
 let heatIsOff: boolean | null = null;
 
+/** A key as this chart keeps it in the browser: what another window's `storage` event names (its own reads and writes are given the prefix). */
+export const storedAs = (key: string): string => SECOND_CHART ? ownKey(key) : key;
+function ownKey(key: string): string { return (key.startsWith('hlm-') && !SHARED.has(key)) || CHART_COIN_KEYS.includes(key) ? PREFIX + key : key; }
+
 /** The page's own storage read without the second chart's prefix (the Desk's keys, for `syncVenues`). */
 let rawGet: ((key: string) => string | null) | null = null;
 /** Run before anything reads storage (boot.ts): in the second chart, its keys are its own. */
@@ -34,7 +38,7 @@ export function isolateSecondChart(): void {
   let ls: Storage;
   try { ls = window.localStorage; } catch { return; }
   // Ryuu (2026-12-20, Tester): the coin too, so each Chart tab keeps its own after a reload (the coin list and its open times stay shared).
-  const own = (key: string): string => (key.startsWith('hlm-') && !SHARED.has(key)) || CHART_COIN_KEYS.includes(key) ? PREFIX + key : key;
+  const own = ownKey;
   const proto = Storage.prototype, get = proto.getItem, set = proto.setItem, remove = proto.removeItem;
   // Ryuu (2026-12-15, owner): the free chart (a visitor with no account; the server marks the page `data-access="delayed"`) keeps its
   // settings for this visit only: nothing is written to the browser, so every visit starts from the defaults. Members' pages save as usual.
@@ -47,23 +51,28 @@ export function isolateSecondChart(): void {
     return;
   }
   rawGet = key => get.call(ls, key);
+  whole = { get length() { return ls.length; }, key: i => ls.key(i), getItem: key => get.call(ls, key), setItem: (key, value) => set.call(ls, key, value), removeItem: key => remove.call(ls, key) };
   // Ryuu (2026-12-15, owner): Chart tabs that kept settings from older versions read only the perpetual venues. Once, those settings are
-  // cleared (drawings kept), so the tab starts fresh and takes the Desk's venues (`syncVenues`).
+  // cleared (drawings kept), so the tab starts fresh and takes the Desk's venues (`syncVenues`). Not a slot's: slots came later (2026-12-20),
+  // and one put back by a saved workspace has no mark, so its settings were cleared as it opened (review 2026-12-21).
   const RESET = PREFIX + 'ryuu-reset-2026-12-15';
-  if (get.call(ls, RESET) === null) {
+  if (!SLOT && get.call(ls, RESET) === null) {
     const keep = new Set([PREFIX + 'hlm-drawings-v1', PREFIX + 'hlm-ryuu-clean-layouts']), gone: string[] = [];
     for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (k && k.startsWith(PREFIX) && !keep.has(k)) gone.push(k); }
     for (const k of gone) remove.call(ls, k);
-    set.call(ls, RESET, '1');
+    try { set.call(ls, RESET, '1'); } catch { /* full: asked again at the next opening */ }
   }
   // A chart that has no coin of its own yet (new, or from before the coin was its own) starts on the Desk's.
-  for (const k of CHART_COIN_KEYS) { const desk = get.call(ls, k); if (get.call(ls, PREFIX + k) === null && desk !== null) set.call(ls, PREFIX + k, desk); }
+  for (const k of CHART_COIN_KEYS) { const desk = get.call(ls, k); if (get.call(ls, PREFIX + k) === null && desk !== null) try { set.call(ls, PREFIX + k, desk); } catch { /* full: this visit reads the default */ } }
   proto.getItem = function (this: Storage, key: string) { return get.call(this, this === ls ? own(String(key)) : key); };
   proto.setItem = function (this: Storage, key: string, value: string) { set.call(this, this === ls ? own(String(key)) : key, value); };
   proto.removeItem = function (this: Storage, key: string) { remove.call(this, this === ls ? own(String(key)) : key); };
   document.documentElement.classList.add('chart-2');
 }
 
+/** The browser's storage by its real key names, for the backup: a Chart tab's own reads and writes are given its prefix (`isolateSecondChart`). */
+export function wholeStorage(): Pick<Storage, 'length' | 'key' | 'getItem' | 'setItem' | 'removeItem'> { return whole ?? window.localStorage; }
+let whole: ReturnType<typeof wholeStorage> | null = null;
 function read(key: string): string | null { try { return window.localStorage.getItem(key); } catch { return null; } }
 function write(key: string, value: string | null): void { try { if (value === null) window.localStorage.removeItem(key); else window.localStorage.setItem(key, value); } catch { /* storage unavailable */ } }
 
@@ -81,7 +90,12 @@ export function setSimpleView(on: boolean): void { write(SIMPLE, on ? '1' : '0')
 export function applyStartingLook(): void {
   const firstVisit = read(SIMPLE) === null && read('hlm-app-v2') === null;
   if (firstVisit) write(SIMPLE, '1');
-  if (SECOND_CHART && read(STARTED) === null) write(HEAT_OFF, '1');
+  if (SECOND_CHART && read(STARTED) === null) {
+    write(HEAT_OFF, '1');
+    // A slot whose settings a workspace or the account put here has been started before: its panes and layers are the member's, not to be
+    // cleared as a new chart's (review 2026-12-21).
+    if (SLOT && read('hlm-app-v2') !== null) write(STARTED, '1');
+  }
   document.documentElement.classList.toggle('ryuu-simple', simpleView());
   document.documentElement.classList.toggle('heat-off', heatOff());
 }

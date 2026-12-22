@@ -286,6 +286,8 @@ export class DrawBar {
     if (this.#panel) this.#panel.render((tools, body) => this.#buildPanel(tools, body));
   }
 
+  /** The room the tools take at the map's left edge (0: hidden, or a phone's strip along its foot). */
+  leftRoom(): number { return this.rail.hidden || compactBar() ? 0 : 6 + this.#sizes.railW + 6; }
   /**
    * Put the controls in their places for this frame (the map calls it as it draws): the rail under the legend on the map's left edge, the
    * selected drawing's bar beside it, the line at the foot centred. A phone's stack along the foot of the map is placed by the stylesheet.

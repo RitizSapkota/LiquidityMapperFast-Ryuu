@@ -3,10 +3,11 @@ import { ScriptSyntaxError, type ScriptError } from './lexer.ts';
 import { Interpreter, charge, type Budget, type Host } from './interpreter.ts';
 import { declaredNames, numberSites } from './walk.ts';
 import { DEPTH_FUNCTIONS, FULL_RUN_MS, MAX_PLOTS, PLOTS, RUN_MS, STEPS_PER_CANDLE, analyze, literal, optionTable, sourceFilter, type Analysis } from './analysis.ts';
-import { DateValue, HostObject, NativeFunction, ScriptRuntimeError, isPlain, num, own, plain, text, toData, truthy, type Value } from './values.ts';
+import { DateValue, HostObject, NativeFunction, ScriptRuntimeError, isCallable, isPlain, num, own, plain, text, toData, truthy, type Value } from './values.ts';
 import { BUILTINS, MAX_WINDOW, makeInstance, type Candle, type Instance } from './builtins.ts';
 import { COLOR_NAMES, interpolateColors, rgb, safeColor } from './colors.ts';
-import { ALERT_SOUNDS, ALERT_TEXT, MARK_TEXT, MARK_TIP, MAX_ALERTS, PLOT_FIELDS, type AlertOut, type AlertSound, type PlotKind, type PlotOut, type ScriptResult } from '../protocol.ts';
+import { ALERT_SOUNDS, ALERT_TEXT, MARK_TEXT, MARK_TIP, MAX_ALERTS, MAX_TABLE_ROWS, MAX_TABLE_VALUES, PLOT_FIELDS, TABLE_TEXT, tablePlaceOf, tableSizeOf, type AlertOut, type AlertSound, type PlotKind, type PlotOut, type ScriptCell, type ScriptResult, type TableBand, type TablePlace, type TableSize } from '../protocol.ts';
+import { hasStandingCoins, standingGroupOf, standingInBand, standingUnitOf, type StandingKind } from '../standing.ts';
 import { DEFAULT_SCRIPT_THEME, filterKey, type BarInputs, type SourceFilter, type SourceInputs } from '../inputs.ts';
 import type { OptionValue } from '../types.ts';
 
@@ -25,6 +26,7 @@ import type { OptionValue } from '../types.ts';
  * - a name assigned at the top without `var`/`let`/`const` keeps its value from candle to candle, and `name[1]` is its value one candle back;
  * - the functions of `builtins.ts` (`sma`, `ema`, `cum`, ...), each call keeping its own state, and the plots (`line`, `histogram`, `mark`, ...);
  * - `alert(text, sound=..., when=bar|close)`: an alert at the candle under way or the last one closed (older candles are history).
+ * - `table.row(name, value, ...)`, `table.columns(title, ...)` and `table.place(where, size=...)`: a table on the map, as the newest candle writes it (version 4).
  * A candle that was not recorded reads NaN, and a function given NaN answers NaN and keeps its state, so a line starts where the data does.
  */
 
@@ -268,6 +270,8 @@ export function createRunner(id: string, source: string, optionValues: Record<st
         case 'options': return { known: true, value: optionsObject };
         case 'renderer': return { known: true, value: rendererObject };
         case 'theme': return { known: true, value: themeObject };
+        case 'table': return { known: true, value: tableObject };
+        case 'standing': return { known: true, value: standingObject };
         case 'fns': return { known: true, value: fnsObject };
       }
       if (Object.prototype.hasOwnProperty.call(globals, name)) return { known: true, value: globals[name] };
@@ -474,6 +478,98 @@ export function createRunner(id: string, source: string, optionValues: Record<st
     const sound: AlertSound = (ALERT_SOUNDS as readonly string[]).includes(asked) ? asked as AlertSound : 'chime';
     alerts.push({ site, t, text: said, sound, when: named?.when === 'close' ? 'close' : 'bar', forming: i === n - 1 && inputs.forming });
   }
+  /**
+   * The table (`table.row(name, value, ...)`, `table.columns(title, ...)`): what the newest candle of the run writes and nothing else, so a
+   * row the newest candle does not reach is not there, and a live update writes the whole of it again. A call on an older candle does nothing.
+   */
+  let rows: ScriptCell[][] = [], rowBands: (TableBand | null)[] = [], hasBand = false, titles: string[] = [], tableCut = false, where: TablePlace | null = null, sized: TableSize | null = null, misplaced = '';
+  const cellText = (v: Value): string => {
+    const s = (typeof v === 'number' ? tableNumber(v) : v === undefined || v === null ? '–' : isCallable(v) || isPlain(v) || v instanceof HostObject ? '–' : text(v)).replace(/[\s\u0000-\u001f\u007f]+/g, ' ').trim();
+    charge(budget, 1 + (s.length >> 4));
+    return s.length > TABLE_TEXT ? `${s.slice(0, TABLE_TEXT - 1)}…` : s;
+  };
+  /** A cell: a value, or {value: v, color: c}. */
+  const cellOf = (v: Value): ScriptCell => {
+    if (!isPlain(v)) return { text: cellText(v) };
+    const c = v.color, color = typeof c === 'string' && c && c.length <= 64 ? safeColor(c, '') : '';
+    return { text: cellText(v.value), ...(color ? { color } : {}) };
+  };
+  /** An optional price band on a row (`band=[lo, hi]` or `band=[lo, hi, color]`): finite, positive, distinct endpoints normalized to lo < hi. */
+  const bandOf = (named?: Record<string, Value> | null): TableBand | null => {
+    const raw = named?.band;
+    let a = NaN, b = NaN, c: Value = undefined;
+    if (Array.isArray(raw) && raw.length >= 2) { a = num(raw[0]); b = num(raw[1]); c = raw[2]; }
+    else if (isPlain(raw)) { a = num(raw.lo ?? raw.from); b = num(raw.hi ?? raw.to); c = raw.color; }
+    else return null;
+    if (!Number.isFinite(a) || !Number.isFinite(b) || !(a > 0) || !(b > 0) || a === b) return null;
+    const color = typeof c === 'string' && c && c.length <= 64 ? safeColor(c, '') : '';
+    return { lo: Math.min(a, b), hi: Math.max(a, b), ...(color ? { color } : {}) };
+  };
+  const tableObject = new HostObject('table', k => k === 'row' ? tableRow : k === 'columns' ? tableColumns : k === 'place' ? tablePlace : undefined);
+  const tableRow = new NativeFunction('row', (args, named) => {
+    if (i !== n - 1 || !args.length) return undefined;
+    if (rows.length >= MAX_TABLE_ROWS || args.length > MAX_TABLE_VALUES + 1) tableCut = true;
+    if (rows.length < MAX_TABLE_ROWS) {
+      rows.push(args.slice(0, MAX_TABLE_VALUES + 1).map(cellOf));
+      const b = bandOf(named);
+      if (b) hasBand = true;
+      rowBands.push(b);
+    }
+    return undefined;
+  });
+  const tableColumns = new NativeFunction('columns', args => {
+    if (i !== n - 1) return undefined;
+    if (args.length > MAX_TABLE_VALUES) tableCut = true;
+    titles = args.slice(0, MAX_TABLE_VALUES).map(v => v === undefined || v === null ? '' : cellText(isPlain(v) ? v.value : v));
+    return undefined;
+  });
+  // Where the table stands and how large until the person moves or sizes it; a text that names none is said, and the last call counts.
+  const tablePlace = new NativeFunction('place', (args, named) => {
+    if (i !== n - 1) return undefined;
+    const read = <T>(v: Value, of: (said: string) => T | null): T | null => { if (v === undefined || v === null) return null; const said = cellText(v), got = of(said); if (got === null) misplaced = said || '""'; return got; };
+    where = read(args[0], tablePlaceOf); sized = read(args[1] ?? named?.size, tableSizeOf);
+    return undefined;
+  });
+  // Live standing liquidation, stop-order and take-profit levels (`standing`, version 5): readable on the newest live candle only (NaN in history and replay).
+  const standingQuery = (kind: StandingKind): NativeFunction => new NativeFunction(kind, (args, named) => {
+    charge(budget, 8);
+    const snap = i === n - 1 ? inputs.standing : undefined;
+    if (!snap) return NaN;
+    const lo = num(args[0]), hi = num(args[1]);
+    if (!Number.isFinite(lo) || !Number.isFinite(hi) || !(lo > 0) || !(hi > 0)) return NaN;
+    const rawGroup = args[2] ?? named?.group;
+    let group: ReturnType<typeof standingGroupOf> = 'all';
+    if (rawGroup !== undefined && rawGroup !== null && rawGroup !== '') {
+      if (typeof rawGroup !== 'string' || rawGroup.length > 32) return NaN;
+      group = standingGroupOf(rawGroup);
+    }
+    if (!group) return NaN;
+    const rawUnit = args[3] ?? named?.unit;
+    let unit: ReturnType<typeof standingUnitOf> = 'usd';
+    if (rawUnit !== undefined && rawUnit !== null && rawUnit !== '') {
+      if (typeof rawUnit !== 'string' || rawUnit.length > 32) return NaN;
+      unit = standingUnitOf(rawUnit, snap.coin);
+    }
+    if (!unit) return NaN;
+    const bins = snap[kind][group];
+    if (!bins) return NaN;
+    if (unit === 'coins' && !hasStandingCoins(bins)) charge(budget, Math.max(8, bins.k.length));
+    return standingInBand(bins, snap.price, lo, hi, unit);
+  });
+  const standingFns = { liq: standingQuery('liq'), stops: standingQuery('stops'), takes: standingQuery('takes') };
+  const standingObject = new HostObject('standing', k => {
+    const snap = i === n - 1 ? inputs.standing : undefined;
+    switch (k) {
+      case 'price': return snap ? snap.price : NaN;
+      case 'coin': return snap ? snap.coin : '';
+      case 'asOf': return snap ? snap.asOf : NaN;
+      case 'ordersAsOf': return snap ? snap.ordersAsOf : NaN;
+      case 'liq': return standingFns.liq;
+      case 'stops': return standingFns.stops;
+      case 'takes': return standingFns.takes;
+      default: return undefined;
+    }
+  });
   /** A histogram bar of 0 is not drawn (an empty candle leaves no stub). */
   const dropZeros = (): void => { for (const p of plots.values()) if (p.kind === 'histogram') { const v = p.fields.value!; for (let k = 0; k < n; k++) if (v[k] === 0) v[k] = NaN; } };
 
@@ -611,6 +707,7 @@ export function createRunner(id: string, source: string, optionValues: Record<st
         const oldEnds = from?.ends.get(site) ?? null;
         if (oldEnds) { p.ends = new Float64Array(n).fill(NaN); p.ends.set(oldEnds.subarray(0, start)); } else p.ends = null;
       }
+      rows = []; rowBands = []; hasBand = false; titles = []; tableCut = false; where = null; sized = null; misplaced = '';
       alerts = []; alertsFrom = Math.max(0, inputs.forming ? n - 2 : n - 1);
       candleColors = from ? from.candleColors.slice(0, start) : [];
       colored = candleColors.some(c => c);
@@ -639,12 +736,30 @@ export function createRunner(id: string, source: string, optionValues: Record<st
       if (n > 0 && (widest.n > n || widest.asked > widest.n)) warnings.push({ code: 'long-window', detail: `${widest.line}|${widest.asked}|${widest.n}|${n}` });
       dropZeros();
       const out: PlotOut[] = plotOrder.map(site => { const p = plots.get(site)!; return { kind: p.kind, title: p.title, style: p.style, fields: p.fields, colors: p.colors, ...(p.kind === 'mark' ? { texts: p.texts, tips: p.tips } : {}), ...(p.kind === 'level' ? { texts: p.texts, ends: p.ends } : {}) }; });
-      if (!out.length && !colored && !alertSites) warnings.push({ code: 'no-plots' });
-      return { id, ok: true, plots: out, warnings, steps: budget.steps, ms: now() - started, ...(colored ? { candleColors: Array.from({ length: n }, (_, k) => candleColors[k] ?? '') } : {}), ...(alerts.length ? { alerts } : {}) };
+      if (tableCut) warnings.push({ code: 'table-cut' });
+      if (misplaced) warnings.push({ code: 'table-place', detail: misplaced });
+      if (!out.length && !colored && !alertSites && !a.table) warnings.push({ code: 'no-plots' });
+      return { id, ok: true, plots: out, warnings, steps: budget.steps, ms: now() - started, ...(colored ? { candleColors: Array.from({ length: n }, (_, k) => candleColors[k] ?? '') } : {}), ...(alerts.length ? { alerts } : {}), ...(rows.length ? { table: { columns: titles, rows, ...(hasBand ? { bands: rowBands } : {}), ...(where ? { place: where } : {}), ...(sized ? { size: sized } : {}) } } : {}) };
     },
   };
   return runner;
 }
+
+/**
+ * A number as a table's cell writes it, where the script gives one rather than a text: grouped in thousands with at most two decimals, a
+ * million and more short (1.25M), under one three significant figures. Units, signs and fixed decimals are the script's to write
+ * (`x.toFixed(1) + "%"`).
+ */
+export function tableNumber(v: number): string {
+  if (!Number.isFinite(v)) return '–';
+  const a = Math.abs(v), trim = (s: string): string => s.includes('.') ? s.replace(/\.?0+$/, '') : s;
+  let s: string;
+  if (a >= 999_999.995) { const [unit, by] = a >= 999.995e9 ? ['T', 1e12] : a >= 999.995e6 ? ['B', 1e9] : ['M', 1e6]; s = `${group(trim((a / by).toFixed(2)))}${unit}`; }
+  else if (a >= 1) s = group(trim(a.toFixed(2)));
+  else s = a === 0 ? '0' : a < 1e-9 ? a.toExponential(2) : trim(a.toFixed(Math.min(12, 2 - Math.floor(Math.log10(a)))));
+  return v < 0 && s !== '0' ? `−${s}` : s;
+}
+const group = (s: string): string => s.replace(/^\d+/, whole => whole.replace(/\B(?=(\d{3})+$)/g, ','));
 
 function mathObject(): HostObject {
   const fns: Record<string, (...a: number[]) => number> = {

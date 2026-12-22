@@ -1,4 +1,4 @@
-import type { Print, PrintsOf } from './prints.ts';
+import type { Print, PrintSlice, PrintsOf } from './prints.ts';
 import type { PrintsOnly } from '../shared/prints.ts';
 import type { TapeBatch } from '../shared/tape.ts';
 import type { LsMetric, LsSeries } from '../shared/long-short.ts';
@@ -9,7 +9,7 @@ import type { ProfileAnswer, RangeAnswer, SizesAnswer, ValueAreaAnswer } from '.
 import type { OiProfileAnswer } from '../shared/oi-profile.ts';
 import type { AbsorptionAnswer, AbsorptionGroup, AbsorptionMinute, AbsorptionProfileAnswer } from '../shared/absorption.ts';
 import type { CoverageAnswer, CoverageMetric } from '../shared/coverage.ts';
-import type { RecoveryReport, RecoveryRequest } from '../shared/engine.ts';
+import type { FeedTimes, RecoveryReport, RecoveryRequest, VenueTrades } from '../shared/engine.ts';
 import type { PriceHistoryAnswer } from '../shared/price-history.ts';
 import type { ColumnsFrame, LevelsFrame, LtFrame } from './wire.ts';
 import type { Bar } from './footprint/types.ts';
@@ -35,6 +35,8 @@ export interface LiveHandlers {
   /** `failures` counts the connections lost since the last one that worked; `host` is the place being tried. */
   onOpen(): void; onClose(failures: number, host: string): void;
   onLevels(frame: LevelsFrame): void; onTick(tick: TickMessage): void; onLayers(message: LayersMessage): void;
+  /** How fresh each running market is (the browser engine's word; a server sends none). */
+  onFeeds?(feeds: FeedTimes[]): void;
   /** New large trades, as wire rows (check each with `fromWire`). */
   onPrints(items: unknown[]): void;
   /** New liquidations, as wire rows (check each with shared/liquidations.ts `fromWire`). */
@@ -86,6 +88,8 @@ export interface VenueEntry {
   status: string;
   /** What `status` says, for styling: a venue that refuses this location is told apart from one that is only failing. */
   state?: 'live' | 'connecting' | 'off' | 'error' | 'blocked' | 'upcoming';
+  /** Its trades on their own, where the source says (`state` is its book's): `reconnecting` while they are refused, lost or silent beyond the market's pace. */
+  trades?: VenueTrades;
 }
 export interface VenueCatalog {
   venues: VenueEntry[];
@@ -107,6 +111,9 @@ export interface VenueControl {
  * or nothing is kept (saving is off, the browser does not allow it, or it stopped working). `starting`: not known yet.
  */
 export type SavingState = 'server' | 'here' | 'other' | 'memory' | 'failed' | 'starting';
+
+/** Whether older flow hours are being fetched on demand (`extendFlow`), and how far back the extended flow reaches (`null` until reported). */
+export interface FlowReach { loading: boolean; from: number | null }
 
 /**
  * Where the data comes from. The page only talks to this: a local server (`ServerSource`) or the exchanges directly from the
@@ -143,6 +150,8 @@ export interface DataSource {
    * everyone's: what is the row's among those (`printsOfAll`).
    */
   printsOf?(from: number, to: number, minUsd: number, only: PrintsOnly, signal?: AbortSignal): Promise<PrintsOf>;
+  /** Every order from `minUsd` in the `ms` from each of `starts`, in their order (`PrintSlice`): in one go, where `prints` would be asked for each. */
+  printsAt?(starts: readonly number[], ms: number, minUsd: number): Promise<PrintSlice[]>;
   /** Liquidations in a window, from the smallest kept or `minUsd` (a server from before them has none). */
   liquidations?(from: number, to: number, minUsd?: number): Promise<Liquidation[]>;
   /** Whale VWAP sums of `ids` in [from, to) from the size band at `minUsd` up, in steps of `stepMs` (a server from before them answers 404). */
@@ -190,6 +199,15 @@ export interface DataSource {
   flow(ids: string[], from: number, to: number): Promise<FlowFrame>;
   /** The same flow a minute at a time, for windows older than the seconds the page holds; a source that keeps no older flow (the browser keeps a day) has none. */
   flowMinutes?(ids: string[], from: number, to: number): Promise<FlowMinutesFrame>;
+  /**
+   * Read older flow minutes from the recorded history on demand (a phone that opened on fewer than a day, when a longer Flow span is chosen):
+   * ignored when already covered or history is off. Optional: a server already serves older flow through `flowMinutes`.
+   */
+  extendFlow?(hours: number): void;
+  /** Whether an `extendFlow` read is under way and how far back the extended flow reaches. */
+  flowReach?(): FlowReach;
+  /** Be told whenever `flowReach()` changes; returns how to stop. */
+  onFlowReach?(listener: (reach: FlowReach) => void): () => void;
   /**
    * `cuts`: size lines (USD, from the print floor) whose orders each bar carries in `over` where the source has them (an older server leaves them
    * out). `priority`: where a source that queues requests puts this one (the server's: Fetch Priority among the browser's six connections).

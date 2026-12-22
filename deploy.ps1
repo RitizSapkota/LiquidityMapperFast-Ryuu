@@ -34,6 +34,10 @@ Get-ChildItem out -Recurse -Filter 'email-preview.html' | Remove-Item -Force
 node scripts/ryuu-harden.mjs
 if ($LASTEXITCODE -ne 0) { throw 'Hardening failed: nothing published.' }
 
+# 2026-12-21: which files need no access check (they then do not count as function requests).
+node scripts/ryuu-routes.mjs out
+if ($LASTEXITCODE -ne 0) { throw 'The file list for Cloudflare could not be made: nothing published.' }
+
 $files = (Get-ChildItem out -Recurse -File).Count
 Write-Host "> out\ holds $files files."
 if ($BuildOnly) { Write-Host '> Build only: nothing published.'; return }

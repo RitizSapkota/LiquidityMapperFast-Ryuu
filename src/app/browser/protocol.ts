@@ -1,4 +1,4 @@
-import type { EngineBootstrap, EngineTick, FootprintAnswer, RecoveryReport, VenueStatus } from '../../shared/engine.ts';
+import type { EngineBootstrap, EngineTick, FeedTimes, FootprintAnswer, RecoveryReport, VenueStatus } from '../../shared/engine.ts';
 import type { Candle, OiBar } from '../../shared/series.ts';
 import type { Print } from '../../shared/prints.ts';
 import type { TilesInfo } from '../archive/tiles.ts';
@@ -25,6 +25,7 @@ export type RpcCall =
   | { method: 'columns'; ids: string[]; from: number; to: number; stepMs: number; close?: boolean; early?: boolean }
   | { method: 'footprint'; inst: string; tfMs: number; from: number; to: number; rowStep: number; cuts?: number[]; budget?: number; venues?: boolean; sums?: boolean }
   | { method: 'prints'; from: number; to: number; minUsd?: number; only?: PrintsOnly }
+  | { method: 'printsAt'; starts: number[]; ms: number; minUsd: number }
   | { method: 'liquidations'; from: number; to: number; minUsd?: number }
   | { method: 'printSums'; ids: string[]; from: number; to: number; minUsd: number; stepMs: number }
   | { method: 'flow'; ids: string[]; from: number; to: number }
@@ -42,7 +43,7 @@ export type RpcCall =
 
 export interface RpcResult {
   /** `columns.preview`: answered from the newest recordings while the rest of the day is read (`Engine.preview`; the map's own load alone). */
-  bootstrap: EngineBootstrap; columns: ColumnsFrame & { preview?: boolean }; footprint: FootprintAnswer; prints: Print[]; liquidations: Liquidation[]; printSums: PrintSumsAnswer | null; flow: FlowFrame; sizes: SizesAnswer; profile: ProfileAnswer; oiProfile: OiProfileAnswer; range: RangeAnswer; valueAreas: ValueAreaAnswer; absorption: AbsorptionAnswer; absorptionProfile: AbsorptionProfileAnswer; candles: Candle[]; oi: OiBar[]; coverage: CoverageAnswer; recover: RecoveryReport;
+  bootstrap: EngineBootstrap; columns: ColumnsFrame & { preview?: boolean }; footprint: FootprintAnswer; prints: Print[]; printsAt: Print[]; liquidations: Liquidation[]; printSums: PrintSumsAnswer | null; flow: FlowFrame; sizes: SizesAnswer; profile: ProfileAnswer; oiProfile: OiProfileAnswer; range: RangeAnswer; valueAreas: ValueAreaAnswer; absorption: AbsorptionAnswer; absorptionProfile: AbsorptionProfileAnswer; candles: Candle[]; oi: OiBar[]; coverage: CoverageAnswer; recover: RecoveryReport;
 }
 
 export type FeedsIn =
@@ -59,6 +60,8 @@ export type FeedsIn =
   | { type: 'visible'; shown: boolean }
   /** Ryuu (2026-12-10): USD-aligned prices on or off, and the chart market's quote (shared/quote-align.ts). */
   | { type: 'align'; on: boolean; quote: string }
+  /** Read older flow minutes up to `hours` back on demand (a phone that opened on fewer hours, when a longer Flow span is chosen). */
+  | { type: 'extendFlow'; hours: number }
   | ({ type: 'rpc'; id: number } & RpcCall);
 
 export type FeedsOut =
@@ -87,6 +90,11 @@ export type FeedsOut =
    * `latest.json` came that late too (from and to are then equal while no hour is in).
    */
   | { type: 'late'; from: number; to: number; tiles?: TilesInfo | null; hourBooks?: boolean }
+  /**
+   * An on-demand flow extend (`extendFlow`) finished or failed: `from` is where the flow the page can now ask for begins (0 if none), `ok`
+   * whether every missing hour was read, and `hours` the window (capped at a day) this completion covers.
+   */
+  | { type: 'flowExtended'; from: number; ok: boolean; hours: number }
   /** Where the long history's depth begins (its tiles' first window), as soon as the service's `latest.json` says: well before its hours are read. */
   | { type: 'depthFrom'; first: number }
   /** The engine could not be started: nothing will be answered, so the page should say so instead of waiting. */
@@ -101,6 +109,8 @@ export type FeedsOut =
   | { type: 'tape'; batch: TapeBatch }
   | { type: 'absorption'; groups: AbsorptionGroup[]; minutes: AbsorptionMinute[] }
   | { type: 'status'; venues: VenueStatus[] }
+  /** When each running market's book last changed and its last trade came, once a second while any of it changes (the store's `feeds`). */
+  | { type: 'feeds'; feeds: FeedTimes[] }
   /** Whether this tab is the one writing recordings (another tab may hold that role); `failed`: its storage stopped working, so it will not be. */
   | { type: 'recording'; recording: boolean; failed?: boolean }
   /** A gap of `id` was filled from the venue's trade history over [from, to) (shared/recovery.ts): what was asked about it may have changed. */

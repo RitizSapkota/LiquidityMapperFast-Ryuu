@@ -146,7 +146,8 @@ test('sections have unique ids and every figure and help link points at somethin
   for (const id of ids) assert.match(id, /^[a-z-]+$/);
   for (const [name, topic] of Object.entries(HELP)) assert.ok(ids.includes(topic.guide), `the help for ${name} points at the section ${topic.guide}`);
   for (const section of SECTIONS) for (const block of section.blocks) if (block.t === 'fig') assert.ok(block.id in SCENES, `figure ${block.id} exists`);
-  assert.deepEqual(Object.keys(SCENES).sort(), [...new Set(SECTIONS.flatMap(s => s.blocks.flatMap(b => (b.t === 'fig' ? [b.id] : []))))].sort(), 'every scene is used');
+  // 'plus-heal' is about a copy a person runs themselves: this site's guide does not show it (2026-12-22), the drawing stays for merges.
+  assert.deepEqual(Object.keys(SCENES).filter(id => id !== 'plus-heal').sort(), [...new Set(SECTIONS.flatMap(s => s.blocks.flatMap(b => (b.t === 'fig' ? [b.id] : []))))].sort(), 'every scene is used');
 });
 
 test('the contents list is in groups: the first section starts one, and no group is named twice', () => {

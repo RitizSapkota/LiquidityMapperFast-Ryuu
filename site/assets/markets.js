@@ -329,7 +329,7 @@
       a.append(star, el('b', null, r.coin)); if (r.type && r.type !== 'innovation') a.append(span('mk-tag', r.type === 'commodity' ? 'TradFi' : r.type)); tr.append(a);
       td(px(r.price)); td(pct(r.chg), tone(r.chg)); td(ok(r.fund) ? `${r.fund.toFixed(4)}%` : '—', tone(r.fund)); td(usd(r.vol)); td(pct(r.volChg, 1), tone(r.volChg));
       td(usd(r.mc)); td(usd(r.oi)); td(pct(r.oi1h), tone(r.oi1h)); td(pct(r.oi24h), tone(r.oi24h)); td(usd(liqOf(r.coin)));
-      const go = el('td', 'mk-go'), link = el('a', null, 'Open in Terminal →'); link.href = `/terminal/?coin=${encodeURIComponent(r.coin)}`; go.append(link); tr.append(go);
+      const go = el('td', 'mk-go'), link = window.ryuuCoin.link(r.coin, 'Open in Terminal →'); go.append(link); tr.append(go);
       return tr;
     }));
     if (!rows.length) tbody.append(Object.assign(el('tr'), { innerHTML: `<td colspan="${COLS.length}" class="mk-wait">${S.filter === 'fav' ? 'Star an asset (☆) to keep it here.' : 'No assets match.'}</td>` }));

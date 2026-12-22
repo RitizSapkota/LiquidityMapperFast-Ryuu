@@ -262,3 +262,25 @@ test('chat: the chart picture has round price lines and readable prices', () => 
   assert.match(page, /endTime=/, 'a sent chart is the chart as it was when it was posted');
   assert.match(page, /body\(m\.body, m\.at\)/);
 });
+
+test('chat names: nobody can look like Ryuu Capital or like another member, and a mention reaches one person', async () => {
+  for (const n of ['The Ryuu Capital', 'Ryuu_Capital', 'Rуuu Capital', 'R y u u', 'Admin', 'Dеsk']) assert.match(await chat.displayName(n, 'x'), /^Member /, n);
+  assert.equal(await chat.displayName('Alex', 'x'), 'Alex');
+  assert.equal(chat.lookOf('Аlех'), chat.lookOf('alex'));
+  assert.equal(chat.mentionsOf('hi @Alex 3f2a and @bob!', [{ who: 'a', name: 'Alex' }, { who: 'b', name: 'Alex 3f2a' }, { who: 'c', name: 'Bob' }, { who: 'd', name: 'Bo' }]), ',b,c,');
+  await setFlag('members');
+  env.RYUU_DB.raw.exec("INSERT INTO users (email, customer, display_name, created) VALUES ('n1@t.test', 'cus_n1', 'Sasha', 1), ('n2@t.test', 'cus_n2', 'Sаsha', 1)");
+  const n1 = cookieOf(await member.memberCookie(env, 'cus_n1', 's1')), n2 = cookieOf(await member.memberCookie(env, 'cus_n2', 's2'));
+  assert.equal((await call(n1, 'heads=1')).j.me.name, 'Sasha');
+  const second = (await call(n2, 'heads=1')).j.me.name;
+  assert.match(second, /^Sаsha [0-9a-f]{4}$/);
+  const since = (await call(owner, '', { action: 'post', ch: 'general-desk', body: 'morning' })).j.message.id;
+  await call(owner, '', { action: 'post', ch: 'general-desk', body: `hello @${second}` });
+  assert.deepEqual((await call(n1, `heads=1&since=${since}`)).j.mentions, []);
+  assert.deepEqual((await call(n2, `heads=1&since=${since}`)).j.mentions, ['general-desk']);
+});
+
+test('chat: the newest message per channel is looked up, not searched for', () => {
+  const plan = (env.RYUU_DB.raw.prepare("EXPLAIN QUERY PLAN SELECT id FROM chat_msg WHERE ch = 'x' AND gone = 0 ORDER BY id DESC LIMIT 1").all() as any[]).map((x) => x.detail).join(' ');
+  assert.match(plan, /SEARCH chat_msg USING COVERING INDEX chat_msg_live \(ch=\? AND gone=\?\)/);
+});

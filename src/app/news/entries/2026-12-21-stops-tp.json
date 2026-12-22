@@ -1,0 +1,19 @@
+{
+ "id": "2026-12-21-stops-tp",
+ "date": "2026-12-21",
+ "kind": "new",
+ "text": {
+  "en": "If price gets here, corrected: To reach read up to 2.3 times too high and is now measured from what moves of that size took. New: +Stops and −TP, the open orders of the 48 most active tracked wallets (a sample), with how many orders stand behind them. Pays back is gone. Not financial advice.",
+  "de": "Wenn der Preis hierher kommt, korrigiert: Bis dahin war bis zu 2,3-mal zu hoch und misst nun, was solche Bewegungen brauchten. Neu: +Stops und −TP, die offenen Orders der 48 aktivsten verfolgten Wallets (eine Stichprobe), mit ihrer Anzahl. Zahlt zurück entfällt. Keine Finanzberatung.",
+  "es": "Si el precio llega aquí, corregido: Para llegar salía hasta 2,3 veces demasiado alto y ahora mide lo que requirieron movimientos así. Nuevo: +Stops y −TP, las órdenes abiertas de las 48 wallets seguidas más activas (una muestra), con cuántas son. Devuelve desaparece. No es asesoramiento financiero.",
+  "fr": "Si le prix arrive ici, corrigé : Pour y aller était jusqu’à 2,3 fois trop élevé et mesure désormais ce que de tels mouvements ont demandé. Nouveau : +Stops et −TP, les ordres ouverts des 48 wallets suivis les plus actifs (un échantillon), avec leur nombre. Rembourse disparaît. Pas un conseil financier.",
+  "it": "Se il prezzo arriva qui, corretto: Per arrivarci era fino a 2,3 volte troppo alto e ora misura quanto hanno richiesto movimenti simili. Novità: +Stop e −TP, gli ordini aperti dei 48 wallet seguiti più attivi (un campione), con il loro numero. Ripaga è stato tolto. Non è una consulenza finanziaria.",
+  "ja": "「価格がここまで来たら」を修正：到達に必要は最大2.3倍高く出ていましたが、同じ幅の値動きに実際に要した額で測るようになりました。新規：+ストップと−利確（最も活発な追跡ウォレット48個の未約定注文、サンプル）と注文数。回収率は廃止。投資助言ではありません。",
+  "ko": "가격이 여기까지 오면 수정: 도달 필요가 최대 2.3배 높게 나왔으나, 이제 같은 크기의 움직임에 실제로 든 금액으로 측정합니다. 신규: +손절과 −익절(가장 활발한 추적 지갑 48개의 미체결 주문, 표본)과 주문 수. 회수율은 삭제했습니다. 투자 조언이 아닙니다.",
+  "pt": "Se o preço chegar aqui, corrigido: Para chegar saía até 2,3 vezes alto demais e agora mede o que movimentos desse tamanho exigiram. Novo: +Stops e −TP, as ordens abertas das 48 carteiras acompanhadas mais ativas (uma amostra), com a quantidade. Devolve foi removido. Não é aconselhamento financeiro.",
+  "ru": "Если цена дойдёт сюда, исправлено: «Чтобы дойти» завышалось до 2,3 раза, теперь это то, чего стоили движения такого размера. Новое: +Стопы и −ТП — открытые ордера 48 самых активных отслеживаемых кошельков (выборка) и их число. «Окупает» убрано. Не является финансовой рекомендацией.",
+  "tr": "Fiyat buraya gelirse düzeltildi: Ulaşmak için 2,3 kata kadar fazla çıkıyordu; artık bu büyüklükteki hareketlerin gerektirdiğini ölçüyor. Yeni: +Stoplar ve −TP, izlenen en aktif 48 cüzdanın açık emirleri (bir örneklem) ve sayıları. Geri öder kaldırıldı. Yatırım tavsiyesi değildir.",
+  "uk": "Якщо ціна дійде сюди, виправлено: «Щоб дійти» завищувалося до 2,3 раза, тепер це те, чого коштували рухи такого розміру. Нове: +Стопи і −ТП — відкриті ордери 48 найактивніших відстежуваних гаманців (вибірка) та їх кількість. «Окуповує» прибрано. Не є фінансовою порадою.",
+  "zh": "“如果价格到达这里”已修正：到达所需此前最多偏高 2.3 倍，现按该幅度行情实际所需计算。新增：+止损和−止盈，即最活跃的 48 个追踪钱包的未成交订单（样本），并显示订单数量。回补比已移除。不构成投资建议。"
+ }
+}

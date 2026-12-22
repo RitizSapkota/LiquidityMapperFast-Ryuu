@@ -7,7 +7,7 @@ import type { KeyLine } from '../src/app/keylevels/levels.ts';
 import { paintVwap } from '../src/app/vwap/paint.ts';
 import { VWAP_DEFAULTS } from '../src/app/vwap/settings.ts';
 import { View } from '../src/app/view.ts';
-import { withNamed, levelRows, netBuyPerPct, type MatrixRow } from '../src/app/guide/cohort-layers.ts';
+import { withNamed, levelRows, matrixRows, orderColumns, netBuyPerPct, netBuyCurve, curveReach, type MatrixRow } from '../src/app/guide/cohort-layers.ts';
 import type { CandleRow } from '../src/app/types.ts';
 import type { Palette } from '../src/app/theme.ts';
 
@@ -108,4 +108,59 @@ test('1% in dollars of net buying: measured from the candles that carry the take
   assert.equal(netBuyPerPct(nets.map((n, i) => candle(i, n, -1))), null, 'buying that went with falling prices is no measure');
   const bare: CandleRow[] = nets.map((_, i) => [i, 1, 1, 1, 1, 1]);
   assert.equal(netBuyPerPct(bare), null, 'no taker split: nothing is made up');
+});
+
+test('To reach as a curve: straight where the flow moved the price in proportion, none where too few stretches or no taker split', () => {
+  // A chain of candles where each $100M of net buying moved the price 1 % (each candle opens where the last closed).
+  const chain = (nets: number[]): CandleRow[] => {
+    let open = 40_000;
+    return nets.map((net, i) => {
+      const close = open * (1 + net / 100e6 / 100), quote = 1e9, c: CandleRow = [i, open, Math.max(open, close), Math.min(open, close), close, 0, 0, 0, 0, quote, (quote + net) / 2];
+      open = close; return c;
+    });
+  };
+  const nets = Array.from({ length: 800 }, (_, i) => ((i * 37) % 21 - 10) * 7e6 + ((i * 13) % 5 - 2) * 3e6);
+  const got = netBuyCurve(chain(nets))!;
+  assert.ok(got, 'a curve from 800 candles');
+  assert.ok(Math.abs(got.b - 1) < 0.05, `in proportion: b = ${got.b}`);
+  assert.ok(Math.abs(curveReach(got, 1) / 100e6 - 1) < 0.1, `1 % ≈ $100M: ${curveReach(got, 1)}`);
+  assert.ok(got.upTo > 0);
+  assert.equal(curveReach({ a: 2, b: 1.5 }, -4), 16, 'a move down reads by its size');
+  assert.equal(netBuyCurve(chain(nets.slice(0, 100))), null, 'fewer than 3 stretch lengths with 30 stretches');
+  assert.equal(netBuyCurve(nets.map((_, i) => [i, 1, 1, 1, 1, 1] as CandleRow)), null, 'no taker split: nothing is made up');
+});
+
+test('To reach is what moves of a size took, not the move on the flow turned over: noise in the flow does not raise it (review 2026-12-21)', () => {
+  // Half of each candle's flow moves the price ($100M a 1 %), half is noise that moves nothing: a 1 % move went with $100M.
+  const rows: CandleRow[] = []; let open = 40_000;
+  for (let i = 0; i < 900; i++) {
+    const move = ((i * 37) % 21 - 10) / 10, noise = ((i * 53) % 19 - 9) * 12e6, net = move * 100e6 + noise, close = open * (1 + move / 100), quote = 4e9;
+    rows.push([i, open, Math.max(open, close), Math.min(open, close), close, 0, 0, 0, 0, quote, (quote + net) / 2]); open = close;
+  }
+  const line = netBuyPerPct(rows)!;
+  assert.ok(Math.abs(line.usd / 100e6 - 1) < 0.1, `1 % took $100M: ${line.usd}`);
+  const curve = netBuyCurve(rows)!;
+  assert.ok(curve.b >= 1 && curve.b <= 1.5, `the exponent stays from 1 to 1.5: ${curve.b}`);
+  assert.ok(Math.abs(curveReach(curve, 1) / 100e6 - 1) < 0.25, `${curveReach(curve, 1)}`);
+});
+
+test('To reach past the largest move measured grows in proportion, never on the curve', () => {
+  const c = { a: 10, b: 1.5, upTo: 4 };
+  assert.equal(curveReach(c, 4), 80);
+  assert.equal(curveReach(c, 8), 160, 'twice as far, twice the dollars');
+  assert.equal(curveReach(c, -8), 160);
+});
+
+test('the order columns stand only while they hold something, and Ratio only over take profits of the same source', () => {
+  const row = (stops: number, tp: number) => ({ step: 1, price: 101, liq: 1e6, coin: 1, mostly: null, stops, tp, ratio: null, badge: '' as const });
+  assert.deepEqual(orderColumns([row(0, 0), row(0, 0)], true, false), { stops: false, tp: false, ratio: false, stopsTp: false });
+  assert.deepEqual(orderColumns([row(0, 0), row(0, 5)], true, false), { stops: false, tp: true, ratio: false, stopsTp: false });
+  assert.deepEqual(orderColumns([row(3, 5)], true, true), { stops: true, tp: true, ratio: true, stopsTp: true });
+  assert.equal(orderColumns([{ ...row(0, 5), liq: 0 }], true, true).ratio, false, 'nothing forced on any row: no ratio');
+  assert.equal(orderColumns([row(3, 5)], false, true).stopsTp, false, 'never one source over another');
+});
+
+test('the wallets\' orders are counted in each row', () => {
+  const rows = matrixRows({ price: 100, liqs: [], triggers: [{ price: 101, usd: 5, kind: 'tp', groups: [] }, { price: 102, usd: 5, kind: 'tp', groups: [] }, { price: 102, usd: 7, kind: 'stop', groups: [] }] }, [3, 1]);
+  assert.deepEqual(rows.map(r => [r.stopsN, r.tpN]), [[1, 2], [0, 1]]);
 });

@@ -1,4 +1,4 @@
-// The +PnL positions (the tiers' Plus, owner's go-ahead 2026-12-02): the levels service's files as served, read and checked; the switch
+// The PnL positions (the tiers' Plus, owner's go-ahead 2026-12-02): the levels service's files as served, read and checked; the switch
 // states (hidden without the tiers, the Plus mark below level 10, a member's switch); nothing opening Plus by itself; the pane's blocks and the
 // leading side in words; the dots culled to the view, sized on one scale and drawn so they build up; the reader's answers (refusal, not
 // ready, a gap, today's pair). The made-up files come from scripts/positions-fixture.mts, in the service's exact shapes.
@@ -148,6 +148,26 @@ test('the switch: hidden without the tiers (the page before the launch), the Plu
   assert.equal(positionsAbsent({ coin: 'BTC', replay: false, ent: 10 }), null);
 });
 
+test('the pane closes on its own: the circles stay, the choice is kept, and a setting from before it reads as open (Karl, 2026-12-16)', () => {
+  const held = new Map<string, string>(), storage = { getItem: (k: string) => held.get(k) ?? null, setItem: (k: string, v: string) => { held.set(k, v); } };
+  storage.setItem(POSITIONS_STORE, JSON.stringify({ v: 1, on: true, group: 'all' }));
+  const prefs = new PositionsPrefs(storage), positions = new Positions(env(), prefs, new PositionsSource({ pass: () => null, urls: () => null }));
+  assert.equal(prefs.value.pane, true); assert.deepEqual([positions.drawn, positions.paneShown], [true, true]);
+  let told = 0; prefs.subscribe(() => { told++; });
+  prefs.set({ pane: false });
+  assert.equal(told, 1, 'the page lays itself out again'); assert.deepEqual([positions.shown, positions.drawn, positions.paneShown, positions.switchState], [true, true, false, 'on']);
+  assert.equal(readPositionsSettings(held.get(POSITIONS_STORE)!).pane, false, 'kept for the next visit');
+  prefs.set({ on: false }); assert.deepEqual([positions.drawn, positions.paneShown], [false, false]);
+  prefs.set({ on: true }); assert.deepEqual([positions.drawn, positions.paneShown], [true, false], 'the button brings back what was there');
+  prefs.set({ pane: true }); assert.equal(positions.paneShown, true);
+  for (const pane of [0, 'no', null]) assert.equal(readPositionsSettings(JSON.stringify({ v: 1, on: true, pane })).pane, true);
+  // The page: its x puts away the pane alone and offers it back; only where Plus has gone, with no circle to keep, it switches the layer off.
+  const main = fs.readFileSync('src/app/main.ts', 'utf8');
+  assert.match(main, /if \(positions\.absent === 'locked'\) \{ positions\.prefs\.set\(\{ on: false \}\); return; \}\n\s+positions\.prefs\.set\(\{ pane: false \}\);\n\s+toast\(/);
+  assert.equal([...main.matchAll(/positionsPane\.root\.hidden = !positions\.paneShown;/g)].length, 2);
+  assert.doesNotMatch(fs.readFileSync('src/app/panes/positions-pane.ts', 'utf8'), /(positions|pos)\.shown\b/, 'a closed pane asks for nothing');
+});
+
 test('without the tiers the page builds nothing of it: no button, no pane, no hook, no request, and the Chart deck as it was', () => {
   const main = fs.readFileSync('src/app/main.ts', 'utf8'), toolbar = fs.readFileSync('src/app/toolbar.ts', 'utf8');
   assert.match(main, /const positionFiles = plusTiers\(\) \? new PositionsSource\([\s\S]*const positions = positionFiles && followed \? new Positions\(/);
@@ -189,18 +209,18 @@ function memory(initial: string | null = null): Pick<Storage, 'getItem' | 'setIt
 }
 
 test('the setting: off and the +PnL traders by default, anything malformed read as that, written only on a change', () => {
-  assert.deepEqual(readPositionsSettings(null), { on: false, group: 'profitable', table: true, groupsSplit: 'pnl', minUsd: 0, view: 'positions', viewPicked: false, all8: false, hiddenLanes: [], liveMinutes: 5, detail: 'table' });
-  assert.deepEqual(readPositionsSettings('{"v":1,"on":true,"group":"losing"}'), { on: true, group: 'losing', table: true, groupsSplit: 'pnl', minUsd: 0, view: 'positions', viewPicked: false, all8: false, hiddenLanes: [], liveMinutes: 5, detail: 'table' }, 'kept before there was a table: shown');
-  assert.deepEqual(readPositionsSettings('{"v":1,"on":true,"group":"losing","table":false,"groupsSplit":"size","view":"flow"}'), { on: true, group: 'losing', table: false, groupsSplit: 'size', minUsd: 0, view: 'flow', viewPicked: false, all8: false, hiddenLanes: [], liveMinutes: 5, detail: 'table' });
-  assert.deepEqual(readPositionsSettings('{"v":1,"on":"yes","group":"whales","groupsSplit":"other","view":"bogus"}'), { on: false, group: 'profitable', table: true, groupsSplit: 'pnl', minUsd: 0, view: 'positions', viewPicked: false, all8: false, hiddenLanes: [], liveMinutes: 5, detail: 'table' });
-  assert.deepEqual(readPositionsSettings('{"v":2,"on":true}'), { on: false, group: 'profitable', table: true, groupsSplit: 'pnl', minUsd: 0, view: 'positions', viewPicked: false, all8: false, hiddenLanes: [], liveMinutes: 5, detail: 'table' });
-  assert.deepEqual(readPositionsSettings('not json'), { on: false, group: 'profitable', table: true, groupsSplit: 'pnl', minUsd: 0, view: 'positions', viewPicked: false, all8: false, hiddenLanes: [], liveMinutes: 5, detail: 'table' });
+  assert.deepEqual(readPositionsSettings(null), { on: false, group: 'profitable', table: true, groupsSplit: 'pnl', minUsd: 0, view: 'positions', viewPicked: false, all8: false, hiddenLanes: [], liveMinutes: 5, detail: 'table', pane: true });
+  assert.deepEqual(readPositionsSettings('{"v":1,"on":true,"group":"losing"}'), { on: true, group: 'losing', table: true, groupsSplit: 'pnl', minUsd: 0, view: 'positions', viewPicked: false, all8: false, hiddenLanes: [], liveMinutes: 5, detail: 'table', pane: true }, 'kept before there was a table: shown');
+  assert.deepEqual(readPositionsSettings('{"v":1,"on":true,"group":"losing","table":false,"groupsSplit":"size","view":"flow"}'), { on: true, group: 'losing', table: false, groupsSplit: 'size', minUsd: 0, view: 'flow', viewPicked: false, all8: false, hiddenLanes: [], liveMinutes: 5, detail: 'table', pane: true });
+  assert.deepEqual(readPositionsSettings('{"v":1,"on":"yes","group":"whales","groupsSplit":"other","view":"bogus"}'), { on: false, group: 'profitable', table: true, groupsSplit: 'pnl', minUsd: 0, view: 'positions', viewPicked: false, all8: false, hiddenLanes: [], liveMinutes: 5, detail: 'table', pane: true });
+  assert.deepEqual(readPositionsSettings('{"v":2,"on":true}'), { on: false, group: 'profitable', table: true, groupsSplit: 'pnl', minUsd: 0, view: 'positions', viewPicked: false, all8: false, hiddenLanes: [], liveMinutes: 5, detail: 'table', pane: true });
+  assert.deepEqual(readPositionsSettings('not json'), { on: false, group: 'profitable', table: true, groupsSplit: 'pnl', minUsd: 0, view: 'positions', viewPicked: false, all8: false, hiddenLanes: [], liveMinutes: 5, detail: 'table', pane: true });
   const kept = memory(), prefs = new PositionsPrefs(kept);
   let told = 0; prefs.subscribe(() => { told++; });
   assert.equal(kept.data.size, 0, 'nothing written by reading');
   prefs.set({ on: false }); assert.equal(kept.data.size, 0, 'nor by a change that changes nothing'); assert.equal(told, 0);
   prefs.set({ on: true, group: 'all', groupsSplit: 'size' });
-  assert.deepEqual(JSON.parse(kept.data.get(POSITIONS_STORE)!), { v: 1, on: true, group: 'all', table: true, groupsSplit: 'size', minUsd: 0, view: 'positions', viewPicked: false, all8: false, hiddenLanes: [], liveMinutes: 5, detail: 'table' }); assert.equal(told, 1);
+  assert.deepEqual(JSON.parse(kept.data.get(POSITIONS_STORE)!), { v: 1, on: true, group: 'all', table: true, groupsSplit: 'size', minUsd: 0, view: 'positions', viewPicked: false, all8: false, hiddenLanes: [], liveMinutes: 5, detail: 'table', pane: true }); assert.equal(told, 1);
   prefs.set({ minUsd: 100_000 }); assert.equal(told, 2); assert.equal(readPositionsSettings(kept.data.get(POSITIONS_STORE)!).minUsd, 100_000);
   prefs.set({ view: 'flow' }); assert.equal(told, 3); assert.equal(readPositionsSettings(kept.data.get(POSITIONS_STORE)!).view, 'flow');
   assert.equal(readPositionsSettings(kept.data.get(POSITIONS_STORE)!).viewPicked, false, 'a view written with another change is no choice');
@@ -222,7 +242,7 @@ test('the Chart deck\'s button: the Plus mark and no lamp below level 10; a memb
     assert.equal(positions.switchState, 'locked');
     assert.equal(lock.hidden, false, 'the Plus mark'); assert.equal(lock.textContent, PLUS_NAME); // Ryuu Capital: the mark reads Ryuu's name for Plus (plus/name.ts) assert.equal(fresh.hidden, true);
     assert.equal(main.dataset.state, 'off');
-    assert.equal(root.querySelector('.split-cfg')?.getAttribute('aria-label'), 'Settings: +PnL positions');
+    assert.equal(root.querySelector('.split-cfg')?.getAttribute('aria-label'), 'Settings: PnL positions');
     ent = 10; toggle.sync();
     assert.equal(positions.switchState, 'off'); assert.equal(lock.hidden, true); assert.equal(fresh.hidden, false, 'the New mark');
     main.click();
@@ -1290,7 +1310,7 @@ test('the help topic and the guide section: the pane and the panel have a "?", a
   assert.ok(on.some(s => s.id === 'positions') && !off.some(s => s.id === 'positions'));
   assert.deepEqual(off.map(s => s.id), SECTIONS.filter(s => !s.tiers).map(s => s.id), 'without the tiers, the guide it showed before them');
   // Ryuu Capital: the Plus section (Patreon's price and login) is a tiers section too, so a Ryuu build, which never has the tiers, never shows it.
-  assert.deepEqual(SECTIONS.filter(s => s.tiers).map(s => s.id), ['plus', 'positions', 'market-orders']);
+  assert.deepEqual(SECTIONS.filter(s => s.tiers).map(s => s.id), ['plus', 'positions', 'trader-card', 'market-orders']);
   // Market orders, the pane's second view, has its own topic, picture and chapter, and the pane its own "?" for that view.
   assert.equal(HELP.marketOrders.guide, 'market-orders');
   assert.ok(HELP.marketOrders.sections?.find(s => s.id === 'net')?.figure, 'the topic shows the animation of the guide');

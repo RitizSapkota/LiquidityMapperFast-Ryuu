@@ -1,3 +1,4 @@
+import { newsFeed } from './shared-calls.ts';
 import { el } from '../dom.ts';
 import { currentCoin, loadCatalogue, switchCoin } from '../coin.ts';
 
@@ -206,8 +207,7 @@ function build(): HTMLElement {
   async function poll(): Promise<void> {
     if (paused || p.hidden || document.hidden) return;
     try {
-      const res = await fetch('/api/news', { cache: 'no-store' });
-      const next = await res.json() as Feed;
+      const next = await newsFeed<Feed>();
       if (!Array.isArray(next.items)) throw new Error('bad feed');
       const before = feed ? new Set(feed.items.map(i => i.id)) : null;
       fresh = new Set(before ? next.items.filter(i => !before.has(i.id)).map(i => i.id) : []);

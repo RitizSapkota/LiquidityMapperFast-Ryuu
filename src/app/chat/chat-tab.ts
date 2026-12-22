@@ -1,3 +1,4 @@
+import { EMBEDDED } from '../ryuu-extras.ts';
 import { el } from '../dom.ts';
 import { t } from '../i18n.ts';
 import { currentCoin, switchCoin } from '../coin.ts';
@@ -363,7 +364,8 @@ export function mountChat(store: Store): void {
       if (s.busy) return;
       // In the background: a light check every 20 s, only for a member who turned browser alerts on.
       if (document.hidden) { if (s.notify && prefs().desktop && Date.now() - hiddenAt > SLOW) { hiddenAt = Date.now(); void heads(); } return; }
-      if (open()) void load(s.last ? 'poll' : 'start'); else void heads();
+      if (open()) void load(s.last ? 'poll' : 'start'); else if (!EMBEDDED) void heads();   // the Desk already checks for new messages
+
     }, open() ? FAST : SLOW);
   };
   function toggle(on: boolean): void {
@@ -383,5 +385,5 @@ export function mountChat(store: Store): void {
 
   let wasOpen = false;
   try { wasOpen = localStorage.getItem(OPEN_KEY) === '1'; } catch { /* private mode */ }
-  if (wasOpen) toggle(true); else { void heads(); schedule(); }
+  if (wasOpen) toggle(true); else { if (!EMBEDDED) void heads(); schedule(); }
 }

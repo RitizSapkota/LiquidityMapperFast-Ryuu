@@ -1,12 +1,12 @@
 import { t, tn } from '../i18n.ts';
-import { price as fmtPrice } from '../format.ts';
+import { clock, price as fmtPrice } from '../format.ts';
 import type { View } from '../view.ts';
 import { isCoarse } from '../device.ts';
 import { ANCHORS, MAX_PER_COIN, MAX_TOTAL, bellsIn, capReached, shapeOf, versionOf, withoutBells, duplicate as copyOf, exportText, fits, flipped, importInto, moved, newDrawing, positionFromClicks, totalOf, type Anchor, type DrawDoc, type DrawKind, type Drawing } from './model.ts';
 import { axisOf, deltaOf, edgeMinFor, handlesOf, hitDrawing, sameHit, withHandleAt, type Handle, type HandleAxis, type Hit, type Projection, type Pt } from './geometry.ts';
 import { candleTargets, snapPoint, snapTime, wallTargets, type CandleUnder, type SnapTarget } from './magnet.ts';
 import { History } from './history.ts';
-import { LOOK_GAP_MS, bellShape, canAlert, reached, type PriceLook, type Reached } from './alerts.ts';
+import { LOOK_GAP_MS, awayBetween, bellShape, canAlert, candlesCover, reached, reachedAway, type AwayCandles, type PriceLook, type Reached, type ReachedAway } from './alerts.ts';
 import type { DrawStore } from './storage.ts';
 import type { DrawSettings } from './settings.ts';
 
@@ -51,6 +51,10 @@ export interface DrawHost {
    * tab or sent by the tab that sends the coin's alerts (sound/alerts.ts `drawing`). A bell that goes off once switches itself off only then.
    */
   alert(text: string, key: string): Promise<boolean>;
+  /** The chart's own candles, where they are of the market `mark` is of: for what the price reached while nothing was read. */
+  candles?(): AwayCandles | null;
+  /** Say, without a sound, what was reached while the page read no price (a sleep, a gap in the data): whether it was shown to the person. */
+  away?(lines: readonly string[]): Promise<boolean>;
   redraw(): void;
 }
 
@@ -596,6 +600,8 @@ export class DrawController {
     const before = this.#lastLook, list = this.list(), steady = this.#steady(list);
     this.#lastLook = look;
     if (this.#newer || this.host.replaying()) return;
+    if (awayBetween(before, look) && steady.length) this.#away.push({ from: before, to: look, shapes: new Map(steady.map(d => [d.id, bellShape(d)])) });
+    this.#tellAway(look.at);
     for (const hit of reached(before, look, steady)) {
       const d = list.find(x => x.id === hit.id);
       if (!d) continue;
@@ -607,6 +613,32 @@ export class DrawController {
         if (ok && cur && cur.alert && cur.alertOnce && bellShape(cur) === bellShape(d) && (this.#armed.get(d.id) ?? 0) === armed) this.#disarm(new Set([d.id]));
       });
     }
+  }
+
+  /** Gaps in the prices whose bells are still to be told: the candles over them are read again a few seconds after a computer wakes. */
+  #away: { from: PriceLook; to: PriceLook; shapes: Map<string, string> }[] = [];
+  /**
+   * What the price reached while it was not read (review 2026-12-21: it never went off, and nothing said so): told once the candles cover the
+   * gap, or after `AWAY_WAIT_MS` with what is known. A bell changed, switched off or already gone off since is left out; one that goes off once
+   * switches off when it was shown.
+   */
+  #tellAway(now: number): void {
+    const candles = this.host.candles?.() ?? null;
+    const ready = this.#away.filter(g => now - g.to.at >= AWAY_WAIT_MS || candlesCover(candles, g.from.at, g.to.at));
+    if (!ready.length) return;
+    this.#away = this.#away.filter(g => !ready.includes(g));
+    const list = this.list(), told = new Map<string, Drawing>(), lines: string[] = [];
+    for (const g of ready) for (const hit of reachedAway(g.from, g.to, list.filter(d => g.shapes.get(d.id) === bellShape(d)), candles)) {
+      const d = list.find(x => x.id === hit.id);
+      if (d && !told.has(d.id)) { told.set(d.id, d); lines.push(awayText(d, hit, now)); }
+    }
+    if (!lines.length || !this.host.away) return;
+    const armed = new Map([...told.keys()].map(id => [id, this.#armed.get(id) ?? 0]));
+    void this.host.away(lines).then(ok => {
+      if (!ok) return;
+      const off = [...told.values()].filter(d => { const cur = this.get(d.id); return d.alertOnce && cur?.alert && cur.alertOnce && bellShape(cur) === bellShape(d) && (this.#armed.get(d.id) ?? 0) === armed.get(d.id); });
+      if (off.length) this.#disarm(new Set(off.map(d => d.id)));
+    });
   }
 
   /** The bells that stood unchanged since the last reading, and each bell's shape now for the next (`bellShape`). */
@@ -630,10 +662,11 @@ export class DrawController {
   alive(at: number): void {
     const last = this.#lastLook;
     if (last && at > last.at && at - last.at <= LOOK_GAP_MS) this.#lastLook = { ...last, at };
+    if (this.#away.length && !this.host.replaying()) this.#tellAway(at);
   }
 
   /** Another market, or a replay begun or ended: the next price starts afresh (another market's price is no move from the last one's). */
-  forgetPrice(): void { this.#lastLook = null; this.#seen = new Map(); }
+  forgetPrice(): void { this.#lastLook = null; this.#seen = new Map(); this.#away = []; }
 
   /**
    * Switch off bells that went off once. Kept at once (another tab reads it from storage, and only the bells change there), into what is kept
@@ -714,4 +747,13 @@ export function alertText(d: Drawing, hit: Reached): string {
   const price = fmtPrice(hit.price);
   if (hit.kind === 'trend') return label ? t('Price crossed your trend line at {price}: {label}', { price, label }) : t('Price crossed your trend line at {price}', { price });
   return label ? t('Price reached {price}: {label}', { price, label }) : t('Price reached your level at {price}', { price });
+}
+
+/** How long the candles over a gap are waited for before what is known without them is told. */
+export const AWAY_WAIT_MS = 20_000;
+/** A bell reached while the page read no price: which price, and when (a candle of five minutes or less is "about" its start; else the stretch). */
+export function awayText(d: Drawing, hit: ReachedAway, now: number): string {
+  const time = (at: number): string => clock(at, now - at > 12 * 3_600_000), price = fmtPrice(hit.price), label = d.text.trim();
+  const said = hit.to - hit.from <= 300_000 ? t('Reached while away: {price}, about {time}', { price, time: time(hit.from) }) : t('Reached while away: {price}, between {from} and {to}', { price, from: time(hit.from), to: time(hit.to) });
+  return label ? `${said} (${label})` : said;
 }

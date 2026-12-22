@@ -144,7 +144,7 @@ const LABELS: Record<PopAction, () => string> = {
 
 /**
  * A phone's way into what Plus opened (Karl, 2026-12-08: the lines named features and led nowhere): what each line of the member's pop-up does
- * there, given by the page (main.ts). Absent (a computer, the Plus page), the lines are words. A feature a phone does not have (+PnL positions)
+ * there, given by the page (main.ts). Absent (a computer, the Plus page), the lines are words. A feature a phone does not have (PnL positions)
  * has no line on one.
  */
 export interface PlusDoors { groups(): void; history(): void; trades(): void }
@@ -157,7 +157,7 @@ export const setPlusHeal = (get: () => HealMember | null): void => { plusHeal = 
 
 function healStatusText(heal: HealMember): string {
   if (!heal.allowed) return t('Off in this browser.');
-  if (heal.older) return t('Your recorder is too old for this. Update it and start it again: Run locally has the steps.');
+  if (heal.older) return t('Your recorder is too old for this. Update it and start it again.');
   if (heal.failed) return t('No answer from the recorder yet.');
   const s = heal.state;
   if (s.state === 'verifying' || s.state === 'running') {
@@ -364,7 +364,7 @@ function healMiniVisual(on: boolean, busy: boolean): SVGSVGElement {
 
 /** What Plus has opened in this browser, a line each under the line that says it is on; on a phone a button each (`PlusDoors`). */
 const havingList = (close: () => void, open: PlusDoors | null): HTMLElement => {
-  if (!open) return el('ul', { class: 'pp-list' }, ...[t('Trader groups side by side'), t('The whole history'), t('+PnL positions'), t('Trade history on the chart'), t('Self-healing local history')].map(name => el('li', { textContent: name })));
+  if (!open) return el('ul', { class: 'pp-list' }, ...[t('Trader groups side by side'), t('The whole history'), t('PnL positions'), t('Trade history on the chart'), t('Self-healing local history')].map(name => el('li', { textContent: name })));
   const door = (id: string, name: string, go: () => void): HTMLElement => {
     const b = el('button', { type: 'button', class: 'pp-door', onclick: () => { close(); go(); } }, el('span', { textContent: name }), el('span', { class: 'pp-arrow', ariaHidden: 'true', textContent: '→' }));
     b.dataset.focus = id;
