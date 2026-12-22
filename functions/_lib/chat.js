@@ -68,27 +68,34 @@ export function blockedWord(text, words) {
   return '';
 }
 
-/** A shown name: the member's own (letters, digits, spaces, . _ -; 2 to 24 characters), else "Member" and a short tag from their id. */
-export async function displayName(chosen, who) {
+/** A shown name: the member's own (letters, digits, spaces, . _ -; 2 to 24 characters), else "Member" and a short tag from their id. had: the
+ *  name they are shown under already: one with a word like "support" in it, taken before 2026-12-22, stays theirs. */
+export async function displayName(chosen, who, had = '') {
   const own = String(chosen ?? '').replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 24);
-  if (own.length >= 2 && readable(own) && !likeStaff(own)) return own;
+  const theirs = !!own && (had === own || had === `${own} ${await tagOf(who)}`);
+  if (own.length >= 2 && readable(own) && !likeStaff(own, theirs)) return own;
   return `Member ${await tagOf(who)}`;
 }
-// 2026-12-22: names are written in one everyday alphabet. A word that mixes alphabets, or uses rare letters drawn like everyday ones, is only
-// good for looking like somebody else.
-const ALPHABETS = /^[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Devanagari}\p{Script=Bengali}\p{Script=Gurmukhi}\p{Script=Gujarati}\p{Script=Tamil}\p{Script=Telugu}\p{Script=Thai}\p{Script=Georgian}\p{Script=Armenian}ー々]$/u;
+// 2026-12-22: names are written in the alphabets people write in today. A word that mixes alphabets with letters drawn alike, or uses rare
+// letters drawn like everyday ones, is only good for looking like somebody else.
+const scripts = (l) => l.map((x) => new RegExp(`\\p{Script=${x}}`, 'u'));
+const DRAWN_ALIKE = scripts(['Latin', 'Cyrillic', 'Greek', 'Armenian', 'Georgian', 'Ethiopic', 'Myanmar', 'Kannada', 'Malayalam', 'Oriya', 'Lao']);
+const IN_USE = [...DRAWN_ALIKE, ...scripts(['Han', 'Hiragana', 'Katakana', 'Hangul', 'Bopomofo', 'Arabic', 'Hebrew', 'Devanagari', 'Bengali', 'Gurmukhi', 'Gujarati', 'Tamil', 'Telugu',
+  'Sinhala', 'Thai', 'Khmer', 'Tibetan', 'Mongolian', 'Thaana']), /[ー々]/u];
+const LATIN = /[A-Za-zßæøđłıŋþðœħəɛɔɓɗƙɖŧƴÆØĐŁŊÞÐŒĦƏẞƐƆƁƊƘƉŦƳ]/;   // beside a-z with accents: German, Nordic, Polish, Turkish, Azeri, West African
 const readable = (name) => name.split(/[^\p{L}\p{N}]+/u).every((word) => {
   const letters = [...word.normalize('NFKD')].filter((ch) => /\p{L}/u.test(ch));
-  if (!letters.every((ch) => ALPHABETS.test(ch) && (!/\p{Script=Latin}/u.test(ch) || /[A-Za-zßæøđłıŋþðœħəÆØĐŁŊÞÐŒĦƏẞ]/.test(ch)))) return false;
-  return [/\p{Script=Latin}/u, /\p{Script=Cyrillic}/u, /\p{Script=Greek}/u, /\p{Script=Armenian}/u].filter((a) => letters.some((ch) => a.test(ch))).length < 2;
+  return letters.every((ch) => IN_USE.some((s) => s.test(ch)) && (!DRAWN_ALIKE[0].test(ch) || LATIN.test(ch))) && DRAWN_ALIKE.filter((s) => letters.some((ch) => s.test(ch))).length < 2;
 });
 const STAFF = ['owner', 'admin', 'administrator', 'desk', 'moderator', 'support', 'official'];
-/** A name with digits and letter pairs read as the letters they stand for. */
-const readAs = (name) => lookOf(String(name).replace(/3/g, 'e').replace(/4/g, 'a').replace(/5/g, 's').replace(/7/g, 't').replace(/8/g, 'b')).replace(/rn/g, 'm').replace(/v/g, 'u');
-/** Whether a name reads as the desk's or as Ryuu's: a staff word on its own anywhere in it, or the whole name once the gaps are closed. */
-function likeStaff(name) {
-  const staff = STAFF.map(readAs), whole = readAs(name);
-  return whole.includes(readAs('ryuu')) || staff.includes(whole) || name.split(/[^\p{L}\p{N}]+/u).some((w) => staff.includes(readAs(w)));
+const SOUND = { 3: 'e', 4: 'a', 5: 's', 7: 't', 8: 'b', ı: 'i', ø: 'o', ɔ: 'o', œ: 'oe', æ: 'ae', ə: 'e', ɛ: 'e', đ: 'd', ð: 'd', ɗ: 'd', ɖ: 'd', ł: 'l', ƙ: 'k', ɓ: 'b', ŧ: 't', ŋ: 'n', þ: 'p', ħ: 'h', ƴ: 'y', ß: 'b' };
+/** A name with digits, special letters and letter pairs read as the plain letters they stand for. */
+const readAs = (name) => lookOf([...String(name).normalize('NFKD').toLowerCase()].map((ch) => SOUND[ch] ?? ch).join('')).replace(/rn/g, 'm').replace(/v/g, 'u');
+/** Whether a name reads as the desk's or as Ryuu's: a staff word on its own anywhere in it (unless the name is theirs already), or the whole
+ *  name once the gaps are closed. */
+function likeStaff(name, theirs) {
+  const staff = STAFF.map(readAs), whole = readAs(name), words = name.split(/[^\p{L}\p{N}]+/u).filter(Boolean).map(readAs);
+  return whole.includes(readAs('ryuu')) || staff.includes(whole) || staff.includes(words[0]) || !theirs && words.some((w) => staff.includes(w));
 }
 /** A short tag from an id, for a name that is missing or already taken. */
 export async function tagOf(who) {

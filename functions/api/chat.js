@@ -46,7 +46,7 @@ async function person(d, m) {
         : await d.prepare('SELECT display_name FROM users WHERE customer = ? AND display_name IS NOT NULL LIMIT 1').bind(m.customer).first();
       chosen = u?.display_name ?? '';
     } catch { /* no accounts table yet */ }
-    let name = await displayName(chosen, m.who);
+    let name = await displayName(chosen, m.who, p?.name);
     // A name that is, or looks like, someone else's gets a short tag. Whoever had it first keeps it.
     if (await d.prepare('SELECT 1 x FROM chat_people WHERE who != ?1 AND (look = ?2 OR (look IS NULL AND lower(name) = lower(?3))) LIMIT 1').bind(m.who, lookOf(name), name).first()) name = `${name} ${await tagOf(m.who)}`;
     await d.prepare(`INSERT INTO chat_people (who, name, seen, look) VALUES (?1, ?2, ?3, ?4)

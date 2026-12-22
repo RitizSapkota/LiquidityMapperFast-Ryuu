@@ -13,3 +13,11 @@ test('ordinary names are kept', async () => {
   for (const n of ['Olda', 'José', 'Zoë', 'Łukasz', 'Søren', 'Nguyễn Văn An', 'Müller', 'Иван', 'Дмитрий Петров', 'Γιώργος', '田中 太郎', '김민준', 'محمد', 'Trader_99', 'btc.max', 'Modesto', 'Desktop Dan', 'Owen', 'Ryu', 'Şükrü', 'Ian O', 'K1ng', 'Sam 5'])
     assert.equal(await C.displayName(n, 'someone'), n.normalize('NFC'), n);
 });
+
+test('chat names: every alphabet in everyday use keeps its names, and a name somebody has already stays theirs', async () => {
+  const C = await fn('_lib/chat.js');
+  for (const n of ['សខ', 'නමල', 'ကမလ', 'ಅನಲ', 'അനൽ', 'አበበ', 'สมชาย', 'Kɔfi', 'Ɗan', 'Lê Đức', 'Łukasz', 'Şükrü', 'Işıl', '小林', 'บอยtrader']) assert.equal(await C.displayName(n, 'user:1'), n);
+  for (const n of ['offıcıal', 'Dɛsk', 'Suppørt', 'ʀyuu Capital', 'Ꭱyuu Capital', 'Ryvv Capital', 'Rуսս Capital']) assert.match(await C.displayName(n, 'user:1', n), /^Member /, n);
+  assert.match(await C.displayName('Chart Desk', 'user:1'), /^Member /); assert.match(await C.displayName('Chart Desk', 'user:1', 'Bob'), /^Member /);
+  assert.equal(await C.displayName('Chart Desk', 'user:1', 'Chart Desk'), 'Chart Desk'); assert.equal(await C.displayName('Chart Desk', 'user:1', `Chart Desk ${await C.tagOf('user:1')}`), 'Chart Desk');
+});
