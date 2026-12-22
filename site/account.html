@@ -98,8 +98,8 @@
     (function () {
       var q = new URLSearchParams(location.search), msg = document.getElementById('msg'), p1 = document.getElementById('pass'), p2 = document.getElementById('pass2'), go = document.getElementById('go');
       var nameIn = document.getElementById('dname'), acct = null;
-      // Ryuu (2026-12-10): where to go after the first setup (password first sends members here on their way to a page). Paths on this site only.
-      var nx = q.get('next') || '', next = /^\/(?!\/)[^\s]*$/.test(nx) ? nx : '';
+      // Ryuu (2026-12-10): where to go after the first setup (password first sends members here on their way to a page). Paths on this site only, by the same rule as the sign-in (safeNext in functions/api/login.js).
+      var nx = q.get('next') || '', next = /^\/(?!\/)[\w\-./?=&%#]*$/.test(nx) && !nx.startsWith('/api/') ? nx : '';
       var say = function (text, kind) { msg.textContent = text; msg.className = 'fine msg' + (kind ? ' ' + kind : ''); };
       document.querySelectorAll('.eye').forEach(function (b) {
         b.onclick = function () { var f = document.getElementById(b.getAttribute('aria-controls')), show = f.type === 'password'; f.type = show ? 'text' : 'password'; b.textContent = show ? 'Hide' : 'Show'; b.setAttribute('aria-pressed', String(show)); };
