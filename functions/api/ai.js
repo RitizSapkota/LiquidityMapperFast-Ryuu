@@ -109,14 +109,14 @@ const clip = (s, n) => String(s ?? '').slice(0, n);
 // Sprint 4 §2.3: the "Read This Chart" button. The terminal sends its live readings (context.live) and this fixed request in place of a question.
 const READ = 'Read This Chart. Using only the <chart> data (its "live" object holds the live readings) and the picture, write exactly three bullets and nothing else: '
   + '1) **Flow:** spot against perp CVD, the change in open interest and funding; 2) **Structure:** the price against the session TPO (POC, VAH, VAL) and the nearest liquidation reading; '
-  + '3) **Liquidity:** the largest resting bid and ask walls, OFI, VPIN and liquidity fragility. Plain English with the actual numbers, one or two sentences each. '
+  + '3) **Liquidity:** the largest resting bid and ask walls, and the pressure at the best bid and ask over the last minute (OFI). Plain English with the actual numbers, one or two sentences each. '
   + 'Describe what the data shows and what each reading usually indicates. No buy or sell recommendation, no entries, stops or price targets, no prediction. Say "n/a" for anything missing.';
 
 // Directive 20 §5.2 (2026-12-08): Read This Chart as an investment committee: three agents, then a summary, in fixed headings the terminal
 // draws as cards (src/app/guide/ai.ts). One request, not three: the same picture for members at a third of the cost.
 const COMMITTEE = 'Read This Chart as a three-agent committee. Use only the <chart> data (its "live" object holds the live readings; "live.cohorts" the Hyperliquid wallet groups) and the picture. '
   + 'Write exactly these four headings, each on its own line, in this order, and nothing before the first:\n'
-  + '### Orderflow Agent\n(2 bullets: spot against perp CVD over 5 min and 1 h, OFI, VPIN, liquidity fragility, the largest resting bid and ask walls)\n'
+  + '### Orderflow Agent\n(2 bullets: spot against perp CVD over 5 min and 1 h, the pressure at the best bid and ask over the last minute (OFI), the largest resting bid and ask walls)\n'
   + '### Cohorts Agent\n(2 bullets: winners against rekt positioning and their 15-minute net flow, and the liquidations, stops and take-profits within 3% above and below, with the group behind them; if live.cohorts is null say the groups are still loading)\n'
   + '### Structure Agent\n(2 bullets: price against the session TPO POC, VAH and VAL; funding and the open interest change; the nearest liquidation reading)\n'
   + '### Committee\n(exactly 3 bullets starting **Flow:**, **Positioning:** and **Structure:**, one sentence each, stating where the readings agree or conflict)\n'
