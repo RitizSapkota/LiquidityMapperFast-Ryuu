@@ -50,11 +50,11 @@ function emptyColumnsFrame(ids: readonly string[], from: number, to: number, ste
 /** Where a person's venue choice is kept between visits, and the venues there were when it was made (so ones added since can start). */
 const SELECTION_KEY = 'lmf.venues', KNOWN_KEY = 'lmf.venues.known';
 /**
- * How long a first map load waits for the recorded history's word (latest.json). Ryuu (2026-12-22): 6 s, not 2.2: a busy PC had it after 4 to 6 s
- * and then took the long way on top of the tiles' head start, later than without either. The hours need the same file, so waiting loses nothing;
- * a failed answer ends the wait at once, and this only bounds a server that never answers.
+ * How long a first map load waits for the recorded history's word (latest.json). Ryuu (2026-12-22): 15 s, not 2.2: a busy PC had it after 4 to
+ * 11 s and then took the long way on top of the tiles' head start, later than without either. The hours need the same file, so waiting loses
+ * nothing: its request gives up after 2 s by itself (`readLatest`) and that ends the wait; this only bounds a worker that never gets to it.
  */
-const COLD_INIT_MS = 6_000;
+const COLD_INIT_MS = 15_000;
 /** How long the first bootstrap waits for a venue with a price, so the page opens on a market that has data. */
 const FIRST_PRICE_MS = 4_000;
 /** The words shown beside a venue that refuses this visitor's location. */

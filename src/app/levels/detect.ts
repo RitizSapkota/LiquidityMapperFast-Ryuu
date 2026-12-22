@@ -65,34 +65,38 @@ const median = (xs: number[]): number => {
 
 /** The least dollars a line needs: `mult` times the typical non-empty row across the grid (so it follows the coin and the zoom). */
 export const levelFloor = (g: LevelGrid, mult: number): number => readFloor(g, mult).usd;
-/** `levelFloor`, and the share of the grid's cells that held anything when it was read. */
-export function readFloor(g: LevelGrid, mult: number): { usd: number; filled: number } {
+/** `levelFloor`, with the share of the grid's cells that held anything when it was read and the dollars a cell held on average (`mean`). */
+export function readFloor(g: LevelGrid, mult: number): FloorRead {
   const xs: number[] = [], step = Math.max(1, Math.floor(g.w / 64));
-  let cells = 0;
+  let cells = 0, sum = 0;
   for (let c = 0; c < g.w; c += step) for (let r = 0; r < g.h; r++) {
     cells++;
     const i = (r * g.w + c) * 2, v = ((g.data[i] ?? 0) + (g.data[i + 1] ?? 0)) * g.unit;
-    if (v > 0) xs.push(v);
+    if (v > 0) { xs.push(v); sum += v; }
   }
-  return { filled: cells ? xs.length / cells : 0, usd: median(xs) * mult };
+  return { filled: cells ? xs.length / cells : 0, mean: cells ? sum / cells : 0, usd: median(xs) * mult };
 }
 
+export interface FloorRead { usd: number; filled: number; mean: number }
 /** A floor in use: the grid it was last judged on (`gen`), how full the grid it was read from was, and when this key's first one was read. */
-export interface HeldFloor { key: string; usd: number; filled: number; gen: number; at: number; first: number }
+export interface HeldFloor extends FloorRead { key: string; gen: number; at: number; first: number }
 /** A floor is kept this long, so a size keeps its colour while the chart is moved. */
 export const FLOOR_KEPT_MS = 600_000;
-/** While a map is new, any fuller grid sets the floor again; later only one half as full again (the rest of a slow load). */
+/**
+ * While a map is new, any grid holding more money sets the floor again (more of the day, or another venue in the same cells); later only one
+ * with half as many cells again filled (the rest of a slow load), so moving the chart to a deeper part of the book does not.
+ */
 const FLOOR_NEW_MS = 60_000, FULLER_NEW = 1.02, FULLER_LATER = 1.5;
 /**
  * The floor to draw with (Ryuu, 2026-12-22). The first grid of a visit may hold a few minutes or one venue: a floor read from it was kept for
  * ten minutes, a hundred times too low, and every wall wore the top colour. A fuller grid takes its place; an emptier one never does.
  */
-export function holdFloor(held: HeldFloor | null, key: string, gen: number, now: number, read: () => { usd: number; filled: number }): HeldFloor | null {
+export function holdFloor(held: HeldFloor | null, key: string, gen: number, now: number, read: () => FloorRead): HeldFloor | null {
   const same = held?.key === key && now - held.at <= FLOOR_KEPT_MS ? held : null;
   if (same && same.gen === gen) return same;
   const got = read();
   if (!same) return got.usd > 0 ? { key, ...got, gen, at: now, first: now } : null;
-  const fuller = got.usd > 0 && got.filled > same.filled * (now - same.first <= FLOOR_NEW_MS ? FULLER_NEW : FULLER_LATER);
+  const fuller = got.usd > 0 && (now - same.first <= FLOOR_NEW_MS ? got.mean > same.mean * FULLER_NEW : got.filled > same.filled * FULLER_LATER);
   return fuller ? { ...same, ...got, gen, at: now } : { ...same, gen };
 }
 

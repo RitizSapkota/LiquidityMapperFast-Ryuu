@@ -19,6 +19,12 @@ test('the size key of a map still loading follows the fuller map, then holds', (
   held = holdFloor(held, 'a', 5, 90_000, read(100, 3_000_000)); assert.equal(held?.usd, 2_000_000, 'and it stands while the chart is moved');
 });
 
+test('another venue in the same cells sets a new map\'s key, and does not once it stands', () => {
+  let held = holdFloor(null, 'a', 1, 0, read(97, 200_000));
+  held = holdFloor(held, 'a', 2, 5_000, read(97, 1_000_000)); assert.equal(held?.usd, 2_000_000);
+  held = holdFloor(held, 'a', 3, 120_000, read(97, 5_000_000)); assert.equal(held?.usd, 2_000_000);
+});
+
 test('a slow load still sets the size key after the first minute', () => {
   const held = holdFloor(holdFloor(null, 'a', 1, 0, read(5, 100)), 'a', 2, 200_000, read(90, 1_000_000));
   assert.equal(held?.usd, 2_000_000);
