@@ -149,9 +149,9 @@ test('a saved theme of one\'s own is kept when the page opens, and the light-or-
     return initialState(false, false);
   };
   try {
-    assert.equal(load({ theme: made.id, themePicked: true }).theme, 'light', 'not registered: Light');
+    assert.equal(load({ theme: made.id, themePicked: true, themeAt: 1 }).theme, 'light', 'not registered: Light');
     registerCustomThemes([made]);
-    const s = load({ theme: made.id, themePicked: true, themeSlots: { light: 'latte', dark: made.id } });
+    const s = load({ theme: made.id, themePicked: true, themeAt: 1, themeSlots: { light: 'latte', dark: made.id } });
     assert.equal(s.theme, made.id);
     assert.deepEqual(s.themeSlots, { light: 'latte', dark: made.id });
     assert.equal(flippedTheme(s), 'latte');

@@ -17,15 +17,15 @@
     /* Bio link page (directive 13): one column, thumb-sized buttons, nothing else to load. */
     .lk { max-width: 520px; margin: 0 auto; padding: 44px 20px 40px; display: flex; flex-direction: column; align-items: stretch; gap: 12px; position: relative; z-index: 1; }
     .lk-head { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; margin-bottom: 14px; }
-    .lk-head img { width: 64px; height: 64px; filter: drop-shadow(0 0 18px rgba(43,255,176,.45)); }
+    .lk-head img { width: 64px; height: 64px; filter: drop-shadow(0 0 18px color-mix(in srgb, var(--accent) 35%, transparent)); }
     .lk-head h1 { margin: 0; font: 700 22px var(--font-display); letter-spacing: .28em; }
     .lk-head p { margin: 0; color: var(--muted); font-size: 15px; }
-    .lk a.lk-btn { display: flex; flex-direction: column; gap: 4px; padding: 18px 20px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); color: var(--text); text-decoration: none; transition: border-color .2s, transform .2s; }
+    .lk a.lk-btn { display: flex; flex-direction: column; gap: 4px; padding: 18px 20px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--panel); color: var(--text); text-decoration: none; transition: border-color .2s, transform .2s; }
     .lk a.lk-btn:hover, .lk a.lk-btn:focus-visible { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); transform: translateY(-1px); }
     .lk a.lk-btn b { font: 600 18px var(--font-display); display: flex; align-items: center; gap: 10px; }
     .lk a.lk-btn span { color: var(--muted); font-size: 14px; }
-    .lk a.lk-btn.main { background: linear-gradient(120deg, var(--accent), #3ad8ff); color: #04110c; border: 0; box-shadow: 0 0 40px rgba(43,255,176,.3); }
-    .lk a.lk-btn.main span { color: #0b3326; }
+    .lk a.lk-btn.main { background: var(--accent); color: #000; border: 0; }
+    .lk a.lk-btn.main span { color: #2b1a00; }
     .lk-free { font: 700 10px var(--font-mono); letter-spacing: .14em; color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 50%, var(--line)); border-radius: 4px; padding: 2px 6px; }
     .lk-dot { width: 9px; height: 9px; border-radius: 50%; background: #26B57A; box-shadow: 0 0 10px #26B57A; animation: lkp 1.6s infinite; }
     @keyframes lkp { 50% { opacity: .35; } } @media (prefers-reduced-motion: reduce) { .lk-dot { animation: none; } }

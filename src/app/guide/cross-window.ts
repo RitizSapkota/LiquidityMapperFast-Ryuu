@@ -9,7 +9,7 @@ import { themeMessage } from './workspace-tabs.ts';
  * command bar unlinks this browser's windows, and links them again.
  */
 const CHANNEL = 'ryuu-link', OFF = 'ryuu-link-off';
-type Msg = { type: 'theme'; theme: string; frame: ReturnType<typeof themeMessage> } | { type: 'coin'; coin: string };
+type Msg = { type: 'theme'; theme: string; at?: number; frame: ReturnType<typeof themeMessage> } | { type: 'coin'; coin: string };
 
 export const linked = (): boolean => { try { return !localStorage.getItem(OFF); } catch { return true; } };
 export function setLinked(on: boolean): void { try { if (on) localStorage.removeItem(OFF); else localStorage.setItem(OFF, '1'); } catch { /* storage off */ } }
@@ -21,7 +21,7 @@ export function linkWindows(store: Store): void {
   ch.onmessage = (e: MessageEvent<Msg>) => {
     const m = e.data;
     if (!m || !linked()) return;
-    if (m.type === 'theme' && typeof m.theme === 'string' && m.theme !== store.state.theme) { quiet = true; theme = m.theme; store.set({ theme: m.theme, themePicked: true }); quiet = false; }
+    if (m.type === 'theme' && typeof m.theme === 'string' && m.theme !== store.state.theme) { quiet = true; theme = m.theme; store.set({ theme: m.theme, themePicked: true, ...(typeof m.at === 'number' ? { themeAt: m.at } : {}) }); quiet = false; }
     if (m.type === 'coin' && typeof m.coin === 'string' && /^[A-Z0-9]{1,15}$/.test(m.coin) && m.coin !== currentCoin().coin) switchCoin(m.coin);
   };
   store.subscribe(() => {
@@ -29,7 +29,7 @@ export function linkWindows(store: Store): void {
     theme = store.state.theme;
     if (quiet || !linked()) return;
     // Sent once the page has restyled, so the colours carried for the site's pages are the new ones.
-    requestAnimationFrame(() => ch.postMessage({ type: 'theme', theme, frame: themeMessage() } satisfies Msg));
+    requestAnimationFrame(() => ch.postMessage({ type: 'theme', theme, at: store.state.themeAt, frame: themeMessage() } satisfies Msg));
   });
   addEventListener('ryuu-coin', e => { const coin = (e as CustomEvent<string>).detail; if (linked() && typeof coin === 'string') ch.postMessage({ type: 'coin', coin } satisfies Msg); });
 }

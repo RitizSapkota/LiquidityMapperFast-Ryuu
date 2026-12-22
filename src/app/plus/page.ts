@@ -19,7 +19,8 @@ import { el } from '../dom.ts';
 import { language, t } from '../i18n.ts';
 import { historyUrls, readIndex } from '../liq-history.ts';
 import { LIQ_LEVELS_URL } from '../liq-url.ts';
-import { DEFAULT_THEME, PHONE_DARK_THEME, applyTheme } from '../theme.ts';
+import { FIRST_THEME, applyTheme } from '../theme.ts';
+import { readThemeChoice } from '../theme-choice.ts';
 import { LEGAL, PADDLE, PLUS_CONTACT, offersReceipt, plusApi, plusFree, plusOnSale, plusTiers, type PlusPrice } from './config.ts';
 import { PLUS_NAME } from './name.ts';
 import { plus, plusChannel, webPost } from './pass.ts';
@@ -59,20 +60,10 @@ const db = plusDbIfAny();
 const waits = new TabWaits();
 const day = (time: number): string => new Intl.DateTimeFormat(language(), { dateStyle: 'long', timeZone: 'UTC' }).format(time);
 
-/**
- * The app's theme, as this browser wears it there (the app saves the one in use, picked or its own choice for the device). A visitor who
- * never opened the app gets the app's choice for a first visit: Terminal on a phone set to dark, else Colour-blind safe, light (theme.ts).
- */
+/** The app's theme, as this browser wears it there: the one picked (theme-choice.ts), else the one every visitor opens in. */
 function wearTheme(): boolean {
-  let name: string | null = null;
-  // A theme counts only where it was picked; the app works out its own choice afresh on every visit (store.ts), and so does this page.
-  try { const saved = JSON.parse(localStorage.getItem('hlm-app-v2') ?? 'null') as { theme?: unknown; themePicked?: unknown } | null; if (saved && saved.themePicked === true && typeof saved.theme === 'string') name = saved.theme; } catch { /* no saved theme */ }
-  if (name === null) {
-    let phoneDark = false;
-    try { phoneDark = matchMedia('(prefers-color-scheme: dark)').matches && matchMedia('(pointer: coarse)').matches; } catch { /* the light default */ }
-    name = phoneDark ? PHONE_DARK_THEME : DEFAULT_THEME;
-  }
-  return applyTheme(name, false, false).dark;
+  const choice = readThemeChoice();
+  return applyTheme(choice?.themePicked ? choice.theme : FIRST_THEME, false, false).dark;
 }
 const dark = wearTheme();
 

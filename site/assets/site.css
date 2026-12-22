@@ -1,14 +1,18 @@
 /* Ryuu Capital — site styles. Every colour is a token; themes swap the tokens (site.js THEMES). */
 :root {
-  --bg: #07090e; --panel: #0b0e15; --panel-2: #10141d; --text: #e8edf7; --muted: #8f99ad; --line: #1c2230;
-  --accent: #2bffb0; --ui: #3ad8ff; --bid: #2bffb0; --ask: #ff4d6d; --up: #20e3a2; --down: #ff4d6d; --gold: #ffd166;
-  --glow: 0 0 24px color-mix(in srgb, var(--accent) 35%, transparent);
-  --radius: 14px; --gutter: clamp(16px, 4vw, 40px); --max: 1200px;
-  --font-display: 'Unbounded', 'Space Grotesk', system-ui, sans-serif;
+  /* Wall St, the theme everyone starts in (2026-12-22): the first paint, before site.js, and the pages without it (Links, Office). */
+  --bg: #000000; --panel: #0a0c0e; --panel-2: #101214; --text: #e6e9ed; --muted: #8f98a6; --line: #262c34;
+  --accent: #ff9900; --ui: #38bdf8; --bid: #00e676; --ask: #ff3b30; --up: #00e676; --down: #ff3b30; --gold: #ffd166;
+  --glow: none; --primary-bg: var(--accent); --primary-ink: #000;
+  --radius: 4px; --btn-radius: 3px; --gutter: clamp(16px, 4vw, 40px); --max: 1200px;
+  --font-display: 'Space Grotesk', system-ui, -apple-system, Segoe UI, sans-serif;
   --font-body: 'Space Grotesk', system-ui, -apple-system, Segoe UI, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
   color-scheme: dark;
 }
+/* The round shape of the themes that name none of their own (site.js applyTheme). `initial`: the fallback written where each is used. */
+html[data-shape="round"] { --glow: 0 0 24px color-mix(in srgb, var(--accent) 35%, transparent); --radius: 14px; --btn-radius: initial;
+  --primary-bg: initial; --primary-ink: initial; --font-display: 'Unbounded', 'Space Grotesk', system-ui, sans-serif; }
 html[data-frame="textmode"] { --font-display: 'JetBrains Mono', ui-monospace, monospace; --font-body: 'JetBrains Mono', ui-monospace, monospace; --radius: 4px; }
 html[data-light="1"] { color-scheme: light; }
 

@@ -135,7 +135,7 @@ export const DEFAULT_THEME = 'frost';
 /**
  * The theme a phone set to dark opens in, and the dark one the light-or-dark key brings first: Dark (Karl, 2026-11-30: "the mobile view should
  * use the dark mode by default instead of the terminal theme"; Terminal from 2026-11-01). A phone's save from before reads Terminal as it once
- * (store.ts, revision 9). Ryuu Capital: Ryuu Obsidian.
+ * (store.ts, revision 9). Ryuu Capital: Wall St.
  */
 export const PHONE_DARK_THEME = 'desk';
 /** Ryuu Capital: the theme every visitor opens in until they pick one, on a desktop and on a phone alike (store.ts `autoTheme`). */

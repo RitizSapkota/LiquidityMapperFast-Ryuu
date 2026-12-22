@@ -177,10 +177,10 @@ test(`the browser's own bars take the page's colour, and in the bevel frame the 
   assert.equal(themeColorOf(PALETTES.terminal!), PALETTES.terminal!.bg);
 });
 
-// Ryuu Capital: every visitor opens in Ryuu Obsidian until they pick a theme, on a desktop and on a phone alike, and the light-or-dark key
-// brings Ryuu Frost (light) and Ryuu Obsidian (dark). The original's tests here covered moving its own visitors' saves off its earlier
+// Ryuu Capital: every visitor opens in Wall St until they pick a theme, on a desktop and on a phone alike, and the light-or-dark key
+// brings Ryuu Frost (light) and Wall St (dark). A pick is read from its own key (theme-choice.ts; the mock below answers every key with `saved`). The original's tests here covered moving its own visitors' saves off its earlier
 // defaults (Light, Terminal, Colour-blind safe, light), which no Ryuu Capital visitor ever had.
-test('every visitor opens in Ryuu Obsidian until a theme is picked, whatever the device; a pick stays', () => {
+test('every visitor opens in Wall St until a theme is picked, whatever the device; a pick stays', () => {
   const real = { window: (globalThis as { window?: unknown }).window, matchMedia: (globalThis as { matchMedia?: unknown }).matchMedia };
   const load = (saved: Record<string, unknown> | null, phone: boolean, dark: boolean): { theme: string; themePicked: boolean; slots: { light: string; dark: string } } => {
     (globalThis as { window?: unknown }).window = { innerWidth: phone ? 390 : 1600, localStorage: { getItem: () => saved ? JSON.stringify(saved) : null, setItem: () => {} } };
@@ -197,11 +197,11 @@ test('every visitor opens in Ryuu Obsidian until a theme is picked, whatever the
       assert.deepEqual(load(null, phone, dark), { theme: 'desk', themePicked: false, slots: { light: 'frost', dark: 'desk' } }, `phone ${phone}, dark ${dark}`);
     }
     // A pick stays, whatever the device says, and takes the key's slot of its kind.
-    assert.deepEqual(load({ theme: 'crimson', themePicked: true, defaultsRev: DEFAULTS_REV }, true, false), { theme: 'crimson', themePicked: true, slots: { light: 'frost', dark: 'crimson' } });
-    assert.deepEqual(load({ theme: 'midnight', themePicked: true, defaultsRev: DEFAULTS_REV }, false, false).theme, 'midnight');
-    assert.deepEqual(load({ theme: 'frost', themePicked: true, defaultsRev: DEFAULTS_REV }, false, true).theme, 'frost');
+    assert.deepEqual(load({ theme: 'crimson', themePicked: true, themeAt: 1, defaultsRev: DEFAULTS_REV }, true, false), { theme: 'crimson', themePicked: true, slots: { light: 'frost', dark: 'crimson' } });
+    assert.deepEqual(load({ theme: 'midnight', themePicked: true, themeAt: 1, defaultsRev: DEFAULTS_REV }, false, false).theme, 'midnight');
+    assert.deepEqual(load({ theme: 'frost', themePicked: true, themeAt: 1, defaultsRev: DEFAULTS_REV }, false, true).theme, 'frost');
     // Not picked: the first theme again.
-    assert.equal(load({ theme: 'midnight', themePicked: false, defaultsRev: DEFAULTS_REV }, false, false).theme, 'desk');
+    assert.equal(load({ theme: 'midnight', themePicked: false, themeAt: 1, defaultsRev: DEFAULTS_REV }, false, false).theme, 'desk');
     // The light-or-dark key on a fresh page brings Ryuu Frost, and back.
     const fresh = load(null, false, false);
     assert.equal(flippedTheme({ theme: fresh.theme, themeSlots: fresh.slots }), 'frost');

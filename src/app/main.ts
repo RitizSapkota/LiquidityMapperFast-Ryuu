@@ -123,6 +123,7 @@ import type { CohortLayers } from './guide/cohort-layers.ts';
 /** The cohort layers once loaded (the If price gets here table among them), for the phone's Tools sheet (Tester, 2026-12-21: a phone had no way to turn the table on). */
 let cohortLayers: CohortLayers | null = null;
 import { startHeatDefault } from './heat-default.ts';
+import { saveThemeChoice } from './theme-choice.ts';
 import { entOf, plus, plusEnt } from './plus/pass.ts';
 import { setPlusDoors, setPlusHeal } from './plus/panel.ts';
 import { PLUS_ENT, PLUS_LEVELS_FROM, plusTiers } from './plus/config.ts';
@@ -239,6 +240,8 @@ async function main(): Promise<void> {
   // The person's own themes before the saved settings are read: a saved theme of their own must be one the page knows.
   registerCustomThemes(loadCustomThemes());
   const store = new Store(forCoin(initialState(), choice.coin, choice.from));
+  // Ryuu (2026-12-22, owner): Wall St for everyone once; the key written now is what makes it once (theme-choice.ts).
+  if (!store.state.themeAt) saveThemeChoice(store.state);
   // Ryuu (2026-12-14, owner): the free public chart runs behind the market from its first frame (delayed.ts).
   const freeDelay = freeDelayMinutes();
   // Ryuu (2026-12-15, owner): the free chart is its own product: named so in the tab, and nothing on it leads into the terminal.

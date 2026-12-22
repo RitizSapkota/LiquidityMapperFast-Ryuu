@@ -18,14 +18,20 @@
   const KEY = 'ryuu-site-theme', CUSTOM_KEY = 'ryuu-site-custom';
   const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
 
-  let current = THEMES.obsidian;
+  // 2026-12-22 (owner): Wall St is everyone's start. Once per browser the choice kept from before is let go (a theme of one's own stays saved,
+  // and has a button of its own); every choice made after that is remembered. A new default later must not touch this mark again.
+  const HOUSE = 'desk', START_KEY = 'ryuu-site-wallst';
+  if (store.get(START_KEY) === null) { try { localStorage.removeItem(KEY); } catch { /* storage off */ } store.set(START_KEY, '1'); }
+
+  let current = THEMES[HOUSE];
   function applyTheme(t) {
     current = t;
     const r = document.documentElement.style;
     const map = { bg: '--bg', panel: '--panel', panel2: '--panel-2', text: '--text', muted: '--muted', line: '--line', accent: '--accent', ui: '--ui', up: '--up', down: '--down', gold: '--gold' };
     for (const [k, v] of Object.entries(map)) if (t[k]) r.setProperty(v, t[k]);
-    // A theme's shape and type (Wall St: square corners, a plain headline face, a solid accent button). A theme without them leaves the
-    // stylesheet's own values (and the text-mode frames' fonts) in place.
+    // A theme's shape and type (Wall St: square corners, a plain headline face, a solid accent button). A theme without them takes the
+    // stylesheet's round shape (and the text-mode frames' fonts).
+    if (t.radius) delete document.documentElement.dataset.shape; else document.documentElement.dataset.shape = 'round';
     const extra = { radius: '--radius', btnRadius: '--btn-radius', fontDisplay: '--font-display', primary: '--primary-bg', primaryInk: '--primary-ink', glow: '--glow' };
     for (const [k, v] of Object.entries(extra)) { if (t[k]) r.setProperty(v, t[k]); else r.removeProperty(v); }
     r.setProperty('--bid', t.up); r.setProperty('--ask', t.down);
@@ -77,37 +83,42 @@
   function loadCustom() { try { const c = JSON.parse(store.get(CUSTOM_KEY) || 'null'); return c && typeof c === 'object' ? c : null; } catch { return null; } }
   function initialTheme() {
     const saved = store.get(KEY);
-    if (saved === 'custom') { const c = loadCustom(); if (c) return { ...THEMES.obsidian, ...c, id: 'custom', label: 'Your theme' }; }
-    // A page may name its own first theme (the front page: Wall St, <html data-default-theme="desk">); a visitor's own choice still wins.
+    if (saved === 'custom') { const c = ownTheme(); if (c) return c; }
+    // A page may name its own first theme (<html data-default-theme="desk">); a visitor's own choice still wins.
     const first = document.documentElement.dataset.defaultTheme;
-    return THEMES[saved] ? withId(saved) : withId(THEMES[first] ? first : 'obsidian');
+    return THEMES[saved] ? withId(saved) : withId(THEMES[first] ? first : HOUSE);
   }
+  /** The theme made and saved in this browser, or null. */
+  function ownTheme() { const c = loadCustom(); return c ? { ...THEMES.obsidian, ...c, id: 'custom', label: 'Your theme', note: 'Saved in this browser' } : null; }
+  /** The themes a row of buttons offers: the listed ones, and one's own when there is one. */
+  function offered(ids) { const own = ownTheme(); return [...ids.map(withId), ...(own ? [own] : [])]; }
+  function choose(t) { applyTheme(t); store.set(KEY, t.id); syncPickers(); }
 
   function buildSwatches() {
     const host = document.querySelector('[data-swatches]');
     if (host) {
-      for (const [id, t] of Object.entries(THEMES)) {
-        const b = document.createElement('button');
+      for (const t of offered(Object.keys(THEMES))) {
+        const id = t.id, b = document.createElement('button');
         b.className = 'swatch'; b.type = 'button'; b.dataset.themeId = id;
         b.innerHTML = `<div class="strip">${[t.bg, t.panel2, t.accent, t.ui, t.up, t.down].map(c => `<i style="background:${c}"></i>`).join('')}</div>${t.label}<small>${t.note}</small>`;
-        b.addEventListener('click', () => { applyTheme(withId(id)); store.set(KEY, id); syncPickers(); });
+        b.addEventListener('click', () => choose(t));
         host.append(b);
       }
     }
     const pills = document.querySelector('[data-theme-pills]');
-    if (pills) for (const id of ['obsidian', 'desk', 'jade']) {
-      const t = THEMES[id], b = document.createElement('button');
+    if (pills) for (const t of offered(['desk', 'obsidian', 'jade'])) {
+      const id = t.id, b = document.createElement('button');
       b.type = 'button'; b.className = 'theme-pill'; b.dataset.themeId = id; b.innerHTML = `<i style="background:linear-gradient(135deg, ${t.bg} 50%, ${t.accent} 51%)"></i>${t.label.replace('Ryuu ', '')}`;
-      b.addEventListener('click', () => { applyTheme(withId(id)); store.set(KEY, id); syncPickers(); });
+      b.addEventListener('click', () => choose(t));
       pills.append(b);
     }
     const dock = document.querySelector('[data-dock]');
     if (dock) {
-      for (const id of ['obsidian', 'ryuu', 'midnight', 'amber', 'daylight']) {
-        const t = THEMES[id], b = document.createElement('button');
+      for (const t of offered(['desk', 'obsidian', 'ryuu', 'midnight', 'amber', 'daylight'])) {
+        const id = t.id, b = document.createElement('button');
         b.type = 'button'; b.dataset.themeId = id; b.title = t.label; b.setAttribute('aria-label', `Theme: ${t.label}`);
         b.style.background = `linear-gradient(135deg, ${t.bg} 45%, ${t.accent} 46%)`;
-        b.addEventListener('click', () => { applyTheme(withId(id)); store.set(KEY, id); syncPickers(); });
+        b.addEventListener('click', () => choose(t));
         dock.append(b);
       }
     }
@@ -136,7 +147,7 @@
       store.set(CUSTOM_KEY, JSON.stringify(keep)); store.set(KEY, 'custom');
       flash('[data-save-theme]', 'Saved in this browser');
     });
-    document.querySelector('[data-reset-theme]')?.addEventListener('click', () => { applyTheme(withId('obsidian')); store.set(KEY, 'obsidian'); syncPickers(); });
+    document.querySelector('[data-reset-theme]')?.addEventListener('click', () => choose(withId(HOUSE)));
     syncPickers();
   }
   function flash(sel, text) { const b = document.querySelector(sel); if (!b) return; const was = b.textContent; b.textContent = text; setTimeout(() => { b.textContent = was; }, 1600); }

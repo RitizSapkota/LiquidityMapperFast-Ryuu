@@ -8,6 +8,7 @@ import { HEAT_STYLES, readHeatRamp, type HeatRampChoice, type HeatStyleId } from
 import { HEAT_LIT, readHeatBands, readHeatLit, readHeatScale, type HeatScale } from './heatmap/scales.ts';
 import { clampContrast } from './heatmap/window.ts';
 import { LT_DEFAULTS, LT_REV4_HALF_LIFE_BP, type LtParams } from './lt.ts';
+import { readThemeChoice, saveThemeChoice } from './theme-choice.ts';
 import { DEFAULT_THEME, FIRST_THEME, PHONE_DARK_THEME, resolveThemeId, paletteOf } from './theme.ts';
 import { readStatOptions, type StatOptions } from './stat-options.ts';
 import { readHighlight, type HighlightOptions } from './anomaly.ts';
@@ -264,6 +265,8 @@ export interface AppState {
   themePicked: boolean;
   /** The light theme and the dark one that the phone bar's light-or-dark key switches between: the last of each kind shown (`themeChange`). */
   themeSlots: { light: string; dark: string };
+  /** When the theme was last chosen, in ms; 0 while nothing was since Wall St became everyone's start (theme-choice.ts, saved there). */
+  themeAt: number;
   /** What the chrome around the chart is made of, in any theme: solid, or glass that the market's large orders light (glass/ui-glass.ts). */
   material: 'solid' | 'glass';
   /**
@@ -481,18 +484,12 @@ export function readSettings(saved: Partial<Record<keyof AppState, unknown>>): S
 /** The first-visit themes (theme.ts, where the Plus page reads them too). */
 export { DEFAULT_THEME, PHONE_DARK_THEME };
 /**
- * The themes a page opened in by default before revision 7: Light, and Terminal (for a day on 2026-10-17, and on a phone set to dark since
- * 2026-11-01). A save from before revision 7 that holds one of them unpicked holds a default; any other theme in it was picked (`initialState`).
- * Fixed for good: from revision 7 a save's flag says itself, whatever the default is now.
- */
-const DEFAULTS_BEFORE_THE_FLAG: ReadonlySet<string> = new Set(['light', 'terminal']);
-/**
  * The theme a page shows until one is picked: Colour-blind safe, light on a desktop; on a phone, the phone's own light or dark setting (Karl,
  * 2026-11-01: "according to whether the user has his mobile device set on dark theme or light theme"), light being Colour-blind safe, light and
  * dark being Dark (Karl, 2026-11-30: "the dark mode by default instead of the terminal theme"; Terminal from 2026-11-01). Followed live while
  * nothing is picked (main.ts).
  */
-// Ryuu Capital: every visitor opens in Ryuu Obsidian (`FIRST_THEME`) until they pick a theme, whatever the device or its setting.
+// Ryuu Capital: every visitor opens in Wall St (`FIRST_THEME`) until they pick a theme, whatever the device or its setting.
 export function autoTheme(_phone: boolean, _dark: boolean): string { return FIRST_THEME; }
 /** Whether the device asks pages to be dark. */
 export const prefersDark = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches;
@@ -594,7 +591,7 @@ export function initialState(phone: boolean = isPhone(), touch: boolean = isCoar
   const state: AppState = {
     connected: false, status: t('connecting'), markets: [], marketId: '', seriesInstrument: '', mark: { price: 0, asOf: 0 }, levels: null, bookGone: {}, feeds: {},
     layers: {}, candles: [], oi: [], oiInstrument: '', oiParts: [], oiPrice: 0, oiReading: false, oiFine: [], sounds: { ...DEFAULT_SOUNDS }, soundState: 'locked', lastSound: 0, vwapAnchoring: false, anchorMove: null, anchorPreview: null, profileAnchoring: false, heatmapSource: 'aggregated', disabledVenues: [],
-    ladderVenue: '', ladderVenues: [], replay: null, draw: readDrawSettings(undefined), theme: DEFAULT_THEME, themePicked: false, themeSlots: { light: DEFAULT_THEME, dark: PHONE_DARK_THEME }, defaultsRev: DEFAULTS_REV, material: 'solid', waveStrength: WAVE_STRENGTH_DEFAULT, followLive: true, keepAwake: false, tabPrice: true, tabIcon: true, phoneHistory: 'auto', phoneTape: 'list', phoneFlow: 'flow', takesLane: false, cellDetails: 'menu', scriptBars: readScriptBars(undefined, false), barCollapsed: false, timeZone: 'local', units: 'usd', hover: null, bookHover: null, depthHover: null, range: null, rangeTool: false,
+    ladderVenue: '', ladderVenues: [], replay: null, draw: readDrawSettings(undefined), theme: DEFAULT_THEME, themePicked: false, themeSlots: { light: DEFAULT_THEME, dark: PHONE_DARK_THEME }, themeAt: 0, defaultsRev: DEFAULTS_REV, material: 'solid', waveStrength: WAVE_STRENGTH_DEFAULT, followLive: true, keepAwake: false, tabPrice: true, tabIcon: true, phoneHistory: 'auto', phoneTape: 'list', phoneFlow: 'flow', takesLane: false, cellDetails: 'menu', scriptBars: readScriptBars(undefined, false), barCollapsed: false, timeZone: 'local', units: 'usd', hover: null, bookHover: null, depthHover: null, range: null, rangeTool: false,
     ...saved, ...readSettings(saved),
   };
   // A save's measure strip was read into the profile along the top (`readSettings`): it is no setting of its own any more.
@@ -607,11 +604,6 @@ export function initialState(phone: boolean = isPhone(), touch: boolean = isCoar
   state.draw = readDrawSettings(saved.draw);
   state.timeZone = saved.timeZone === 'utc' ? 'utc' : 'local';
   state.units = savedUnits(saved);
-  // Every save writes the theme down whether chosen or not (Terminal for a day on 2026-10-17): one that was not picked from the menu or the
-  // light-or-dark key is the page's default of its time, and the theme follows `autoTheme` below; the saves since carry the pick.
-  state.themePicked = saved.themePicked === true;
-  const slots = saved.themeSlots as { light?: unknown; dark?: unknown } | undefined;
-  state.themeSlots = { light: slotTheme(slots?.light, false) ?? DEFAULT_THEME, dark: slotTheme(slots?.dark, true) ?? PHONE_DARK_THEME };
   const rev = typeof saved.defaultsRev === 'number' ? saved.defaultsRev : 0;
   if (rev < 1 && state.show.depth && state.show.oi) state.show = { ...state.show, depth: false, oi: false };
   if (rev < 2) {
@@ -640,18 +632,14 @@ export function initialState(phone: boolean = isPhone(), touch: boolean = isCoar
   // Revision 11: Spot and perps apart on every screen. Classic in an older save is the default it wrote down, read as apart once.
   if (rev < 11 && state.heat.scale === 'classic') state.heat = { ...state.heat, scale: 'apart' };
   state.defaultsRev = DEFAULTS_REV;
-  const savedTheme = resolveThemeId(state.theme);
-  // A save of revision 7 or later says itself: one that never picked a theme follows today's default, whatever default it wrote down. An older
-  // save cannot be taken at its word: the flag came on 2026-10-17, and until 2026-11-01 the page kept an earlier pick on the screen but saved it
-  // as not picked. So there a theme other than Light or Terminal (the defaults then) was picked: it counts as picked, and the device's setting
-  // never replaces it; an unpicked Light or Terminal is a default and follows today's (Light was it until 2026-11-21).
-  if ((typeof saved.themePicked !== 'boolean' || rev < 7) && typeof saved.theme === 'string' && !DEFAULTS_BEFORE_THE_FLAG.has(savedTheme)) state.themePicked = true;
-  // Revision 7: the light-or-dark key's light slot of a save that never picked a theme is the light default of its time, Light until 2026-11-21.
-  if (rev < 7 && !state.themePicked && state.themeSlots.light === 'light') state.themeSlots = { ...state.themeSlots, light: DEFAULT_THEME };
-  // Revision 9: on a phone, Terminal reads as Dark and Light as Colour-blind safe, light, once, in the key's slots and as the theme, picked or not.
-  const phoneOnce = (id: string): string => !(phone && touch && rev < 9) ? id : id === 'terminal' ? PHONE_DARK_THEME : id === 'light' ? DEFAULT_THEME : id;
-  state.themeSlots = { light: phoneOnce(state.themeSlots.light), dark: phoneOnce(state.themeSlots.dark) };
-  state.theme = state.themePicked ? phoneOnce(savedTheme) : autoTheme(phone && touch, prefersDark());
+  // Ryuu (2026-12-22): the theme is read from its own key only (theme-choice.ts). Without one, whatever theme the settings hold is from before
+  // Wall St became everyone's start, and the page opens in Wall St, the light-or-dark key bringing Ryuu Frost. (This takes the place of the
+  // original's revisions 7 and 9, which moved its own visitors off its earlier default themes.)
+  const choice = readThemeChoice();
+  state.themeAt = choice?.themeAt ?? 0;
+  state.themePicked = choice?.themePicked === true;
+  state.themeSlots = { light: slotTheme(choice?.themeSlots.light, false) ?? DEFAULT_THEME, dark: slotTheme(choice?.themeSlots.dark, true) ?? PHONE_DARK_THEME };
+  state.theme = state.themePicked ? resolveThemeId(choice!.theme) : autoTheme(phone && touch, prefersDark());
   state.themeSlots = { ...state.themeSlots, [paletteOf(state.theme).dark ? 'dark' : 'light']: state.theme };
   // Revision 8: a phone opens with Waves on, and a phone's save from before it reads them on once (DEFAULTS_REV).
   state.material = saved.material === 'glass' || (phone && touch && rev < 8) ? 'glass' : 'solid';
@@ -688,6 +676,8 @@ export class Store {
     // The levels' setting is checked where it is written, not only where it is read back (Sol, review 2026-11-19): a patch with all three
     // kinds off, or a malformed one, becomes the free view, as a save of it would.
     if (patch.liqLevels) patch = { ...patch, liqLevels: readLiqLevels(patch.liqLevels) };
+    // A theme shown or picked is a choice made now, unless the patch says when it was made (the account's, another window's).
+    if (patch.theme !== undefined && patch.themeAt === undefined && (patch.themePicked === true || patch.theme !== this.state.theme)) patch = { ...patch, themeAt: Math.max(Date.now(), this.state.themeAt + 1) };
     for (const key of Object.keys(patch) as (keyof AppState)[]) { (this.state as unknown as Record<string, unknown>)[key] = patch[key]; this.#pending.add(key); }
     if (this.#scheduled) return;
     this.#scheduled = true;
@@ -695,6 +685,7 @@ export class Store {
       this.#scheduled = false;
       const changed = this.#pending; this.#pending = new Set();
       for (const listener of this.#listeners) listener(this.state, changed);
+      if (this.#saving && (['theme', 'themePicked', 'themeSlots', 'themeAt'] as const).some(key => changed.has(key))) saveThemeChoice(this.state);
       if (this.#saving && [...changed].some(key => PERSISTED.includes(key))) {
         try { window.localStorage.setItem('hlm-app-v2', JSON.stringify(Object.fromEntries(PERSISTED.map(key => [key, this.state[key]])))); } catch { /* storage unavailable */ }
       }

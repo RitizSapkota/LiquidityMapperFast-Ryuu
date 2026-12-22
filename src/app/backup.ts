@@ -2,6 +2,7 @@ import { SEEN_KEY } from './news/news.ts';
 import { notifyKey } from './notify/settings.ts';
 import { BAR_USAGE_KEY } from './bar/usage.ts';
 import { wholeStorage } from './ryuu-extras.ts';
+import { THEME_CHOICE_KEY, readThemeChoice } from './theme-choice.ts';
 
 /**
  * A backup: everything this page keeps in this browser's storage, in one file a person can keep or carry to another browser or computer:
@@ -184,8 +185,10 @@ export function takeRestore(local: Writable | null = whole(), session: Pick<Stor
   // Other tabs of the page hear of it first (`storage` events come in the order of the writes): they stop writing before they see any key change,
   // or one reacting to a key the restore removed (a theme of one's own gone) would write its settings back over the restore (main.ts).
   try { local.setItem(RESTORED_KEY, String(Date.now())); } catch { /* storage full: the replacement below says so */ }
-  const ok = replaceAll(local, read.items, read.old);
+  const theme = local.getItem(THEME_CHOICE_KEY), ok = replaceAll(local, read.items, read.old);
   if (ok) {
+    // The theme (theme-choice.ts): a backup's counts as chosen now, or the account's would replace it; one from before the key leaves the theme here.
+    try { const t = readThemeChoice(local.getItem(THEME_CHOICE_KEY)); if (t?.themeAt) local.setItem(THEME_CHOICE_KEY, JSON.stringify({ ...t, themeAt: Date.now() })); else if (!t && theme !== null) local.setItem(THEME_CHOICE_KEY, theme); } catch { /* storage full */ }
     // The restore is newer than the account's copy: without this, a browser new to the account put the account's over it as the page opened.
     for (const key of SYNC_MARKS) if (!read.old || key !== 'ryuu-ws-sync-at') try { local.setItem(key, String(Date.now())); } catch { /* storage full */ }
     try { session.removeItem(WS_VIEW_KEY); } catch { /* storage off */ }

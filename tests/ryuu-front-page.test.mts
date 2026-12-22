@@ -67,7 +67,7 @@ test('each front-page section has an Office switch, on by default', () => {
 test('the front page opens in Wall St, styled through theme tokens', () => {
   const site = fs.readFileSync('site/assets/site.js', 'utf8'), css = fs.readFileSync('site/assets/home.css', 'utf8');
   assert.match(html, /<html[^>]*data-default-theme="desk"/);
-  assert.match(site, /THEMES\[first\] \? first : 'obsidian'/);
+  assert.match(site, /HOUSE = 'desk'[\s\S]*THEMES\[first\] \? first : HOUSE/);
   // No raw colours outside the first-paint token block: everything else reads var(--…).
   const body = css.replace(/html\[data-default-theme="desk"\]:not\(\[data-theme-applied\]\) \{[\s\S]*?\}/, '');
   assert.doesNotMatch(body, /#[0-9a-f]{3,8}\b/i, 'home.css uses theme variables only');
