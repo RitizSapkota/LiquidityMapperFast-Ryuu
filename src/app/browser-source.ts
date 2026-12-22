@@ -49,6 +49,12 @@ function emptyColumnsFrame(ids: readonly string[], from: number, to: number, ste
 
 /** Where a person's venue choice is kept between visits, and the venues there were when it was made (so ones added since can start). */
 const SELECTION_KEY = 'lmf.venues', KNOWN_KEY = 'lmf.venues.known';
+/**
+ * How long a first map load waits for the recorded history's word (latest.json). Ryuu (2026-12-22): 6 s, not 2.2: a busy PC had it after 4 to 6 s
+ * and then took the long way on top of the tiles' head start, later than without either. The hours need the same file, so waiting loses nothing;
+ * a failed answer ends the wait at once, and this only bounds a server that never answers.
+ */
+const COLD_INIT_MS = 6_000;
 /** How long the first bootstrap waits for a venue with a price, so the page opens on a market that has data. */
 const FIRST_PRICE_MS = 4_000;
 /** The words shown beside a venue that refuses this visitor's location. */
@@ -427,7 +433,7 @@ export class BrowserSource implements DataSource, VenueControl {
     return new Promise<void>(resolve => {
       let done = false;
       const finish = (): void => { if (done) return; done = true; clearTimeout(timer); resolve(); };
-      const timer = setTimeout(finish, 2_200);
+      const timer = setTimeout(finish, COLD_INIT_MS);
       (timer as { unref?: () => void }).unref?.();
       this.#coldInitWaiters.push(finish);
     });
