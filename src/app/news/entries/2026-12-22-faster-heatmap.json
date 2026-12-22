@@ -1,0 +1,19 @@
+{
+ "id": "2026-12-22-faster-heatmap",
+ "date": "2026-12-22",
+ "kind": "better",
+ "text": {
+  "en": "On a first visit the heatmap appears sooner: the part on screen loads first, the rest follows. The wall size steps above the chart now follow the full map. Before, they could stay far too low after loading, so most walls wore the top colour, above all on phones.",
+  "de": "Beim ersten Besuch erscheint die Heatmap früher: Zuerst lädt der sichtbare Teil, der Rest folgt. Die Stufen der Wandgrößen über dem Chart richten sich jetzt nach der vollständigen Karte. Zuvor konnten sie nach dem Laden viel zu niedrig bleiben, sodass die meisten Wände die höchste Farbe trugen, vor allem auf dem Handy.",
+  "es": "En la primera visita el mapa de calor aparece antes: primero se carga la parte en pantalla y después el resto. Los escalones de tamaño de los muros sobre el gráfico siguen ahora el mapa completo. Antes podían quedarse demasiado bajos tras la carga y la mayoría de los muros llevaba el color más alto, sobre todo en el móvil.",
+  "fr": "À la première visite, la heatmap apparaît plus tôt : la partie à l’écran se charge d’abord, le reste suit. Les paliers de taille des murs au-dessus du graphique suivent désormais la carte complète. Avant, ils pouvaient rester bien trop bas après le chargement, et la plupart des murs portaient la couleur la plus haute, surtout sur téléphone.",
+  "it": "Alla prima visita la heatmap appare prima: si carica subito la parte sullo schermo, poi il resto. I livelli di dimensione dei muri sopra il grafico seguono ora la mappa completa. Prima potevano restare troppo bassi dopo il caricamento e la maggior parte dei muri aveva il colore più alto, soprattutto sul telefono.",
+  "pt": "Na primeira visita, o mapa de calor aparece mais cedo: primeiro carrega a parte na tela, depois o resto. Os degraus de tamanho das paredes acima do gráfico agora seguem o mapa completo. Antes, podiam ficar baixos demais após o carregamento, e a maioria das paredes usava a cor mais alta, sobretudo no celular.",
+  "tr": "İlk ziyarette ısı haritası daha erken görünür: önce ekrandaki bölüm yüklenir, gerisi ardından gelir. Grafiğin üstündeki duvar boyutu basamakları artık haritanın tamamına göre belirlenir. Önceden yüklemeden sonra çok düşük kalabiliyordu ve özellikle telefonda çoğu duvar en üst rengi alıyordu.",
+  "ru": "При первом посещении тепловая карта появляется раньше: сначала загружается видимая часть, затем остальное. Ступени размеров стен над графиком теперь следуют полной карте. Раньше после загрузки они могли оставаться слишком низкими, и большинство стен получало самый верхний цвет, прежде всего на телефоне.",
+  "uk": "Під час першого відвідування теплова карта з’являється раніше: спершу завантажується видима частина, потім решта. Сходинки розмірів стін над графіком тепер відповідають повній карті. Раніше після завантаження вони могли лишатися надто низькими, і більшість стін мала найвищий колір, передусім на телефоні.",
+  "ja": "初回アクセス時にヒートマップがより早く表示されます。画面に見えている部分を先に読み込み、残りは後から続きます。チャート上部の壁サイズの段階は、マップ全体に合わせて決まるようになりました。以前は読み込み後も低すぎる値のまま残ることがあり、特にスマートフォンで大半の壁が最上位の色になっていました。",
+  "ko": "첫 방문 시 히트맵이 더 빨리 나타납니다. 화면에 보이는 부분을 먼저 불러오고 나머지는 뒤이어 불러옵니다. 차트 위의 벽 크기 단계는 이제 전체 지도를 기준으로 정해집니다. 이전에는 로딩 후에도 지나치게 낮게 남아, 특히 휴대폰에서 대부분의 벽이 최상위 색으로 표시될 수 있었습니다.",
+  "zh": "首次访问时热力图出现得更快：先加载屏幕上可见的部分，其余随后加载。图表上方的挂单墙大小分级现在以完整地图为准。此前加载后分级可能停留在过低的数值，导致大多数挂单墙显示为最高一级的颜色，在手机上尤为明显。"
+ }
+}

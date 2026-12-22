@@ -107,7 +107,7 @@ import { historyTarget, profileCompanion, profileTarget, type HistoryTarget, typ
 import { TakerRows } from '../measures/taker-rows.ts';
 import { findWalls, restingIn, WallTracker } from '../keywalls/detect.ts';
 import { paintKeyWalls } from '../keywalls/paint.ts';
-import { LEVEL_PRESETS, LEVEL_STEPS, binGrid, findLevels, levelEnd, levelFloor, levelStep, usdShort, type LevelGrid, type LevelLine } from '../levels/detect.ts';
+import { LEVEL_PRESETS, LEVEL_STEPS, binGrid, findLevels, holdFloor, levelEnd, levelStep, readFloor, usdShort, type HeldFloor, type LevelGrid, type LevelLine } from '../levels/detect.ts';
 import { detectSignals, flowSource, type Signal } from '../signals/detect.ts';
 import { signalsOn } from '../signals/state.ts';
 import { chartNewsOn, newsFor } from '../signals/news.ts';
@@ -7103,7 +7103,7 @@ export class HeatPane {
   #levelsOn(state: AppState): boolean { return state.heat.levels && state.layer === 'liquidity' && !heatOff() && !(document.documentElement.dataset.ryuuOff ?? '').split(' ').includes('levels'); }
   #levelCache: { key: string; lines: LevelLine[] } | null = null;
   #levelBins: { key: string; grid: LevelGrid } | null = null;
-  #levelFloor: { key: string; usd: number; at: number } | null = null;
+  #levelFloor: HeldFloor | null = null;
   /** The Levels and their size legend; the height the legend takes (0: nothing drawn). */
   #paintLevels(ctx: CanvasRenderingContext2D, state: AppState, pw: number, ph: number): number {
     const g = this.#grid, mid = state.mark.price;
@@ -7113,12 +7113,12 @@ export class HeatPane {
     const rowsPer = Math.max(1, Math.round(mid * preset.bin / ((b.p1 - b.p0) / g.h))), binKey = `${this.#gridGen}|${rowsPer}`;
     if (this.#levelBins?.key !== binKey) this.#levelBins = { key: binKey, grid: binGrid({ data: g.data, w: g.w, h: g.h, t0: b.t0, t1: b.t1, p0: b.p0, p1: b.p1, unit }, rowsPer) };
     const grid = this.#levelBins.grid;
-    // The floor: per coin, market, preset and row size (a coarser row holds more), worked out again every ten minutes at most.
+    // The floor: per coin, market, preset and row size (a coarser row holds more), worked out again every ten minutes, and sooner for a fuller map (`holdFloor`).
     const rowKey = Math.round(Math.log2(Math.max(1e-9, (grid.p1 - grid.p0) / grid.h))), floorKey = `${currentCoin().coin}|${state.marketId}|${state.heat.levelPreset}|${rowKey}`, now = pageNow();
-    if (this.#levelFloor?.key !== floorKey || now - this.#levelFloor.at > 600_000) { const usd = levelFloor(grid, preset.mult); if (usd > 0) this.#levelFloor = { key: floorKey, usd, at: now }; }
-    const floor = this.#levelFloor?.key === floorKey ? this.#levelFloor.usd : 0;
+    this.#levelFloor = holdFloor(this.#levelFloor, floorKey, this.#gridGen, now, () => readFloor(grid, preset.mult));
+    const floor = this.#levelFloor?.usd ?? 0;
     if (!(floor > 0)) return 0;
-    const key = `${this.#gridGen}|${floorKey}|${Math.round(mid)}`;
+    const key = `${this.#gridGen}|${floorKey}|${floor}|${Math.round(mid)}`;
     if (this.#levelCache?.key !== key) {
       // Too few lines at the floor (a thin hour, a quiet coin): asked again at half of it, so the view always has the book's main levels.
       let lines = findLevels(grid, { mid, range: preset.range, minUsd: floor, ratio: 2.5, perSide: preset.perSide, minCols: 2, gapCols: 2, now });
