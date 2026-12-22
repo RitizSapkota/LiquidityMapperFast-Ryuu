@@ -38,3 +38,9 @@ test('the Plus layout keeps its own columns, and no rule of the free layout reac
   assert.equal(scoped.length, 8, scoped.join('\n'));
   for (const line of scoped) assert.match(line, /\.deck-tools(:not\(\.deck-tools-plus\)|-plus) /, line);
 });
+
+test('the watchlist star stays beside the coin on a bar the person arranged, while it is arranged and after', () => {
+  const custom = /#buildCustomDecks\(spec: BarSpec[\s\S]*?if \(d\.id === 'time'\)/.exec(fs.readFileSync('src/app/toolbar.ts', 'utf8'))?.[0] ?? '';
+  assert.match(custom, /'bar-market-pair' \}, this\.#coin, \.\.\.star, this\.#market\)/);
+  assert.match(custom, /\[pair\] : \[this\.#coin, \.\.\.star, this\.#market\]/);
+});

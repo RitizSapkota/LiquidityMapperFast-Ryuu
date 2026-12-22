@@ -2464,10 +2464,12 @@ export class Toolbar {
       const title = deckTitleOf(d);
 
       if (d.id === 'market') {
+        // The watchlist's star goes with the coin here too, as on the house bar (`#arrange`).
+        const star = this.#star ? [this.#star] : [];
         const pair = editing
-          ? this.#slotWrap('market-pair', el('span', { class: 'bar-market-pair' }, this.#coin, this.#market))
+          ? this.#slotWrap('market-pair', el('span', { class: 'bar-market-pair' }, this.#coin, ...star, this.#market))
           : null;
-        const r1 = pair ? [pair] : [this.#coin, this.#market];
+        const r1 = pair ? [pair] : [this.#coin, ...star, this.#market];
         const r2 = visible.filter(id => id !== 'market-pair').map(id => {
           const n = this.#liveNodeFor(id);
           return n ? this.#slotWrap(id, n) : null;
