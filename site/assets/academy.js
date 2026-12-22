@@ -9,7 +9,9 @@
   var done = load(DONE, {});
   // Directive 11 §4: each module's walkthrough (walkthroughs.js) and the owner's video for it, set in the back office (Site tab) and read
   // from /api/site. A lesson with no video shows only the walkthrough: nothing is shown as coming that is not there.
-  var MOD = { 'Foundations': 'foundations', 'Reading the terminal': 'terminal', 'Auction theory': 'auction', 'Indicators': 'indicators', 'Risk and process': 'risk', 'Setups and playbooks': 'setups', 'Institutional indicators': 'institutional', 'Systematic trading': 'systematic' };
+  var MOD = { 'Foundations': 'foundations', 'Reading the terminal': 'terminal', 'Auction theory': 'auction', 'Indicators': 'indicators', 'Risk and process': 'risk', 'Setups and playbooks': 'setups', 'Institutional indicators': 'institutional', 'Execution': 'terminal' };
+  // Lessons folded into others (2026-12-21): an old link opens the lesson that holds them now.
+  var MOVED = { quant: 'evidence', riskrails: 'psychology' };
   var videos = {};
   var siteFlags = {};
   // Directive 21 §6.3: the owner's Academy editor (Back Office, Academy): per lesson a title, a plain-English note, a narrated video with its
@@ -142,19 +144,51 @@
     list.innerHTML = html; list.hidden = false;
   }
 
+  // The check questions (2026-12-21): three choices each, marked on the press, with the explanation and a score. The right choice is first in
+  // the data; its place on the page is fixed per question, so it does not move between visits. The best score is kept in this browser.
+  var SCORES = 'ryuu-academy-scores', scores = load(SCORES, {});
+  function mixed(l, i) { var n = l.id.length * 5 + i * 7 + l.id.charCodeAt(0), o = l.quiz[i].o.map(function (t, k) { return { t: t, right: k === 0 }; }); return [[0, 1, 2], [1, 0, 2], [1, 2, 0], [2, 0, 1], [0, 2, 1], [2, 1, 0]][n % 6].map(function (k) { return o[k]; }); }
+  function quizHtml(l) {
+    return '<div class="quiz" id="quiz">' + l.quiz.map(function (q, i) {
+      return '<fieldset class="q" data-q="' + i + '"><legend>' + (i + 1) + '. ' + esc(q.q) + '</legend>' + mixed(l, i).map(function (o) { return '<button type="button" class="q-o"' + (o.right ? ' data-right' : '') + '>' + esc(o.t) + '</button>'; }).join('') + '<p class="q-a" role="status"></p></fieldset>';
+    }).join('') + '<p class="q-score" role="status"></p></div>';
+  }
+  function mountQuiz(l) {
+    var box = document.getElementById('quiz'); if (!box) return;
+    var total = l.quiz.length, right = 0, answered = 0, line = box.querySelector('.q-score');
+    var best = function () { return scores[l.id] ? 'Best so far: ' + Math.min(scores[l.id].right, total) + ' of ' + total + '.' : ''; };
+    line.textContent = best();
+    box.onclick = function (e) {
+      var b = e.target.closest('.q-o'); if (!b || b.disabled) return;
+      var f = b.closest('.q'), ok = b.hasAttribute('data-right');
+      f.querySelectorAll('.q-o').forEach(function (x) { x.setAttribute('aria-disabled', 'true'); x.classList.toggle('right', x.hasAttribute('data-right')); });
+      if (f.dataset.done) return; f.dataset.done = '1';
+      if (!ok) b.classList.add('wrong');
+      f.querySelector('.q-a').textContent = (ok ? 'Right. ' : 'That is not it. ') + l.quiz[+f.dataset.q].a;
+      answered++; if (ok) right++;
+      if (answered < total) { line.textContent = right + ' right so far, ' + (total - answered) + ' to go.'; return; }
+      if (!scores[l.id] || scores[l.id].right < right) { scores[l.id] = { right: right, of: total }; save(SCORES, scores); }
+      line.textContent = 'Score: ' + right + ' of ' + total + '. ' + best() + ' ';
+      var again = document.createElement('button'); again.type = 'button'; again.className = 'btn btn-ghost btn-sm'; again.textContent = 'Try again';
+      again.onclick = function () { box.outerHTML = quizHtml(l); mountQuiz(l); }; line.appendChild(again);
+    };
+  }
+
   function lesson(id) {
+    id = MOVED[id] || id;
     var i = Math.max(0, L.findIndex(function (l) { return l.id === id; })), l = L[i];
     if (!l) { main.innerHTML = '<p>No lessons yet.</p>'; return; }
     renderList(l.id);
     main.innerHTML = '<article data-id="' + l.id + '">' + media(MOD[l.module] || 'foundations', l.id) + '<span class="eyebrow">' + esc(l.module) + ' · ' + l.minutes + ' min</span><h1>' + esc(l.title) + (l.draft ? ' <small class="draft-tag">DRAFT</small>' : '') + '</h1><p class="lead">' + esc(l.lead) + '</p>' + (l.note ? '<p class="note">' + esc(l.note) + '</p>' : '') + l.body +
       '<div class="practise"><b>Practise in the terminal.</b> ' + esc(l.terminal) + '</div>' +
-      '<h3>Check yourself</h3><div class="quiz">' + l.quiz.map(function (q) { return '<details><summary>' + esc(q.q) + '</summary><p>' + esc(q.a) + '</p></details>'; }).join('') + '</div>' +
+      '<h3>Check yourself</h3>' + quizHtml(l) +
       '<section class="drill" id="drill" hidden></section>' +
       '<div class="ac-nav"><label><input type="checkbox" id="done"' + (done[l.id] ? ' checked' : '') + '> Studied</label><span>' +
       (i > 0 ? '<a class="btn btn-ghost btn-sm" href="#learn/' + L[i - 1].id + '">← Previous</a> ' : '') +
       (i < L.length - 1 ? '<a class="btn btn-primary btn-sm" href="#learn/' + L[i + 1].id + '">Next →</a>' : '<a class="btn btn-primary btn-sm" href="#tools">Open the tools →</a>') + '</span></div></article>';
     document.getElementById('done').onchange = function (e) { done[l.id] = e.target.checked; save(DONE, done); progress(); renderList(l.id); if (e.target.checked) ping(l.id, true); };
     if (window.RyuuSim) window.RyuuSim.scan(main);
+    mountQuiz(l);
     drill(l);
     mountMedia();
     // The owner's video arrives a moment later: put it in when it does (only if this lesson is still open and had none).
