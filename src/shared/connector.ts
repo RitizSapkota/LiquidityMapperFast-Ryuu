@@ -19,8 +19,9 @@ export interface ConnectorStatus { state: ConnectorState; lastError: string | nu
 /**
  * One executed trade, normalised: `side` is the taker's side, `amount` is in base coin and `notionalUsd` in USD (or the USD stable).
  * `order` is the venue's own key for the market order this fill belongs to, where the venue names one (see `shared/orders.ts`).
+ * `firstId`: on a venue whose one row can stand for several fills (OKX), the first fill's id; `tradeId` is then the last one's.
  */
-export interface TradeEvent { instrumentId: string; tradeId: string; side: 'buy' | 'sell'; price: number; amount: number; notionalUsd: number; t: number; order?: string }
+export interface TradeEvent { instrumentId: string; tradeId: string; side: 'buy' | 'sell'; price: number; amount: number; notionalUsd: number; t: number; order?: string; firstId?: string }
 
 /**
  * One open-interest reading a venue's socket carries (Bybit's `tickers.<symbol>`, OKX's `open-interest` channel): `t` is the exchange's
